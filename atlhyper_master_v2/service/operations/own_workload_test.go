@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // ownWorkloadSnapshot 主控、Station、每台节点上的 Agent 都在 ops 命名空间里，旁边有别的应用；ops-two 里是另一套，变量整份引入
@@ -37,7 +37,7 @@ func ownWorkloadSnapshot() *cluster.ClusterSnapshot {
 				InitContainers: []cluster.PodContainerDetail{{Name: "render", Envs: []cluster.EnvVar{{Name: "AGENT_STATION_URL"}}}}},
 			{Summary: cluster.PodSummary{Namespace: "ops", Name: "station-0", OwnerKind: "StatefulSet", OwnerName: "station"}, Containers: []cluster.PodContainerDetail{{Envs: []cluster.EnvVar{{Name: "AGENT_MASTER_TOKEN"}}}}},
 		},
-		Secrets: []cluster.Secret{{CommonMeta: model_v3.CommonMeta{Namespace: "ops-two", Name: "whole"}, DataKeys: []string{"MASTER_ENCRYPTION_KEY"}}},
+		Secrets: []cluster.Secret{{CommonMeta: kube.CommonMeta{Namespace: "ops-two", Name: "whole"}, DataKeys: []string{"MASTER_ENCRYPTION_KEY"}}},
 	}
 }
 

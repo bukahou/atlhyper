@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 )
@@ -23,11 +24,11 @@ func (f fakeClusterLister) ListClusters(context.Context) ([]agent.ClusterInfo, e
 }
 
 type fakeOverviewReader struct {
-	overviews map[string]*cluster.ClusterOverview
+	overviews map[string]*model.ClusterOverview
 	err       error
 }
 
-func (f fakeOverviewReader) GetOverview(_ context.Context, clusterID string) (*cluster.ClusterOverview, error) {
+func (f fakeOverviewReader) GetOverview(_ context.Context, clusterID string) (*model.ClusterOverview, error) {
 	return f.overviews[clusterID], f.err
 }
 
@@ -84,14 +85,14 @@ func TestListClusters(t *testing.T) {
 }
 
 func TestGetClusterOverview(t *testing.T) {
-	overview := &cluster.ClusterOverview{ClusterID: "c1"}
-	reg := overviewRegistry(Deps{Overview: fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": overview}}})
+	overview := &model.ClusterOverview{ClusterID: "c1"}
+	reg := overviewRegistry(Deps{Overview: fakeOverviewReader{overviews: map[string]*model.ClusterOverview{"c1": overview}}})
 
 	out, err := execTool(context.Background(), reg, "c1", allowAll, "get_cluster_overview", "{}")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got cluster.ClusterOverview
+	var got model.ClusterOverview
 	if err := json.Unmarshal([]byte(out), &got); err != nil || got.ClusterID != "c1" {
 		t.Errorf("结果 = (%s, %v)", out, err)
 	}
@@ -133,7 +134,7 @@ func TestGetClusterOverview_Collection(t *testing.T) {
 		{Kind: cluster.StaleKindDeployments, LastSuccessAt: fetched.Add(-20 * time.Second)},
 	}}
 	reg := overviewRegistry(Deps{
-		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": {ClusterID: "c1"}}},
+		Overview:  fakeOverviewReader{overviews: map[string]*model.ClusterOverview{"c1": {ClusterID: "c1"}}},
 		Snapshots: fakeSnaps{snap: snap},
 	})
 	out, err := execTool(context.Background(), reg, "c1", allowAll, "get_cluster_overview", "{}")

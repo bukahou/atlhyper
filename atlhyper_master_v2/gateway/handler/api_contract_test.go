@@ -19,7 +19,7 @@ import (
 // 只实现契约测试用到的查询，其余方法不会被调用
 type contractQueryStub struct {
 	service.Query
-	overview *cluster.ClusterOverview
+	overview *model.ClusterOverview
 	events   []cluster.Event
 	history  []*database.ClusterEvent
 	// snap 实时事件读的那份快照；nil = 集群还没上报过
@@ -30,7 +30,7 @@ func (s contractQueryStub) GetSnapshot(context.Context, string) (*cluster.Cluste
 	return s.snap, nil
 }
 
-func (s contractQueryStub) GetOverview(context.Context, string) (*cluster.ClusterOverview, error) {
+func (s contractQueryStub) GetOverview(context.Context, string) (*model.ClusterOverview, error) {
 	return s.overview, nil
 }
 func (s contractQueryStub) GetEvents(context.Context, string, model.EventQueryOpts) ([]cluster.Event, int, error) {

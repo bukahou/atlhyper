@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // PlatformSource 集群底层正不正常（platformhealth.Service 满足；与页面「集群底层」那一块同一份）
@@ -61,54 +62,54 @@ func infraInsight(in infraInput) *model.Insight {
 	platformPhrase, platformTone := platformAttention(in.platform)
 	attention := append(platformPhrase, hardwarePhrases(in.health)...)
 
-	noReadings := CodeInfraNoReadings
+	noReadings := phrases.CodeInfraNoReadings
 	switch {
 	case in.summary.NodeMetricsOverdue:
-		noReadings = CodeInfraAgentsUnheard
+		noReadings = phrases.CodeInfraAgentsUnheard
 	case in.summary.CPUPending:
-		noReadings = CodeInfraCPUPending
+		noReadings = phrases.CodeInfraCPUPending
 	}
 
 	switch {
 	case usage.OnlineNodes != nil && *usage.OnlineNodes < total:
 		out.Tone = model.ToneCrit
-		out.Headline = model.NewPhrase(CodeInfraOffline, map[string]any{"offline": total - *usage.OnlineNodes, "total": total})
+		out.Headline = model.NewPhrase(phrases.CodeInfraOffline, map[string]any{"offline": total - *usage.OnlineNodes, "total": total})
 	case tight != nil && tight.Status.Code == model.NodeStatusMemoryTight:
 		out.Tone = tight.Status.Tone
-		out.Headline = model.NewPhrase(CodeInfraMemoryTight, map[string]any{"total": total, "node": tight.NodeName})
+		out.Headline = model.NewPhrase(phrases.CodeInfraMemoryTight, map[string]any{"total": total, "node": tight.NodeName})
 	case tight != nil:
 		out.Tone = tight.Status.Tone
-		out.Headline = model.NewPhrase(CodeInfraDisk, map[string]any{"total": total, "node": tight.NodeName})
+		out.Headline = model.NewPhrase(phrases.CodeInfraDisk, map[string]any{"total": total, "node": tight.NodeName})
 	case !usage.HasReadings(): // 用到多少不知道：⛔ 不拿 0 判成够用
 		out.Tone = model.ToneUnknown
 		out.Headline = model.NewPhrase(noReadings, nil)
 	case len(attention) > 0:
-		out.Headline = model.NewPhrase(CodeInfraAttention, map[string]any{"total": total})
+		out.Headline = model.NewPhrase(phrases.CodeInfraAttention, map[string]any{"total": total})
 	default:
-		out.Headline = model.NewPhrase(CodeInfraOK, map[string]any{"total": total})
+		out.Headline = model.NewPhrase(phrases.CodeInfraOK, map[string]any{"total": total})
 	}
 
 	if tight != nil {
 		if tight.Status.Code == model.NodeStatusMemoryTight {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodeMemory, map[string]any{"pct": round1(tight.Memory.UsagePct)}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeInfraNodeMemory, map[string]any{"pct": round1(tight.Memory.UsagePct)}))
 		} else {
 			for _, one := range diskPhrases(tight) {
-				if one.Code == CodeNodeDisk {
-					one.Code = CodeInfraNodeDisk
+				if one.Code == phrases.CodeNodeDisk {
+					one.Code = phrases.CodeInfraNodeDisk
 				}
 				out.Detail = append(out.Detail, one)
 			}
 		}
 		if in.topRestart != nil {
-			out.Detail = append(out.Detail, in.topRestart.phrase(CodeInfraPodRestartedAt, CodeInfraPodRestarting))
+			out.Detail = append(out.Detail, in.topRestart.phrase(phrases.CodeInfraPodRestartedAt, phrases.CodeInfraPodRestarting))
 		}
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewNode, Target: model.InsightTarget{Kind: "node", Ref: tight.NodeName}})
+		out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewNode, Target: model.InsightTarget{Kind: "node", Ref: tight.NodeName}})
 	}
 	out.Detail = append(out.Detail, attention...)
 	switch {
 	case tight != nil:
 	case usage.HasReadings():
-		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraUsage, map[string]any{"cpuPct": round1(*usage.AvgCPUPct), "memoryPct": round1(*usage.AvgMemPct)}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeInfraUsage, map[string]any{"cpuPct": round1(*usage.AvgCPUPct), "memoryPct": round1(*usage.AvgMemPct)}))
 	case out.Headline.Code != noReadings:
 		out.Detail = append(out.Detail, model.NewPhrase(noReadings, nil))
 	}
@@ -119,9 +120,9 @@ func infraInsight(in infraInput) *model.Insight {
 		out.Tone = model.ToneWarn
 	}
 	if n := unknownNodes(in.views); n > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodesNoData, map[string]any{"count": n}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeInfraNodesNoData, map[string]any{"count": n}))
 	}
-	out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewCapacity, Target: model.InsightTarget{Kind: "capacity"}})
+	out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewCapacity, Target: model.InsightTarget{Kind: "capacity"}})
 	return out
 }
 
@@ -188,7 +189,7 @@ func platformAttention(p *model.PlatformHealth) ([]model.Phrase, model.Tone) {
 	if count == 0 {
 		return nil, model.ToneOK
 	}
-	return []model.Phrase{model.NewPhrase(CodeInfraPlatform, map[string]any{"count": count, "platformRow": first})}, tone
+	return []model.Phrase{model.NewPhrase(phrases.CodeInfraPlatform, map[string]any{"count": count, "platformRow": first})}, tone
 }
 
 // hardwarePhrases 硬件要注意的第一处（温度写多少度、比别的节点高多少），与另外还有几个节点
@@ -197,16 +198,16 @@ func hardwarePhrases(health *model.HardwareHealthResponse) []model.Phrase {
 	if node == "" {
 		return nil
 	}
-	params, code := map[string]any{"node": node, "part": part}, CodeInfraHardware
+	params, code := map[string]any{"node": node, "part": part}, phrases.CodeInfraHardware
 	if first := health.Issues[0]; first.Unit == "celsius" && first.Value != nil {
-		params["celsius"], code = *first.Value, CodeInfraHardwareTemp
+		params["celsius"], code = *first.Value, phrases.CodeInfraHardwareTemp
 		if first.AboveOthers != nil {
-			params["above"], code = *first.AboveOthers, CodeInfraHardwareTempAbove
+			params["above"], code = *first.AboveOthers, phrases.CodeInfraHardwareTempAbove
 		}
 	}
 	out := []model.Phrase{model.NewPhrase(code, params)}
 	if more > 0 {
-		out = append(out, model.NewPhrase(CodeInfraHardwareMore, map[string]any{"count": more}))
+		out = append(out, model.NewPhrase(phrases.CodeInfraHardwareMore, map[string]any{"count": more}))
 	}
 	return out
 }

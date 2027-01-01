@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 type memRegs struct{ rows []database.CodeRegistration }
@@ -51,7 +51,7 @@ func (f fakeReadable) Readability(_ context.Context, repo string) string {
 // svcSnap 一个服务 ns/name@env 落在 k8sNs 的 Deployment name 上，Pod 各跑各的镜像；带体检结果 conf
 func svcSnap(ns, name, env, k8sNs string, conf *apm.ServiceConformance, images ...string) *cluster.ClusterSnapshot {
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: name + "-1", Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: name}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: name + "-1", Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: name}}},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: ns, Name: name, Environment: env, K8sNamespace: k8sNs,
 			WorkloadKind: "Deployment", WorkloadName: name}}},
 	}

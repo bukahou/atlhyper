@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 type fakeSource struct{ snap *cluster.ClusterSnapshot }
@@ -54,7 +54,7 @@ func deployment(name, image string, replicas int32) cluster.Deployment {
 	}
 }
 
-func meta(ns, name string) model_v3.CommonMeta { return model_v3.CommonMeta{Namespace: ns, Name: name} }
+func meta(ns, name string) kube.CommonMeta { return kube.CommonMeta{Namespace: ns, Name: name} }
 
 // 依次喂快照，返回每一份之后新增的变更（种类 实体 detail）
 func feed(t *testing.T, snaps ...*cluster.ClusterSnapshot) [][]string {
@@ -166,10 +166,10 @@ func TestRecorder_StaleKindsAreCarried(t *testing.T) {
 func TestRecorder_Jobs(t *testing.T) {
 	start := t0.Add(-time.Minute)
 	finish := t0.Add(time.Minute)
-	running := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1, StartTime: &start}
+	running := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1, StartTime: &start}
 	done := running
 	done.Active, done.Succeeded, done.Complete, done.FinishTime = 0, 1, true, &finish
-	failedAtOnce := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "migrate"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}
+	failedAtOnce := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "migrate"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}
 	rounds := feed(t,
 		&cluster.ClusterSnapshot{},
 		&cluster.ClusterSnapshot{Jobs: []cluster.Job{running}},
@@ -184,8 +184,8 @@ func TestRecorder_Jobs(t *testing.T) {
 // Master 重启后第一份快照里 Job 没采到：第一次采到 Job 的那份只当基线，已有的 Job 不补记成刚开始 / 刚结束
 func TestRecorder_JobsUnseenAtBaseline(t *testing.T) {
 	finish := t0.Add(-2 * time.Hour)
-	old := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Succeeded: 1, Complete: true, FinishTime: &finish}
-	fresh := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-2", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1}
+	old := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Succeeded: 1, Complete: true, FinishTime: &finish}
+	fresh := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "report-2", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1}
 	stale := []cluster.StaleKind{{Kind: "jobs"}}
 	rounds := feed(t,
 		&cluster.ClusterSnapshot{StaleKinds: stale},

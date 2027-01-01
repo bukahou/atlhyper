@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // endKept 怎么结束的记多久（事件还要观察一阵才写成已恢复，那时要用）
@@ -125,7 +125,7 @@ func (c *clusterMemory) observePod(p *cluster.Pod, subjects map[string]string, c
 		if usage == "" && len(p.Containers) == 1 {
 			usage = p.Status.MemoryUsage
 		}
-		if bytes, ok := model_v3.ParseMemory(usage); ok && bytes > 0 && s.add(cell, bytes) {
+		if bytes, ok := kube.ParseMemory(usage); ok && bytes > 0 && s.add(cell, bytes) {
 			c.judge(key, owner, s, cell, now)
 		}
 	}
@@ -141,7 +141,7 @@ func (c *clusterMemory) sameStart(key string, p *cluster.Pod, con *cluster.PodCo
 	if s != nil && s.limitText == limitText && s.Restarts == con.RestartCount && s.Started.Equal(started) {
 		return s
 	}
-	limit, ok := model_v3.ParseMemory(limitText)
+	limit, ok := kube.ParseMemory(limitText)
 	if !ok || limit <= 0 {
 		return nil
 	}

@@ -3,8 +3,8 @@ package chain
 import (
 	"math"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：原因 > 排除 > 证实 > 不确定；对不上返回 nil。
@@ -40,12 +40,12 @@ type placedCause struct {
 func placedCauses(f model.InvestigationFindings) (settled, guesses []placedCause, rest float64) {
 	c := f.Causes
 	if c == nil {
-		return []placedCause{{insight.CodeWhyInvestigationRoot, f.RootCause.Statement, f.RootCause.EntityKey, f.Confidence}}, nil, f.Confidence
+		return []placedCause{{phrases.CodeWhyInvestigationRoot, f.RootCause.Statement, f.RootCause.EntityKey, f.Confidence}}, nil, f.Confidence
 	}
 	for _, x := range []struct {
 		code string
 		model.InvestigationCause
-	}{{insight.CodeWhyInvestigationRoot, c.Root}, {insight.CodeWhyInvestigationDirect, c.Direct}} {
+	}{{phrases.CodeWhyInvestigationRoot, c.Root}, {phrases.CodeWhyInvestigationDirect, c.Direct}} {
 		p := placedCause{x.code, x.Statement, x.EntityKey, x.Confidence}
 		if x.Clear {
 			settled = append(settled, p)
@@ -82,9 +82,9 @@ func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.E
 		tone   model.Tone
 		code   string
 	}{
-		{f.RuledOut, model.ToneOK, insight.CodeWhyInvestigationRuledOut},
-		{f.Confirmed, model.ToneWarn, insight.CodeWhyInvestigationConfirmed},
-		{f.Open, model.ToneWarn, insight.CodeWhyInvestigationOpen},
+		{f.RuledOut, model.ToneOK, phrases.CodeWhyInvestigationRuledOut},
+		{f.Confirmed, model.ToneWarn, phrases.CodeWhyInvestigationConfirmed},
+		{f.Open, model.ToneWarn, phrases.CodeWhyInvestigationOpen},
 	} {
 		for _, p := range g.points {
 			if p.EntityKey == entityKey {
@@ -106,7 +106,7 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	case lane.Blamed != nil:
 		return whyBlamed(lane)
 	case lane.Type == "dependency":
-		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
+		return why(model.ToneOK, phrases.CodeWhyDependency, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
 	case lane.Role == model.ChainRoleRoot:
 		// 次数与行上的「×N」同源：一个 K8s 事件对象会合并多次发生，按它的 count 相加
 		killed := 0
@@ -116,22 +116,22 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 			}
 		}
 		if killed > 0 {
-			return why(model.ToneCrit, insight.CodeWhyRootKilled, map[string]any{"count": killed})
+			return why(model.ToneCrit, phrases.CodeWhyRootKilled, map[string]any{"count": killed})
 		}
-		return why(model.ToneCrit, insight.CodeWhyRootFirst, nil)
+		return why(model.ToneCrit, phrases.CodeWhyRootFirst, nil)
 	case lane.Type == "external" && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
 		// 外部探测是从外面看到的症状，不是链上的一环：比源头早时写「先发现」，源头仍是集群里最早出问题的一环
-		return why(model.ToneWarn, insight.CodeWhyExternalFirst, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
+		return why(model.ToneWarn, phrases.CodeWhyExternalFirst, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
-		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
+		return why(model.ToneWarn, phrases.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:
-		return why(model.ToneWarn, insight.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
+		return why(model.ToneWarn, phrases.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
 	case node != nil && node.nicDropped:
-		return why(model.ToneWarn, insight.CodeWhyNodeNICDropped, nil)
+		return why(model.ToneWarn, phrases.CodeWhyNodeNICDropped, nil)
 	case node != nil && !node.pressured && node.podsOK == node.podsTotal:
-		return why(model.ToneOK, insight.CodeWhyNodeRuledOut, map[string]any{"ok": node.podsOK})
+		return why(model.ToneOK, phrases.CodeWhyNodeRuledOut, map[string]any{"ok": node.podsOK})
 	case lane.OnsetIndex == nil:
-		return why(model.ToneOK, insight.CodeWhyNoSignal, nil)
+		return why(model.ToneOK, phrases.CodeWhyNoSignal, nil)
 	}
 	return nil
 }

@@ -8,8 +8,12 @@ import (
 	"net/mail"
 	"net/url"
 	"strings"
+)
 
-	"AtlHyper/atlhyper_master_v2/database"
+// 接收人的种类（NotifyReceiverRequest.Type）
+const (
+	NotifyReceiverSlack = "slack"
+	NotifyReceiverEmail = "email"
 )
 
 // ValidateNotifyReceiver 校验接收人。
@@ -21,9 +25,9 @@ func ValidateNotifyReceiver(req *NotifyReceiverRequest, requireSecret bool) erro
 		return err
 	}
 	switch req.Type {
-	case database.NotifyReceiverSlack:
+	case NotifyReceiverSlack:
 		return validateNotifySlack(req.Slack, requireSecret)
-	case database.NotifyReceiverEmail:
+	case NotifyReceiverEmail:
 		return validateNotifyEmail(req.Email, requireSecret)
 	default:
 		return invalidNotify("type", ProblemNotAllowed, nil, "接收人类型须为 slack 或 email")

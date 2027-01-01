@@ -11,16 +11,17 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/probe"
 )
 
 // probeLastFailureWhere 一个域名在这段时间里没打开的：状态码类别不在打得开的类别里（没收到回应的类别为空，也算）
 func probeLastFailureWhere(clusterID, host string, rng repository.ProbeRange, expect string) (string, []any) {
-	where, args := probeRangeWhere(ProbeMetricStatus, clusterID, rng)
-	where += fmt.Sprintf(" AND Attributes['%s'] = ?", ProbeAttrHost)
+	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, clusterID, rng)
+	where += fmt.Sprintf(" AND Attributes['%s'] = ?", metricnames.ProbeAttrHost)
 	args = append(args, host)
 	good := probe.SucceededClasses(expect)
-	where += fmt.Sprintf(" AND Attributes['%s'] NOT IN (%s)", ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", len(good)), ", "))
+	where += fmt.Sprintf(" AND Attributes['%s'] NOT IN (%s)", metricnames.ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", len(good)), ", "))
 	for _, c := range good {
 		args = append(args, c)
 	}
@@ -35,7 +36,7 @@ func buildProbeLastFailureQuery(where string) string {
 		WHERE %[6]s
 		ORDER BY TimeUnix DESC
 		LIMIT 1`,
-		ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where)
+		metricnames.ProbeAttrPath, metricnames.ProbeAttrStatusCode, metricnames.ProbeAttrErrorType, metricnames.ProbeAttrServer, metricnames.ProbeAttrContentType, where)
 }
 
 // LastFailure 见 ProbeQueryRepository
@@ -74,14 +75,14 @@ func buildProbeFirstOpenedQuery(where string, classes int) string {
 		WHERE %[2]s AND Attributes['%[3]s'] IN (%[4]s)
 		GROUP BY host
 		LIMIT %[5]d`,
-		ProbeAttrHost, where, ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", classes), ", "), probeRowLimit)
+		metricnames.ProbeAttrHost, where, metricnames.ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", classes), ", "), probeRowLimit)
 }
 
 // FirstOpened 见 ProbeQueryRepository
 func (r *probeRepository) FirstOpened(ctx context.Context, clusterID string, rng repository.ProbeRange) ([]probe.FirstOpened, error) {
 	skips := newScanSkips("probeFirstOpened")
 	defer skips.report()
-	where, args := probeRangeWhere(ProbeMetricStatus, clusterID, rng)
+	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, clusterID, rng)
 	classes := probe.SucceededClasses(probe.Expect2xx3xx)
 	for _, c := range classes {
 		args = append(args, c)
@@ -114,12 +115,12 @@ func buildProbeOpenedOverHTTPSQuery(where string) string {
 		FROM otel_metrics_gauge
 		WHERE %[2]s AND Attributes['%[3]s'] = '' AND Attributes['%[4]s'] != '%[5]s'
 		LIMIT %[6]d`,
-		ProbeAttrHost, where, ProbeAttrErrorType, ProbeAttrScheme, probe.SchemeHTTP, probeRowLimit)
+		metricnames.ProbeAttrHost, where, metricnames.ProbeAttrErrorType, metricnames.ProbeAttrScheme, probe.SchemeHTTP, probeRowLimit)
 }
 
 // OpenedOverHTTPS 见 ProbeQueryRepository
 func (r *probeRepository) OpenedOverHTTPS(ctx context.Context, clusterID string, since time.Duration) ([]string, error) {
-	where, args := probeWhere(ProbeMetricStatus, clusterID, since)
+	where, args := probeWhere(metricnames.ProbeMetricStatus, clusterID, since)
 	rows, err := r.client.Query(ctx, buildProbeOpenedOverHTTPSQuery(where), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query hosts opened over https: %w", err)
@@ -151,7 +152,7 @@ func buildProbeResponsesQuery(where string) string {
 		WHERE %[3]s AND Attributes['%[4]s'] = ''
 		GROUP BY host
 		LIMIT %[5]d`,
-		ProbeAttrHost, ProbeAttrStatusClass, where, ProbeAttrErrorType, probeRowLimit)
+		metricnames.ProbeAttrHost, metricnames.ProbeAttrStatusClass, where, metricnames.ProbeAttrErrorType, probeRowLimit)
 }
 
 // CountResponses 见 ProbeCounter
@@ -162,7 +163,7 @@ func (r *probeRepository) CountResponses(ctx context.Context, since time.Duratio
 	if previous {
 		window = 2 * since
 	}
-	where, args := probeWhere(ProbeMetricStatus, "", window)
+	where, args := probeWhere(metricnames.ProbeMetricStatus, "", window)
 	if previous {
 		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
 	}
@@ -201,7 +202,7 @@ func (r *probeRepository) ResponsesBySlot(ctx context.Context, since, bucket tim
 func (r *probeRepository) ResponsesInRange(ctx context.Context, rng repository.ProbeRange, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeResponses, error) {
 	skips := newScanSkips("probeResponsesBySlot")
 	defer skips.report()
-	where, args := probeRangeWhere(ProbeMetricStatus, "", rng)
+	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, "", rng)
 	q := fmt.Sprintf(`
 		SELECT Attributes['%[1]s'] AS host, %[6]s AS slot,
 		       countIf(Attributes['%[2]s'] = '2xx'), countIf(Attributes['%[2]s'] = '3xx'),
@@ -210,7 +211,7 @@ func (r *probeRepository) ResponsesInRange(ctx context.Context, rng repository.P
 		WHERE %[3]s AND Attributes['%[4]s'] = ''
 		GROUP BY host, slot
 		LIMIT %[5]d`,
-		ProbeAttrHost, ProbeAttrStatusClass, where, ProbeAttrErrorType, probeRowLimit, probeSlotExpr(bucket))
+		metricnames.ProbeAttrHost, metricnames.ProbeAttrStatusClass, where, metricnames.ProbeAttrErrorType, probeRowLimit, probeSlotExpr(bucket))
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe responses by slot: %w", err)

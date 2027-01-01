@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -65,18 +66,18 @@ func TestInfraInsight_Calm(t *testing.T) {
 // 集群底层写着「留意」时，顶上那句不只说资源充裕：说几项、先看哪一项（重的在前）；丢包比平时多也算
 func TestInfraInsight_PlatformAttention(t *testing.T) {
 	calm := infraInput{summary: summary(6, 6), views: okViews(), health: &model.HardwareHealthResponse{}}
-	if got := infraInsight(calm); got.Headline.Code != CodeInfraOK || got.Tone != model.ToneOK {
+	if got := infraInsight(calm); got.Headline.Code != phrases.CodeInfraOK || got.Tone != model.ToneOK {
 		t.Errorf("都没事：%+v", got)
 	}
 	fine := calm
 	fine.platform = &model.PlatformHealth{Tone: model.ToneUnknown, Rows: []model.PlatformRow{{Key: model.PlatformRowDNS, Tone: model.ToneUnknown}}, Drops: &model.PlatformDrops{Tone: model.ToneOK}}
-	if got := infraInsight(fine); got.Headline.Code != CodeInfraOK {
+	if got := infraInsight(fine); got.Headline.Code != phrases.CodeInfraOK {
 		t.Errorf("只是不知道的不算要留意：%+v", got.Headline)
 	}
 	drops := calm
 	drops.platform = &model.PlatformHealth{Tone: model.ToneOK, Rows: []model.PlatformRow{{Key: model.PlatformRowEtcd, Tone: model.ToneOK}}, Drops: &model.PlatformDrops{Tone: model.ToneWarn}}
 	got := infraInsight(drops)
-	if got.Headline.Code != CodeInfraAttention || got.Tone != model.ToneWarn || got.Detail[0].Code != CodeInfraPlatform || got.Detail[0].Params["platformRow"] != "drops" || got.Detail[0].Params["count"] != 1 {
+	if got.Headline.Code != phrases.CodeInfraAttention || got.Tone != model.ToneWarn || got.Detail[0].Code != phrases.CodeInfraPlatform || got.Detail[0].Params["platformRow"] != "drops" || got.Detail[0].Params["count"] != 1 {
 		t.Errorf("丢包比平时多：%s %+v %+v", got.Tone, got.Headline, got.Detail)
 	}
 	down := calm
@@ -115,7 +116,7 @@ func TestInfraInsight_MemoryTight(t *testing.T) {
 	if d := asJSON(t, got.Detail); d != `[{"code":"infra.node_memory","params":{"pct":93}},{"code":"infra.pod_restarting","params":{"pod":"inventory-db-0","restarts":6}},{"code":"infra.hardware","params":{"node":"node-03","part":"disk_await"}}]` {
 		t.Errorf("detail %s", d)
 	}
-	if len(got.Actions) != 2 || got.Actions[0].Code != ActionViewNode || got.Actions[0].Target.Ref != "node-06" {
+	if len(got.Actions) != 2 || got.Actions[0].Code != phrases.ActionViewNode || got.Actions[0].Target.Ref != "node-06" {
 		t.Errorf("actions %+v", got.Actions)
 	}
 }
@@ -124,11 +125,11 @@ func TestInfraInsight_OfflineAndUnknown(t *testing.T) {
 	views := okViews()
 	views[0] = view("node-01", model.ToneUnknown, model.NodeStatusUnknown, 0)
 	got := infraInsight(infraInput{summary: summary(6, 5), views: views, health: &model.HardwareHealthResponse{}})
-	if got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraOffline || got.Headline.Params["offline"] != 1 {
+	if got.Tone != model.ToneCrit || got.Headline.Code != phrases.CodeInfraOffline || got.Headline.Params["offline"] != 1 {
 		t.Errorf("离线：%+v", got)
 	}
 	last := got.Detail[len(got.Detail)-1]
-	if last.Code != CodeInfraNodesNoData || last.Params["count"] != 1 {
+	if last.Code != phrases.CodeInfraNodesNoData || last.Params["count"] != 1 {
 		t.Errorf("没有读数的节点要说出来：%+v", got.Detail)
 	}
 }
@@ -162,11 +163,11 @@ func TestService_Build(t *testing.T) {
 		{Summary: cluster.PodSummary{Name: "inventory-db-0"}, Status: cluster.PodStatus{Restarts: 6}},
 	}}
 	s := NewInsightService(Sources{Infra: src})
-	got, err := s.Build(context.Background(), Request{Scope: ScopeInfra, ClusterID: "c1"})
+	got, err := s.Build(context.Background(), Request{Scope: phrases.ScopeInfra, ClusterID: "c1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Scope != ScopeInfra || src.podsAsked != "node-06" || got.Detail[1].Params["pod"] != "inventory-db-0" {
+	if got.Scope != phrases.ScopeInfra || src.podsAsked != "node-06" || got.Detail[1].Params["pod"] != "inventory-db-0" {
 		t.Errorf("取吃紧节点上重启最多的 Pod：%+v（问的节点 %s）", got, src.podsAsked)
 	}
 
@@ -174,7 +175,7 @@ func TestService_Build(t *testing.T) {
 		t.Errorf("未知 scope：%v", err)
 	}
 	src.summaryErr = model.ErrSnapshotNotReady
-	if _, err := s.Build(context.Background(), Request{Scope: ScopeInfra}); !errors.Is(err, ErrNotReady) {
+	if _, err := s.Build(context.Background(), Request{Scope: phrases.ScopeInfra}); !errors.Is(err, ErrNotReady) {
 		t.Errorf("数据没就绪：%v", err)
 	}
 	if len(s.rules) != 2 || NewInsightService(Sources{}).rules == nil {
@@ -186,7 +187,7 @@ func TestService_Build(t *testing.T) {
 func TestInfraInsight_CPUPending(t *testing.T) {
 	two, mem := 2, 61.0
 	got := infraInsight(infraInput{summary: &model.InfraSummary{NodeUsage: model.NodeUsage{TotalNodes: &two, OnlineNodes: &two, AvgMemPct: &mem}, CPUPending: true}, health: &model.HardwareHealthResponse{}})
-	if got.Tone != model.ToneUnknown || got.Headline.Code != CodeInfraCPUPending || len(got.Detail) != 0 {
+	if got.Tone != model.ToneUnknown || got.Headline.Code != phrases.CodeInfraCPUPending || len(got.Detail) != 0 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -199,29 +200,29 @@ func TestInfraInsight_NoNodeReadings(t *testing.T) {
 		return infraInput{summary: &model.InfraSummary{NodeUsage: model.NodeUsage{TotalNodes: total, OnlineNodes: online}}, health: &model.HardwareHealthResponse{}}
 	}
 	got := infraInsight(none(&two, &two))
-	if got.Tone != model.ToneUnknown || got.Headline.Code != CodeInfraNoReadings || len(got.Detail) != 0 {
+	if got.Tone != model.ToneUnknown || got.Headline.Code != phrases.CodeInfraNoReadings || len(got.Detail) != 0 {
 		t.Errorf("没有读数：%+v", got)
 	}
 	// 各台节点上装了 Agent 却一次都没送到：换一句，说多半是送不到
 	overdue := none(&two, &one)
 	overdue.summary.NodeMetricsOverdue = true
-	if got = infraInsight(overdue); len(got.Detail) != 1 || got.Detail[0].Code != CodeInfraAgentsUnheard {
+	if got = infraInsight(overdue); len(got.Detail) != 1 || got.Detail[0].Code != phrases.CodeInfraAgentsUnheard {
 		t.Errorf("有一台没就绪，Agent 也没送到：%+v", got)
 	}
 	overdue = none(&two, &two)
 	overdue.summary.NodeMetricsOverdue = true
-	if got = infraInsight(overdue); got.Headline.Code != CodeInfraAgentsUnheard || len(got.Detail) != 0 {
+	if got = infraInsight(overdue); got.Headline.Code != phrases.CodeInfraAgentsUnheard || len(got.Detail) != 0 {
 		t.Errorf("Agent 没送到：%+v", got)
 	}
-	if got = infraInsight(none(nil, nil)); got.Headline.Code != CodeInfraNoReadings {
+	if got = infraInsight(none(nil, nil)); got.Headline.Code != phrases.CodeInfraNoReadings {
 		t.Errorf("有几台都不知道：%+v", got)
 	}
-	if got = infraInsight(none(&two, &one)); got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraOffline || len(got.Detail) != 1 || got.Detail[0].Code != CodeInfraNoReadings {
+	if got = infraInsight(none(&two, &one)); got.Tone != model.ToneCrit || got.Headline.Code != phrases.CodeInfraOffline || len(got.Detail) != 1 || got.Detail[0].Code != phrases.CodeInfraNoReadings {
 		t.Errorf("有一台没就绪，读数也没有：%+v", got)
 	}
 	in := none(&two, &two)
 	in.platform = &model.PlatformHealth{Tone: model.ToneCrit, Rows: []model.PlatformRow{{Key: model.PlatformRowEtcd, Tone: model.ToneCrit}}}
-	if got = infraInsight(in); got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraNoReadings || got.Detail[0].Code != CodeInfraPlatform {
+	if got = infraInsight(in); got.Tone != model.ToneCrit || got.Headline.Code != phrases.CodeInfraNoReadings || got.Detail[0].Code != phrases.CodeInfraPlatform {
 		t.Errorf("底层出事照说：%+v", got)
 	}
 }

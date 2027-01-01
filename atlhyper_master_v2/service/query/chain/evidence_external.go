@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -69,80 +69,80 @@ func ExternalWindow(ctx context.Context, probes ProbeSeriesReader, clusterID, ho
 // ExternalSections 外部一环的四节：最近几次（第一条是时间轴里的汇总）、域名解析、证书、最近一次的耗时分段。
 // 读不到这个域名的结果时只有一节，写查询出错
 func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) []model.EvidenceSection {
-	attempts := list(insight.CodeEvidenceProbeAttempts)
+	attempts := list(phrases.CodeEvidenceProbeAttempts)
 	if err != nil || ev == nil {
-		return []model.EvidenceSection{withItem(attempts, model.ToneWarn, insight.CodeEvidenceQueryFailed, nil)}
+		return []model.EvidenceSection{withItem(attempts, model.ToneWarn, phrases.CodeEvidenceQueryFailed, nil)}
 	}
 	if win.Known && win.Count > 0 {
 		tone := model.ToneOK
 		if win.Failed > 0 {
 			tone = model.ToneCrit
 		}
-		code, params := insight.CodeEvidenceProbeWindow, map[string]any{"count": win.Count, "failed": win.Failed}
+		code, params := phrases.CodeEvidenceProbeWindow, map[string]any{"count": win.Count, "failed": win.Failed}
 		if win.Unverified > 0 {
-			code, params["unverified"] = insight.CodeEvidenceProbeWindowUnverified, win.Unverified
+			code, params["unverified"] = phrases.CodeEvidenceProbeWindowUnverified, win.Unverified
 		}
 		attempts = withItem(attempts, tone, code, params)
 	}
 	dnsFailed := 0
 	for _, a := range ev.Attempts {
-		code, params, tone := insight.CodeEvidenceProbeOK, map[string]any{"status": a.StatusCode}, model.ToneOK
+		code, params, tone := phrases.CodeEvidenceProbeOK, map[string]any{"status": a.StatusCode}, model.ToneOK
 		switch {
 		case a.ErrorType != "":
-			code, params, tone = insight.CodeEvidenceProbeError, map[string]any{"errorType": a.ErrorType}, model.ToneCrit
+			code, params, tone = phrases.CodeEvidenceProbeError, map[string]any{"errorType": a.ErrorType}, model.ToneCrit
 		case a.Unverified:
-			code, params = insight.CodeEvidenceProbeUnverified, map[string]any{"status": a.StatusCode, "path": a.Path}
+			code, params = phrases.CodeEvidenceProbeUnverified, map[string]any{"status": a.StatusCode, "path": a.Path}
 		case !a.OK:
-			code, tone = insight.CodeEvidenceProbeBadStatus, model.ToneCrit
+			code, tone = phrases.CodeEvidenceProbeBadStatus, model.ToneCrit
 		}
 		if a.ErrorType == probe.ErrorDNS {
 			dnsFailed++
 		}
-		sub := model.NewPhrase(insight.CodeEvidenceAt, map[string]any{"at": a.At})
+		sub := model.NewPhrase(phrases.CodeEvidenceAt, map[string]any{"at": a.At})
 		attempts.Items = append(attempts.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(code, params), Sub: &sub})
 	}
 	if len(attempts.Items) == 0 {
-		attempts = withItem(attempts, model.ToneOK, insight.CodeEvidenceNoData, nil)
+		attempts = withItem(attempts, model.ToneOK, phrases.CodeEvidenceNoData, nil)
 	}
 
-	dns := list(insight.CodeEvidenceProbeDNS)
+	dns := list(phrases.CodeEvidenceProbeDNS)
 	switch {
 	case dnsFailed > 0:
-		dns = withItem(dns, model.ToneCrit, insight.CodeEvidenceDNSFailed, map[string]any{"count": dnsFailed, "total": len(ev.Attempts)})
+		dns = withItem(dns, model.ToneCrit, phrases.CodeEvidenceDNSFailed, map[string]any{"count": dnsFailed, "total": len(ev.Attempts)})
 	case ev.Last != nil:
-		dns = withItem(dns, model.ToneOK, insight.CodeEvidenceDNSOK, map[string]any{"dnsMs": ev.Last.PhasesMs.DNS})
+		dns = withItem(dns, model.ToneOK, phrases.CodeEvidenceDNSOK, map[string]any{"dnsMs": ev.Last.PhasesMs.DNS})
 	default:
-		dns = withItem(dns, model.ToneOK, insight.CodeEvidenceNoData, nil)
+		dns = withItem(dns, model.ToneOK, phrases.CodeEvidenceNoData, nil)
 	}
 
-	cert := list(insight.CodeEvidenceCert)
+	cert := list(phrases.CodeEvidenceCert)
 	if c := ev.Cert; c != nil {
 		tone := model.ToneOK
 		if c.Expiring {
 			tone = model.ToneWarn
 		}
-		item := model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceCertDays, map[string]any{"days": c.DaysLeft, "notAfterAt": c.NotAfter})}
+		item := model.EvidenceItem{Tone: tone, Text: model.NewPhrase(phrases.CodeEvidenceCertDays, map[string]any{"days": c.DaysLeft, "notAfterAt": c.NotAfter})}
 		if c.Renewing {
-			sub := model.NewPhrase(insight.CodeEvidenceCertRenewing, nil)
+			sub := model.NewPhrase(phrases.CodeEvidenceCertRenewing, nil)
 			item.Sub = &sub
 		}
 		cert.Items = append(cert.Items, item)
 	} else if ev.Last != nil && ev.Last.Scheme == probe.SchemeHTTP {
-		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertPlainHTTP, nil)
+		cert = withItem(cert, model.ToneOK, phrases.CodeEvidenceCertPlainHTTP, nil)
 	} else {
-		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertNone, nil)
+		cert = withItem(cert, model.ToneOK, phrases.CodeEvidenceCertNone, nil)
 	}
 
-	phases := kv(insight.CodeEvidenceProbePhases)
+	phases := kv(phrases.CodeEvidenceProbePhases)
 	if l := ev.Last; l != nil {
 		for _, r := range []struct {
 			code string
 			v    float64
-		}{{insight.CodeKVPhaseDNS, l.PhasesMs.DNS}, {insight.CodeKVPhaseConnect, l.PhasesMs.Connect}, {insight.CodeKVPhaseTLS, l.PhasesMs.TLS}, {insight.CodeKVPhaseTTFB, l.PhasesMs.TTFB}, {insight.CodeKVPhaseTotal, l.TotalMs}} {
+		}{{phrases.CodeKVPhaseDNS, l.PhasesMs.DNS}, {phrases.CodeKVPhaseConnect, l.PhasesMs.Connect}, {phrases.CodeKVPhaseTLS, l.PhasesMs.TLS}, {phrases.CodeKVPhaseTTFB, l.PhasesMs.TTFB}, {phrases.CodeKVPhaseTotal, l.TotalMs}} {
 			phases.Rows = append(phases.Rows, numRow(r.code, nil, r.v, "ms", model.ToneOK))
 		}
 	} else {
-		phases = withItem(asList(phases), model.ToneOK, insight.CodeEvidenceNoData, nil)
+		phases = withItem(asList(phases), model.ToneOK, phrases.CodeEvidenceNoData, nil)
 	}
 	return []model.EvidenceSection{attempts, dns, cert, phases}
 }
@@ -154,10 +154,10 @@ func ExternalWhy(lane *model.ChainLane, win ProbeWindow) *model.EvidenceWhy {
 		return whyOf(lane, nil)
 	}
 	if win.Known && win.Failed == 0 && win.Unverified > 0 {
-		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(insight.CodeWhyExternalUnverified, map[string]any{"count": win.Unverified}), Source: "rules"}
+		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(phrases.CodeWhyExternalUnverified, map[string]any{"count": win.Unverified}), Source: "rules"}
 	}
 	if win.Known && win.Count > 0 && win.Failed == 0 {
-		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(insight.CodeWhyExternalOK, map[string]any{"count": win.Count}), Source: "rules"}
+		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(phrases.CodeWhyExternalOK, map[string]any{"count": win.Count}), Source: "rules"}
 	}
-	return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(insight.CodeWhyExternalNone, nil), Source: "rules"}
+	return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(phrases.CodeWhyExternalNone, nil), Source: "rules"}
 }

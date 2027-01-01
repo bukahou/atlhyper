@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -19,8 +19,8 @@ func k6JobSnap(phase string, container cluster.PodContainerDetail) *cluster.Clus
 	return &cluster.ClusterSnapshot{
 		ClusterID: mergeCluster,
 		Nodes:     []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}}},
-		CronJobs:  []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "k6"}}},
-		Jobs:      []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "k6-1", OwnerKind: "CronJob", OwnerName: "k6"}}},
+		CronJobs:  []cluster.CronJob{{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "k6"}}},
+		Jobs:      []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "k6-1", OwnerKind: "CronJob", OwnerName: "k6"}}},
 		Pods: []cluster.Pod{{
 			Summary:    cluster.PodSummary{Namespace: "sim", Name: "k6-1-x", OwnerKind: "Job", OwnerName: "k6-1", NodeName: "n1"},
 			Status:     cluster.PodStatus{Phase: phase},

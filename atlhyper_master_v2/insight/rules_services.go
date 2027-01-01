@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -31,15 +32,15 @@ func buildServices(ctx context.Context, src ServicesSource, req Request) (*model
 }
 
 func servicesInsight(v *model.ServiceListView) *model.Insight {
-	out := &model.Insight{Tone: model.ToneOK, Actions: []model.InsightAction{{Code: ActionViewMap, Target: model.InsightTarget{Kind: "map"}}}}
+	out := &model.Insight{Tone: model.ToneOK, Actions: []model.InsightAction{{Code: phrases.ActionViewMap, Target: model.InsightTarget{Kind: "map"}}}}
 	total := len(v.Items)
 	if total == 0 {
-		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeServicesNone, nil)}
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(phrases.CodeServicesNone, nil)}
 	}
 	health := v.Facets.Health // 与清单、总览写的个数同一份
 	var unsure []model.Phrase
 	if health.Unknown > 0 {
-		unsure = append(unsure, model.NewPhrase(CodeServicesUnsure, map[string]any{"count": health.Unknown}))
+		unsure = append(unsure, model.NewPhrase(phrases.CodeServicesUnsure, map[string]any{"count": health.Unknown}))
 	}
 	var badRows []model.ServiceRow
 	var root *model.ServiceRow // 进行中事件的源头（列表已按影响排序，取第一个）
@@ -52,18 +53,18 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 		}
 	}
 	if root != nil {
-		out.Actions = append([]model.InsightAction{{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}}}, out.Actions...)
+		out.Actions = append([]model.InsightAction{{Code: phrases.ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}}}, out.Actions...)
 	}
 	if len(badRows) > 0 {
 		worst := badRows[0] // 列表已按影响排序
 		out.Tone = worst.Status.Tone
-		out.Headline = model.NewPhrase(CodeServicesUnhealthy, map[string]any{"total": total, "bad": len(badRows), "worst": worst.Name, "status": worst.Status.Code})
+		out.Headline = model.NewPhrase(phrases.CodeServicesUnhealthy, map[string]any{"total": total, "bad": len(badRows), "worst": worst.Name, "status": worst.Status.Code})
 		if root != nil {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeServicesRoot, map[string]any{"name": root.Name}))
 		}
 		out.Detail = append(out.Detail, releasePhrases(worst.Release, serviceReleaseWords)...)
 		if health.OK > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesOthersOK, map[string]any{"count": health.OK}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeServicesOthersOK, map[string]any{"count": health.OK}))
 		}
 		out.Detail = append(out.Detail, unsure...)
 		return out
@@ -71,17 +72,17 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 	if root != nil {
 		// 状态都正常但有进行中的事件（如 Pod 反复重启而请求还正常）：不说「都正常」
 		out.Tone = model.ToneWarn
-		out.Headline = model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name})
+		out.Headline = model.NewPhrase(phrases.CodeServicesRoot, map[string]any{"name": root.Name})
 		return out
 	}
 	switch {
 	case health.OK == 0 && health.Unknown > 0:
 		out.Tone, out.Headline = model.ToneUnknown, unsure[0]
 	case health.Unknown > 0:
-		out.Headline = model.NewPhrase(CodeServicesOKSome, map[string]any{"ok": health.OK})
+		out.Headline = model.NewPhrase(phrases.CodeServicesOKSome, map[string]any{"ok": health.OK})
 		out.Detail = append(out.Detail, unsure...)
 	default:
-		out.Headline = model.NewPhrase(CodeServicesOK, map[string]any{"total": total})
+		out.Headline = model.NewPhrase(phrases.CodeServicesOK, map[string]any{"total": total})
 	}
 	var busiest, slowest *model.ServiceRow
 	for i := range v.Items {
@@ -94,10 +95,10 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 		}
 	}
 	if busiest != nil && busiest.RPS > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServicesBusiest, map[string]any{"name": busiest.Name}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeServicesBusiest, map[string]any{"name": busiest.Name}))
 	}
 	if slowest != nil && slowest.P95Ms > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServicesSlowest, map[string]any{"name": slowest.Name, "p95Ms": slowest.P95Ms}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeServicesSlowest, map[string]any{"name": slowest.Name, "p95Ms": slowest.P95Ms}))
 	}
 	return out
 }
@@ -116,7 +117,7 @@ func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insi
 
 func mapInsight(g *model.ServiceMapView) *model.Insight {
 	if len(g.Nodes) == 0 {
-		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeMapNone, nil)}
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(phrases.CodeMapNone, nil)}
 	}
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
@@ -137,7 +138,7 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	var rootPhrases []model.Phrase
 	if root != nil {
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}})
+		out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}})
 		// 出事的那条路（入口一路调到源头）上，时间占比最大的一段
 		var heaviest *model.ServiceMapEdge
 		for i := range g.Edges {
@@ -146,7 +147,7 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 			}
 		}
 		if heaviest != nil {
-			rootPhrases = append(rootPhrases, model.NewPhrase(CodeMapRootPath, map[string]any{"source": names[heaviest.Source], "target": names[heaviest.Target], "pct": heaviest.TimeSharePct}))
+			rootPhrases = append(rootPhrases, model.NewPhrase(phrases.CodeMapRootPath, map[string]any{"source": names[heaviest.Source], "target": names[heaviest.Target], "pct": heaviest.TimeSharePct}))
 		}
 	}
 	var busiest *model.ServiceMapEdge
@@ -159,13 +160,13 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	worst := worstDrawnTone(g)
 	if len(trouble) > 0 {
 		out.Tone = worst
-		out.Headline = model.NewPhrase(CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
+		out.Headline = model.NewPhrase(phrases.CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
 		if root != nil {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeMapRoot, map[string]any{"name": root.Name}))
 			out.Detail = append(out.Detail, rootPhrases...)
 		}
 		if trouble[0].Kind == "service" && trouble[0].Namespace != "" {
-			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: trouble[0].Namespace + "/" + trouble[0].Name}})
+			out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: trouble[0].Namespace + "/" + trouble[0].Name}})
 		}
 		return out
 	}
@@ -174,36 +175,36 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 		if worst == model.ToneCrit {
 			out.Tone = model.ToneCrit
 		}
-		out.Headline = model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name})
+		out.Headline = model.NewPhrase(phrases.CodeMapRoot, map[string]any{"name": root.Name})
 		out.Detail = append(out.Detail, rootPhrases...)
 		return out
 	}
 	// 入口方块按 SLO 目标判的颜色（ServiceMapNode.Status），结论句读同一个结果
 	if entries := entriesOverTarget(g.Nodes); len(entries) > 0 {
 		out.Tone = worst
-		out.Headline = model.NewPhrase(CodeMapEntriesOverTarget, map[string]any{"count": len(entries), "first": entries[0].Name})
+		out.Headline = model.NewPhrase(phrases.CodeMapEntriesOverTarget, map[string]any{"count": len(entries), "first": entries[0].Name})
 		return out
 	}
 	// 线的色调由依赖图按「目标有异常 / 这条调用本身失败」判好（ServiceMapEdge.Tone），结论句读同一个结果
 	if failing := failingEdges(g.Edges); len(failing) > 0 {
 		out.Tone = failing[0].Tone
-		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
+		out.Headline = model.NewPhrase(phrases.CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
 		return out
 	}
 	if len(released) > 0 {
 		out.Tone = worst
-		out.Headline = model.NewPhrase(CodeMapReleaseWorse, map[string]any{"count": len(released), "first": released[0].Name})
+		out.Headline = model.NewPhrase(phrases.CodeMapReleaseWorse, map[string]any{"count": len(released), "first": released[0].Name})
 		return out
 	}
 	if len(affected) > 0 { // 有黄色的方块就不说都正常
 		out.Tone = worst
-		out.Headline = model.NewPhrase(CodeMapAffected, map[string]any{"count": len(affected), "first": affected[0].Name})
+		out.Headline = model.NewPhrase(phrases.CodeMapAffected, map[string]any{"count": len(affected), "first": affected[0].Name})
 		return out
 	}
 	// 条数与图上画的线一致：入口到服务、服务到数据库、流量取整后为 0 的线都算
-	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": len(g.Edges)})
+	out.Headline = model.NewPhrase(phrases.CodeMapOK, map[string]any{"calls": len(g.Edges)})
 	if busiest != nil && busiest.RPS > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeMapBusiest, map[string]any{"source": names[busiest.Source], "target": names[busiest.Target], "rps": busiest.RPS}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeMapBusiest, map[string]any{"source": names[busiest.Source], "target": names[busiest.Target], "rps": busiest.RPS}))
 	}
 	return out
 }

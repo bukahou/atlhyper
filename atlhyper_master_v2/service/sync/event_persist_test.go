@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -25,11 +25,11 @@ func (f *fakeEventRepo) UpsertBatch(_ context.Context, events []*database.Cluste
 
 func backOffEvent(name string, count int32, last time.Time, message string) cluster.Event {
 	return cluster.Event{
-		CommonMeta:     model_v3.CommonMeta{Name: name, Namespace: "default"},
+		CommonMeta:     kube.CommonMeta{Name: name, Namespace: "default"},
 		Type:           "Warning",
 		Reason:         "BackOff",
 		Message:        message,
-		InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
+		InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
 		Count:          count,
 		FirstTimestamp: last.Add(-time.Hour),
 		LastTimestamp:  last,
@@ -174,7 +174,7 @@ func TestSync_SkipsTestToolEventSources(t *testing.T) {
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	tool := backOffEvent("fault.1", 1, last, "fault applied")
 	tool.Reason = "Failed"
-	tool.InvolvedObject = model_v3.ResourceRef{Kind: "PodFault", Namespace: "default", Name: "fault", APIVersion: "testing.example.com/v1alpha1"}
+	tool.InvolvedObject = kube.ResourceRef{Kind: "PodFault", Namespace: "default", Name: "fault", APIVersion: "testing.example.com/v1alpha1"}
 	plain := backOffEvent("nginx.1", 3, last, "back-off")
 	plain.InvolvedObject.APIVersion = "v1"
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -14,21 +15,21 @@ import (
 func containerUsageQuery(maxHours int) string {
 	hour := `toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600))`
 	return `
-		SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
-		       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
-		       ResourceAttributes['` + KubeletAttrContainer + `'] AS ctr,
-		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_p95,
-		       maxIf(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_max,
-		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_p95,
-		       maxIf(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_max,
+		SELECT ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] AS ns,
+		       ResourceAttributes['` + metricnames.KubeletAttrPod + `'] AS pod,
+		       ResourceAttributes['` + metricnames.KubeletAttrContainer + `'] AS ctr,
+		       quantileIf(0.95)(Value, MetricName = '` + metricnames.KubeletContainerCPU + `') AS cpu_p95,
+		       maxIf(Value, MetricName = '` + metricnames.KubeletContainerCPU + `') AS cpu_max,
+		       quantileIf(0.95)(Value, MetricName = '` + metricnames.KubeletContainerMemory + `') AS mem_p95,
+		       maxIf(Value, MetricName = '` + metricnames.KubeletContainerMemory + `') AS mem_max,
 		       min(TimeUnix) AS first_at,
 		       max(TimeUnix) AS last_at,
-		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + KubeletContainerCPU + `') AS cpu_hours,
-		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + KubeletContainerMemory + `') AS mem_hours
+		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + metricnames.KubeletContainerCPU + `') AS cpu_hours,
+		       groupUniqArrayIf(` + fmt.Sprint(maxHours) + `)(` + hour + `, MetricName = '` + metricnames.KubeletContainerMemory + `') AS mem_hours
 		FROM otel_metrics_gauge
-		WHERE MetricName IN ('` + KubeletContainerCPU + `', '` + KubeletContainerMemory + `')
+		WHERE MetricName IN ('` + metricnames.KubeletContainerCPU + `', '` + metricnames.KubeletContainerMemory + `')
 		  AND TimeUnix >= now() - INTERVAL ? SECOND
-		  AND ResourceAttributes['` + KubeletAttrContainer + `'] != ''
+		  AND ResourceAttributes['` + metricnames.KubeletAttrContainer + `'] != ''
 		GROUP BY ns, pod, ctr
 		ORDER BY ns, pod, ctr
 		LIMIT ` + fmt.Sprint(capacityUsageLimit)

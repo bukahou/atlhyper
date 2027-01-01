@@ -5,18 +5,18 @@ package query
 import (
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 )
 
 // entryStatus 入口按 SLO 目标判出的状态（sloview.EntryJudge）→ 界面状态
 func entryStatus(sloStatus string) model.ViewStatus {
-	switch model_v3.HealthStatus(sloStatus) {
-	case model_v3.HealthStatusCritical:
+	switch kube.HealthStatus(sloStatus) {
+	case kube.HealthStatusCritical:
 		return model.ViewStatus{Tone: model.ToneCrit, Code: model.EntryErrorsOverTarget}
-	case model_v3.HealthStatusWarning:
+	case kube.HealthStatusWarning:
 		return model.ViewStatus{Tone: model.ToneWarn, Code: model.EntrySlowOverTarget}
-	case model_v3.HealthStatusHealthy:
+	case kube.HealthStatusHealthy:
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}
 	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
@@ -38,13 +38,13 @@ func databaseStatus(n apm.TopologyNode, calls []callgraph.Edge) model.ViewStatus
 }
 
 // healthStatus 拓扑里数据库节点的健康（Agent 按成功率给）→ 界面状态
-func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
+func healthStatus(h kube.HealthStatus) model.ViewStatus {
 	switch h {
-	case model_v3.HealthStatusCritical:
+	case kube.HealthStatusCritical:
 		return model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceFailing}
-	case model_v3.HealthStatusWarning:
+	case kube.HealthStatusWarning:
 		return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceFailing}
-	case model_v3.HealthStatusHealthy:
+	case kube.HealthStatusHealthy:
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}
 	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}

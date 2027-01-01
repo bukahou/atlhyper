@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -37,8 +37,8 @@ func snapWithSeries() *cluster.ClusterSnapshot {
 	snap.OTel.APMTimeSeries = []cluster.APMServiceTimeSeries{apm}
 	snap.OTel.NodeMetricsSeries = []cluster.NodeMetricsTimeSeries{node}
 	snap.Events = []cluster.Event{
-		{Reason: "BackOff", InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(3 * time.Minute)},
-		{Reason: "Pulled", InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(4 * time.Minute)},
+		{Reason: "BackOff", InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(3 * time.Minute)},
+		{Reason: "Pulled", InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(4 * time.Minute)},
 	}
 	return snap
 }
@@ -125,7 +125,7 @@ func TestBuild_ActiveIncidentRunsToNow(t *testing.T) {
 func TestBuild_CurrentNoteAndMarkCount(t *testing.T) {
 	node, svc, pod := member("", "node", "worker-1"), member("shop", "service", "checkout"), member("shop", "pod", "checkout-7d9")
 	snap := snapWithSeries()
-	snap.Events = append(snap.Events, cluster.Event{Reason: "Killing", Count: 4, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(5 * time.Minute)})
+	snap.Events = append(snap.Events, cluster.Event{Reason: "Killing", Count: 4, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(5 * time.Minute)})
 	signals := []aiops.MemberSignal{{EntityKey: node.EntityKey, Metric: "memory", FirstSeen: t0}}
 	c := Build(context.Background(), detailOf(node.EntityKey, svc, pod, node), signals, snap, nil, t0.Add(time.Hour))
 	n, s, p := lane(c, "worker-1"), lane(c, "checkout"), lane(c, "checkout-7d9")

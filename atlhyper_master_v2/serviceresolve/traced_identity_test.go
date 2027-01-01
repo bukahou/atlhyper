@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -16,7 +16,7 @@ import (
 func TestTracedNameAndBackendKeys(t *testing.T) {
 	s := &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}}},
 		Services: []cluster.Service{
 			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}},
@@ -57,8 +57,8 @@ func TestTracedServiceNames(t *testing.T) {
 			{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "library"}},
 		},
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "library-1", OwnerKind: "Deployment", OwnerName: "library"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "library-1", OwnerKind: "Deployment", OwnerName: "library"}},
 		},
 		Pods: []cluster.Pod{
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}},
@@ -103,7 +103,7 @@ func TestTracedName_PrefersRecentlySeen(t *testing.T) {
 	s := &cluster.ClusterSnapshot{
 		FetchedAt:   now,
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}}},
 		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
 		OTel: &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{

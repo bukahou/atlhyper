@@ -13,14 +13,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func pullFailedEvent(name string, count int32, last time.Time, message string) cluster.Event {
 	e := backOffEvent(name, count, last, message)
 	e.Reason = "Failed"
-	e.InvolvedObject = model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9f8c6b5d-x2k4p"}
+	e.InvolvedObject = kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9f8c6b5d-x2k4p"}
 	return e
 }
 
@@ -65,7 +65,7 @@ func TestSync_SameMessageClassStillMerges(t *testing.T) {
 	created := func(name string, count int32, at time.Time, pod string) cluster.Event {
 		e := backOffEvent(name, count, at, `Error creating: pods "`+pod+`" is forbidden: exceeded quota: shop-quota`)
 		e.Reason = "FailedCreate"
-		e.InvolvedObject = model_v3.ResourceRef{Kind: "ReplicaSet", Namespace: "shop", Name: "checkout-7d9f8c6b5d"}
+		e.InvolvedObject = kube.ResourceRef{Kind: "ReplicaSet", Namespace: "shop", Name: "checkout-7d9f8c6b5d"}
 		return e
 	}
 	setEvents(t, store,

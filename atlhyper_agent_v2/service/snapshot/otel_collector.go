@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/config"
-	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
@@ -225,7 +224,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	}
 	snapshot.NodeAgentsInstalled = s.nodeAgents
 	// 查到了、一台都没有（nil 是没查到）
-	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && chquery.NodeMetricsDue(s.nodeAgentsSince, now)
+	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && metrics.NodeMetricsDue(s.nodeAgentsSince, now)
 	snapshot.PackMinutes()
 
 	// 更新缓存

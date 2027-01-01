@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // ==================== 快照查询 ====================
@@ -46,17 +46,17 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 	switch opts.SortBy {
 	case model.PodSortMemory:
 		sort.SliceStable(result, func(i, j int) bool {
-			vi, hasI := usageValue(result[i].Status.MemoryUsage, model_v3.ParseMemory)
-			vj, hasJ := usageValue(result[j].Status.MemoryUsage, model_v3.ParseMemory)
+			vi, hasI := usageValue(result[i].Status.MemoryUsage, kube.ParseMemory)
+			vj, hasJ := usageValue(result[j].Status.MemoryUsage, kube.ParseMemory)
 			if hasI != hasJ {
 				return hasI // 没有读数、认不出的排最后
 			}
 			return vi > vj
 		})
 	case model.PodSortAbnormal:
-		replaced := convert.FindReplacedPods(snapshot)
+		replaced := cluster.FindReplacedPods(snapshot)
 		sort.SliceStable(result, func(i, j int) bool {
-			ri, rj := replaced.Rank(&result[i]), replaced.Rank(&result[j])
+			ri, rj := convert.PodShownRank(&result[i], replaced), convert.PodShownRank(&result[j], replaced)
 			if ri != rj {
 				return ri < rj
 			}

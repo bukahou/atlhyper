@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -31,7 +32,7 @@ func TestNodeInsight_MemoryTight(t *testing.T) {
 func TestNodeInsight_CalmWithHardware(t *testing.T) {
 	v := view("node-03", model.ToneOK, model.NodeStatusOK, 54)
 	got := nodeInsight(&v, []cluster.Pod{nodePod("a", "1Gi", 0)}, slowDiskHealth(), testNow)
-	if got.Tone != model.ToneWarn || got.Headline.Code != CodeNodeOK {
+	if got.Tone != model.ToneWarn || got.Headline.Code != phrases.CodeNodeOK {
 		t.Errorf("%+v", got)
 	}
 	if d := asJSON(t, got.Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":54}},{"code":"node.hardware","params":{"part":"disk_await"}}]` {
@@ -53,11 +54,11 @@ func TestNodeInsight_HardwareNotChecked(t *testing.T) {
 func TestNodeInsight_CPUPending(t *testing.T) {
 	v := view("node-1", model.ToneOK, model.NodeStatusOK, 44)
 	v.Pending = []string{metrics.SectionCPU}
-	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != CodeNodeUsageCPUPending || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
+	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != phrases.CodeNodeUsageCPUPending || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
 		t.Errorf("还没有数：%s", asJSON(t, d))
 	}
 	v.Pending, v.Unavailable = nil, []string{metrics.SectionCPU}
-	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != CodeNodeMemoryUsage || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
+	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != phrases.CodeNodeMemoryUsage || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
 		t.Errorf("没采到：%s", asJSON(t, d))
 	}
 }
@@ -93,16 +94,16 @@ func TestNodeInsight_NIC(t *testing.T) {
 	}
 	tight := view("node-06", model.ToneCrit, model.NodeStatusMemoryTight, 93)
 	tight.NIC = dropped
-	if got := nodeInsight(&tight, nil, nil, testNow); got.Headline.Code != CodeNodeMemoryTight || len(got.Detail) == 0 || asJSON(t, got.Detail[0]) != want {
+	if got := nodeInsight(&tight, nil, nil, testNow); got.Headline.Code != phrases.CodeNodeMemoryTight || len(got.Detail) == 0 || asJSON(t, got.Detail[0]) != want {
 		t.Errorf("内存吃紧：%s %s", asJSON(t, got.Headline), asJSON(t, got.Detail))
 	}
 	calm.NIC = model.NodeNICView{State: model.NICDown, Drops: 1, NICs: []model.NICView{{Name: "eno2", State: model.NICDown, Drops: 1, LastDropAt: &at}}}
-	if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != CodeNodeNICDown || got.Headline.Params["nic"] != "eno2" {
+	if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != phrases.CodeNodeNICDown || got.Headline.Params["nic"] != "eno2" {
 		t.Errorf("断着：%s", asJSON(t, got.Headline))
 	}
 	for _, state := range []model.NICState{model.NICSteady, model.NICUnknown} {
 		calm.NIC = model.NodeNICView{State: state, NICs: []model.NICView{{Name: "eno1", State: state}}}
-		if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != CodeNodeOK {
+		if got := nodeInsight(&calm, nil, nil, testNow); got.Headline.Code != phrases.CodeNodeOK {
 			t.Errorf("%s：%s", state, asJSON(t, got.Headline))
 		}
 	}

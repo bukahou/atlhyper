@@ -1,4 +1,4 @@
-// 容量页的结论（代码见主控 insight 的 codes_capacity.go）
+// 容量页的结论（代码见主控 phrases 的 codes_capacity.go）
 export const capacityCodesJa = {
   "capacity.none": "容量はまだ計算していないか、ノードのメモリとボリュームの使用量がまだ収集されていません。",
   "capacity.nothing_soon": "今の増え方のままなら、使い切るものはありません。",

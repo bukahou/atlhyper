@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 func middlewareOf(tone model.Tone, code, name string) model.MiddlewareSystem {
@@ -25,13 +26,13 @@ func TestOfMiddleware(t *testing.T) {
 		headline string
 		detail   []string
 	}{
-		"没有报过":     {model.MiddlewareNotReported, 0, nil, model.ToneUnknown, CodeMiddlewareNotReported, nil},
-		"一套都没有":    {model.MiddlewareNone, 0, nil, model.ToneUnknown, CodeMiddlewareNone, nil},
-		"关着":       {model.MiddlewareOff, 0, []model.MiddlewareSystem{locked, traced}, model.ToneUnknown, CodeMiddlewareOff, []string{CodeMiddlewareNoneRead, CodeMiddlewareMoreTraces}},
-		"都好":       {model.MiddlewareListed, 0, []model.MiddlewareSystem{fine, locked}, model.ToneOK, CodeMiddlewareFine, []string{CodeMiddlewareUnread}},
-		"两套有事":     {model.MiddlewareListed, 2, []model.MiddlewareSystem{down, lag, fine}, model.ToneCrit, CodeMiddlewareTrouble, []string{CodeMiddlewareMore}},
-		"都没有数":     {model.MiddlewareListed, 0, []model.MiddlewareSystem{locked, traced}, model.ToneUnknown, CodeMiddlewareNoneRead, []string{CodeMiddlewareMoreTraces}},
-		"只从链路里看得到": {model.MiddlewareListed, 0, []model.MiddlewareSystem{traced}, model.ToneUnknown, CodeMiddlewareOnlyTraces, nil},
+		"没有报过":     {model.MiddlewareNotReported, 0, nil, model.ToneUnknown, phrases.CodeMiddlewareNotReported, nil},
+		"一套都没有":    {model.MiddlewareNone, 0, nil, model.ToneUnknown, phrases.CodeMiddlewareNone, nil},
+		"关着":       {model.MiddlewareOff, 0, []model.MiddlewareSystem{locked, traced}, model.ToneUnknown, phrases.CodeMiddlewareOff, []string{phrases.CodeMiddlewareNoneRead, phrases.CodeMiddlewareMoreTraces}},
+		"都好":       {model.MiddlewareListed, 0, []model.MiddlewareSystem{fine, locked}, model.ToneOK, phrases.CodeMiddlewareFine, []string{phrases.CodeMiddlewareUnread}},
+		"两套有事":     {model.MiddlewareListed, 2, []model.MiddlewareSystem{down, lag, fine}, model.ToneCrit, phrases.CodeMiddlewareTrouble, []string{phrases.CodeMiddlewareMore}},
+		"都没有数":     {model.MiddlewareListed, 0, []model.MiddlewareSystem{locked, traced}, model.ToneUnknown, phrases.CodeMiddlewareNoneRead, []string{phrases.CodeMiddlewareMoreTraces}},
+		"只从链路里看得到": {model.MiddlewareListed, 0, []model.MiddlewareSystem{traced}, model.ToneUnknown, phrases.CodeMiddlewareOnlyTraces, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := OfMiddleware(&model.MiddlewareList{State: c.state, Troubled: c.troubled, Systems: c.systems})

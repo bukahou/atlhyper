@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // manyServices n 个服务，各有一个 Deployment、一个 K8s Service（名字与链路名不同）与两个 Pod
@@ -15,7 +15,7 @@ func manyServices(n int) *cluster.ClusterSnapshot {
 	for i := range n {
 		name, ns := fmt.Sprintf("app-%d", i), fmt.Sprintf("team-%d", i%5)
 		labels := map[string]string{"app": name}
-		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: name + "-rs", OwnerKind: "Deployment", OwnerName: name}})
+		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: name + "-rs", OwnerKind: "Deployment", OwnerName: name}})
 		s.Services = append(s.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: name + "-svc"}, Selector: labels})
 		for p := range 2 {
 			s.Pods = append(s.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: fmt.Sprintf("%s-rs-%d", name, p), OwnerKind: "ReplicaSet", OwnerName: name + "-rs"}, Labels: labels})

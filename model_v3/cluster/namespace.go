@@ -1,6 +1,6 @@
 package cluster
 
-import model_v3 "AtlHyper/model_v3"
+import "AtlHyper/model_v3/kube"
 
 // Namespace K8s Namespace 资源模型
 type Namespace struct {
@@ -32,7 +32,7 @@ func (n *Namespace) GetName() string { return n.Summary.Name }
 
 // ConfigMap K8s ConfigMap（只存 Key，不存 Value）
 type ConfigMap struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	// DataKeys 全部的键（data 与 binaryData），不传值
 	DataKeys []string `json:"dataKeys,omitempty"`
 	// BinaryKeys 其中二进制（binaryData）的键；KeySizes 每个键的值有多少字节（不传内容）。旧版 Agent 不报
@@ -46,7 +46,7 @@ type ConfigMap struct {
 
 // Secret K8s Secret（只存 Key 和类型，不存 Value）
 type Secret struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Type     string   `json:"type"`
 	DataKeys []string `json:"dataKeys,omitempty"`
 	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）

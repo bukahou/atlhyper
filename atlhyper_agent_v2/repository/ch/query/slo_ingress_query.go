@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/common/metricnames"
 )
 
 // ──────────────────────────────────────────────────────────────
@@ -21,21 +21,7 @@ import (
 // 直接查某一种入口的指标名，换一种入口之后 SLO 页就一直空着、没有报错。
 // slo_test.go 的 TestIngressSQL_NoVendorNames 守着这条边界。
 //
-// 各标签的意思、哪一种入口怎么换成它，见 atlhyper_station/collectorconfig/ingress.go。
-const (
-	MetricIngressRequests = "ingress_request_total"
-	MetricIngressTimeouts = "ingress_request_timeout_total"
-	MetricIngressDuration = "ingress_request_duration_bucket"
-	// MetricIngressSeen 这个实例抓到过：没有请求时别的几个都没有，靠它知道新出现的计数是从零开始数的
-	MetricIngressSeen = "ingress_seen_total"
-)
-
-// 抓各种入口的任务名（会成为 service.name）：环境体检按它说抓到了哪一种
-const (
-	IngressJobNginx   = cluster.IngressNginx
-	IngressJobTraefik = cluster.IngressTraefik
-	IngressJobCilium  = cluster.IngressCilium
-)
+// 指标名在 common/metricnames（ingress.go）；各标签的意思、哪一种入口怎么换成它，见 common/collectorconfig/ingress.go。
 
 // 契约 label
 const (
@@ -110,7 +96,7 @@ func ingressSeenQuery(timeFilter string) string {
 		    FROM otel_metrics_sum
 		    WHERE MetricName IN ('%s', '%s')
 		      %s
-		    GROUP BY inst`, labelInstance, MetricIngressSeen, MetricIngressTimeouts, timeFilter)
+		    GROUP BY inst`, labelInstance, metricnames.MetricIngressSeen, metricnames.MetricIngressTimeouts, timeFilter)
 }
 
 // bornLater 这条计数器第一次出现时，那个实例早就在抓了：它是从零开始数的，第一份读数整个都是这段时间里来的。
@@ -152,7 +138,7 @@ func ingressIncrements(timeFilter string, bucketSec int64) string {
 		) AS increments
 		LEFT JOIN (%[10]s
 		) AS instances USING (inst)`,
-		slotName, bornLater, seriesNames(), slot, seriesColumns(), labelStatusClass, seriesExprs(), MetricIngressRequests, timeFilter,
+		slotName, bornLater, seriesNames(), slot, seriesColumns(), labelStatusClass, seriesExprs(), metricnames.MetricIngressRequests, timeFilter,
 		ingressSeenQuery(timeFilter))
 }
 
@@ -189,7 +175,7 @@ func buildIngressSpanQuery(timeFilter string) string {
 		SELECT min(TimeUnix), max(TimeUnix), count()
 		FROM otel_metrics_sum
 		WHERE MetricName = '%s'
-		  %s`, MetricIngressRequests, timeFilter)
+		  %s`, metricnames.MetricIngressRequests, timeFilter)
 }
 
 // bornSeriesQuery 从零开始数的那几条计数器（见 bornLater）与它们第一次出现的时刻
@@ -206,7 +192,7 @@ func bornSeriesQuery(timeFilter string) string {
 		            GROUP BY %[1]s
 		        )
 		    )
-		    WHERE %[7]s`, seriesNames(), seriesColumns(), MetricIngressRequests, MetricIngressSeen, MetricIngressTimeouts, timeFilter, bornLater)
+		    WHERE %[7]s`, seriesNames(), seriesColumns(), metricnames.MetricIngressRequests, metricnames.MetricIngressSeen, metricnames.MetricIngressTimeouts, timeFilter, bornLater)
 }
 
 // buildIngressLatencyQuery 各条计数器的耗时分布，按 bucketSec 分格，每格三份：最晚的、最早的、次数最多的，按时间排好。
@@ -234,7 +220,7 @@ func buildIngressLatencyQuery(timeFilter string, bucketSec int64) string {
 		LEFT JOIN (%[6]s
 		) AS starts USING (%[1]s)
 		ORDER BY ts
-	`, seriesNames(), bucketSec, seriesColumns(), MetricIngressDuration, timeFilter, bornSeriesQuery(timeFilter))
+	`, seriesNames(), bucketSec, seriesColumns(), metricnames.MetricIngressDuration, timeFilter, bornSeriesQuery(timeFilter))
 }
 
 // latencySlot 整段合成一份分布时按多长分格：格越短，入口重启时丢的越少；最多 60 格

@@ -2,16 +2,20 @@
 // 统一告警对象：事件、Agent 心跳、K8s Warning 事件都先变成 Alert，再进入同一条通知管道
 package alert
 
-import "time"
+import (
+	"time"
 
-// Source 告警来源
-type Source string
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// Source 告警来源（定义在 model：通知设置的校验也认它）
+type Source = model.NotifySource
 
 const (
-	SourceIncident  Source = "incident"  // AIOps 事件
-	SourceHeartbeat Source = "heartbeat" // Agent 心跳
-	SourceTelemetry Source = "telemetry" // 监控数据断了（采集器停了、库查不了）
-	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
+	SourceIncident  = model.NotifySourceIncident
+	SourceHeartbeat = model.NotifySourceHeartbeat
+	SourceTelemetry = model.NotifySourceTelemetry
+	SourceProbe     = model.NotifySourceProbe
 )
 
 // Status 告警状态

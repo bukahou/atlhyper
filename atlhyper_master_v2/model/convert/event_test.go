@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestEventLogFromModel_FieldMapping(t *testing.T) {
 	src := cluster.Event{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			UID:       "uid-1",
 			Name:      "event-1",
 			Namespace: "default",
@@ -23,7 +23,7 @@ func TestEventLogFromModel_FieldMapping(t *testing.T) {
 		Reason:  "FailedScheduling",
 		Message: "0/6 nodes are available",
 		Source:  "scheduler",
-		InvolvedObject: model_v3.ResourceRef{
+		InvolvedObject: kube.ResourceRef{
 			Kind:      "Pod",
 			Namespace: "default",
 			Name:      "test-pod",
@@ -97,7 +97,7 @@ func TestEventLogFromModel_SeverityMapping(t *testing.T) {
 func TestEventLogFromModel_FallbackNames(t *testing.T) {
 	// When InvolvedObject is empty, fall back to event's own fields
 	src := cluster.Event{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name: "event-name",
 		},
 		Type: "Normal",
@@ -159,8 +159,8 @@ func TestEventLogFromDB_FieldMapping(t *testing.T) {
 
 func TestEventLogs_Plural(t *testing.T) {
 	events := []cluster.Event{
-		{CommonMeta: model_v3.CommonMeta{Name: "e1"}, Type: "Normal"},
-		{CommonMeta: model_v3.CommonMeta{Name: "e2"}, Type: "Warning"},
+		{CommonMeta: kube.CommonMeta{Name: "e1"}, Type: "Normal"},
+		{CommonMeta: kube.CommonMeta{Name: "e2"}, Type: "Warning"},
 	}
 
 	result := EventLogs(events, "c1")

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 func ownerTestSnapshot() *ClusterSnapshot {
@@ -23,12 +23,12 @@ func ownerTestSnapshot() *ClusterSnapshot {
 			pod("bare", "", ""),
 		},
 		ReplicaSets: []ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-7c9", OwnerKind: "Deployment", OwnerName: "web"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "orphan-rs"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-7c9", OwnerKind: "Deployment", OwnerName: "web"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "orphan-rs"}},
 		},
 		Jobs: []Job{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "backup-123", OwnerKind: "CronJob", OwnerName: "backup"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "once"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "backup-123", OwnerKind: "CronJob", OwnerName: "backup"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "once"}},
 		},
 	}
 }

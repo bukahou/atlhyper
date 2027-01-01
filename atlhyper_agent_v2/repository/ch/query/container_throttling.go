@@ -1,6 +1,6 @@
 // container_throttling.go 各容器被限流（CPU 用完了上限那一份、停下来等）的情况。
 //
-// 库里是累计值（见 kubelet_catalog.go）：一段时间里的量 = 最大减最小。容器重启后从 0 重新数，所以先按每一次运行各算各的再相加。
+// 库里是累计值（见 common/metricnames/kubelet.go）：一段时间里的量 = 最大减最小。容器重启后从 0 重新数，所以先按每一次运行各算各的再相加。
 package query
 
 import (
@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -25,17 +26,17 @@ func throttlingQuery(where string) string {
 	return `
 		SELECT ns, pod, ctr, sum(run_periods) AS periods, sum(run_throttled) AS throttled, sum(run_stopped) / 1e9 AS seconds
 		FROM (
-			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
+			SELECT ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] AS ns,
 			       ` + podNameExpr + ` AS pod,
-			       ResourceAttributes['` + KubeletAttrContainer + `'] AS ctr,
-			       Attributes['` + KubeletAttrContainerID + `'] AS run,
-			       ` + grown(KubeletThrottlePeriods) + ` AS run_periods,
-			       ` + grown(KubeletThrottledPeriods) + ` AS run_throttled,
-			       ` + grown(KubeletThrottledTime) + ` AS run_stopped,
+			       ResourceAttributes['` + metricnames.KubeletAttrContainer + `'] AS ctr,
+			       Attributes['` + metricnames.KubeletAttrContainerID + `'] AS run,
+			       ` + grown(metricnames.KubeletThrottlePeriods) + ` AS run_periods,
+			       ` + grown(metricnames.KubeletThrottledPeriods) + ` AS run_throttled,
+			       ` + grown(metricnames.KubeletThrottledTime) + ` AS run_stopped,
 			       uniqExact(TimeUnix) AS samples
 			FROM otel_metrics_sum
 			WHERE ServiceName = ''
-			  AND MetricName IN ('` + KubeletThrottlePeriods + `', '` + KubeletThrottledPeriods + `', '` + KubeletThrottledTime + `')
+			  AND MetricName IN ('` + metricnames.KubeletThrottlePeriods + `', '` + metricnames.KubeletThrottledPeriods + `', '` + metricnames.KubeletThrottledTime + `')
 			  AND ` + where + `
 			GROUP BY ns, pod, ctr, run
 			HAVING samples > 1
@@ -66,7 +67,7 @@ func queryThrottling(ctx context.Context, client sdk.ClickHouseClient, where str
 func (r *podSeriesRepository) addThrottling(ctx context.Context, f podSeriesFilter, series *metrics.PodSeries) {
 	podCond, podArgs, err := f.podCondition()
 	if err == nil {
-		where := "ResourceAttributes['" + KubeletAttrNamespace + "'] = ? AND TimeUnix >= ? AND TimeUnix < ? AND " + podCond
+		where := "ResourceAttributes['" + metricnames.KubeletAttrNamespace + "'] = ? AND TimeUnix >= ? AND TimeUnix < ? AND " + podCond
 		series.Throttling, err = queryThrottling(ctx, r.client, where, append([]any{f.namespace, f.start, f.end}, podArgs...)...)
 	}
 	if err != nil {

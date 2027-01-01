@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func ownedPod(namespace, name, ownerKind, ownerName string) cluster.Pod {
@@ -15,8 +15,8 @@ func ownedPod(namespace, name, ownerKind, ownerName string) cluster.Pod {
 	}}
 }
 
-func ownedMeta(namespace, name, ownerKind, ownerName string) model_v3.CommonMeta {
-	return model_v3.CommonMeta{Namespace: namespace, Name: name, OwnerKind: ownerKind, OwnerName: ownerName}
+func ownedMeta(namespace, name, ownerKind, ownerName string) kube.CommonMeta {
+	return kube.CommonMeta{Namespace: namespace, Name: name, OwnerKind: ownerKind, OwnerName: ownerName}
 }
 
 func TestResolveSubjects(t *testing.T) {

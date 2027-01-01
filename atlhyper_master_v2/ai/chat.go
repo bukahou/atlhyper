@@ -244,7 +244,7 @@ func sendErrorFor(ch chan<- *ChatChunk, code string, err error) {
 	chunk := &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
 	var exhausted *BudgetExhaustedError
 	if errors.As(err, &exhausted) {
-		e := exhausted.Exhaustion
+		e := exhausted.BudgetExhaustion
 		chunk.Budget = &e
 	}
 	ch <- chunk

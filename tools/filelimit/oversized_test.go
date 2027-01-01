@@ -41,8 +41,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/gateway/handler/settings/github.go":  315,
 	"atlhyper_master_v2/gateway/routes.go":                   508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master_v2/genai/uses.go":                       405,
-	"atlhyper_master_v2/insight/codes.go":                    495,
-	"atlhyper_master_v2/insight/rules_resource.go":           342,
+	"atlhyper_master_v2/insight/rules_resource.go":           343,
 	"atlhyper_master_v2/master.go":                           767, // NewMaster 一个函数 606 行，按次序装配各模块
 	"atlhyper_master_v2/model/alert_condition.go":            390,
 	"atlhyper_master_v2/model/error_code.go":                 309,
@@ -51,6 +50,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/mq/memory/bus.go":                    458,
 	"atlhyper_master_v2/notifier/pipeline/pipeline.go":       424,
 	"atlhyper_master_v2/notifier/template/alert_renderer.go": 409,
+	"atlhyper_master_v2/phrases/codes.go":                    463,
 	"atlhyper_master_v2/postmortem/service.go":               331,
 	"atlhyper_master_v2/profiles/parse.go":                   321,
 	"atlhyper_master_v2/service/interfaces.go":               371,

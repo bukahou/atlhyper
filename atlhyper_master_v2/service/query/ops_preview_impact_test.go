@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // n1 可分配 2 核 4Gi，已用 1 核 2Gi（两个 web Pod）→ 空 1 核 2Gi；n2 可分配 1 核 2Gi，空着；n3 封锁了不算 —— 每个 Pod 申请 500m 1Gi，共还能放 4 个
@@ -24,7 +24,7 @@ func impactPreviewSnap() *cluster.ClusterSnapshot {
 		Nodes: []cluster.Node{node("n1", "2", "4Gi", false), node("n2", "1", "2Gi", false), node("n3", "8", "32Gi", true)},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop", Replicas: 2, Ready: 2, Available: 2, Updated: 2},
 			Spec: cluster.DeploymentSpec{Replicas: &two}, Template: tpl}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods:        []cluster.Pod{pod("web-7f-a"), pod("web-7f-b")},
 	}
 }

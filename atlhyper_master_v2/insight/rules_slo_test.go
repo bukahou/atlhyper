@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 func TestSLOInsight(t *testing.T) {
@@ -18,7 +19,7 @@ func TestSLOInsight(t *testing.T) {
 	resp := &model.SLODomainsResponseV2{Domains: domains, Summary: model.SLOSummary{CriticalCount: 2, WarningCount: 1, Judged: 4, Passing: 1, WindowDays: 7,
 		TightestBudget: &model.SLOHostValue{Host: "d.example.com", Value: 0}, Slowest: &model.SLOHostValue{Host: "b.example.com", Value: 540}}}
 	x := sloInsight(resp)
-	if x.Tone != model.ToneCrit || x.Headline.Code != CodeSLOBreaching || x.Headline.Params["host"] != "d.example.com" || x.Headline.Params["count"] != 3 ||
+	if x.Tone != model.ToneCrit || x.Headline.Code != phrases.CodeSLOBreaching || x.Headline.Params["host"] != "d.example.com" || x.Headline.Params["count"] != 3 ||
 		x.Headline.Params[ParamSpan] != int64(7*24*3600) {
 		t.Errorf("有没达标的（带上目标窗口）：%+v", x.Headline)
 	}
@@ -27,14 +28,14 @@ func TestSLOInsight(t *testing.T) {
 	}
 
 	resp.Summary.CriticalCount = 0
-	if x := sloInsight(resp); x.Tone != model.ToneWarn || x.Headline.Code != CodeSLOBreaching || x.Headline.Params["count"] != 1 {
+	if x := sloInsight(resp); x.Tone != model.ToneWarn || x.Headline.Code != phrases.CodeSLOBreaching || x.Headline.Params["count"] != 1 {
 		t.Errorf("只是慢：也是没达标，语气轻一档：%+v", x)
 	}
 	ok := sloInsight(&model.SLODomainsResponseV2{Domains: domains[:1], Summary: model.SLOSummary{Judged: 1, Passing: 1, TightestBudget: &model.SLOHostValue{Host: "a.example.com", Value: 90}}})
-	if ok.Tone != model.ToneOK || ok.Headline.Code != CodeSLOOK || len(ok.Actions) != 0 || ok.Headline.Params[ParamSpan] != SpanMixed {
+	if ok.Tone != model.ToneOK || ok.Headline.Code != phrases.CodeSLOOK || len(ok.Actions) != 0 || ok.Headline.Params[ParamSpan] != SpanMixed {
 		t.Errorf("都达标（目标窗口不一样时 span 为 mixed）：%+v", ok)
 	}
-	if none := sloInsight(&model.SLODomainsResponseV2{}); none.Headline.Code != CodeSLONone {
+	if none := sloInsight(&model.SLODomainsResponseV2{}); none.Headline.Code != phrases.CodeSLONone {
 		t.Errorf("没有入口：%+v", none)
 	}
 }
@@ -42,32 +43,32 @@ func TestSLOInsight(t *testing.T) {
 // 都没有请求时不说「都达标」；部分没请求时说达标的几个，另说几个没有请求
 func TestSLOInsight_NoTraffic(t *testing.T) {
 	quiet := []model.DomainSLOResponseV2{{Domain: "a.example.com", Status: "unknown"}, {Domain: "b.example.com", Status: "unknown"}}
-	if x := sloInsight(&model.SLODomainsResponseV2{Domains: quiet, Summary: model.SLOSummary{NoData: 2}}); x.Headline.Code != CodeSLONoTraffic || x.Tone != model.ToneUnknown {
+	if x := sloInsight(&model.SLODomainsResponseV2{Domains: quiet, Summary: model.SLOSummary{NoData: 2}}); x.Headline.Code != phrases.CodeSLONoTraffic || x.Tone != model.ToneUnknown {
 		t.Errorf("都没有请求：%+v", x)
 	}
 	mixed := append([]model.DomainSLOResponseV2{{Domain: "c.example.com", Status: "healthy"}}, quiet...)
 	x := sloInsight(&model.SLODomainsResponseV2{Domains: mixed, Summary: model.SLOSummary{NoData: 2, Judged: 1, Passing: 1}})
-	if x.Headline.Code != CodeSLOOK || x.Headline.Params["total"] != 1 {
+	if x.Headline.Code != phrases.CodeSLOOK || x.Headline.Params["total"] != 1 {
 		t.Errorf("达标的只算有请求的：%+v", x.Headline)
 	}
 	found := false
 	for _, d := range x.Detail {
-		found = found || (d.Code == CodeSLOQuietDomains && d.Params["count"] == 2)
+		found = found || (d.Code == phrases.CodeSLOQuietDomains && d.Params["count"] == 2)
 	}
 	if !found {
 		t.Errorf("要另说几个没有请求：%+v", x.Detail)
 	}
 	// 目标窗口这一轮都没读到：说没读到，不说「都没有请求」
-	if x := sloInsight(&model.SLODomainsResponseV2{Domains: quiet, Summary: model.SLOSummary{NotCollected: 2}}); x.Headline.Code != CodeSLONotCollected || x.Tone != model.ToneUnknown || x.Headline.Params["count"] != 2 {
+	if x := sloInsight(&model.SLODomainsResponseV2{Domains: quiet, Summary: model.SLOSummary{NotCollected: 2}}); x.Headline.Code != phrases.CodeSLONotCollected || x.Tone != model.ToneUnknown || x.Headline.Params["count"] != 2 {
 		t.Errorf("都没读到：%+v", x)
 	}
 	// 部分没读到：另说一句
 	x = sloInsight(&model.SLODomainsResponseV2{Domains: mixed, Summary: model.SLOSummary{NotCollected: 2, Judged: 1, Passing: 1}})
 	found = false
 	for _, d := range x.Detail {
-		found = found || (d.Code == CodeSLONotCollected && d.Params["count"] == 2)
+		found = found || (d.Code == phrases.CodeSLONotCollected && d.Params["count"] == 2)
 	}
-	if x.Headline.Code != CodeSLOOK || !found {
+	if x.Headline.Code != phrases.CodeSLOOK || !found {
 		t.Errorf("部分没读到：%+v", x)
 	}
 }
@@ -94,9 +95,9 @@ func TestSLOInsight_ExhaustAndCerts(t *testing.T) {
 	var exhaust, cert *model.Phrase
 	for i := range x.Detail {
 		switch x.Detail[i].Code {
-		case CodeSLOExhaust:
+		case phrases.CodeSLOExhaust:
 			exhaust = &x.Detail[i]
-		case CodeSLOCertExpiring:
+		case phrases.CodeSLOCertExpiring:
 			cert = &x.Detail[i]
 		}
 	}
@@ -112,7 +113,7 @@ func TestSLOInsight_ExhaustAndCerts(t *testing.T) {
 
 	calm := sloInsight(&model.SLODomainsResponseV2{Domains: domains[1:2], Summary: model.SLOSummary{Judged: 1, Passing: 1}})
 	for _, d := range calm.Detail {
-		if d.Code == CodeSLOExhaust || d.Code == CodeSLOCertExpiring {
+		if d.Code == phrases.CodeSLOExhaust || d.Code == phrases.CodeSLOCertExpiring {
 			t.Errorf("用不完、证书不快到期时不说：%+v", calm.Detail)
 		}
 	}
@@ -126,10 +127,10 @@ func TestSLOInsight_OutsideDown(t *testing.T) {
 		{Domain: "c.example.com", Status: "healthy", Probe: &model.ProbeItem{State: model.ProbeStateFailing}},
 	}}
 	x := sloInsight(resp)
-	if x.Tone != model.ToneCrit || x.Headline.Code != CodeSLOOutsideDown || x.Headline.Params["host"] != "b.example.com" || x.Headline.Params["count"] != 2 {
+	if x.Tone != model.ToneCrit || x.Headline.Code != phrases.CodeSLOOutsideDown || x.Headline.Params["host"] != "b.example.com" || x.Headline.Params["count"] != 2 {
 		t.Errorf("粗体那句：%+v", x)
 	}
-	if len(x.Detail) == 0 || x.Detail[0].Code != CodeSLOOK {
+	if len(x.Detail) == 0 || x.Detail[0].Code != phrases.CodeSLOOK {
 		t.Errorf("达标与否接着说：%+v", x.Detail)
 	}
 }
@@ -148,7 +149,7 @@ func (f *fakeSLO) GetSLOPage(_ context.Context, _, _, envGroup string) (*model.S
 func TestBuildSLO_SamePageAsTheTable(t *testing.T) {
 	src := &fakeSLO{resp: &model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{{Domain: "a.example.com", Status: "healthy"}}, Summary: model.SLOSummary{Judged: 1, Passing: 1}}}
 	x, err := buildSLO(context.Background(), src, Request{EnvGroup: "dev"})
-	if err != nil || x.Headline.Code != CodeSLOOK || src.env != "dev" {
+	if err != nil || x.Headline.Code != phrases.CodeSLOOK || src.env != "dev" {
 		t.Fatalf("%+v %v，环境 %q", x, err, src.env)
 	}
 }
@@ -159,7 +160,7 @@ func TestSLOInsight_PartialData(t *testing.T) {
 	early := model.DomainSLOResponseV2{Domain: "shop.example.com", Status: "unknown", TargetWindowCollected: true, Target: &model.SLOTargetSpec{Availability: 99.9, WindowDays: 7},
 		TargetSummary: &model.SLOMetrics{TotalRequests: 60, BadRequests: 1, Availability: 98.33}, PartialData: &model.SLOPartialData{SpanSeconds: span}}
 	all := sloInsight(&model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{early}, Summary: model.SLOSummary{Total: 1, TooEarly: 1, DataSpanSeconds: &span}})
-	if all.Tone != model.ToneUnknown || all.Headline.Code != CodeSLOTooEarly || all.Headline.Params["dataSeconds"] != span || len(all.Detail) != 0 {
+	if all.Tone != model.ToneUnknown || all.Headline.Code != phrases.CodeSLOTooEarly || all.Headline.Params["dataSeconds"] != span || len(all.Detail) != 0 {
 		t.Errorf("都太少：%+v", all)
 	}
 	has := func(ds []model.Phrase, code string) bool {
@@ -168,7 +169,7 @@ func TestSLOInsight_PartialData(t *testing.T) {
 	enough := early
 	enough.Status, enough.PartialData, enough.TargetSummary = "healthy", &model.SLOPartialData{SpanSeconds: 18000, Enough: true}, &model.SLOMetrics{TotalRequests: 6000, Availability: 100}
 	mixed := sloInsight(&model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{early, enough}, Summary: model.SLOSummary{Total: 2, Judged: 1, Passing: 1, TooEarly: 1, DataSpanSeconds: &span}})
-	if mixed.Headline.Code != CodeSLOOK || !has(mixed.Detail, CodeSLOTooEarly) || !has(mixed.Detail, CodeSLOPartialData) {
+	if mixed.Headline.Code != phrases.CodeSLOOK || !has(mixed.Detail, phrases.CodeSLOTooEarly) || !has(mixed.Detail, phrases.CodeSLOPartialData) {
 		t.Errorf("有的够有的不够：%+v", mixed)
 	}
 }

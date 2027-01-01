@@ -5,9 +5,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -67,7 +67,7 @@ func TestBuildFromSnapshot_LoggedServicesKeepExistingGraph(t *testing.T) {
 func TestBuildFromSnapshot_LoggedServiceMappedToK8sServiceOneNode(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{
 			Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-5c-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-5c"},
 			Labels:  map[string]string{"app": "checkout"},
@@ -88,7 +88,7 @@ func TestBuildFromSnapshot_LoggedServiceMappedToK8sServiceOneNode(t *testing.T) 
 func TestBuildFromSnapshot_LoggedServiceSameWorkloadNameOtherK8sNamespace(t *testing.T) {
 	deployIn := func(ns string) ([]cluster.Deployment, []cluster.ReplicaSet, []cluster.Pod) {
 		return []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: ns, Name: "checkout"}}},
-			[]cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+			[]cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: ns, Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 			[]cluster.Pod{{
 				Summary: cluster.PodSummary{Namespace: ns, Name: "checkout-5c-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-5c"},
 				Labels:  map[string]string{"app": "checkout"},

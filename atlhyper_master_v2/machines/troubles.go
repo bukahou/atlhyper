@@ -4,12 +4,11 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 )
 
-// troubles 一轮里各台机器上的东西怎样（alertcond.MachineTroubles）
+// troubles 一轮里各台机器上的东西怎样（aiops.MachineTroubles）
 type troubles struct {
 	all        []aiops.MachineTrouble
 	scripts    map[string]scripts.Now // 「集群/机器」
@@ -17,7 +16,7 @@ type troubles struct {
 }
 
 // MachineTroubles 各台机器上的脚本、容器现在的事
-func (s *Service) MachineTroubles() alertcond.MachineTroubles {
+func (s *Service) MachineTroubles() aiops.MachineTroubles {
 	ctx := context.Background()
 	out := &troubles{scripts: map[string]scripts.Now{}, containers: map[string]containers.Now{}}
 	for _, m := range s.registry.list("") {

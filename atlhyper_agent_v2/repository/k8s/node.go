@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // nodeRepository Node 仓库实现
@@ -48,8 +48,8 @@ func (r *nodeRepository) List(ctx context.Context, opts model.ListOptions) ([]cl
 		pressure := extractPressure(node.Conditions)
 		if metrics, ok := metricsMap[node.GetName()]; ok {
 			node.Metrics = &cluster.NodeResourceUsage{
-				CPU:      nodeResourceMetric(metrics.CPU, node.Allocatable.CPU, node.Capacity.CPU, model_v3.ParseCPU),
-				Memory:   nodeResourceMetric(metrics.Memory, node.Allocatable.Memory, node.Capacity.Memory, model_v3.ParseMemory),
+				CPU:      nodeResourceMetric(metrics.CPU, node.Allocatable.CPU, node.Capacity.CPU, kube.ParseCPU),
+				Memory:   nodeResourceMetric(metrics.Memory, node.Allocatable.Memory, node.Capacity.Memory, kube.ParseMemory),
 				Pressure: pressure,
 			}
 		} else {

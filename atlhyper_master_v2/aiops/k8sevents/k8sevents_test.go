@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -17,9 +17,9 @@ var t0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 // k8sEvent 与 Agent 报上来的同形（ConvertEvent）：UID、事件对象自己的名字、对象、次数与首次 / 最近都由 K8s 记
 func k8sEvent(uid, kind, ns, name, typ, reason, msg string, count int32, first, last time.Time) cluster.Event {
 	return cluster.Event{
-		CommonMeta: model_v3.CommonMeta{UID: uid, Name: name + "." + uid, Namespace: ns, Kind: "Event"},
+		CommonMeta: kube.CommonMeta{UID: uid, Name: name + "." + uid, Namespace: ns, Kind: "Event"},
 		Type:       typ, Reason: reason, Message: msg, Count: count, FirstTimestamp: first, LastTimestamp: last,
-		InvolvedObject: model_v3.ResourceRef{Kind: kind, Namespace: ns, Name: name, APIVersion: "v1"},
+		InvolvedObject: kube.ResourceRef{Kind: kind, Namespace: ns, Name: name, APIVersion: "v1"},
 	}
 }
 
@@ -30,8 +30,8 @@ func group(objects ...Object) []Group { return []Group{{IncidentID: "inc-co", Ob
 // 成员对象：工作负载、它的 ReplicaSet（按快照里的上级）、成员 Pod、节点（不带命名空间）；不是 K8s 对象的成员不取
 func TestObjectsOf_WorkloadReplicaSetsPodsNode(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{ReplicaSets: []cluster.ReplicaSet{
-		{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}},
-		{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "catalog-5f", OwnerKind: "Deployment", OwnerName: "catalog"}},
+		{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}},
+		{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "catalog-5f", OwnerKind: "Deployment", OwnerName: "catalog"}},
 	}}
 	got := ObjectsOf(snap, "shop/deployment/checkout", []string{"shop/pod/checkout-7d-a", "_cluster/node/node-a", "_cluster/logs/global", "shop/ingress/gateway"})
 	want := []Object{{"Deployment", "shop", "checkout"}, {"ReplicaSet", "shop", "checkout-7d"}, podA, {"Node", "", "node-a"}}

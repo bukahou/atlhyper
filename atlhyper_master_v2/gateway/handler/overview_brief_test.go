@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 type fakeBriefer struct {
@@ -48,16 +49,16 @@ func TestOverviewBrief_ViewerZone(t *testing.T) {
 
 func TestOverviewBrief_Responses(t *testing.T) {
 	since, id, v := "2026-11-30T05:20:00Z", "inc-1", 1.24
-	phrase := model.NewPhrase(insight.CodeKPISame, nil)
+	phrase := model.NewPhrase(phrases.CodeKPISame, nil)
 	row := func(id string) model.IncidentRow {
 		return model.IncidentRow{Incident: &aiops.Incident{ID: id, State: aiops.StateIncident, Severity: "high", SubjectName: "checkout", SubjectType: "service", RiskBasis: "engine", Source: "condition", StartedAt: time.Now(), CreatedAt: time.Now(),
 			OwnerStatus: "claimed", ConditionID: "c-1", ConditionName: "支付失败太多", Owner: &aiops.IncidentOwner{Name: "alice"}, Impacted: []aiops.IncidentLinkRef{}}, Cause: &model.IncidentCause{State: model.InvestigationStateFound}}
 	}
 	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
-		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
-		IncidentID: &id, Lead: &model.BriefLead{Incident: row(id), Advice: "关掉测试接口"}, Others: []model.IncidentRow{row("inc-2")}, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)},
+		Tone: model.ToneCrit, Title: model.NewPhrase(phrases.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
+		IncidentID: &id, Lead: &model.BriefLead{Incident: row(id), Advice: "关掉测试接口"}, Others: []model.IncidentRow{row("inc-2")}, Suggestions: []model.Phrase{model.NewPhrase(phrases.CodeAskHowToFix, nil)},
 		Calm: &model.BriefCalm{KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase}},
-			Watch: model.BriefWatch{Items: []model.BriefWatchItem{{Type: "ingress", Host: "shop.example.com", Notes: []model.Phrase{model.NewPhrase(insight.CodeWatchSLOBelow, nil)}}}, Missing: []string{model.BriefPartRisk}}},
+			Watch: model.BriefWatch{Items: []model.BriefWatchItem{{Type: "ingress", Host: "shop.example.com", Notes: []model.Phrase{model.NewPhrase(phrases.CodeWatchSLOBelow, nil)}}}, Missing: []string{model.BriefPartRisk}}},
 		Unavailable: []string{model.BriefPartRisk}}
 	for name, c := range map[string]struct {
 		query string

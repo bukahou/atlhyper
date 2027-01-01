@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -42,7 +42,7 @@ func driftPod(name, rs, app string, born time.Time) cluster.Pod {
 }
 
 func driftRS(name, rev, image string) cluster.ReplicaSet {
-	return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "checkout"}, Revision: rev, Image: image}
+	return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "checkout"}, Revision: rev, Image: image}
 }
 
 // driftSnap 一个 Deployment（模板 tpl，不在滚动更新中）、它当前版本的 ReplicaSet，与给定的 Pod

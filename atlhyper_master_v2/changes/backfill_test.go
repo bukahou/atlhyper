@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 type latestRepo struct {
@@ -22,7 +22,7 @@ func (f *latestRepo) LatestByKind(context.Context, string, string) (map[string]t
 }
 
 func rs(rev, image string, created time.Time) cluster.ReplicaSet {
-	return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Name: "api-" + rev, Namespace: "shop", OwnerKind: "Deployment", OwnerName: "api", CreatedAt: created}, Revision: rev, Image: image}
+	return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: "api-" + rev, Namespace: "shop", OwnerKind: "Deployment", OwnerName: "api", CreatedAt: created}, Revision: rev, Image: image}
 }
 
 // Master 启动后的第一份快照：按 ReplicaSet 补记库里还没有的发布（停机期间与 Master 自己的发布）；

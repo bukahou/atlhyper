@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -82,35 +82,35 @@ func makeTestEvents() []cluster.Event {
 	now := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
 	return []cluster.Event{
 		{
-			CommonMeta:     model_v3.CommonMeta{Name: "evt-1"},
+			CommonMeta:     kube.CommonMeta{Name: "evt-1"},
 			Type:           "Warning",
 			Reason:         "OOMKilled",
 			Message:        "Container killed due to OOM",
-			InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
+			InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
 			LastTimestamp:  now,
 		},
 		{
-			CommonMeta:     model_v3.CommonMeta{Name: "evt-2"},
+			CommonMeta:     kube.CommonMeta{Name: "evt-2"},
 			Type:           "Normal",
 			Reason:         "Pulled",
 			Message:        "Successfully pulled image",
-			InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "default", Name: "redis"},
+			InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "default", Name: "redis"},
 			LastTimestamp:  now.Add(-1 * time.Hour),
 		},
 		{
-			CommonMeta:     model_v3.CommonMeta{Name: "evt-3"},
+			CommonMeta:     kube.CommonMeta{Name: "evt-3"},
 			Type:           "Warning",
 			Reason:         "BackOff",
 			Message:        "Back-off restarting failed container",
-			InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "kube-system", Name: "coredns"},
+			InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "kube-system", Name: "coredns"},
 			LastTimestamp:  now.Add(-2 * time.Hour),
 		},
 		{
-			CommonMeta:     model_v3.CommonMeta{Name: "evt-4"},
+			CommonMeta:     kube.CommonMeta{Name: "evt-4"},
 			Type:           "Normal",
 			Reason:         "Scheduled",
 			Message:        "Successfully assigned pod",
-			InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
+			InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "default", Name: "nginx"},
 			LastTimestamp:  now.Add(-3 * time.Hour),
 		},
 	}
@@ -550,9 +550,9 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 					{Summary: cluster.DaemonSetSummary{Name: "ds-2", Namespace: "kube-system", DesiredNumberScheduled: 2, NumberReady: 1}}, // not healthy
 				},
 				Jobs: []cluster.Job{
-					{CommonMeta: model_v3.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false},                                                                                                                              // running
-					{CommonMeta: model_v3.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},                                                                                                                               // succeeded
-					{CommonMeta: model_v3.CommonMeta{Name: "job-3"}, Active: 0, Succeeded: 0, Failed: 2, Complete: false, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}, // failed
+					{CommonMeta: kube.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false},                                                                                                                              // running
+					{CommonMeta: kube.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},                                                                                                                               // succeeded
+					{CommonMeta: kube.CommonMeta{Name: "job-3"}, Active: 0, Succeeded: 0, Failed: 2, Complete: false, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}, // failed
 				},
 				Pods: []cluster.Pod{
 					{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}},
@@ -1010,10 +1010,10 @@ func TestGetOverview_AlertQueryFailureIsAnError(t *testing.T) {
 }
 
 func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
-	ref := model_v3.ResourceRef{Kind: "PersistentVolumeClaim", Namespace: "data", Name: "pvc-a"}
+	ref := kube.ResourceRef{Kind: "PersistentVolumeClaim", Namespace: "data", Name: "pvc-a"}
 	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
 		{InvolvedObject: ref, Reason: "Bound"},
-		{InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "pvc-a"}, Reason: "Other"},
+		{InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: "pvc-a"}, Reason: "Other"},
 	}}}
 	svc := &OverviewQuery{store: store}
 	for _, kind := range []string{"PersistentVolumeClaim", "persistentvolumeclaim"} {
@@ -1027,8 +1027,8 @@ func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
 func TestGetEvents_NewestFirst(t *testing.T) {
 	now := time.Now()
 	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
-		{CommonMeta: model_v3.CommonMeta{Name: "old"}, LastTimestamp: now.Add(-time.Hour)},
-		{CommonMeta: model_v3.CommonMeta{Name: "new"}, LastTimestamp: now},
+		{CommonMeta: kube.CommonMeta{Name: "old"}, LastTimestamp: now.Add(-time.Hour)},
+		{CommonMeta: kube.CommonMeta{Name: "new"}, LastTimestamp: now},
 	}}}
 	svc := &OverviewQuery{store: store}
 	got, total, err := svc.GetEvents(context.Background(), "c1", model.EventQueryOpts{Limit: 1})

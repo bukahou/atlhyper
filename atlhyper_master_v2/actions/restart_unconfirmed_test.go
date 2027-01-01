@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // fakeRecords 指令历史：按指令号给出记下的行；err 非空时查询出错
@@ -42,7 +42,7 @@ func (f *fakeRecords) set(cmdID, status string) {
 
 // withPodCreatedAt 在 deploySnap 上加一个属于这个 Deployment 的 Pod，建于 at
 func withPodCreatedAt(s *cluster.ClusterSnapshot, at time.Time) *cluster.ClusterSnapshot {
-	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
+	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
 	s.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "db-7f-a", Namespace: "data", OwnerKind: "ReplicaSet", OwnerName: "db-7f", CreatedAt: at}}}
 	return s
 }

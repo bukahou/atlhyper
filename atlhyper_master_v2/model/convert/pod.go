@@ -6,12 +6,12 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // PodItem 转换为列表项（扁平）
-func PodItem(src *cluster.Pod, replaced ReplacedPods) model.PodItem {
+func PodItem(src *cluster.Pod, replaced cluster.ReplacedPods) model.PodItem {
 	deployment := inferDeployment(src)
 	cpuText := CPUUsageText(src.Status.CPUUsage)
 	if cpuText == "" {
@@ -28,7 +28,7 @@ func PodItem(src *cluster.Pod, replaced ReplacedPods) model.PodItem {
 		Deployment:   deployment,
 		Ready:        src.Status.Ready,
 		Phase:        src.Status.Phase,
-		StatusLevel:  replaced.Level(src),
+		StatusLevel:  PodShownLevel(src, replaced),
 		StatusReason: PodStatusReason(src),
 		Restarts:     src.Status.Restarts,
 		CPUText:      cpuText,
@@ -45,19 +45,19 @@ func PodUsage(src *cluster.Pod) model.PodUsage {
 	var cpuLimit, memLimit int64
 	cpuAll, memAll := len(src.Containers) > 0, len(src.Containers) > 0
 	for _, c := range src.Containers {
-		cl, _ := model_v3.ParseCPU(c.Limits["cpu"]) // 没写与认不出都是 0：总上限不知道，不算占比
-		ml, _ := model_v3.ParseMemory(c.Limits["memory"])
+		cl, _ := kube.ParseCPU(c.Limits["cpu"]) // 没写与认不出都是 0：总上限不知道，不算占比
+		ml, _ := kube.ParseMemory(c.Limits["memory"])
 		cpuAll = cpuAll && cl > 0
 		memAll = memAll && ml > 0
 		cpuLimit += cl
 		memLimit += ml
 	}
 	out := model.PodUsage{}
-	if used, ok := model_v3.ParseCPU(src.Status.CPUUsage); ok && cpuAll && src.Status.CPUUsage != "" {
+	if used, ok := kube.ParseCPU(src.Status.CPUUsage); ok && cpuAll && src.Status.CPUUsage != "" {
 		v := ratioPct(used, cpuLimit)
 		out.CPULimitPct = &v
 	}
-	if used, ok := model_v3.ParseMemory(src.Status.MemoryUsage); ok && memAll && src.Status.MemoryUsage != "" {
+	if used, ok := kube.ParseMemory(src.Status.MemoryUsage); ok && memAll && src.Status.MemoryUsage != "" {
 		v := ratioPct(used, memLimit)
 		out.MemoryLimitPct = &v
 	}
@@ -69,7 +69,7 @@ func ratioPct(part, whole int64) float64 {
 }
 
 // PodItems 转换多个 Pod 为列表项
-func PodItems(src []cluster.Pod, replaced ReplacedPods) []model.PodItem {
+func PodItems(src []cluster.Pod, replaced cluster.ReplacedPods) []model.PodItem {
 	if src == nil {
 		return []model.PodItem{}
 	}

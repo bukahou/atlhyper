@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 )
@@ -91,14 +90,14 @@ func overviewCollection(snap *cluster.ClusterSnapshot, now time.Time) map[string
 	}
 	out := make(map[string]model.ListCollection, len(kinds))
 	for key, staleKind := range kinds {
-		out[key] = convert.ListCollectionOf(snap, staleKind, now)
+		out[key] = model.ListCollectionFrom(snap.CollectionOf(staleKind, now))
 	}
 	return out
 }
 
 // overviewForModel 概览去掉节点用量（概览里的是 K8s 的资源用量，与基础设施页、总览的节点读数不是一个出处；节点读数只由 query_nodes 给）。
 // 去掉的项不留零值（零值会被当成「用量 0%」）
-func overviewForModel(o *cluster.ClusterOverview) map[string]any {
+func overviewForModel(o *model.ClusterOverview) map[string]any {
 	return map[string]any{
 		"clusterId": o.ClusterID,
 		"cards":     map[string]any{"clusterHealth": o.Cards.ClusterHealth, "nodeReady": o.Cards.NodeReady, "events24h": o.Cards.Events24h},

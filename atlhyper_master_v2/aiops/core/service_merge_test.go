@@ -14,9 +14,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -107,8 +107,8 @@ func mergeSnap(suffix string) *cluster.ClusterSnapshot {
 			{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout", Replicas: 1}},
 		},
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}},
 		},
 		Pods: []cluster.Pod{
 			{

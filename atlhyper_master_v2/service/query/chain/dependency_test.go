@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -48,7 +48,7 @@ func TestBuild_DependencyLanes(t *testing.T) {
 	}
 
 	ev := Evidence(orders, snap, model.ChainWindow{})
-	if ev.Why == nil || ev.Why.Phrase.Code != insight.CodeWhyDependency || len(ev.Sections) != 1 || ev.Sections[0].Title.Params["via"] != "checkout" {
+	if ev.Why == nil || ev.Why.Phrase.Code != phrases.CodeWhyDependency || len(ev.Sections) != 1 || ev.Sections[0].Title.Params["via"] != "checkout" {
 		t.Errorf("依赖行的证据：%+v", ev)
 	}
 }
@@ -81,13 +81,13 @@ func TestDependency_CallerSideCalleeDown(t *testing.T) {
 	for _, r := range ev.Sections[0].Rows {
 		labels[r.Label.Code] = r
 	}
-	if r := labels[insight.CodeKVErrorRate]; r.Value == nil || *r.Value != 100 || r.Tone != model.ToneCrit {
+	if r := labels[phrases.CodeKVErrorRate]; r.Value == nil || *r.Value != 100 || r.Tone != model.ToneCrit {
 		t.Errorf("错误率按调用方记的、标出问题：%+v", r)
 	}
-	if _, ok := labels[insight.CodeEvidenceCalleeNoRecord]; !ok {
+	if _, ok := labels[phrases.CodeEvidenceCalleeNoRecord]; !ok {
 		t.Errorf("被调方没有记到：%+v", ev.Sections[0].Rows)
 	}
-	if r, ok := labels[insight.CodeEvidenceCallNotReached]; !ok || r.Tone != model.ToneWarn {
+	if r, ok := labels[phrases.CodeEvidenceCallNotReached]; !ok || r.Tone != model.ToneWarn {
 		t.Errorf("请求可能没到被调方：%+v", ev.Sections[0].Rows)
 	}
 
@@ -120,11 +120,11 @@ func TestDependency_EvidenceAgreeAndOldAgent(t *testing.T) {
 		return out
 	}
 	got := codes()
-	if got[insight.CodeKVErrorRate] != model.ToneOK || len(got) != 5 {
+	if got[phrases.CodeKVErrorRate] != model.ToneOK || len(got) != 5 {
 		t.Errorf("两边一致：%v", got)
 	}
 	snap.OTel.APMTopology.CallerSide, snap.OTel.APMTopology.CallerEdges = false, nil
-	if got := codes(); got[insight.CodeEvidenceCallBasisCallee] == "" || len(got) != 4 {
+	if got := codes(); got[phrases.CodeEvidenceCallBasisCallee] == "" || len(got) != 4 {
 		t.Errorf("旧版 Agent：%v", got)
 	}
 }

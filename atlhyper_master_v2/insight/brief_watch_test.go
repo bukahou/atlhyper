@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -44,7 +45,7 @@ func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	if want := []string{"service:checkout", "ingress:shop.example.comweb-80", "node:node-2", "ingress:api.example.com", "ingress:tight.example.com"}; !slices.Equal(names, want) {
 		t.Fatalf("先后与合并：%v", names)
 	}
-	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchAnomaly, CodeWatchSLOBelow}) || w.Items[1].Notes[1].Params["availability"] != 95.6 || w.Items[1].Notes[1].Params["target"] != 99.0 {
+	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{phrases.CodeWatchAnomaly, phrases.CodeWatchSLOBelow}) || w.Items[1].Notes[1].Params["availability"] != 95.6 || w.Items[1].Notes[1].Params["target"] != 99.0 {
 		t.Errorf("合成一条的两句：%+v", w.Items[1])
 	}
 	// 信号给类型（页面按它写成人话），⛔ 不给引擎内部的指标名
@@ -71,7 +72,7 @@ func TestWatch_SaysWhichTargetIsMissed(t *testing.T) {
 	for _, it := range s.brief(t).Calm.Watch.Items {
 		got[it.Host] = it.Notes
 	}
-	for host, want := range map[string][]string{"slow.example.com": {CodeWatchSLOSlow}, "both.example.com": {CodeWatchSLOBelow, CodeWatchSLOSlow}, "edge.example.com": {CodeWatchSLOBudget}} {
+	for host, want := range map[string][]string{"slow.example.com": {phrases.CodeWatchSLOSlow}, "both.example.com": {phrases.CodeWatchSLOBelow, phrases.CodeWatchSLOSlow}, "edge.example.com": {phrases.CodeWatchSLOBudget}} {
 		if c := noteCodes(model.BriefWatchItem{Notes: got[host]}); !slices.Equal(c, want) {
 			t.Errorf("%s 写的 %v，要写 %v", host, c, want)
 		}
@@ -83,7 +84,7 @@ func TestWatch_SaysWhichTargetIsMissed(t *testing.T) {
 	// 耗时只分很少几档的入口：P95 是估的，分档本身证明不了超了目标时不写慢；证明得了的照写
 	guessed := &s.domains[2]
 	guessed.TargetSummary.P95Estimated = true
-	for floor, want := range map[int][]string{0: nil, 1200: {CodeWatchSLOSlow}} {
+	for floor, want := range map[int][]string{0: nil, 1200: {phrases.CodeWatchSLOSlow}} {
 		guessed.TargetSummary.P95Floor = floor
 		if c := noteCodes(model.BriefWatchItem{Notes: sloNotes(guessed)}); !slices.Equal(c, want) {
 			t.Errorf("估出来的 P95，确定不低于 %d 毫秒：写的 %v，要写 %v", floor, c, want)
@@ -98,7 +99,7 @@ func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
 		return &aiops.EntityRisk{EntityType: "service", Namespace: "shop", Name: name, Signals: []aiops.RiskSignal{{Metric: metric, Value: now, Normal: usual}}}
 	}
 	s.risk = &aiops.ClusterRisk{AnomalyCount: 3, Anomalies: []*aiops.EntityRisk{risk("a", aiops.MetricRuntimeGoroutines, 1240, 301.6), risk("b", aiops.MetricRuntimeHeapBytes, 9e8, 2.5e8), risk("c", "db_pool_saturated", 2, 1)}}
-	want := []model.Phrase{model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": 1240, "usual": 302}), model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": 9e8, "usualBytes": 2.5e8}), model.NewPhrase(CodeWatchPool, map[string]any{"count": 2})}
+	want := []model.Phrase{model.NewPhrase(phrases.CodeWatchGoroutines, map[string]any{"now": 1240, "usual": 302}), model.NewPhrase(phrases.CodeWatchHeap, map[string]any{"nowBytes": 9e8, "usualBytes": 2.5e8}), model.NewPhrase(phrases.CodeWatchPool, map[string]any{"count": 2})}
 	for i, it := range s.brief(t).Calm.Watch.Items {
 		if len(it.Notes) != 1 || !reflect.DeepEqual(it.Notes[0], want[i]) {
 			t.Errorf("%s：写的 %+v，要写 %+v", it.Name, it.Notes, want[i])
@@ -112,7 +113,7 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 		return aiops.RiskSignal{Metric: metric, Value: now, Normal: usual}
 	}
 	usage := func(metric string, now, usual float64) model.Phrase {
-		return model.NewPhrase(CodeWatchNodeUsage, map[string]any{"nodeMetric": metric, "nowPct": now, "usualPct": usual})
+		return model.NewPhrase(phrases.CodeWatchNodeUsage, map[string]any{"nodeMetric": metric, "nowPct": now, "usualPct": usual})
 	}
 	for name, c := range map[string]struct {
 		signals []aiops.RiskSignal
@@ -120,8 +121,8 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 	}{
 		"CPU 用量": {[]aiops.RiskSignal{signal("cpu_usage", 71.26, 20.04)}, ptr(usage("cpu_usage", 71.3, 20))},
 		"等磁盘的时间": {[]aiops.RiskSignal{signal("psi_io", 35, 2)}, ptr(usage("psi_io", 35, 2))},
-		"平时还没学出来，过了固定的那条线": {[]aiops.RiskSignal{signal("memory_usage", 93, aiops.AbsoluteThresholds["memory_usage"])}, ptr(model.NewPhrase(CodeWatchNodeUsageHigh, map[string]any{"nodeMetric": "memory_usage", "nowPct": 93.0}))},
-		"节点自己报告的状态":        {[]aiops.RiskSignal{signal("disk_pressure", 1, 0)}, ptr(model.NewPhrase(CodeWatchNodeCondition, map[string]any{"condition": "DiskPressure"}))},
+		"平时还没学出来，过了固定的那条线": {[]aiops.RiskSignal{signal("memory_usage", 93, aiops.AbsoluteThresholds["memory_usage"])}, ptr(model.NewPhrase(phrases.CodeWatchNodeUsageHigh, map[string]any{"nodeMetric": "memory_usage", "nowPct": 93.0}))},
+		"节点自己报告的状态":        {[]aiops.RiskSignal{signal("disk_pressure", 1, 0)}, ptr(model.NewPhrase(phrases.CodeWatchNodeCondition, map[string]any{"condition": "DiskPressure"}))},
 		"比平时低的往后看下一项":      {[]aiops.RiskSignal{signal("cpu_usage", 3, 40), signal("disk_usage", 80, 60)}, ptr(usage("disk_usage", 80, 60))},
 		"只有比平时低的":          {[]aiops.RiskSignal{signal("cpu_usage", 3, 40)}, nil},
 		"看不出多了多少":          {[]aiops.RiskSignal{signal("psi_memory", 0.02, 0)}, nil},
@@ -132,7 +133,7 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 		s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{{EntityType: "node", Name: "node-1", Signals: c.signals}}}
 		b := s.brief(t)
 		items := b.Calm.Watch.Items
-		if scope := b.Body[0]; (scope.Code == CodeBriefScopeExcept) != (c.want != nil) {
+		if scope := b.Body[0]; (scope.Code == phrases.CodeBriefScopeExcept) != (c.want != nil) {
 			t.Errorf("%s：上面说的几处不太一样要和下面列的对得上：%+v", name, scope)
 		}
 		if c.want == nil {
@@ -159,15 +160,15 @@ func TestWatch_MemoryNearLimit(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 	want := map[string]any{"container": "app", "usedPct": 97.0, "forSeconds": 17 * 3600, "limitBytes": int64(1 << 30), "leftBytes": int64(31 << 20)}
-	if n := w.Items[0].Notes; len(n) != 1 || n[0].Code != CodeWatchMemoryRising || !reflect.DeepEqual(n[0].Params, want) {
+	if n := w.Items[0].Notes; len(n) != 1 || n[0].Code != phrases.CodeWatchMemoryRising || !reflect.DeepEqual(n[0].Params, want) {
 		t.Errorf("还在涨的：%+v", n)
 	}
-	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchMemoryNear}) {
+	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{phrases.CodeWatchMemoryNear}) {
 		t.Errorf("平着的：%v", c)
 	}
 	s.nearLimit = append(s.nearLimit, near("api", false), near("mail", false))
 	w = s.brief(t).Calm.Watch
-	if c := noteCodes(w.Items[1]); len(w.Items) != 3 || !slices.Equal(c, []string{CodeWatchMemoryNear, CodeWatchMemoryMore}) || w.Items[1].Notes[1].Params["count"] != 4 {
+	if c := noteCodes(w.Items[1]); len(w.Items) != 3 || !slices.Equal(c, []string{phrases.CodeWatchMemoryNear, phrases.CodeWatchMemoryMore}) || w.Items[1].Notes[1].Params["count"] != 4 {
 		t.Errorf("四个的只列两个，写一共几个：%+v", w.Items)
 	}
 }

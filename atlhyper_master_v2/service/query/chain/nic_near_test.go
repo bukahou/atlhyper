@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -40,16 +40,16 @@ func TestWithNICDropsNear(t *testing.T) {
 		want  []model.Phrase
 	}{
 		"别的节点三十秒里断了三次": {nodes: []metrics.NodeMetrics{node("node-1", false), node("node-2", false, -40*s, -25*s, -10*s)},
-			want: []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 3, "at": at(-40 * s)})}},
+			want: []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 3, "at": at(-40 * s)})}},
 		"断了还没连回来": {nodes: []metrics.NodeMetrics{node("node-2", true, 60*s)},
-			want: []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDown, map[string]any{"node": "node-2", "at": at(60 * s)})}},
+			want: []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDown, map[string]any{"node": "node-2", "at": at(60 * s)})}},
 		"早半小时、晚半小时的不算": {nodes: []metrics.NodeMetrics{node("node-2", false, -29*time.Minute, 29*time.Minute)}},
 		"三台一起断": {nodes: []metrics.NodeMetrics{node("node-1", false, 5*s), node("node-2", false, -5*s), node("node-3", false, 5*s)},
-			want: []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDroppedNodes, map[string]any{"count": 3, "at": at(-5 * s)})}},
+			want: []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDroppedNodes, map[string]any{"count": 3, "at": at(-5 * s)})}},
 		"快照里已经没有这台节点，按记下的": {nodes: []metrics.NodeMetrics{node("node-1", false)}, rows: []model.ChangeItem{recorded("node-2", 2, -30*s), recorded("node-2", 1, -20*time.Minute)},
-			want: []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 2, "at": at(-30 * s)})}},
+			want: []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 2, "at": at(-30 * s)})}},
 		"快照盖得住的不重复数": {nodes: []metrics.NodeMetrics{node("node-2", false, -30*s, -15*s)}, rows: []model.ChangeItem{recorded("node-2", 1, -30*s)},
-			want: []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 2, "at": at(-30 * s)})}},
+			want: []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDropped, map[string]any{"node": "node-2", "count": 2, "at": at(-30 * s)})}},
 	} {
 		chain := &model.IncidentChain{Window: nicWindow, Brief: emptyBrief()}
 		snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{MetricsNodes: c.nodes}}

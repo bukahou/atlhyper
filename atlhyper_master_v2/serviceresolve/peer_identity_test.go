@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -15,7 +15,7 @@ func TestServiceAt_ServiceNamespaceDiffers(t *testing.T) {
 	s := &cluster.ClusterSnapshot{
 		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop-dev", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop-dev", Name: "checkout"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop-dev", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop-dev", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop-dev", Name: "checkout-1", OwnerKind: "ReplicaSet", OwnerName: "checkout-7d"},
 			Labels: map[string]string{"app": "checkout"}}},
 		OTel: &cluster.OTelSnapshot{

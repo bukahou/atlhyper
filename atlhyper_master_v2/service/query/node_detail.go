@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // GetNodeDetail 单个节点：节点表那一行的全部内容 + 硬件与系统。没有快照时 ErrSnapshotNotReady；没有这个节点时 (nil, nil)
@@ -80,9 +80,9 @@ func nodeSystem(snap *cluster.ClusterSnapshot, name string, uptime int64) model.
 		if n.Summary.Name != name {
 			continue
 		}
-		milli, _ := model_v3.ParseCPU(n.Capacity.CPU) // 认不出时 0：这两项没有「不知道」的写法
+		milli, _ := kube.ParseCPU(n.Capacity.CPU) // 认不出时 0：这两项没有「不知道」的写法
 		sys.CPUCores = round1(float64(milli) / 1000)
-		sys.MemoryBytes, _ = model_v3.ParseMemory(n.Capacity.Memory)
+		sys.MemoryBytes, _ = kube.ParseMemory(n.Capacity.Memory)
 		sys.Arch = n.Info.Architecture
 		sys.OS = n.Info.OSImage
 		sys.Kernel = n.Info.KernelVersion

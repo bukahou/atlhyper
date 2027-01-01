@@ -9,16 +9,17 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
 // 累计值：同一次运行里最大减最小，几次运行相加；只有一个点的说不出过了多久，不要
 func TestThrottlingQuery(t *testing.T) {
 	q := throttlingQuery("TimeUnix >= ?")
-	for _, must := range []string{"FROM otel_metrics_sum", "ServiceName = ''", "Attributes['" + KubeletAttrContainerID + "']", "samples > 1", "LIMIT ", "TimeUnix >= ?",
-		"maxIf(Value, MetricName = '" + KubeletThrottlePeriods + "') - minIf(Value, MetricName = '" + KubeletThrottlePeriods + "')",
-		"maxIf(Value, MetricName = '" + KubeletThrottledPeriods + "') - minIf(Value, MetricName = '" + KubeletThrottledPeriods + "')",
-		"maxIf(Value, MetricName = '" + KubeletThrottledTime + "') - minIf(Value, MetricName = '" + KubeletThrottledTime + "')"} {
+	for _, must := range []string{"FROM otel_metrics_sum", "ServiceName = ''", "Attributes['" + metricnames.KubeletAttrContainerID + "']", "samples > 1", "LIMIT ", "TimeUnix >= ?",
+		"maxIf(Value, MetricName = '" + metricnames.KubeletThrottlePeriods + "') - minIf(Value, MetricName = '" + metricnames.KubeletThrottlePeriods + "')",
+		"maxIf(Value, MetricName = '" + metricnames.KubeletThrottledPeriods + "') - minIf(Value, MetricName = '" + metricnames.KubeletThrottledPeriods + "')",
+		"maxIf(Value, MetricName = '" + metricnames.KubeletThrottledTime + "') - minIf(Value, MetricName = '" + metricnames.KubeletThrottledTime + "')"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}

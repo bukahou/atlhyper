@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // podRepository Pod 仓库实现
@@ -66,8 +66,8 @@ func aggregateContainerMetrics(containers []sdk.ContainerMetrics) (string, strin
 	var totalMem int64 // 字节
 	cpuKnown, memKnown := true, true
 	for _, c := range containers {
-		cpu, okCPU := model_v3.ParseCPU(c.CPU)
-		mem, okMem := model_v3.ParseMemory(c.Memory)
+		cpu, okCPU := kube.ParseCPU(c.CPU)
+		mem, okMem := kube.ParseMemory(c.Memory)
 		totalCPU, totalMem = totalCPU+cpu, totalMem+mem
 		cpuKnown, memKnown = cpuKnown && okCPU, memKnown && okMem
 	}

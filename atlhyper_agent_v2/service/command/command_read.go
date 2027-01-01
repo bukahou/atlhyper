@@ -12,9 +12,9 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"AtlHyper/atlhyper_agent_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // handleGetLogs 处理获取日志指令
@@ -40,7 +40,7 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 		pod, err := s.podRepo.Get(ctx, cmd.Namespace, cmd.Name)
 		if err == nil && len(pod.Containers) > 0 {
 			for _, c := range pod.Containers {
-				if !model_v3.IsSidecarContainer(c.Name) {
+				if !kube.IsSidecarContainer(c.Name) {
 					params.Container = c.Name
 					break
 				}

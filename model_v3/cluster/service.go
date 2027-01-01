@@ -3,7 +3,7 @@ package cluster
 import (
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // ============================================================
@@ -76,11 +76,11 @@ type EndpointPort struct {
 }
 
 type BackendEndpoint struct {
-	Address   string           `json:"address"`
-	Ready     bool             `json:"ready"`
-	NodeName  string           `json:"nodeName,omitempty"`
-	Zone      string           `json:"zone,omitempty"`
-	TargetRef *model_v3.K8sRef `json:"targetRef,omitempty"`
+	Address   string       `json:"address"`
+	Ready     bool         `json:"ready"`
+	NodeName  string       `json:"nodeName,omitempty"`
+	Zone      string       `json:"zone,omitempty"`
+	TargetRef *kube.K8sRef `json:"targetRef,omitempty"`
 }
 
 func (s *Service) GetName() string      { return s.Summary.Name }

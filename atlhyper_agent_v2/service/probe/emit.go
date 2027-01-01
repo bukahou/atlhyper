@@ -15,7 +15,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/common/selfresource"
 )
 
@@ -71,7 +71,7 @@ func newOTLPEmitter(ctx context.Context, exporter sdkmetric.Exporter, clusterID 
 	res, err := resource.New(ctx,
 		resource.WithAttributes(id.Attributes()...),
 		resource.WithFromEnv(),
-		resource.WithAttributes(semconv.ServiceName(query.ProbeServiceName), semconv.K8SClusterName(clusterID)),
+		resource.WithAttributes(semconv.ServiceName(metricnames.ProbeServiceName), semconv.K8SClusterName(clusterID)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("探测指标的资源属性（检查 OTEL_RESOURCE_ATTRIBUTES 的格式）: %w", err)
@@ -79,16 +79,16 @@ func newOTLPEmitter(ctx context.Context, exporter sdkmetric.Exporter, clusterID 
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithResource(res))
 	meter := provider.Meter("atlhyper/probe")
 	e := &otlpEmitter{provider: provider, reader: reader, exporter: exporter}
-	if e.duration, err = meter.Float64Gauge(query.ProbeMetricDuration, metric.WithUnit("ms")); err != nil {
+	if e.duration, err = meter.Float64Gauge(metricnames.ProbeMetricDuration, metric.WithUnit("ms")); err != nil {
 		return nil, err
 	}
-	if e.status, err = meter.Int64Gauge(query.ProbeMetricStatus, metric.WithUnit("1")); err != nil {
+	if e.status, err = meter.Int64Gauge(metricnames.ProbeMetricStatus, metric.WithUnit("1")); err != nil {
 		return nil, err
 	}
-	if e.errors, err = meter.Int64Counter(query.ProbeMetricError, metric.WithUnit("{error}")); err != nil {
+	if e.errors, err = meter.Int64Counter(metricnames.ProbeMetricError, metric.WithUnit("{error}")); err != nil {
 		return nil, err
 	}
-	if e.certLeft, err = meter.Float64Gauge(query.ProbeMetricCertLeft, metric.WithUnit("s")); err != nil {
+	if e.certLeft, err = meter.Float64Gauge(metricnames.ProbeMetricCertLeft, metric.WithUnit("s")); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -115,37 +115,37 @@ func (e *otlpEmitter) Emit(ctx context.Context, results []Result) error {
 }
 
 func record(ctx context.Context, e *otlpEmitter, r Result) {
-	host := attribute.String(query.ProbeAttrHost, r.Host)
-	path := attribute.String(query.ProbeAttrPath, r.Path)
+	host := attribute.String(metricnames.ProbeAttrHost, r.Host)
+	path := attribute.String(metricnames.ProbeAttrPath, r.Path)
 	for _, ph := range []struct {
 		name string
 		v    float64
 	}{
-		{query.ProbePhaseDNS, r.Phases.DNS}, {query.ProbePhaseConnect, r.Phases.Connect},
-		{query.ProbePhaseTLS, r.Phases.TLS}, {query.ProbePhaseTTFB, r.Phases.TTFB},
+		{metricnames.ProbePhaseDNS, r.Phases.DNS}, {metricnames.ProbePhaseConnect, r.Phases.Connect},
+		{metricnames.ProbePhaseTLS, r.Phases.TLS}, {metricnames.ProbePhaseTTFB, r.Phases.TTFB},
 	} {
 		if ph.v > 0 { // 没走到的段不记 0：会把平均值拉低
-			e.duration.Record(ctx, ph.v, metric.WithAttributes(host, path, attribute.String(query.ProbeAttrPhase, ph.name)))
+			e.duration.Record(ctx, ph.v, metric.WithAttributes(host, path, attribute.String(metricnames.ProbeAttrPhase, ph.name)))
 		}
 	}
-	e.duration.Record(ctx, r.TotalMs, metric.WithAttributes(host, path, attribute.String(query.ProbeAttrPhase, query.ProbePhaseTotal)))
+	e.duration.Record(ctx, r.TotalMs, metric.WithAttributes(host, path, attribute.String(metricnames.ProbeAttrPhase, metricnames.ProbePhaseTotal)))
 
 	code, class := "", ""
-	attrs := []attribute.KeyValue{host, path, attribute.String(query.ProbeAttrScheme, r.Scheme)}
+	attrs := []attribute.KeyValue{host, path, attribute.String(metricnames.ProbeAttrScheme, r.Scheme)}
 	if r.StatusCode > 0 {
 		code, class = strconv.Itoa(r.StatusCode), statusClass(r.StatusCode)
-		attrs = append(attrs, attribute.String(query.ProbeAttrServer, r.Server), attribute.String(query.ProbeAttrContentType, r.ContentType))
+		attrs = append(attrs, attribute.String(metricnames.ProbeAttrServer, r.Server), attribute.String(metricnames.ProbeAttrContentType, r.ContentType))
 	}
 	attrs = append(attrs,
-		attribute.String(query.ProbeAttrStatusCode, code),
-		attribute.String(query.ProbeAttrStatusClass, class),
-		attribute.String(query.ProbeAttrErrorType, r.ErrorType))
+		attribute.String(metricnames.ProbeAttrStatusCode, code),
+		attribute.String(metricnames.ProbeAttrStatusClass, class),
+		attribute.String(metricnames.ProbeAttrErrorType, r.ErrorType))
 	e.status.Record(ctx, 1, metric.WithAttributes(attrs...))
 	if r.ErrorType != "" {
-		e.errors.Add(ctx, 1, metric.WithAttributes(host, attribute.String(query.ProbeAttrErrorType, r.ErrorType)))
+		e.errors.Add(ctx, 1, metric.WithAttributes(host, attribute.String(metricnames.ProbeAttrErrorType, r.ErrorType)))
 	}
 	if !r.CertNotAfter.IsZero() {
-		e.certLeft.Record(ctx, r.CertNotAfter.Sub(r.At).Seconds(), metric.WithAttributes(attribute.String(query.ProbeAttrCertTarget, r.Host)))
+		e.certLeft.Record(ctx, r.CertNotAfter.Sub(r.At).Seconds(), metric.WithAttributes(attribute.String(metricnames.ProbeAttrCertTarget, r.Host)))
 	}
 }
 

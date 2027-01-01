@@ -115,7 +115,7 @@ func sendMac(t *testing.T, now time.Time, steps int) {
 
 func handOver(t *testing.T, b agentproto.MachineBatch) {
 	t.Helper()
-	if got := machineintake.NewForwarder(machineintake.CollectorAddress, machineintake.AppsAddress).Forward(context.Background(), []agentproto.MachineBatch{b})[0].Outcome; got != agentproto.OutcomeStored {
+	if got := machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress).Forward(context.Background(), []agentproto.MachineBatch{b})[0].Outcome; got != agentproto.OutcomeStored {
 		t.Fatalf("采集器没有收下 %s 的 %s：%s", b.MachineName, b.Signal, got)
 	}
 }

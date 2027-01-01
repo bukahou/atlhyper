@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
@@ -31,7 +30,7 @@ func (e *Enricher) autoCallable(ctx context.Context, incidentID, role string) bo
 		return true
 	case errors.As(err, &exhausted):
 		log.Warn("额度用完且没有可用的备用提供商，跳过自动调查", "incident", incidentID, "role", role)
-		e.skipBudget(ctx, incidentID, &exhausted.Exhaustion)
+		e.skipBudget(ctx, incidentID, &exhausted.BudgetExhaustion)
 		return false
 	case errors.Is(err, ai.ErrRoleNotAssigned):
 		return true
@@ -42,7 +41,7 @@ func (e *Enricher) autoCallable(ctx context.Context, incidentID, role string) bo
 }
 
 // skipBudget 额度用完、这次自动调查不调用：时间线记一条（这起事件这个用途已记过就不再记）。读时间线失败时照记（多一条比漏掉原因好）
-func (e *Enricher) skipBudget(ctx context.Context, incidentID string, exhausted *budget.Exhaustion) {
+func (e *Enricher) skipBudget(ctx context.Context, incidentID string, exhausted *aiops.BudgetExhaustion) {
 	if exhausted == nil {
 		return
 	}

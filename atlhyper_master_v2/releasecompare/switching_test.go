@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
@@ -65,7 +65,7 @@ func TestSwitching_FailsWhileSwapping(t *testing.T) {
 	p.want(shipped+16, "1 | blip/errors checkout (12)")
 	p.want(shipped+40, "1 | blip/errors checkout (12)")
 	notBlamed(p, "checkout")
-	if _, in := p.detail("checkout"); in.Headline.Code != insight.CodeServiceOK || len(in.Detail) != 0 {
+	if _, in := p.detail("checkout"); in.Headline.Code != phrases.CodeServiceOK || len(in.Detail) != 0 {
 		t.Errorf("详情顶上照说正常：%+v %+v", in.Headline, in.Detail)
 	}
 	// 发布卡片：换版那几分钟错了几个、换完之后那一段的数

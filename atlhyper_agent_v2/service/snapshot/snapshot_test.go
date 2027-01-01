@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -663,8 +663,8 @@ func TestCollect_SnapshotSummaryGenerated(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // commonMeta creates a minimal CommonMeta for testing resources that embed it.
-func commonMeta(name, namespace string) model_v3.CommonMeta {
-	return model_v3.CommonMeta{
+func commonMeta(name, namespace string) kube.CommonMeta {
+	return kube.CommonMeta{
 		Name:      name,
 		Namespace: namespace,
 	}

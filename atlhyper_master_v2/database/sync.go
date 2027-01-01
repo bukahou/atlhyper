@@ -1,20 +1,27 @@
 // atlhyper_master_v2/database/sync.go
 // 配置同步服务
-// 启动时将 config 中的配置同步到数据库
+// 启动时将种子配置同步到数据库
 package database
 
 import (
 	"context"
 	"fmt"
 	"time"
-
-	"AtlHyper/atlhyper_master_v2/config"
 )
+
+// AIProviderSeed 第一个 AI Provider 的种子配置（字段与 config.AISeed 相同，由装配处转换）
+type AIProviderSeed struct {
+	Provider string // 提供商类型：gemini / openai / anthropic / ollama；空 = 不初始化
+	Name     string
+	APIKey   string
+	Model    string
+	BaseURL  string
+}
 
 // SeedAIProvider 从环境变量种子配置初始化 AI Provider
 // 仅在 ai_providers 表无数据且 seed.Provider 非空时执行
 // 用于部署时通过环境变量自动配置 Ollama 等本地 AI 服务
-func SeedAIProvider(ctx context.Context, db *DB, seed *config.AISeed) error {
+func SeedAIProvider(ctx context.Context, db *DB, seed AIProviderSeed) error {
 	if seed.Provider == "" {
 		return nil
 	}

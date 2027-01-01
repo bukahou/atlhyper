@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 var (
@@ -53,7 +53,7 @@ func (e *CooldownError) Is(target error) bool { return target == ErrCooldown }
 
 // BudgetExhaustedError 额度用完：哪个用途、哪个周期、什么时候恢复（errors.Is 对 ErrBudgetExhausted 为真）
 type BudgetExhaustedError struct {
-	budget.Exhaustion
+	aiops.BudgetExhaustion
 }
 
 func (e *BudgetExhaustedError) Error() string { return ErrBudgetExhausted.Error() }

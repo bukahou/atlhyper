@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // addDeployment 快照里另放一个 Deployment（照 data/db 的样子，换命名空间与名字）
@@ -300,5 +300,5 @@ func (h *harness) addPod(namespace, name, ownerKind, owner string) {
 }
 
 func replicaSetOf(namespace, name, deployment string) cluster.ReplicaSet {
-	return cluster.ReplicaSet{CommonMeta: modelv3.CommonMeta{Namespace: namespace, Name: name, OwnerKind: "Deployment", OwnerName: deployment}}
+	return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: namespace, Name: name, OwnerKind: "Deployment", OwnerName: deployment}}
 }

@@ -16,7 +16,7 @@ type fakeMachines struct {
 	troubles fakeTroubles
 }
 
-func (f *fakeMachines) MachineTroubles() MachineTroubles { return &f.troubles }
+func (f *fakeMachines) MachineTroubles() aiops.MachineTroubles { return &f.troubles }
 
 // fakeTroubles 之前有、现在没有了的那件怎样：over 说为什么，blind 为真时说不出
 type fakeTroubles struct {

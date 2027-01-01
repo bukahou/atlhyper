@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -36,9 +37,9 @@ func traceInsight(d *apm.TraceDetail) *model.Insight {
 		if failed.Error != nil && failed.Error.Message != "" {
 			msg = failed.Error.Message
 		}
-		out.Headline = model.NewPhrase(CodeTraceFailed, map[string]any{"service": failed.ServiceName, "operation": failed.OperationName()})
+		out.Headline = model.NewPhrase(phrases.CodeTraceFailed, map[string]any{"service": failed.ServiceName, "operation": failed.OperationName()})
 		if msg != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeTraceMessage, map[string]any{"message": msg}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeTraceMessage, map[string]any{"message": msg}))
 		}
 		out.Actions = append(out.Actions, serviceAction(failed)...)
 	} else if slow, self := slowestSelf(d.Spans); slow != nil {
@@ -46,10 +47,10 @@ func traceInsight(d *apm.TraceDetail) *model.Insight {
 		if d.DurationMs > 0 {
 			pct = math.Round(self / d.DurationMs * 100)
 		}
-		out.Headline = model.NewPhrase(CodeTraceSlowest, map[string]any{"service": slow.ServiceName, "operation": slow.OperationName(), "selfMs": math.Round(self), "pct": pct})
+		out.Headline = model.NewPhrase(phrases.CodeTraceSlowest, map[string]any{"service": slow.ServiceName, "operation": slow.OperationName(), "selfMs": math.Round(self), "pct": pct})
 		out.Actions = append(out.Actions, serviceAction(slow)...)
 	}
-	out.Detail = append(out.Detail, model.NewPhrase(CodeTraceShape, map[string]any{"durationMs": math.Round(d.DurationMs), "spans": d.SpanCount, "services": d.ServiceCount}))
+	out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeTraceShape, map[string]any{"durationMs": math.Round(d.DurationMs), "spans": d.SpanCount, "services": d.ServiceCount}))
 	return out
 }
 
@@ -90,5 +91,5 @@ func serviceAction(s *apm.Span) []model.InsightAction {
 	if s.Resource.NamespaceName == "" || s.ServiceName == "" {
 		return nil
 	}
-	return []model.InsightAction{{Code: ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: s.Resource.NamespaceName + "/" + s.ServiceName}}}
+	return []model.InsightAction{{Code: phrases.ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: s.Resource.NamespaceName + "/" + s.ServiceName}}}
 }

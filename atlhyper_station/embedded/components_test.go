@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/collector/confmap/xconfmap"
 	"sigs.k8s.io/yaml"
 
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/model_v3/middleware"
 )

@@ -3,8 +3,8 @@ package chain
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -23,11 +23,11 @@ func TestEvidence_PodImageDrift(t *testing.T) {
 	e := Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), imageSnap("registry.example.com/pause:3.10"), evidenceWindow)
 	var sec *model.EvidenceSection
 	for i := range e.Sections {
-		if e.Sections[i].Title.Code == insight.CodeEvidencePodImage {
+		if e.Sections[i].Title.Code == phrases.CodeEvidencePodImage {
 			sec = &e.Sections[i]
 		}
 	}
-	if sec == nil || len(sec.Items) != 1 || sec.Items[0].Tone != model.ToneWarn || sec.Items[0].Text.Code != insight.CodeEvidencePodImageDrift {
+	if sec == nil || len(sec.Items) != 1 || sec.Items[0].Tone != model.ToneWarn || sec.Items[0].Text.Code != phrases.CodeEvidencePodImageDrift {
 		t.Fatalf("镜像那一节：%+v", e.Sections)
 	}
 	p := sec.Items[0].Text.Params
@@ -36,7 +36,7 @@ func TestEvidence_PodImageDrift(t *testing.T) {
 	}
 	// 对照：与模板一致（旁路容器不比）时没有这一节
 	for _, s := range Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), imageSnap("registry.example.com/data/db:1.4"), evidenceWindow).Sections {
-		if s.Title.Code == insight.CodeEvidencePodImage {
+		if s.Title.Code == phrases.CodeEvidencePodImage {
 			t.Errorf("一致时不该有：%+v", s)
 		}
 	}
@@ -47,7 +47,7 @@ func TestEvidence_PodImageDrift(t *testing.T) {
 func TestEvidence_PodImageDrift_UsesSpecImage(t *testing.T) {
 	hasDrift := func(snap *cluster.ClusterSnapshot) bool {
 		for _, s := range Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), snap, evidenceWindow).Sections {
-			if s.Title.Code == insight.CodeEvidencePodImage {
+			if s.Title.Code == phrases.CodeEvidencePodImage {
 				return true
 			}
 		}

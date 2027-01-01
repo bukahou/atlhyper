@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // releaseWorld 一次发布从头到尾：真的引擎（真实 SQLite）、真的发布判断、自带的「从外面打不开」；快照与探测由测试给。
@@ -133,7 +133,7 @@ func (w *releaseWorld) releaseSnap(strategy string, done *int) *cluster.ClusterS
 	app := map[string]string{"app": "web"}
 	replicas, deadline := int32(1), int32(600)
 	cond := cluster.DeploymentCondition{Type: "Progressing", Status: "True", Reason: "ReplicaSetUpdated", LastUpdateTime: w.t0}
-	fresh := cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Name: "web-new", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web", CreatedAt: w.t0}, Revision: "2", Replicas: 1}
+	fresh := cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: "web-new", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web", CreatedAt: w.t0}, Revision: "2", Replicas: 1}
 	if done != nil {
 		cond.Reason, cond.LastUpdateTime = "NewReplicaSetAvailable", w.t0.Add(time.Duration(*done)*time.Second)
 		fresh.AvailableReplicas = 1
@@ -146,7 +146,7 @@ func (w *releaseWorld) releaseSnap(strategy string, done *int) *cluster.ClusterS
 		Status:   cluster.DeploymentStatus{ObservedGeneration: 2, Conditions: []cluster.DeploymentCondition{cond}},
 	}}
 	snap.ReplicaSets = []cluster.ReplicaSet{
-		{CommonMeta: model_v3.CommonMeta{Name: "web-old", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web", CreatedAt: w.t0.Add(-time.Hour)}, Revision: "1"}, fresh}
+		{CommonMeta: kube.CommonMeta{Name: "web-old", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web", CreatedAt: w.t0.Add(-time.Hour)}, Revision: "1"}, fresh}
 	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-new-a", Namespace: "shop", OwnerKind: "ReplicaSet", OwnerName: "web-new", CreatedAt: w.t0}, Labels: app}}
 	return snap
 }

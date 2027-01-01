@@ -3,8 +3,8 @@ package releasecompare_test
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // 发布之前就在变差的：不算到这次发布头上
@@ -110,7 +110,7 @@ func TestAlready_ReleaseFixedIt(t *testing.T) {
 	p.want(shipped+17, "1 | already_recovered/slower checkout")
 	p.want(shipped+40, "1 | already_recovered/slower checkout")
 	_, in := p.detail("checkout")
-	if in.Headline.Code != insight.CodeServiceOK || len(in.Detail) == 0 || in.Detail[0].Code != insight.CodeServiceReleaseFixed {
+	if in.Headline.Code != phrases.CodeServiceOK || len(in.Detail) == 0 || in.Detail[0].Code != phrases.CodeServiceReleaseFixed {
 		t.Errorf("详情：%+v %+v", in.Headline, in.Detail)
 	}
 	// 换版后又过了几分钟才好的

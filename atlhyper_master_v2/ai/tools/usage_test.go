@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/testtools"
 )
@@ -62,7 +62,7 @@ func authSnapshot() *cluster.ClusterSnapshot {
 	return &cluster.ClusterSnapshot{
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Name: "auth-7c9f-abcde", Namespace: "shop"}, Containers: []cluster.PodContainerDetail{res}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "auth", Namespace: "shop"}, Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "auth", Limits: res.Limits}}}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Name: "auth-7c9f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "auth"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "auth-7c9f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "auth"}}},
 	}
 }
 

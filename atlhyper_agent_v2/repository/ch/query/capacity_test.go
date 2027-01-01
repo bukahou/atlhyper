@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/common/metricnames"
 )
 
 // dev 与 prod 共用 ClickHouse：容量的三条查询都必须带时间窗与 LIMIT，指标名只用统一名清单里的
@@ -28,17 +30,17 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 			t.Errorf("%s 查询缺 LIMIT:\n%s", name, q)
 		}
 	}
-	for _, m := range []string{KubeletVolumeAvailable, KubeletVolumeCapacity} {
+	for _, m := range []string{metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity} {
 		if !strings.Contains(queries["PVC"], "'"+m+"'") {
 			t.Errorf("PVC 查询没用 %s", m)
 		}
 	}
-	for _, m := range []string{KubeletContainerCPU, KubeletContainerMemory} {
+	for _, m := range []string{metricnames.KubeletContainerCPU, metricnames.KubeletContainerMemory} {
 		if !strings.Contains(queries["容器用量"], "'"+m+"'") {
 			t.Errorf("容器用量查询没用 %s", m)
 		}
 	}
-	if !strings.Contains(queries["PVC"], "['"+KubeletAttrPVC+"'] != ''") {
+	if !strings.Contains(queries["PVC"], "['"+metricnames.KubeletAttrPVC+"'] != ''") {
 		t.Error("PVC 查询要排除不是 PVC 的卷")
 	}
 	disk := queries["节点磁盘"]
@@ -56,7 +58,7 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 		}
 	}
 	q := kubeletStatsCollectedQuery()
-	for _, m := range append(slices.Clone(KubeletStatsMetrics), KubeletVolumeAvailable, KubeletVolumeCapacity) {
+	for _, m := range append(slices.Clone(metricnames.KubeletStatsMetrics), metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity) {
 		if !strings.Contains(q, "'"+m+"'") {
 			t.Errorf("自检漏了 %s", m)
 		}
@@ -124,8 +126,8 @@ func TestCapacityDaily_Disks(t *testing.T) {
 func TestContainerUsageQuery_SampledHours(t *testing.T) {
 	q := containerUsageQuery(170)
 	for _, want := range []string{
-		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + KubeletContainerCPU + "') AS cpu_hours",
-		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + KubeletContainerMemory + "') AS mem_hours",
+		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + metricnames.KubeletContainerCPU + "') AS cpu_hours",
+		"groupUniqArrayIf(170)(toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600)), MetricName = '" + metricnames.KubeletContainerMemory + "') AS mem_hours",
 	} {
 		if !strings.Contains(q, want) {
 			t.Errorf("缺：%s\n%s", want, q)

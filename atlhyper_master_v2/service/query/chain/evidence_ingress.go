@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/slo"
 )
@@ -18,8 +18,8 @@ const maxErrorOperations = 3
 // （服务自己这一层的链路，from–to 是故障链的时间轴；traced 是后端服务在链路里的名字；只给比例，不给次数）。
 // 两块来源与时间窗不同，各自写明窗口；入口有 5xx、服务这一层却没有出错的请求时写出这件事（请求可能没到服务），不只写「没有出错的请求」
 func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.OperationStats, opsErr error, traced string, from, to time.Time) []model.EvidenceSection {
-	split := kv(insight.CodeEvidenceStatusSplit)
-	split.Title = model.NewPhrase(insight.CodeEvidenceStatusSplit, map[string]any{"span": int(span.Seconds())})
+	split := kv(phrases.CodeEvidenceStatusSplit)
+	split.Title = model.NewPhrase(phrases.CodeEvidenceStatusSplit, map[string]any{"span": int(span.Seconds())})
 	var total, fiveXX int64
 	if ing != nil {
 		for _, c := range ing.StatusCodes {
@@ -30,7 +30,7 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 		}
 	}
 	if total == 0 {
-		split = withItem(asList(split), model.ToneOK, insight.CodeEvidenceNoData, nil)
+		split = withItem(asList(split), model.ToneOK, phrases.CodeEvidenceNoData, nil)
 	} else {
 		codes := append([]slo.StatusCodeCount(nil), ing.StatusCodes...)
 		sort.Slice(codes, func(i, j int) bool { return codes[i].Code < codes[j].Code })
@@ -45,16 +45,16 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 			case "4xx":
 				tone = model.ToneWarn
 			}
-			split.Rows = append(split.Rows, numRow(insight.CodeKVStatus, map[string]any{"code": c.Code}, round1(float64(c.Count)*100/float64(total)), "percent", tone))
+			split.Rows = append(split.Rows, numRow(phrases.CodeKVStatus, map[string]any{"code": c.Code}, round1(float64(c.Count)*100/float64(total)), "percent", tone))
 		}
 	}
 
 	window := map[string]any{"fromAt": utc(from), "toAt": utc(to)}
-	errs := list(insight.CodeEvidenceErrorOperations)
-	errs.Title = model.NewPhrase(insight.CodeEvidenceErrorOperations, window)
+	errs := list(phrases.CodeEvidenceErrorOperations)
+	errs.Title = model.NewPhrase(phrases.CodeEvidenceErrorOperations, window)
 	switch {
 	case opsErr != nil:
-		errs = withItem(errs, model.ToneWarn, insight.CodeEvidenceQueryFailed, nil)
+		errs = withItem(errs, model.ToneWarn, phrases.CodeEvidenceQueryFailed, nil)
 	default:
 		mine := []apm.OperationStats{}
 		var errTotal int64
@@ -65,13 +65,13 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 			}
 		}
 		if errTotal == 0 && fiveXX > 0 {
-			errs = withItem(errs, model.ToneWarn, insight.CodeEvidenceIngressErrorsNotInService, map[string]any{
+			errs = withItem(errs, model.ToneWarn, phrases.CodeEvidenceIngressErrorsNotInService, map[string]any{
 				"span": int(span.Seconds()), "errorPct": round1(float64(fiveXX) * 100 / float64(total)), "fromAt": window["fromAt"], "toAt": window["toAt"],
 			})
 			break
 		}
 		if errTotal == 0 {
-			errs = withItem(errs, model.ToneOK, insight.CodeEvidenceNoErrors, nil)
+			errs = withItem(errs, model.ToneOK, phrases.CodeEvidenceNoErrors, nil)
 			break
 		}
 		sort.SliceStable(mine, func(i, j int) bool { return mine[i].ErrorCount > mine[j].ErrorCount })
@@ -79,7 +79,7 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 			if i == maxErrorOperations {
 				break
 			}
-			errs = withItem(errs, model.ToneCrit, insight.CodeEvidenceErrorOperation, map[string]any{
+			errs = withItem(errs, model.ToneCrit, phrases.CodeEvidenceErrorOperation, map[string]any{
 				"operation": o.OperationName,
 				"sharePct":  round1(float64(o.ErrorCount) * 100 / float64(errTotal)),
 				"errorPct":  round1(float64(o.ErrorCount) * 100 / float64(max(o.SpanCount, 1))),

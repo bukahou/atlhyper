@@ -4,8 +4,8 @@ import (
 	"maps"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // beforeOf 从快照记下改动前的值（同一形状的改动，执行它就改回去）；对象不在、或某项原来没有值（改回去没法「删掉」它）时为 nil
@@ -123,10 +123,10 @@ func currentMatches(snap *cluster.ClusterSnapshot, c model.PlanChange) (match, k
 	return false, false
 }
 
-// sameQuantities want 里每一项在 current 里都有、且数量相等（按值比，见 modelv3.SameQuantity：1Gi 与 1024Mi 算相等）
+// sameQuantities want 里每一项在 current 里都有、且数量相等（按值比，见 kube.SameQuantity：1Gi 与 1024Mi 算相等）
 func sameQuantities(current, want map[string]string) bool {
 	for k, w := range want {
-		if v, ok := current[k]; !ok || !modelv3.SameQuantity(v, w) {
+		if v, ok := current[k]; !ok || !kube.SameQuantity(v, w) {
 			return false
 		}
 	}

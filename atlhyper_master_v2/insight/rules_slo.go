@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
@@ -29,7 +30,7 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	sum := resp.Summary
 	if len(resp.Domains) == 0 {
-		out.Headline = model.NewPhrase(CodeSLONone, nil)
+		out.Headline = model.NewPhrase(phrases.CodeSLONone, nil)
 		return out
 	}
 	// 达标与否按各入口的目标窗口（与查看窗口无关），句子里带上是哪个窗口
@@ -42,7 +43,7 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 		if sum.CriticalCount > 0 {
 			out.Tone = model.ToneCrit
 		}
-		out.Headline = model.NewPhrase(CodeSLOBreaching, map[string]any{"count": missed, "total": sum.Judged, "host": worstDomain(resp.Domains), ParamSpan: span})
+		out.Headline = model.NewPhrase(phrases.CodeSLOBreaching, map[string]any{"count": missed, "total": sum.Judged, "host": worstDomain(resp.Domains), ParamSpan: span})
 	case sum.Judged == 0 && sum.TooEarly > 0:
 		out.Tone = model.ToneUnknown
 		out.Headline = tooEarlyPhrase(sum)
@@ -50,13 +51,13 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 	case sum.Judged == 0 && sum.NoData == 0:
 		// 一个入口的目标窗口都没读到
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeSLONotCollected, map[string]any{"count": sum.NotCollected})
+		out.Headline = model.NewPhrase(phrases.CodeSLONotCollected, map[string]any{"count": sum.NotCollected})
 		notCollectedSaid = true
 	case sum.Judged == 0:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeSLONoTraffic, map[string]any{"total": sum.NoData, ParamSpan: span})
+		out.Headline = model.NewPhrase(phrases.CodeSLONoTraffic, map[string]any{"total": sum.NoData, ParamSpan: span})
 	default:
-		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": sum.Judged, ParamSpan: span})
+		out.Headline = model.NewPhrase(phrases.CodeSLOOK, map[string]any{"total": sum.Judged, ParamSpan: span})
 	}
 	if p, ok := outsideDown(resp.Domains); ok {
 		out.Tone = model.ToneCrit
@@ -69,13 +70,13 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 		out.Detail = append(out.Detail, partialPhrase(*sum.DataSpanSeconds, span))
 	}
 	if sum.NoData > 0 && sum.Judged > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData, ParamSpan: span}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeSLOQuietDomains, map[string]any{"count": sum.NoData, ParamSpan: span}))
 	}
 	if sum.NotCollected > 0 && !notCollectedSaid {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLONotCollected, map[string]any{"count": sum.NotCollected}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeSLONotCollected, map[string]any{"count": sum.NotCollected}))
 	}
 	if host, hours, ok := soonestExhaust(resp.Domains); ok {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOExhaust, map[string]any{"host": host, "exhaustSeconds": math.Round(hours * 3600)}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeSLOExhaust, map[string]any{"host": host, "exhaustSeconds": math.Round(hours * 3600)}))
 	}
 	if p, ok := certExpiring(resp.Domains); ok {
 		out.Detail = append(out.Detail, p)
@@ -88,11 +89,11 @@ func tooEarlyPhrase(sum model.SLOSummary) model.Phrase {
 	if sum.DataSpanSeconds != nil {
 		params["dataSeconds"] = *sum.DataSpanSeconds
 	}
-	return model.NewPhrase(CodeSLOTooEarly, params)
+	return model.NewPhrase(phrases.CodeSLOTooEarly, params)
 }
 
 func partialPhrase(seconds int64, span any) model.Phrase {
-	return model.NewPhrase(CodeSLOPartialData, map[string]any{"dataSeconds": seconds, ParamSpan: span})
+	return model.NewPhrase(phrases.CodeSLOPartialData, map[string]any{"dataSeconds": seconds, ParamSpan: span})
 }
 
 // SpanMixed 各入口的目标窗口不一样时 {span} 的值（页面写「各入口不同」）
@@ -127,7 +128,7 @@ func outsideDown(domains []model.DomainSLOResponseV2) (model.Phrase, bool) {
 			host = d.Domain
 		}
 	}
-	return model.NewPhrase(CodeSLOOutsideDown, map[string]any{"host": host, "count": count}), count > 0
+	return model.NewPhrase(phrases.CodeSLOOutsideDown, map[string]any{"host": host, "count": count}), count > 0
 }
 
 // certExpiring 探测判出证书快到期的入口（与表里那一行同一个判断）：几个、最早到期的那个
@@ -147,7 +148,7 @@ func certExpiring(domains []model.DomainSLOResponseV2) (model.Phrase, bool) {
 	if first == nil {
 		return model.Phrase{}, false
 	}
-	return model.NewPhrase(CodeSLOCertExpiring, map[string]any{"host": first.Host, "daysLeft": first.Cert.DaysLeft, "count": count}), true
+	return model.NewPhrase(phrases.CodeSLOCertExpiring, map[string]any{"host": first.Host, "daysLeft": first.Cert.DaysLeft, "count": count}), true
 }
 
 // worstDomain 状态最差的入口（critical 先于 warning，同级取剩余预算最少的；没有预算的排在有预算的后面）

@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -33,15 +34,15 @@ func TestBrief_Incident(t *testing.T) {
 	if b.State != model.BriefStateIncident || b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)
 	}
-	if len(b.Body) != 1 || b.Body[0].Code != CodeBriefIncidentRestarts {
+	if len(b.Body) != 1 || b.Body[0].Code != phrases.CodeBriefIncidentRestarts {
 		t.Errorf("正文：%+v", b.Body)
 	}
-	if len(b.Suggestions) != 3 || b.Suggestions[0].Code != CodeAskHowToFix {
+	if len(b.Suggestions) != 3 || b.Suggestions[0].Code != phrases.CodeAskHowToFix {
 		t.Errorf("建议：%+v", b.Suggestions)
 	}
 
 	// 详情取不到：只说主体
-	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
+	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != phrases.CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
 		t.Errorf("没有详情：%+v", b)
 	}
 }
@@ -114,7 +115,7 @@ func TestBrief_SignalsAndIncidentsUnavailable(t *testing.T) {
 	if len(b.Unavailable) != 2 || b.Unavailable[0] != model.BriefPartSignals || b.Unavailable[1] != model.BriefPartIncidents {
 		t.Errorf("读不到的部分：%v", b.Unavailable)
 	}
-	if b.Pill != model.BriefPillUnknown || b.Title.Code != CodeBriefIncidentsUnknown || b.Tone != model.ToneWarn || b.Since != nil || len(b.Calm.KPIs) != 3 {
+	if b.Pill != model.BriefPillUnknown || b.Title.Code != phrases.CodeBriefIncidentsUnknown || b.Tone != model.ToneWarn || b.Since != nil || len(b.Calm.KPIs) != 3 {
 		t.Errorf("不知道有没有事件：%+v", b)
 	}
 	if _, err := NewBriefer(briefSourceStub{sigErr: model.ErrSnapshotNotReady}).Brief(context.Background(), "c1", briefNow, false); !errors.Is(err, ErrNotReady) {
@@ -141,7 +142,7 @@ func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
 	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
 	var got *model.Phrase
 	for i := range b.Body {
-		if b.Body[i].Code == CodeBriefIncidentRestarts {
+		if b.Body[i].Code == phrases.CodeBriefIncidentRestarts {
 			got = &b.Body[i]
 		}
 	}
@@ -153,7 +154,7 @@ func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
 	src.pods = []cluster.Pod{restarted("db-0", 40, 48*time.Hour), restarted("db-1", 5, 72*time.Hour)}
 	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
 	for _, p := range b.Body {
-		if p.Code == CodeBriefIncidentRestarts {
+		if p.Code == phrases.CodeBriefIncidentRestarts {
 			t.Errorf("都很久没重启，不说重启：%+v", p)
 		}
 	}
@@ -169,7 +170,7 @@ func TestBrief_IncidentClearing(t *testing.T) {
 	if b.Pill != model.BriefPillClearing || b.Tone != model.ToneWarn || b.IncidentID == nil {
 		t.Fatalf("确认中：%+v", b)
 	}
-	if len(b.Body) == 0 || b.Body[0].Code != CodeBriefIncidentClearing || b.Body[0].Params["remainingSeconds"] != int64(360) {
+	if len(b.Body) == 0 || b.Body[0].Code != phrases.CodeBriefIncidentClearing || b.Body[0].Params["remainingSeconds"] != int64(360) {
 		t.Errorf("正文第一句写还要多久：%+v", b.Body)
 	}
 	// 阳性对照：没回落的照旧是进行中

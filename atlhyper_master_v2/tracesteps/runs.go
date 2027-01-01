@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3/apm"
 )
 
 // runMin 连着几步同一种才收成一行；maxRunTexts 缓存的几种操作最多写几个
@@ -54,7 +53,7 @@ func runKeyOf(s *step) (runKey, bool) {
 	if mark != cacheMark {
 		k.text, _ = textOf(s.span)
 		if s.span.DB != nil {
-			k.detail = apm.StatementShape(s.span.DB.Statement)
+			k.detail = StatementShape(s.span.DB.Statement)
 		}
 	}
 	return k, true

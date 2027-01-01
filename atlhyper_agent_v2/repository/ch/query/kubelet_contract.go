@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/metricnames"
 )
 
 // kubeletUsageRemedy 没采到时去看哪里
@@ -30,16 +31,16 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 		return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return seen[name] })
 	}
 
-	if lost := missing(KubeletStatsMetrics); len(lost) > 0 {
+	if lost := missing(metricnames.KubeletStatsMetrics); len(lost) > 0 {
 		logger.Warn("[契约自检] Pod 与容器的用量没有采到，容量页的实际用量与 Pod 曲线显示数据不够",
 			"缺失", strings.Join(lost, ","), "处理", kubeletUsageRemedy)
 	} else {
-		logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
+		logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(metricnames.KubeletStatsMetrics))
 	}
 
 	lost := missing(volumeMetricNames())
 	if len(lost) == 0 {
-		logger.Info("[契约自检] 通过", "清单", "存储卷用量", "数量", len(KubeletVolumeMetrics))
+		logger.Info("[契约自检] 通过", "清单", "存储卷用量", "数量", len(metricnames.KubeletVolumeMetrics))
 		return
 	}
 	claims, err := claimsWithUsage(ctx, objects)
@@ -56,7 +57,7 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 
 // kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubelet 用量
 func kubeletStatsCollectedQuery() string {
-	names := append(volumeMetricNames(), KubeletStatsMetrics...)
+	names := append(volumeMetricNames(), metricnames.KubeletStatsMetrics...)
 	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN ('" + strings.Join(names, "', '") +
 		"') AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
 }
@@ -112,4 +113,12 @@ func claimsWithUsage(ctx context.Context, objects ContractObjects) ([]string, er
 		}
 	}
 	return claims, nil
+}
+
+// volumeMetricNames 存储卷指标在库里的名字
+func volumeMetricNames() (names []string) {
+	for _, metric := range metricnames.KubeletVolumeMetrics {
+		names = append(names, metric.Name)
+	}
+	return names
 }

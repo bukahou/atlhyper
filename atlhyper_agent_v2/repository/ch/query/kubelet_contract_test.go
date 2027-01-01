@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
 	"AtlHyper/common/logger/loggertest"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -28,8 +29,8 @@ func TestVerifyKubeletStatsCollected_Volumes(t *testing.T) {
 	volume := func(source, claim string) cluster.PersistentVolume {
 		return cluster.PersistentVolume{VolumeSourceType: source, ClaimRefNS: "shop", ClaimRefName: claim}
 	}
-	usage := [][]any{{KubeletContainerCPU}, {KubeletContainerMemory}, {KubeletPodCPU}, {KubeletPodMemory}}
-	volumes := [][]any{{KubeletVolumeAvailable}, {KubeletVolumeCapacity}}
+	usage := [][]any{{metricnames.KubeletContainerCPU}, {metricnames.KubeletContainerMemory}, {metricnames.KubeletPodCPU}, {metricnames.KubeletPodMemory}}
+	volumes := [][]any{{metricnames.KubeletVolumeAvailable}, {metricnames.KubeletVolumeCapacity}}
 	for _, tc := range []struct {
 		name    string
 		rows    [][]any
@@ -43,11 +44,11 @@ func TestVerifyKubeletStatsCollected_Volumes(t *testing.T) {
 		{"挂着 PVC 的 Pod 没在运行", usage, []cluster.Pod{podWith("Pending", claim("db-data"))}, nil, nil, nil},
 		{"挂着的是本机目录", usage, []cluster.Pod{podWith("Running", claim("db-data"))}, nil, []cluster.PersistentVolume{volume("HostPath", "db-data")}, nil},
 		{"挂着 PVC，一条都没有", usage, []cluster.Pod{podWith("Running", claim("db-data"))}, nil, []cluster.PersistentVolume{volume("CSI", "db-data")},
-			[]string{KubeletVolumeAvailable, KubeletVolumeCapacity, "nodes/metrics"}},
+			[]string{metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity, "nodes/metrics"}},
 		{"有一个不是本机目录", usage, []cluster.Pod{podWith("Running", claim("cache"), claim("db-data"))}, nil,
-			[]cluster.PersistentVolume{volume("HostPath", "cache"), volume("CSI", "db-data")}, []string{KubeletVolumeCapacity}},
+			[]cluster.PersistentVolume{volume("HostPath", "cache"), volume("CSI", "db-data")}, []string{metricnames.KubeletVolumeCapacity}},
 		{"读不到 Pod，说不出该不该有", usage, nil, errors.New("没有权限"), nil, []string{"没有权限"}},
-		{"Pod 与容器的没采到", volumes, nil, nil, nil, []string{KubeletContainerCPU, KubeletPodMemory, "每台节点", "kubeletstats", "nodes/stats"}},
+		{"Pod 与容器的没采到", volumes, nil, nil, nil, []string{metricnames.KubeletContainerCPU, metricnames.KubeletPodMemory, "每台节点", "kubeletstats", "nodes/stats"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, printed := loggertest.CaptureExport(t)

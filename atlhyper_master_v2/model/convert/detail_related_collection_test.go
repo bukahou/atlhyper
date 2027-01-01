@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 详情里一节关联资源（工作负载的 Pod、CronJob 的运行记录、Service 后面的 Pod、「谁在用」）这一轮采没采到：
@@ -63,13 +63,13 @@ func TestDetailRelated_PodsNotCollected(t *testing.T) {
 	wantCollection(t, "StatefulSet 的 Pod", sts.PodsCollection, cluster.CollectionNotCollected, stamped(podsLast))
 	ds := DaemonSetDetail(&cluster.DaemonSet{Summary: cluster.DaemonSetSummary{Name: "agent", Namespace: "shop"}}, snap, relatedNow)
 	wantCollection(t, "DaemonSet 的 Pod", ds.PodsCollection, cluster.CollectionNotCollected, stamped(podsLast))
-	job := JobDetail(&cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "once"}}, snap, relatedNow)
+	job := JobDetail(&cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "once"}}, snap, relatedNow)
 	wantCollection(t, "Job 的 Pod", job.PodsCollection, cluster.CollectionNotCollected, stamped(podsLast))
 
 	// 挂着申领的 Pod、Service 后面的 Pod（没有 EndpointSlice 时按选择器从 Pod 找）同样看 Pod 那一类
-	pvc := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: model_v3.CommonMeta{Name: "db-data", Namespace: "shop"}}, snap, relatedNow)
+	pvc := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: kube.CommonMeta{Name: "db-data", Namespace: "shop"}}, snap, relatedNow)
 	wantCollection(t, "PVC 谁在用", pvc.UsedByCollection, cluster.CollectionNotCollected, stamped(podsLast))
-	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: model_v3.CommonMeta{Name: "pv-1"}, ClaimRefName: "db-data", ClaimRefNS: "shop"}, snap, relatedNow)
+	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: kube.CommonMeta{Name: "pv-1"}, ClaimRefName: "db-data", ClaimRefNS: "shop"}, snap, relatedNow)
 	wantCollection(t, "PV 谁在用", pv.UsedByCollection, cluster.CollectionNotCollected, stamped(podsLast))
 	svc := K8sServiceDetail(&cluster.Service{Summary: cluster.ServiceSummary{Name: "api", Namespace: "shop"}, Selector: map[string]string{"app": "api"}}, snap, relatedNow)
 	wantCollection(t, "Service 后面的 Pod（从 Pod 找）", svc.BackendsCollection, cluster.CollectionNotCollected, stamped(podsLast))
@@ -83,11 +83,11 @@ func TestDetailRelated_CollectedAndEmpty(t *testing.T) {
 		t.Fatalf("没有 Pod：%+v", dep.Pods)
 	}
 	wantCollection(t, "Deployment 的 Pod", dep.PodsCollection, cluster.CollectionCollected, stamped(relatedFetched))
-	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
+	cj := CronJobDetail(&cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
 	wantCollection(t, "CronJob 的运行记录", cj.RunsCollection, cluster.CollectionCollected, stamped(relatedFetched))
-	cm := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "app-config", Namespace: "shop"}}, snap, nil, relatedNow)
+	cm := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: kube.CommonMeta{Name: "app-config", Namespace: "shop"}}, snap, nil, relatedNow)
 	wantCollection(t, "ConfigMap 谁在用", cm.UsedByCollection, cluster.CollectionCollected, stamped(relatedFetched))
-	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: model_v3.CommonMeta{Name: "pv-free"}}, snap, relatedNow)
+	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: kube.CommonMeta{Name: "pv-free"}}, snap, relatedNow)
 	wantCollection(t, "没绑定的 PV", pv.UsedByCollection, cluster.CollectionCollected, stamped(relatedFetched))
 }
 
@@ -99,7 +99,7 @@ func TestDetailRelated_OldAgentSnapshot(t *testing.T) {
 		t.Errorf("列表应与改版前一样：%+v %+v", dep.Pods, dep.Services)
 	}
 	wantCollection(t, "旧 Agent 的 Pod", dep.PodsCollection, cluster.CollectionCollected, nil)
-	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
+	cj := CronJobDetail(&cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
 	if len(cj.Runs) != 4 {
 		t.Errorf("运行记录应与改版前一样：%+v", cj.Runs)
 	}
@@ -120,22 +120,22 @@ func TestDetailRelated_WorstOfSeveralKinds(t *testing.T) {
 		cluster.StaleKind{Kind: cluster.StaleKindStatefulSets, LastSuccessAt: newer},
 		cluster.StaleKind{Kind: cluster.StaleKindCronJobs, LastSuccessAt: older},
 	)
-	cm := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}}, snap, nil, relatedNow)
+	cm := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: kube.CommonMeta{Name: "c", Namespace: "shop"}}, snap, nil, relatedNow)
 	wantCollection(t, "两类沿用、取更早的那次", cm.UsedByCollection, cluster.CollectionReused, stamped(older))
 	sa := ServiceAccountDetail(&cluster.ServiceAccount{Name: "default", Namespace: "shop"}, snap, relatedNow)
 	wantCollection(t, "ServiceAccount 谁在用", sa.UsedByCollection, cluster.CollectionReused, stamped(older))
 
 	ingLast := relatedFetched.Add(-30 * time.Minute)
 	snap.StaleKinds = append(snap.StaleKinds, cluster.StaleKind{Kind: cluster.StaleKindIngresses, LastSuccessAt: ingLast, Unavailable: true})
-	sec := SecretDetail(&cluster.Secret{CommonMeta: model_v3.CommonMeta{Name: "s", Namespace: "shop"}}, snap, nil, relatedNow)
+	sec := SecretDetail(&cluster.Secret{CommonMeta: kube.CommonMeta{Name: "s", Namespace: "shop"}}, snap, nil, relatedNow)
 	wantCollection(t, "Secret：Ingress 没采到比沿用更差", sec.UsedByCollection, cluster.CollectionNotCollected, stamped(ingLast))
-	cm = ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}}, snap, nil, relatedNow)
+	cm = ConfigMapDetail(&cluster.ConfigMap{CommonMeta: kube.CommonMeta{Name: "c", Namespace: "shop"}}, snap, nil, relatedNow)
 	wantCollection(t, "ConfigMap 不看 Ingress", cm.UsedByCollection, cluster.CollectionReused, stamped(older))
 
 	// CronJob 的运行记录看 Job 那一类
 	jobsLast := relatedFetched.Add(-4 * time.Minute)
 	snap = withStale(&cluster.ClusterSnapshot{}, cluster.StaleKind{Kind: cluster.StaleKindJobs, LastSuccessAt: jobsLast, Unavailable: true})
-	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
+	cj := CronJobDetail(&cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *"}, snap, relatedNow)
 	wantCollection(t, "CronJob 的运行记录", cj.RunsCollection, cluster.CollectionNotCollected, stamped(jobsLast))
 }
 

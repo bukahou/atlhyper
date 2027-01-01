@@ -100,7 +100,7 @@ func TestRouteRole_SameDecisionAsCall(t *testing.T) {
 					t.Fatalf("两边都应是 %v：RouteRole %v，Complete %v", c.wantErr, routeErr, callErr)
 				}
 				var a, b *BudgetExhaustedError
-				if errors.As(routeErr, &a) != errors.As(callErr, &b) || (a != nil && a.Exhaustion != b.Exhaustion) {
+				if errors.As(routeErr, &a) != errors.As(callErr, &b) || (a != nil && a.BudgetExhaustion != b.BudgetExhaustion) {
 					t.Errorf("额度用完的说明两边应相同：%+v / %+v", a, b)
 				}
 				if len(builtFor) != 0 {

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 const heldValue = "placeholder-value"
@@ -25,8 +25,8 @@ func (snapshotStub) IsClusterOnline(string) bool { return true }
 
 func (s snapshotStub) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, s.err }
 
-func metaOf(namespace, name string) model_v3.CommonMeta {
-	return model_v3.CommonMeta{Namespace: namespace, Name: name}
+func metaOf(namespace, name string) kube.CommonMeta {
+	return kube.CommonMeta{Namespace: namespace, Name: name}
 }
 
 // ownContentSnapshot 主控在 ops 命名空间里用着 signing；旁边有别的应用的

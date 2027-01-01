@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 type fakeCapacity struct{ list *model.CapacityForecastList }
@@ -43,22 +44,22 @@ func TestBuildCapacity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x.Tone != model.ToneWarn || x.Headline.Code != CodeCapacityFirstVolume || x.Headline.Params["days"] != 17.0 || x.Headline.Params["pct"] != 78.0 || x.Headline.Params["name"] != "db" {
+	if x.Tone != model.ToneWarn || x.Headline.Code != phrases.CodeCapacityFirstVolume || x.Headline.Params["days"] != 17.0 || x.Headline.Params["pct"] != 78.0 || x.Headline.Params["name"] != "db" {
 		t.Errorf("最先用完的存储卷：%+v", x.Headline)
 	}
-	if len(x.Detail) != 2 || x.Detail[0].Code != CodeCapacityOverRequested || x.Detail[0].Params["memBytes"] != int64(5<<30) || x.Detail[1].Code != CodeCapacityUnderRequested {
+	if len(x.Detail) != 2 || x.Detail[0].Code != phrases.CodeCapacityOverRequested || x.Detail[0].Params["memBytes"] != int64(5<<30) || x.Detail[1].Code != phrases.CodeCapacityUnderRequested {
 		t.Errorf("补充：%+v", x.Detail)
 	}
 
 	node := &model.CapacityForecast{Key: "node_memory:n1", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "n1"},
 		NowPct: 100, Eta: model.CapacityEta{State: model.CapacityEtaAlready}, Tone: "crit"}
-	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(node)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != CodeCapacityFullNode || x.Headline.Params["name"] != "n1" {
+	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(node)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != phrases.CodeCapacityFullNode || x.Headline.Params["name"] != "n1" {
 		t.Errorf("已经满了：%+v", x)
 	}
-	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(nil)}, Request{ClusterID: "c1"}); x.Tone != model.ToneOK || x.Headline.Code != CodeCapacityNothingSoon || len(x.Detail) != 0 {
+	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(nil)}, Request{ClusterID: "c1"}); x.Tone != model.ToneOK || x.Headline.Code != phrases.CodeCapacityNothingSoon || len(x.Detail) != 0 {
 		t.Errorf("没有会满的：%+v", x)
 	}
-	if x, _ := buildCapacity(ctx, fakeCapacity{&model.CapacityForecastList{}}, Request{ClusterID: "c1"}); x.Tone != model.ToneUnknown || x.Headline.Code != CodeCapacityNone {
+	if x, _ := buildCapacity(ctx, fakeCapacity{&model.CapacityForecastList{}}, Request{ClusterID: "c1"}); x.Tone != model.ToneUnknown || x.Headline.Code != phrases.CodeCapacityNone {
 		t.Errorf("还没算过：%+v", x)
 	}
 	if _, err := buildCapacity(ctx, fakeCapacity{l}, Request{}); !errors.Is(err, ErrInvalidParams) {
@@ -76,13 +77,13 @@ func TestBuildCapacity_NodeDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x.Headline.Code != CodeCapacityFirstDisk || x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" ||
+	if x.Headline.Code != phrases.CodeCapacityFirstDisk || x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" ||
 		x.Headline.Params["pct"] != 25.0 || x.Headline.Params["days"] != 50.0 {
 		t.Errorf("最先用完的是系统盘：%+v", x.Headline)
 	}
 	full := &model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
 		NowPct: 91, FullPct: 90, Eta: model.CapacityEta{State: model.CapacityEtaAlready}, Tone: "crit"}
-	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(full)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != CodeCapacityFullDisk ||
+	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(full)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != phrases.CodeCapacityFullDisk ||
 		x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" {
 		t.Errorf("系统盘已经满了：%+v", x.Headline)
 	}
@@ -104,8 +105,8 @@ func TestBuildCapacity_NotEnoughData(t *testing.T) {
 		"都不够":         {[]model.CapacityForecast{item(short, 2), item(short, 5), item(short, 1)}, model.ToneUnknown, "capacity.not_enough_data", map[string]any{"days": 5, "minDays": 7, "left": 2}, ""},
 		"不够的与刚跳上去的":   {[]model.CapacityForecast{item(short, 3), item(jumped, 20)}, model.ToneUnknown, "capacity.not_enough_data", map[string]any{"days": 3, "minDays": 7, "left": 4}, ""},
 		"都是刚跳上去的":     {[]model.CapacityForecast{item(jumped, 20), item(jumped, 9)}, model.ToneUnknown, "capacity.just_jumped", map[string]any{}, ""},
-		"有的估得出、有的估不出": {[]model.CapacityForecast{item(never, 20), item(short, 3), item(jumped, 9)}, model.ToneOK, CodeCapacityNothingSoon, map[string]any{}, "capacity.not_counted"},
-		"都估得出":        {[]model.CapacityForecast{item(never, 20)}, model.ToneOK, CodeCapacityNothingSoon, map[string]any{}, ""},
+		"有的估得出、有的估不出": {[]model.CapacityForecast{item(never, 20), item(short, 3), item(jumped, 9)}, model.ToneOK, phrases.CodeCapacityNothingSoon, map[string]any{}, "capacity.not_counted"},
+		"都估得出":        {[]model.CapacityForecast{item(never, 20)}, model.ToneOK, phrases.CodeCapacityNothingSoon, map[string]any{}, ""},
 	} {
 		x, err := buildCapacity(context.Background(), fakeCapacity{&model.CapacityForecastList{ComputedAt: "2026-12-28T00:00:00Z", Items: c.items, Params: model.CapacityParams{MinDays: 7}}}, Request{ClusterID: "c1"})
 		if err != nil {

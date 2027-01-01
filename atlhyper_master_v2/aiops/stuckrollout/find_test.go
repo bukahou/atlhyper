@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 var now = time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)
@@ -27,8 +27,8 @@ func rolling(change func(*cluster.ClusterSnapshot, *cluster.Deployment)) *cluste
 	two, running := int32(2), cluster.PodContainerDetail{State: "running"}
 	snap := &cluster.ClusterSnapshot{FetchedAt: now,
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout", CreatedAt: ago(900)}, Replicas: 2, AvailableReplicas: 2, Revision: "1"},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-2", OwnerKind: "Deployment", OwnerName: "checkout", CreatedAt: ago(12)}, Replicas: 1, Revision: "2"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout", CreatedAt: ago(900)}, Replicas: 2, AvailableReplicas: 2, Revision: "1"},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-2", OwnerKind: "Deployment", OwnerName: "checkout", CreatedAt: ago(12)}, Replicas: 1, Revision: "2"}},
 		Pods: []cluster.Pod{podOf("checkout-1", "a", ago(900), true, running), podOf("checkout-1", "b", ago(900), true, running), podOf("checkout-2", "c", ago(12), false, running)}}
 	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout", Replicas: 2, Updated: 1, Ready: 2, Available: 2, Generation: 2},
 		Spec: cluster.DeploymentSpec{Replicas: &two}, Status: cluster.DeploymentStatus{ObservedGeneration: 2, Replicas: 3, UpdatedReplicas: 1,

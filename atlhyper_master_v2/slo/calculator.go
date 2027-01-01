@@ -3,7 +3,7 @@
 package slo
 
 import (
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // CalculateAvailability 计算可用性
@@ -39,11 +39,11 @@ func AvailabilityBelow(totalRequests, badRequests int64, targetAvailability floa
 func DetermineStatus(totalRequests, badRequests int64, targetAvail float64, actualP95, targetP95 int) string {
 	// 可用性未达标 -> critical
 	if AvailabilityBelow(totalRequests, badRequests, targetAvail) {
-		return string(model_v3.HealthStatusCritical)
+		return string(kube.HealthStatusCritical)
 	}
 	// 延迟超标 -> warning
 	if actualP95 > targetP95 {
-		return string(model_v3.HealthStatusWarning)
+		return string(kube.HealthStatusWarning)
 	}
-	return string(model_v3.HealthStatusHealthy)
+	return string(kube.HealthStatusHealthy)
 }

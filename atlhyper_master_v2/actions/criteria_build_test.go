@@ -9,9 +9,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 type fakeSignals map[string][]*database.AIOpsIncidentSignal
@@ -48,7 +48,7 @@ func tracedSnap(available int32, termReason string, termAt time.Time) *cluster.C
 func tracedSnapWith(available int32, memLimit, termReason string, termAt time.Time) *cluster.ClusterSnapshot {
 	s := deploySnap(available, memLimit)
 	s.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "data", Service: "db-api", Workload: "db"}}}
-	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
+	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
 	c := cluster.PodContainerDetail{Name: "postgres"}
 	if termReason != "" {
 		c.LastTerminationReason, c.LastTerminationTime = termReason, termAt.UTC().Format(time.RFC3339)

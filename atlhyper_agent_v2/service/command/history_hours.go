@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/querytrack"
 	"AtlHyper/atlhyper_agent_v2/repository"
-	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/atlhyper_agent_v2/service/probededuct"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/history"
 	"AtlHyper/model_v3/slo"
@@ -97,11 +97,11 @@ func (h *historyHours) sites(ctx context.Context, r command.HourRange) ([]histor
 	if err != nil {
 		return nil, fmt.Errorf("查探测次数: %w", err)
 	}
-	took, err := h.probes.DurationsInRange(ctx, rng, chquery.LatencyBounds(nil, points), time.Hour)
+	took, err := h.probes.DurationsInRange(ctx, rng, probededuct.LatencyBounds(nil, points), time.Hour)
 	if err != nil {
 		return nil, fmt.Errorf("查探测耗时: %w", err)
 	}
-	points = chquery.SubtractProbeHistory(points, items, probed, took, backends, time.Hour)
+	points = probededuct.SubtractProbeHistory(points, items, probed, took, backends, time.Hour)
 	hosts := map[string][]string{}
 	for host, keys := range backends {
 		for _, key := range keys {

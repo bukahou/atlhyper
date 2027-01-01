@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
@@ -21,8 +20,8 @@ const (
 
 // 事件列表按计划内的中断筛选（IncidentQueryOpts.Expected）
 const (
-	ExpectedExclude = database.ExpectedExclude
-	ExpectedOnly    = database.ExpectedOnly
+	ExpectedExclude = "exclude"
+	ExpectedOnly    = "only"
 )
 
 // ExpectedInterruption 一起计划内的中断

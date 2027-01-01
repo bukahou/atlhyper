@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
 )
@@ -89,17 +90,17 @@ func volumeDailyQuery() string {
 	return `
 		SELECT ns, pvc, day, max(capacity - avail) AS max_used, max(capacity) AS max_capacity
 		FROM (
-			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
+			SELECT ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] AS pvc,
 			       toString(toDate(TimeUnix, 'UTC')) AS day,
 			       toStartOfFiveMinutes(TimeUnix) AS bucket,
-			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
-			       avgIf(Value, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
-			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			       avgIf(Value, MetricName = '` + metricnames.KubeletVolumeCapacity + `') AS capacity,
+			       avgIf(Value, MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS n_avail
 			FROM otel_metrics_gauge
-			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			WHERE MetricName IN ('` + metricnames.KubeletVolumeCapacity + `', '` + metricnames.KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''
+			  AND ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] != ''
 			GROUP BY ns, pvc, day, bucket
 			HAVING capacity > 0 AND n_avail > 0
 		)
@@ -190,17 +191,17 @@ func volumeNowQuery() string {
 	return `
 		SELECT ns, pvc, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
 		FROM (
-			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
-			       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
-			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
-			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
-			       countIf(MetricName = '` + KubeletVolumeCapacity + `') AS n_cap,
-			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			SELECT ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] AS pvc,
+			       ResourceAttributes['` + metricnames.KubeletAttrPod + `'] AS pod,
+			       argMaxIf(Value, TimeUnix, MetricName = '` + metricnames.KubeletVolumeCapacity + `') AS capacity,
+			       argMaxIf(Value, TimeUnix, MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + metricnames.KubeletVolumeCapacity + `') AS n_cap,
+			       countIf(MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS n_avail
 			FROM otel_metrics_gauge
-			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			WHERE MetricName IN ('` + metricnames.KubeletVolumeCapacity + `', '` + metricnames.KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''
+			  AND ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] != ''
 			GROUP BY ns, pvc, pod
 			HAVING n_cap > 0 AND n_avail > 0 AND capacity > 0
 		)
@@ -233,23 +234,23 @@ func (r *capacityRepository) LatestVolumeUsage(ctx context.Context) ([]metrics.V
 func volumeSeriesQuery(withPVC bool) string {
 	pvcCond := ""
 	if withPVC {
-		pvcCond = " AND ResourceAttributes['" + KubeletAttrPVC + "'] = ?"
+		pvcCond = " AND ResourceAttributes['" + metricnames.KubeletAttrPVC + "'] = ?"
 	}
 	return `
 		SELECT ns, pvc, bucket, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
 		FROM (
-			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
-			       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
+			SELECT ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] AS pvc,
+			       ResourceAttributes['` + metricnames.KubeletAttrPod + `'] AS pod,
 			       toStartOfInterval(TimeUnix, INTERVAL ? SECOND) AS bucket,
-			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
-			       avgIf(Value, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
-			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			       avgIf(Value, MetricName = '` + metricnames.KubeletVolumeCapacity + `') AS capacity,
+			       avgIf(Value, MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + metricnames.KubeletVolumeAvailable + `') AS n_avail
 			FROM otel_metrics_gauge
-			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			WHERE MetricName IN ('` + metricnames.KubeletVolumeCapacity + `', '` + metricnames.KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + KubeletAttrNamespace + `'] = ?
-			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''` + pvcCond + `
+			  AND ResourceAttributes['` + metricnames.KubeletAttrNamespace + `'] = ?
+			  AND ResourceAttributes['` + metricnames.KubeletAttrPVC + `'] != ''` + pvcCond + `
 			GROUP BY ns, pvc, pod, bucket
 			HAVING capacity > 0 AND n_avail > 0
 		)

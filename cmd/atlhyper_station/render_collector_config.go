@@ -11,8 +11,8 @@ import (
 	"AtlHyper/common/secretdir"
 	"AtlHyper/model_v3/middleware"
 
-	"AtlHyper/atlhyper_station/collectorconfig"
-	"AtlHyper/atlhyper_station/config"
+	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/common/collectorconfig"
 )
 
 // onlyRole --role 唯一认的值。以前每台机器上的那一个也由这里生成，用它分开；现在不用写，写了的清单照样跑

@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 一台节点重启时的形状（按一次真实的重启：节点 18 个 Deployment、7 个 DaemonSet、3 个 StatefulSet 的 Pod 与 1 个静态 Pod 各开一起，
@@ -68,7 +68,7 @@ func newNodeRebootFixture() nodeRebootFixture {
 		svc := cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: fmt.Sprintf("svc-%02d", i)}, Selector: map[string]string{"app": fmt.Sprintf("app-%02d", i)}}
 		if i <= 7 {
 			svc.Backends = &cluster.ServiceBackends{Endpoints: []cluster.BackendEndpoint{{Address: "10.244.0.1", Ready: false, NodeName: "node-a",
-				TargetRef: &model_v3.K8sRef{Kind: "Pod", Namespace: ns, Name: fmt.Sprintf("app-%02d-0", i)}}}}
+				TargetRef: &kube.K8sRef{Kind: "Pod", Namespace: ns, Name: fmt.Sprintf("app-%02d-0", i)}}}}
 		}
 		snap.Services = append(snap.Services, svc)
 		at := opened.Add(90 * time.Second)

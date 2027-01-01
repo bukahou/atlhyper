@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/probe"
@@ -52,34 +52,34 @@ func TestExternalSections(t *testing.T) {
 	if len(secs) != 4 {
 		t.Fatalf("四节：%+v", secs)
 	}
-	if !eq(secCodes(secs[0]), insight.CodeEvidenceProbeWindow, insight.CodeEvidenceProbeError, insight.CodeEvidenceProbeBadStatus, insight.CodeEvidenceProbeOK) ||
+	if !eq(secCodes(secs[0]), phrases.CodeEvidenceProbeWindow, phrases.CodeEvidenceProbeError, phrases.CodeEvidenceProbeBadStatus, phrases.CodeEvidenceProbeOK) ||
 		secs[0].Items[0].Text.Params["failed"] != int64(3) || secs[0].Items[0].Tone != model.ToneCrit || secs[0].Items[1].Text.Params["errorType"] != probe.ErrorDNS {
 		t.Errorf("最近几次：%+v", secs[0].Items)
 	}
-	if it := secs[1].Items[0]; it.Text.Code != insight.CodeEvidenceDNSFailed || it.Text.Params["count"] != 1 || it.Text.Params["total"] != 3 || it.Tone != model.ToneCrit {
+	if it := secs[1].Items[0]; it.Text.Code != phrases.CodeEvidenceDNSFailed || it.Text.Params["count"] != 1 || it.Text.Params["total"] != 3 || it.Tone != model.ToneCrit {
 		t.Errorf("域名解析：%+v", it)
 	}
-	if it := secs[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertDays || it.Text.Params["days"] != 5 || it.Tone != model.ToneWarn {
+	if it := secs[2].Items[0]; it.Text.Code != phrases.CodeEvidenceCertDays || it.Text.Params["days"] != 5 || it.Tone != model.ToneWarn {
 		t.Errorf("证书：%+v", it)
 	}
-	if !eq(secCodes(secs[3]), insight.CodeKVPhaseDNS, insight.CodeKVPhaseConnect, insight.CodeKVPhaseTLS, insight.CodeKVPhaseTTFB, insight.CodeKVPhaseTotal) || *secs[3].Rows[4].Value != 125 || secs[3].Rows[4].Unit != "ms" {
+	if !eq(secCodes(secs[3]), phrases.CodeKVPhaseDNS, phrases.CodeKVPhaseConnect, phrases.CodeKVPhaseTLS, phrases.CodeKVPhaseTTFB, phrases.CodeKVPhaseTotal) || *secs[3].Rows[4].Value != 125 || secs[3].Rows[4].Unit != "ms" {
 		t.Errorf("耗时分段：%+v", secs[3].Rows)
 	}
 
 	ok := ExternalSections(&model.ProbeHostEvidence{Attempts: []model.ProbeAttemptView{{OK: true, StatusCode: 200}}, Last: &model.ProbeLast{PhasesMs: probe.Phases{DNS: 8}}}, nil, ProbeWindow{})
-	if it := ok[1].Items[0]; it.Text.Code != insight.CodeEvidenceDNSOK || it.Text.Params["dnsMs"] != 8.0 {
+	if it := ok[1].Items[0]; it.Text.Code != phrases.CodeEvidenceDNSOK || it.Text.Params["dnsMs"] != 8.0 {
 		t.Errorf("解析正常：%+v", it)
 	}
 	plain := ExternalSections(&model.ProbeHostEvidence{Host: "shop.example.com", Last: &model.ProbeLast{Scheme: probe.SchemeHTTP}}, nil, ProbeWindow{})
-	if it := plain[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertPlainHTTP || it.Tone != model.ToneOK {
+	if it := plain[2].Items[0]; it.Text.Code != phrases.CodeEvidenceCertPlainHTTP || it.Tone != model.ToneOK {
 		t.Errorf("只有 http 的入口没有证书：%+v", it)
 	}
-	if it := ok[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertNone {
+	if it := ok[2].Items[0]; it.Text.Code != phrases.CodeEvidenceCertNone {
 		t.Errorf("没拿到证书：%+v", it)
 	}
 
 	failed := ExternalSections(nil, errors.New("agent down"), ProbeWindow{})
-	if len(failed) != 1 || failed[0].Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
+	if len(failed) != 1 || failed[0].Items[0].Text.Code != phrases.CodeEvidenceQueryFailed {
 		t.Errorf("读不到时一节写查询出错：%+v", failed)
 	}
 }
@@ -89,13 +89,13 @@ func TestExternal_Unverified(t *testing.T) {
 	ev := &model.ProbeHostEvidence{Attempts: []model.ProbeAttemptView{{Path: "/", Unverified: true, StatusCode: 404}}}
 	win := ProbeWindow{Known: true, Count: 40, Unverified: 40}
 	items := ExternalSections(ev, nil, win)[0].Items
-	if items[0].Text.Code != insight.CodeEvidenceProbeWindowUnverified || items[0].Text.Params["unverified"] != int64(40) || items[0].Tone != model.ToneOK {
+	if items[0].Text.Code != phrases.CodeEvidenceProbeWindowUnverified || items[0].Text.Params["unverified"] != int64(40) || items[0].Tone != model.ToneOK {
 		t.Errorf("这段时间的汇总：%+v", items[0])
 	}
-	if items[1].Text.Code != insight.CodeEvidenceProbeUnverified || items[1].Text.Params["path"] != "/" || items[1].Text.Params["status"] != 404 || items[1].Tone != model.ToneOK {
+	if items[1].Text.Code != phrases.CodeEvidenceProbeUnverified || items[1].Text.Params["path"] != "/" || items[1].Text.Params["status"] != 404 || items[1].Tone != model.ToneOK {
 		t.Errorf("最近一次：%+v", items[1])
 	}
-	if w := ExternalWhy(&model.ChainLane{}, win); w.Phrase.Code != insight.CodeWhyExternalUnverified || w.Phrase.Params["count"] != int64(40) {
+	if w := ExternalWhy(&model.ChainLane{}, win); w.Phrase.Code != phrases.CodeWhyExternalUnverified || w.Phrase.Params["count"] != int64(40) {
 		t.Errorf("为什么：%+v", w)
 	}
 }
@@ -103,15 +103,15 @@ func TestExternal_Unverified(t *testing.T) {
 // 外部的「为什么」：有起点照链上的规则；一直打得开 → 排除外部；没有探测结果 → 判断不了
 func TestExternalWhy(t *testing.T) {
 	l := laneOf("external", "", "shop.example.com", model.ChainRoleContext)
-	if w := ExternalWhy(l, ProbeWindow{Known: true, Count: 40}); w == nil || w.Phrase.Code != insight.CodeWhyExternalOK || w.Phrase.Params["count"] != int64(40) || w.Tone != model.ToneOK {
+	if w := ExternalWhy(l, ProbeWindow{Known: true, Count: 40}); w == nil || w.Phrase.Code != phrases.CodeWhyExternalOK || w.Phrase.Params["count"] != int64(40) || w.Tone != model.ToneOK {
 		t.Errorf("一直打得开：%+v", w)
 	}
-	if w := ExternalWhy(l, ProbeWindow{Known: true}); w == nil || w.Phrase.Code != insight.CodeWhyExternalNone {
+	if w := ExternalWhy(l, ProbeWindow{Known: true}); w == nil || w.Phrase.Code != phrases.CodeWhyExternalNone {
 		t.Errorf("没有探测结果：%+v", w)
 	}
 	d := 60
 	l.Role, l.OnsetIndex, l.DelayFromRootSeconds = model.ChainRolePropagated, new(int), &d
-	if w := ExternalWhy(l, ProbeWindow{Known: true, Count: 40, Failed: 2}); w == nil || w.Phrase.Code != insight.CodeWhyPropagated {
+	if w := ExternalWhy(l, ProbeWindow{Known: true, Count: 40, Failed: 2}); w == nil || w.Phrase.Code != phrases.CodeWhyPropagated {
 		t.Errorf("有起点按链上的规则：%+v", w)
 	}
 }
@@ -141,12 +141,12 @@ func TestIngressSections(t *testing.T) {
 		}
 	}
 	quiet := IngressSections(nil, time.Hour, nil, errors.New("timeout"), "web-dev", t0, t0.Add(time.Hour))
-	if quiet[0].Items[0].Text.Code != insight.CodeEvidenceNoData || quiet[1].Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
+	if quiet[0].Items[0].Text.Code != phrases.CodeEvidenceNoData || quiet[1].Items[0].Text.Code != phrases.CodeEvidenceQueryFailed {
 		t.Errorf("没有数据 / 查询出错：%+v", quiet)
 	}
 	ok := &slo.IngressSLO{ServiceKey: ing.ServiceKey, TotalRequests: 200, StatusCodes: []slo.StatusCodeCount{{Code: "2xx", Count: 200}}}
 	none := IngressSections(ok, time.Hour, []apm.OperationStats{{ServiceName: "web-dev", SpanCount: 3}}, nil, "web-dev", t0, t0.Add(time.Hour))
-	if none[1].Items[0].Text.Code != insight.CodeEvidenceNoErrors {
+	if none[1].Items[0].Text.Code != phrases.CodeEvidenceNoErrors {
 		t.Errorf("入口也没有 5xx：没有出错 %+v", none[1])
 	}
 }
@@ -161,7 +161,7 @@ func TestIngressSections_IngressErrorsNotInService(t *testing.T) {
 		t.Errorf("接口那一节写明时间窗：%+v", secs[1].Title)
 	}
 	it := secs[1].Items
-	if len(it) != 1 || it[0].Text.Code != insight.CodeEvidenceIngressErrorsNotInService || it[0].Tone != model.ToneWarn {
+	if len(it) != 1 || it[0].Text.Code != phrases.CodeEvidenceIngressErrorsNotInService || it[0].Tone != model.ToneWarn {
 		t.Fatalf("入口有 5xx、服务没有出错：%+v", it)
 	}
 	if p := it[0].Text.Params; p["errorPct"] != 33.3 || p["span"] != 86400 || p["fromAt"] != utc(from) || p["toAt"] != utc(to) {
@@ -180,13 +180,13 @@ func TestRuntimeSections(t *testing.T) {
 		{Metric: apm.RuntimePoolPending, Pool: "a", Points: []apm.RuntimeValue{{At: t0.Add(time.Minute), Value: 7}}},
 	}, Quantiles: []apm.RuntimeQuantile{{Metric: apm.RuntimeGCPause, P99: 35}}}
 	sec := RuntimeSection(data, nil)
-	if !eq(secCodes(sec), insight.CodeKVGoroutines, insight.CodeKVPoolUsed, insight.CodeKVPoolMax, insight.CodeKVPoolPending, insight.CodeKVGCPauseP99) {
+	if !eq(secCodes(sec), phrases.CodeKVGoroutines, phrases.CodeKVPoolUsed, phrases.CodeKVPoolMax, phrases.CodeKVPoolPending, phrases.CodeKVGCPauseP99) {
 		t.Fatalf("有哪项给哪项：%v", secCodes(sec))
 	}
 	if *sec.Rows[0].Value != 300 || *sec.Rows[1].Value != 15 || *sec.Rows[2].Value != 15 || sec.Rows[1].Tone != model.ToneCrit || sec.Rows[3].Tone != model.ToneWarn || sec.Rows[4].Unit != "ms" {
 		t.Errorf("最高值与色调：%+v", sec.Rows)
 	}
-	if s := RuntimeSection(nil, errors.New("x")); s.Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
+	if s := RuntimeSection(nil, errors.New("x")); s.Items[0].Text.Code != phrases.CodeEvidenceQueryFailed {
 		t.Errorf("查询出错：%+v", s)
 	}
 
@@ -195,10 +195,10 @@ func TestRuntimeSections(t *testing.T) {
 		t.Errorf("没有 profiles.read 时锁住、不带内容：%+v", s)
 	}
 	s := ProfileSection(p, nil, true)
-	if s.Locked || s.Items[0].Text.Code != insight.CodeEvidenceProfile || s.Items[0].Text.Params["profileKind"] != "goroutine" || s.Items[0].Sub == nil || s.Items[0].Sub.Code != model.ProfileNoteBlockedOnDB {
+	if s.Locked || s.Items[0].Text.Code != phrases.CodeEvidenceProfile || s.Items[0].Text.Params["profileKind"] != "goroutine" || s.Items[0].Sub == nil || s.Items[0].Sub.Code != model.ProfileNoteBlockedOnDB {
 		t.Errorf("最近一次剖析：%+v", s)
 	}
-	if s := ProfileSection(nil, nil, true); s.Items[0].Text.Code != insight.CodeEvidenceProfileNone {
+	if s := ProfileSection(nil, nil, true); s.Items[0].Text.Code != phrases.CodeEvidenceProfileNone {
 		t.Errorf("没抓过：%+v", s)
 	}
 }
@@ -220,7 +220,7 @@ func TestDependencySections(t *testing.T) {
 	svc.Entity.Kind = "service"
 	ops := []apm.OperationStats{{ServiceName: "inventory-dev", OperationName: "GET /stock", P99Ms: 800, SuccessRate: 1}, {ServiceName: "x", OperationName: "y", P99Ms: 9000}}
 	sec, ok = SlowCallsSection(svc, nil, ops, nil, "inventory-dev", apm.ServiceScope{Namespace: "shop"})
-	if !ok || len(sec.Items) != 1 || sec.Items[0].Text.Code != insight.CodeEvidenceOpCall || sec.Items[0].Text.Params["errorPct"] != 0.0 {
+	if !ok || len(sec.Items) != 1 || sec.Items[0].Text.Code != phrases.CodeEvidenceOpCall || sec.Items[0].Text.Params["errorPct"] != 0.0 {
 		t.Errorf("服务按接口（按链路名）：%+v", sec.Items)
 	}
 	// 别的命名空间里同名服务的接口不混进来（新版 Agent 的行带命名空间）
@@ -282,11 +282,11 @@ func TestPodMemorySection(t *testing.T) {
 	item := &model.RightsizingItem{Containers: []model.RightsizingContainer{{Name: "app", Memory: model.ResourceUse{P95: &mem, Max: &mem}}},
 		Suggestion: &model.RightsizingSuggestion{Container: "app", Resource: "memory", To: 1 << 30}}
 	sec := PodMemorySection(l, times, view, nil, item, nil)
-	if !eq(secCodes(sec), insight.CodeEvidenceMemoryAtKill, insight.CodeEvidenceMemoryUsage, insight.CodeEvidenceMemorySuggest) || sec.Items[0].Text.Params["atKillBytes"] != 5.3e8 {
+	if !eq(secCodes(sec), phrases.CodeEvidenceMemoryAtKill, phrases.CodeEvidenceMemoryUsage, phrases.CodeEvidenceMemorySuggest) || sec.Items[0].Text.Params["atKillBytes"] != 5.3e8 {
 		t.Errorf("被终止时、用量、建议：%+v", sec.Items)
 	}
 	none := PodMemorySection(l, times, nil, nil, nil, nil)
-	if !eq(secCodes(none), insight.CodeEvidenceMemoryNoSeries, insight.CodeEvidenceMemoryNoEstimate) {
+	if !eq(secCodes(none), phrases.CodeEvidenceMemoryNoSeries, phrases.CodeEvidenceMemoryNoEstimate) {
 		t.Errorf("没有曲线、没有建议：%v", secCodes(none))
 	}
 }
@@ -295,17 +295,17 @@ func TestPodMemorySection(t *testing.T) {
 func TestHardwareSection(t *testing.T) {
 	h := &model.HardwareHealthResponse{Rows: []model.HardwareRow{{NodeName: "n1"}, {NodeName: "n2"}},
 		Issues: []model.HardwareIssue{{NodeName: "n1", Part: model.HardwarePartCPUTemp, Status: model.HardwareCrit}, {NodeName: "n2", Part: model.HardwarePartFan, Status: model.HardwareWarn}}}
-	if s := HardwareSection("n1", h, nil); len(s.Items) != 1 || s.Items[0].Text.Code != insight.CodeNodeHardware || s.Items[0].Text.Params["part"] != model.HardwarePartCPUTemp || s.Items[0].Tone != model.ToneCrit {
+	if s := HardwareSection("n1", h, nil); len(s.Items) != 1 || s.Items[0].Text.Code != phrases.CodeNodeHardware || s.Items[0].Text.Params["part"] != model.HardwarePartCPUTemp || s.Items[0].Tone != model.ToneCrit {
 		t.Errorf("n1：%+v", s.Items)
 	}
 	h.Rows = append(h.Rows, model.HardwareRow{NodeName: "n3"})
-	if s := HardwareSection("n3", h, nil); s.Items[0].Text.Code != insight.CodeNodeHardwareOK {
+	if s := HardwareSection("n3", h, nil); s.Items[0].Text.Code != phrases.CodeNodeHardwareOK {
 		t.Errorf("n3 全部通过：%+v", s.Items)
 	}
-	if s := HardwareSection("n9", h, nil); s.Items[0].Text.Code != insight.CodeEvidenceNoData {
+	if s := HardwareSection("n9", h, nil); s.Items[0].Text.Code != phrases.CodeEvidenceNoData {
 		t.Errorf("没有读数：%+v", s.Items)
 	}
-	if s := HardwareSection("n1", nil, errors.New("x")); s.Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
+	if s := HardwareSection("n1", nil, errors.New("x")); s.Items[0].Text.Code != phrases.CodeEvidenceQueryFailed {
 		t.Errorf("查询出错：%+v", s.Items)
 	}
 }

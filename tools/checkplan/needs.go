@@ -32,7 +32,7 @@ var farFromSimulations = []string{
 // 主控的其余部分改了也要能启动，那由启动这一层（主控根目录、cmd、config）的改动来触发；没写的一律当成有关
 var farFromPages = []string{
 	"atlhyper_agent", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_station", "model_v3", "atlhyper_master_v2/gateway/handler",
-	"tools", "deploy", "docs", ".github", ".gitignore", "common/norace",
+	"tools", "deploy", "docs", ".github", ".gitignore", "common/norace", "common/collectorconfig", "common/metricnames",
 }
 
 // pageSide 主控里给网页、启动自己的那几处：别的子目录改了，网页不受影响

@@ -2,7 +2,11 @@
 
 package database
 
-import "time"
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // ==================== AIOps 模型定义 ====================
 
@@ -75,11 +79,11 @@ func (inc *AIOpsIncident) IsExpected() bool {
 	return inc.ExpectedKind != "" && inc.ExpectedOverdueAt == nil
 }
 
-// 事件的来源
+// 事件的来源（定义在 aiops）
 const (
-	IncidentSourceDetected  = "detected"  // 系统自己发现（风险状态机）
-	IncidentSourceCondition = "condition" // 用户定的告警条件过线
-	IncidentSourceDetector  = "detector"  // 自带检测（从外面打不开、证书快到期）过线
+	IncidentSourceDetected  = aiops.IncidentSourceDetected
+	IncidentSourceCondition = aiops.IncidentSourceCondition
+	IncidentSourceDetector  = aiops.IncidentSourceDetector
 )
 
 // AIOpsIncidentEntity 受影响实体数据库模型
@@ -215,10 +219,10 @@ type AIOpsIncidentQueryOpts struct {
 	ActiveFirst bool
 }
 
-// AIOpsIncidentQueryOpts.Expected 的取值
+// AIOpsIncidentQueryOpts.Expected 的取值（定义在 aiops）
 const (
-	ExpectedExclude = "exclude"
-	ExpectedOnly    = "only"
+	ExpectedExclude = aiops.ExpectedExclude
+	ExpectedOnly    = aiops.ExpectedOnly
 )
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据

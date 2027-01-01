@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -25,7 +25,7 @@ func pod(ns, name, rs, node string, cs ...cluster.PodContainerDetail) cluster.Po
 // snapAt 服务 shop/checkout@dev 的数据带着落点 k8sNs（服务命名空间与 K8s 命名空间可以不同）；Deployment checkout 在 k8sNs 里
 func snapAt(k8sNs string, pods ...cluster.Pod) *cluster.ClusterSnapshot {
 	rs := func(name string) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: modelv3.CommonMeta{Name: name, Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: "checkout"}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: "checkout"}}
 	}
 	return &cluster.ClusterSnapshot{
 		Nodes:       []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-a"}, Info: cluster.NodeInfo{OperatingSystem: "linux", Architecture: "arm64"}}},

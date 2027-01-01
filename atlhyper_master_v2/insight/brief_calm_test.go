@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -85,25 +86,25 @@ func TestCalm_FiveStates(t *testing.T) {
 		set         func(*calmStub)
 		pill, title string
 	}{
-		"没有出事":      {func(*calmStub) {}, model.BriefPillAllClear, CodeBriefCalm},
-		"入口没达标不改标题": {func(s *calmStub) { s.slo = &model.SLOSummary{Total: 17, Judged: 5, Passing: 3} }, model.BriefPillAllClear, CodeBriefCalm},
-		"有异常信号不改标题": {func(s *calmStub) { s.risk = &aiops.ClusterRisk{AnomalyCount: 2} }, model.BriefPillAllClear, CodeBriefCalm},
-		"没装遥测":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessNotInstalled) }, model.BriefPillAllClear, CodeBriefCalm},
-		"还在学":       {func(s *calmStub) { s.ov.WatchedSince = &since }, model.BriefPillLearning, CodeBriefCalmLearning},
-		"事件读不到":     {func(s *calmStub) { s.ovErr = broken }, model.BriefPillUnknown, CodeBriefIncidentsUnknown},
-		"快照读不到":     {func(s *calmStub) { s.sigErr = broken }, model.BriefPillUnknown, CodeBriefDataUnknown},
-		"数据有多新读不到":  {func(s *calmStub) { s.freshErr = broken }, model.BriefPillUnknown, CodeBriefDataUnknown},
-		"集群失联":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessStale, model.FreshnessStale) }, model.BriefPillLost, CodeBriefLost},
-		"失联又读不到事件":  {func(s *calmStub) { s.fresh, s.ovErr = freshness(model.FreshnessStale, model.FreshnessStale), broken }, model.BriefPillLost, CodeBriefLost},
-		"监控断了":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessStale) }, model.BriefPillBlind, CodeBriefBlind},
-		"监控一直没有来":   {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessAbsent) }, model.BriefPillBlind, CodeBriefBlindNever},
+		"没有出事":      {func(*calmStub) {}, model.BriefPillAllClear, phrases.CodeBriefCalm},
+		"入口没达标不改标题": {func(s *calmStub) { s.slo = &model.SLOSummary{Total: 17, Judged: 5, Passing: 3} }, model.BriefPillAllClear, phrases.CodeBriefCalm},
+		"有异常信号不改标题": {func(s *calmStub) { s.risk = &aiops.ClusterRisk{AnomalyCount: 2} }, model.BriefPillAllClear, phrases.CodeBriefCalm},
+		"没装遥测":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessNotInstalled) }, model.BriefPillAllClear, phrases.CodeBriefCalm},
+		"还在学":       {func(s *calmStub) { s.ov.WatchedSince = &since }, model.BriefPillLearning, phrases.CodeBriefCalmLearning},
+		"事件读不到":     {func(s *calmStub) { s.ovErr = broken }, model.BriefPillUnknown, phrases.CodeBriefIncidentsUnknown},
+		"快照读不到":     {func(s *calmStub) { s.sigErr = broken }, model.BriefPillUnknown, phrases.CodeBriefDataUnknown},
+		"数据有多新读不到":  {func(s *calmStub) { s.freshErr = broken }, model.BriefPillUnknown, phrases.CodeBriefDataUnknown},
+		"集群失联":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessStale, model.FreshnessStale) }, model.BriefPillLost, phrases.CodeBriefLost},
+		"失联又读不到事件":  {func(s *calmStub) { s.fresh, s.ovErr = freshness(model.FreshnessStale, model.FreshnessStale), broken }, model.BriefPillLost, phrases.CodeBriefLost},
+		"监控断了":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessStale) }, model.BriefPillBlind, phrases.CodeBriefBlind},
+		"监控一直没有来":   {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessAbsent) }, model.BriefPillBlind, phrases.CodeBriefBlindNever},
 		"存储查不了、不知道最后是什么时候": {func(s *calmStub) {
 			s.fresh, s.ov.WatchedSince = freshness(model.FreshnessLive, model.FreshnessStale), &since
 			s.fresh.Signals[0].LastDataAt = ""
-		}, model.BriefPillBlind, CodeBriefBlindNever},
+		}, model.BriefPillBlind, phrases.CodeBriefBlindNever},
 		"刚接上、监控还没来算在学": {func(s *calmStub) {
 			s.fresh, s.ov.WatchedSince = freshness(model.FreshnessLive, model.FreshnessAbsent), &since
-		}, model.BriefPillLearning, CodeBriefCalmLearning},
+		}, model.BriefPillLearning, phrases.CodeBriefCalmLearning},
 	}
 	for name, c := range cases {
 		s := calm()
@@ -117,7 +118,7 @@ func TestCalm_FiveStates(t *testing.T) {
 			t.Errorf("%s：%s %s %s", name, b.Pill, b.Title.Code, b.Tone)
 		}
 		for _, p := range b.Body {
-			if p.Code == CodeBriefScope && c.pill != model.BriefPillAllClear {
+			if p.Code == phrases.CodeBriefScope && c.pill != model.BriefPillAllClear {
 				t.Errorf("%s：不说都和平时一样", name)
 			}
 		}
@@ -126,20 +127,20 @@ func TestCalm_FiveStates(t *testing.T) {
 
 func TestCalm_Scope(t *testing.T) {
 	s := calm()
-	if p := s.brief(t).Body[0]; p.Code != CodeBriefScope || p.Params["services"] != 18 || p.Params["hosts"] != 17 || p.Params["nodes"] != 4 {
+	if p := s.brief(t).Body[0]; p.Code != phrases.CodeBriefScope || p.Params["services"] != 18 || p.Params["hosts"] != 17 || p.Params["nodes"] != 4 {
 		t.Errorf("几个服务、网址、节点：%+v", p)
 	}
 	s.risk = &aiops.ClusterRisk{AnomalyCount: 3}
-	if p := s.brief(t).Body[0]; p.Code != CodeBriefScopeExcept || p.Params["count"] != 3 {
+	if p := s.brief(t).Body[0]; p.Code != phrases.CodeBriefScopeExcept || p.Params["count"] != 3 {
 		t.Errorf("有异常信号时说几处不一样：%+v", p)
 	}
 	s.risk, s.riskErr = nil, errors.New("engine down")
-	if p := s.brief(t).Body[0]; p.Code != CodeBriefScopeWatched {
+	if p := s.brief(t).Body[0]; p.Code != phrases.CodeBriefScopeWatched {
 		t.Errorf("读不到风险时不说和平时一样：%+v", p)
 	}
 	s = calm()
 	s.fresh = freshness(model.FreshnessLive, model.FreshnessNotInstalled)
-	if p := s.brief(t).Body[0]; p.Code != CodeBriefScopeK8s || p.Params["nodes"] != 4 {
+	if p := s.brief(t).Body[0]; p.Code != phrases.CodeBriefScopeK8s || p.Params["nodes"] != 4 {
 		t.Errorf("没装遥测时说只看 K8s：%+v", p)
 	}
 }
@@ -178,13 +179,13 @@ func TestCalm_KPIs(t *testing.T) {
 	s.sig.RPS, s.sig.ErrorPct, s.sig.P95Ms = with(2, 2.2), with(0), with(80, 91)
 	s.sig.Failed, s.sig.Requests = ptrInt(0), 660
 	b := s.brief(t)
-	if k := kpiOf(t, b, "rps"); *k.Value != 2.2 || k.Note.Code != CodeKPISame {
+	if k := kpiOf(t, b, "rps"); *k.Value != 2.2 || k.Note.Code != phrases.CodeKPISame {
 		t.Errorf("差别小写差不多：%+v", k)
 	}
-	if k := kpiOf(t, b, "failed"); *k.Value != 0 || k.Unit != "count" || k.Note.Code != CodeKPIFailedOf || k.Note.Params["count"] != int64(660) {
+	if k := kpiOf(t, b, "failed"); *k.Value != 0 || k.Unit != "count" || k.Note.Code != phrases.CodeKPIFailedOf || k.Note.Params["count"] != int64(660) {
 		t.Errorf("失败的请求：%+v", k)
 	}
-	if k := kpiOf(t, b, "p95"); *k.Value != 91 || k.Note.Code != CodeKPIHourMs || k.Note.Params["lowMs"] != 80.0 {
+	if k := kpiOf(t, b, "p95"); *k.Value != 91 || k.Note.Code != phrases.CodeKPIHourMs || k.Note.Params["lowMs"] != 80.0 {
 		t.Errorf("P95 带这一小时的范围：%+v", k)
 	}
 	if len(b.Calm.KPIs) != 3 {
@@ -197,28 +198,28 @@ func TestCalm_KPIs(t *testing.T) {
 		t.Errorf("P95 涨了：%+v", k)
 	}
 	s.sig.P95Estimated = true
-	if k := kpiOf(t, s.brief(t), "p95"); k.Tone == model.ToneWarn || k.Note.Code != CodeKPIHourMs {
+	if k := kpiOf(t, s.brief(t), "p95"); k.Tone == model.ToneWarn || k.Note.Code != phrases.CodeKPIHourMs {
 		t.Errorf("估出来的 P95 不拿来说变慢：%+v", k)
 	}
 	s.sig.P95Estimated = false
 
 	// 变得多：写这一小时多在多少，不算百分比；本来就接近 0 的不比
 	s.sig.RPS = with(2, 9)
-	if k := kpiOf(t, s.brief(t), "rps"); k.Note.Code != CodeKPIHourRPS || k.Note.Params["low"] != 2.0 || k.Note.Params["high"] != 2.0 {
+	if k := kpiOf(t, s.brief(t), "rps"); k.Note.Code != phrases.CodeKPIHourRPS || k.Note.Params["low"] != 2.0 || k.Note.Params["high"] != 2.0 {
 		t.Errorf("请求变多：%+v", k)
 	}
 	s.sig.RPS = with(0.001, 0.02)
-	if k := kpiOf(t, s.brief(t), "rps"); k.Note.Code != CodeKPISame {
+	if k := kpiOf(t, s.brief(t), "rps"); k.Note.Code != phrases.CodeKPISame {
 		t.Errorf("接近 0：%+v", k)
 	}
 	// 点太少：不比
 	s.sig.P95Ms = make([]*float64, minutesShown)
 	s.sig.P95Ms[59] = s.sig.RPS[0]
-	if k := kpiOf(t, s.brief(t), "p95"); k.Note.Code != CodeKPITooShort {
+	if k := kpiOf(t, s.brief(t), "p95"); k.Note.Code != phrases.CodeKPITooShort {
 		t.Errorf("点太少：%+v", k)
 	}
 	s.sig = &model.OverviewSignals{}
-	if k := kpiOf(t, s.brief(t), "rps"); k.Value != nil || k.Note.Code != CodeKPINoData {
+	if k := kpiOf(t, s.brief(t), "rps"); k.Value != nil || k.Note.Code != phrases.CodeKPINoData {
 		t.Errorf("没有数据：%+v", k)
 	}
 }

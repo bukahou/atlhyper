@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/machine"
 )
 
 // collector 假的采集器：按请求体里写的状态码回，记下收到的
@@ -30,7 +31,7 @@ func (c *collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	c.mu.Lock()
 	c.got = append(c.got, fmt.Sprintf("%s %s %s %s|%s|%s %s", r.URL.Path, r.Header.Get("Content-Type"), r.Header.Get("Content-Encoding"),
-		r.Header.Get(HeaderHost), r.Header.Get(HeaderName), r.Header.Get(HeaderID), body))
+		r.Header.Get(machine.HeaderHost), r.Header.Get(machine.HeaderName), r.Header.Get(machine.HeaderID), body))
 	c.mu.Unlock()
 	status := http.StatusOK
 	if code, ok := strings.CutPrefix(string(body), "answer "); ok {

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -29,7 +29,7 @@ func TestThrottledNow_RanksWholeCluster(t *testing.T) {
 		}
 		snap.Deployments = append(snap.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: name},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Limits: map[string]string{"cpu": "200m"}}}, Sidecars: []cluster.ContainerDetail{{Name: "proxy", Limits: map[string]string{"cpu": "50m"}}}}})
-		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name + "-7d9f", OwnerKind: "Deployment", OwnerName: name}})
+		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name + "-7d9f", OwnerKind: "Deployment", OwnerName: name}})
 	}
 	add("checkout", "checkout-7d9f-aaaaa", "app", 30, 20)
 	add("checkout", "checkout-7d9f-bbbbb", "app", 200, 55.04)

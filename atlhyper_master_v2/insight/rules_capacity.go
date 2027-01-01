@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // CapacitySource 容量页的数据：就是页面自己显示的预测列表（capacity.Service 满足）
@@ -26,7 +27,7 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	if list.ComputedAt == "" || len(list.Items) == 0 {
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeCapacityNone, nil)
+		out.Headline = model.NewPhrase(phrases.CodeCapacityNone, nil)
 		return out, nil
 	}
 
@@ -56,10 +57,10 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 	}
 
 	if o := list.Summary.OverRequested; o.Services > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeCapacityOverRequested, map[string]any{"services": o.Services, "memBytes": o.Bytes}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeCapacityOverRequested, map[string]any{"services": o.Services, "memBytes": o.Bytes}))
 	}
 	if u := list.Summary.UnderRequested; u.Count > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeCapacityUnderRequested, map[string]any{"count": u.Count}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeCapacityUnderRequested, map[string]any{"count": u.Count}))
 	}
 	return out, nil
 }
@@ -78,29 +79,29 @@ func nothingRunsOut(out *model.Insight, list *model.CapacityForecastList) {
 	}
 	switch {
 	case unknown < len(list.Items):
-		out.Headline = model.NewPhrase(CodeCapacityNothingSoon, nil)
+		out.Headline = model.NewPhrase(phrases.CodeCapacityNothingSoon, nil)
 		if unknown > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeCapacityNotCounted, map[string]any{"count": unknown}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeCapacityNotCounted, map[string]any{"count": unknown}))
 		}
 	case short > 0: // 每天多一天的数据：最多的那一项最先够
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeCapacityNotEnoughData, map[string]any{"days": longest, "minDays": list.Params.MinDays, "left": max(list.Params.MinDays-longest, 1)})
+		out.Headline = model.NewPhrase(phrases.CodeCapacityNotEnoughData, map[string]any{"days": longest, "minDays": list.Params.MinDays, "left": max(list.Params.MinDays-longest, 1)})
 	default:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeCapacityJustJumped, nil)
+		out.Headline = model.NewPhrase(phrases.CodeCapacityJustJumped, nil)
 	}
 }
 
 // capacityCodes 各种类「最先用完」与「已经满了」的句子
 var capacityCodes = map[string][2]string{
-	model.CapacityKindVolume:      {CodeCapacityFirstVolume, CodeCapacityFullVolume},
-	model.CapacityKindNodeMemory:  {CodeCapacityFirstNode, CodeCapacityFullNode},
-	model.CapacityKindNodeDisk:    {CodeCapacityFirstDisk, CodeCapacityFullDisk},
-	model.CapacityKindMachineDisk: {CodeCapacityFirstMachine, CodeCapacityFullMachine},
-	model.CapacityKindPodSlots:    {CodeCapacityFirstPods, CodeCapacityFullPods},
+	model.CapacityKindVolume:      {phrases.CodeCapacityFirstVolume, phrases.CodeCapacityFullVolume},
+	model.CapacityKindNodeMemory:  {phrases.CodeCapacityFirstNode, phrases.CodeCapacityFullNode},
+	model.CapacityKindNodeDisk:    {phrases.CodeCapacityFirstDisk, phrases.CodeCapacityFullDisk},
+	model.CapacityKindMachineDisk: {phrases.CodeCapacityFirstMachine, phrases.CodeCapacityFullMachine},
+	model.CapacityKindPodSlots:    {phrases.CodeCapacityFirstPods, phrases.CodeCapacityFullPods},
 
-	model.CapacityKindNodeDataDisk:    {CodeCapacityFirstDataDisk, CodeCapacityFullDataDisk},
-	model.CapacityKindMachineDataDisk: {CodeCapacityFirstDataDisk, CodeCapacityFullDataDisk},
+	model.CapacityKindNodeDataDisk:    {phrases.CodeCapacityFirstDataDisk, phrases.CodeCapacityFullDataDisk},
+	model.CapacityKindMachineDataDisk: {phrases.CodeCapacityFirstDataDisk, phrases.CodeCapacityFullDataDisk},
 }
 
 // capacityPhrase 按种类选句子（first：最先用完；否则已经满了）；存储卷带命名空间与名字，节点与机器带名字（磁盘再带挂载点），集群不带

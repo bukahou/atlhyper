@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -39,7 +39,7 @@ func dayCarrier() *metrics.NetworkCarrier {
 
 func nicSectionOf(ev *model.LaneEvidence) *model.EvidenceSection {
 	for i := range ev.Sections {
-		if ev.Sections[i].Title.Code == insight.CodeEvidenceNIC {
+		if ev.Sections[i].Title.Code == phrases.CodeEvidenceNIC {
 			return &ev.Sections[i]
 		}
 	}
@@ -51,32 +51,32 @@ func TestEvidence_NodeNICDropped(t *testing.T) {
 	lane := &model.ChainLane{Type: "node", Entity: model.ChainEntity{Kind: "node", Name: "n1"}}
 	ev := Evidence(lane, nicSnapshot(dayCarrier(), 5, 20, 90), nicWindow)
 	sec := nicSectionOf(ev)
-	if sec == nil || len(sec.Items) != 1 || sec.Items[0].Text.Code != insight.CodeEvidenceNICDropped || sec.Items[0].Tone != model.ToneWarn {
+	if sec == nil || len(sec.Items) != 1 || sec.Items[0].Text.Code != phrases.CodeEvidenceNICDropped || sec.Items[0].Tone != model.ToneWarn {
 		t.Fatalf("%+v", sec)
 	}
 	if p := sec.Items[0].Text.Params; p["nic"] != "eno1" || p["count"] != 2 || p["lastAt"] != "2026-12-11T06:20:00Z" || sec.Title.Params["node"] != "n1" {
 		t.Errorf("时间轴以外的不算：%v %v", p, sec.Title.Params)
 	}
-	if ev.Why == nil || ev.Why.Phrase.Code != insight.CodeWhyNodeNICDropped {
+	if ev.Why == nil || ev.Why.Phrase.Code != phrases.CodeWhyNodeNICDropped {
 		t.Errorf("断过网卡的节点不能排除：%+v", ev.Why)
 	}
 
 	still := dayCarrier()
 	since := nicFrom.Add(5 * time.Minute)
 	still.DownSince = &since
-	if sec := nicSectionOf(Evidence(lane, nicSnapshot(still, 5), nicWindow)); sec.Items[0].Text.Code != insight.CodeEvidenceNICDown {
+	if sec := nicSectionOf(Evidence(lane, nicSnapshot(still, 5), nicWindow)); sec.Items[0].Text.Code != phrases.CodeEvidenceNICDown {
 		t.Errorf("还没连回来：%+v", sec.Items)
 	}
 	// 没断过：照旧排除
 	quiet := Evidence(lane, nicSnapshot(dayCarrier(), -30), nicWindow)
-	if sec := nicSectionOf(quiet); sec.Items[0].Text.Code != insight.CodeEvidenceNICOK || quiet.Why.Phrase.Code != insight.CodeWhyNodeRuledOut {
+	if sec := nicSectionOf(quiet); sec.Items[0].Text.Code != phrases.CodeEvidenceNICOK || quiet.Why.Phrase.Code != phrases.CodeWhyNodeRuledOut {
 		t.Errorf("没断过：%+v %+v", sec.Items, quiet.Why)
 	}
 	// 没有数据、数据盖不住这一段：不知道，不说没断过
 	late := dayCarrier()
 	late.From = nicFrom.Add(30 * time.Minute)
 	for name, c := range map[string]*metrics.NetworkCarrier{"没有数据": nil, "半路才有数": late} {
-		if sec := nicSectionOf(Evidence(lane, nicSnapshot(c), nicWindow)); sec.Items[0].Text.Code != insight.CodeEvidenceNICUnknown {
+		if sec := nicSectionOf(Evidence(lane, nicSnapshot(c), nicWindow)); sec.Items[0].Text.Code != phrases.CodeEvidenceNICUnknown {
 			t.Errorf("%s：%+v", name, sec.Items)
 		}
 	}

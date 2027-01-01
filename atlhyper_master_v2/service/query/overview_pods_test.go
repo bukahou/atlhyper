@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -14,11 +15,11 @@ func TestGetOverview_FinishedPodsAreNotUnready(t *testing.T) {
 		percent float64
 		status  string
 	}{
-		"跑着的加上跑完的定时任务": {map[string]int{"Running": 149, "Succeeded": 29}, 100, cluster.HealthHealthy},
-		"另有排着的":        {map[string]int{"Running": 3, "Succeeded": 40, "Pending": 1}, 75, cluster.HealthDegraded},
-		"另有失败的":        {map[string]int{"Running": 1, "Succeeded": 40, "Failed": 1}, 50, cluster.HealthUnhealthy},
-		"只剩跑完的":        {map[string]int{"Succeeded": 3}, 100, cluster.HealthHealthy},
-		"一个 Pod 都没有":   {nil, 0, cluster.HealthUnhealthy},
+		"跑着的加上跑完的定时任务": {map[string]int{"Running": 149, "Succeeded": 29}, 100, model.HealthHealthy},
+		"另有排着的":        {map[string]int{"Running": 3, "Succeeded": 40, "Pending": 1}, 75, model.HealthDegraded},
+		"另有失败的":        {map[string]int{"Running": 1, "Succeeded": 40, "Failed": 1}, 50, model.HealthUnhealthy},
+		"只剩跑完的":        {map[string]int{"Succeeded": 3}, 100, model.HealthHealthy},
+		"一个 Pod 都没有":   {nil, 0, model.HealthUnhealthy},
 	} {
 		snap := &cluster.ClusterSnapshot{Nodes: []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}}}}
 		for phase, n := range c.phases {

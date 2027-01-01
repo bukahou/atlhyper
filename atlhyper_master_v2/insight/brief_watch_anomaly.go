@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // nodeConditions 节点自己报告的状态：信号名 → K8s 的写法
@@ -44,14 +45,14 @@ func signalNote(s *aiops.RiskSignal) (model.Phrase, bool) {
 	count := func(v float64) int { return int(math.Round(v)) }
 	switch s.Metric {
 	case aiops.MetricRuntimeGoroutines:
-		return model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": count(s.Value), "usual": count(s.Normal)}), true
+		return model.NewPhrase(phrases.CodeWatchGoroutines, map[string]any{"now": count(s.Value), "usual": count(s.Normal)}), true
 	case aiops.MetricRuntimeHeapBytes:
-		return model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": s.Value, "usualBytes": s.Normal}), true
+		return model.NewPhrase(phrases.CodeWatchHeap, map[string]any{"nowBytes": s.Value, "usualBytes": s.Normal}), true
 	case aiops.MetricDBPoolSaturated:
-		return model.NewPhrase(CodeWatchPool, map[string]any{"count": count(s.Value)}), true
+		return model.NewPhrase(phrases.CodeWatchPool, map[string]any{"count": count(s.Value)}), true
 	}
 	if condition := nodeConditions[s.Metric]; condition != "" {
-		return model.NewPhrase(CodeWatchNodeCondition, map[string]any{"condition": condition}), true
+		return model.NewPhrase(phrases.CodeWatchNodeCondition, map[string]any{"condition": condition}), true
 	}
 	switch signal := incident.SignalOf(s.Metric); signal {
 	case aiops.SignalResource:
@@ -59,7 +60,7 @@ func signalNote(s *aiops.RiskSignal) (model.Phrase, bool) {
 	case aiops.SignalOther:
 		return model.Phrase{}, false
 	default:
-		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": signal}), true
+		return model.NewPhrase(phrases.CodeWatchAnomaly, map[string]any{"signal": signal}), true
 	}
 }
 
@@ -69,10 +70,10 @@ func nodeUsageNote(s *aiops.RiskSignal) (model.Phrase, bool) {
 	now, usual := roundTenth(s.Value), roundTenth(s.Normal)
 	params := map[string]any{"nodeMetric": s.Metric, "nowPct": now}
 	if limit, fixed := aiops.AbsoluteThresholds[s.Metric]; fixed && s.Normal == limit {
-		return model.NewPhrase(CodeWatchNodeUsageHigh, params), true
+		return model.NewPhrase(phrases.CodeWatchNodeUsageHigh, params), true
 	}
 	params["usualPct"] = usual
-	return model.NewPhrase(CodeWatchNodeUsage, params), now > usual
+	return model.NewPhrase(phrases.CodeWatchNodeUsage, params), now > usual
 }
 
 func roundTenth(v float64) float64 { return math.Round(v*10) / 10 }

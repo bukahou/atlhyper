@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_station/collectorconfig"
-	"AtlHyper/atlhyper_station/config"
+	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/common/collectorconfig"
 )
 
 // asProgramEnv 带上它重跑这个测试程序时，就是在跑 Station 程序本身

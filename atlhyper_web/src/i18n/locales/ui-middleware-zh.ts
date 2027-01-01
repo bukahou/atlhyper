@@ -161,7 +161,7 @@ export const middlewareZh = {
   openTraced: "看谁在用这个 {kind}",
 };
 
-/** 清单顶上那句结论（代码见主控 insight 的 rules_middleware.go） */
+/** 清单顶上那句结论（代码见主控 phrases 的 codes_middleware.go） */
 export const middlewareCodesZh = {
   "middleware.none": "这个集群里没有认出 TiDB、Redis、PostgreSQL、MySQL，链路里也没有应用在用别处的。",
   "middleware.not_reported": "Station 还没有报过这一项：版本旧，或刚起来还没看过一遍。集群里有没有，现在说不出。",

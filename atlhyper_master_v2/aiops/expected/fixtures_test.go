@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 固定时钟：一次真实发布的时刻，t0 = 新 ReplicaSet 建立
@@ -44,7 +44,7 @@ func (f *fakeRollouts) LastRolloutAt(_ context.Context, _, key string, from, to 
 var errRead = errors.New("读库失败")
 
 func rs(owner, name, revision string, created time.Time, replicas, available int32) cluster.ReplicaSet {
-	return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Name: name, Namespace: "shop", OwnerKind: "Deployment", OwnerName: owner, CreatedAt: created},
+	return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: "shop", OwnerKind: "Deployment", OwnerName: owner, CreatedAt: created},
 		Revision: revision, Replicas: replicas, AvailableReplicas: available}
 }
 

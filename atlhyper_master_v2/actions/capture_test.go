@@ -9,12 +9,12 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // fakeProfiles 剖析服务：能抓的 Pod、替方案抓（记下请求）、按要求者查
@@ -61,7 +61,7 @@ func captureChange(pod string) model.PlanChange {
 }
 
 func slowReason() model.Phrase {
-	return model.NewPhrase(insight.CodePlanReasonSlowCPULow, map[string]any{"service": "db", "times": 3.2})
+	return model.NewPhrase(phrases.CodePlanReasonSlowCPULow, map[string]any{"service": "db", "times": 3.2})
 }
 
 func captureHarness(t *testing.T) (*harness, *fakeProfiles) {
@@ -80,7 +80,7 @@ func TestCapture_ProposeOncePerIncidentService(t *testing.T) {
 		t.Fatalf("建：%v %v", p, err)
 	}
 	if p.Source != model.PlanSourceProfileSuggestion || p.Status != model.PlanProposed || p.Reversible || p.IrreversibleReason != model.PlanIrreversibleReadOnly ||
-		len(p.Criteria) != 0 || p.WatchSeconds != 0 || p.Impact != nil || p.Argo != nil || p.Reason == nil || p.Reason.Code != insight.CodePlanReasonSlowCPULow {
+		len(p.Criteria) != 0 || p.WatchSeconds != 0 || p.Impact != nil || p.Argo != nil || p.Reason == nil || p.Reason.Code != phrases.CodePlanReasonSlowCPULow {
 		t.Errorf("方案的形状：%+v", p)
 	}
 	if _, err := h.svc.Keep(ctx, p.ID, "alice"); err != nil {
@@ -297,7 +297,7 @@ func slowSnap(cpuA, cpuB string) *cluster.ClusterSnapshot {
 			Containers: []cluster.PodContainerDetail{{Name: "app", Limits: map[string]string{"cpu": "1"}, Requests: map[string]string{"cpu": "500m"}}}}
 	}
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "db", Namespace: "data"}}},
 		Pods:        []cluster.Pod{pod("db-a", cpuA), pod("db-b", cpuB)},
 		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "db", Namespace: "data", P99Ms: 320, SpanCount: 100}}},
@@ -319,7 +319,7 @@ func TestShouldSuggest(t *testing.T) {
 	if c := out.change; c.Kind != model.ChangeCaptureProfile || c.Target.Kind != "Deployment" || c.Target.Name != "db" || c.Service != "db" || c.Pod != "db-b" || c.ProfileKind != command.ProfileGoroutine || c.Validate() != nil {
 		t.Errorf("改动（优先事件成员里的 Pod）：%+v", c)
 	}
-	if r := out.reason; r.Code != insight.CodePlanReasonSlowCPULow || r.Params["times"] != 3.2 || r.Params["usualMs"] != 100.0 || r.Params["cpuPct"] != 12 ||
+	if r := out.reason; r.Code != phrases.CodePlanReasonSlowCPULow || r.Params["times"] != 3.2 || r.Params["usualMs"] != 100.0 || r.Params["cpuPct"] != 12 ||
 		r.Params["cpuOf"] != "limit" || r.Params["cpuMaxPct"] != profileCPUMaxPct {
 		t.Errorf("理由：%+v", r)
 	}
@@ -332,9 +332,9 @@ func TestShouldSuggest(t *testing.T) {
 		"没有剖析端口":                  {func(in *suggestInput) { in.Targets = &model.ProfileTargets{} }, false, ""},
 		"能抓的 Pod 都不在运行":           {func(in *suggestInput) { in.Targets.Pods = []model.ProfileTargetPod{{Name: "db-a"}} }, false, ""},
 		"源头是下游":                   {func(in *suggestInput) { in.RootCause = "data/service/cache" }, false, ""},
-		"源头是它的工作负载":               {func(in *suggestInput) { in.RootCause = "data/deployment/db" }, true, insight.CodePlanReasonSlowCPULow},
-		"源头是它的 Pod":               {func(in *suggestInput) { in.RootCause = "data/pod/db-a" }, true, insight.CodePlanReasonSlowCPULow},
-		"不知道平时的 P99":              {func(in *suggestInput) { in.P99Usual = 0 }, true, insight.CodePlanReasonSlowCPULowNoUsual},
+		"源头是它的工作负载":               {func(in *suggestInput) { in.RootCause = "data/deployment/db" }, true, phrases.CodePlanReasonSlowCPULow},
+		"源头是它的 Pod":               {func(in *suggestInput) { in.RootCause = "data/pod/db-a" }, true, phrases.CodePlanReasonSlowCPULow},
+		"不知道平时的 P99":              {func(in *suggestInput) { in.P99Usual = 0 }, true, phrases.CodePlanReasonSlowCPULowNoUsual},
 		"没写上限按申请算（过门槛）":           {func(in *suggestInput) { dropLimits(in.Snap) }, false, ""}, // 120m / 500m = 24%… 见下一条
 		"没有用量（metrics-server 没给）": {func(in *suggestInput) { in.Snap.Pods[0].Status.CPUUsage = "" }, false, ""},
 		"上限申请都没写":                 {func(in *suggestInput) { dropLimits(in.Snap); dropRequests(in.Snap) }, false, ""},

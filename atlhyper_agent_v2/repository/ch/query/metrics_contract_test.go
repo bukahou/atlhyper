@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger/loggertest"
+	"AtlHyper/model_v3/metrics"
 )
 
 const nodeMetricsMissing = "[契约漂移] Station 查询的 node-exporter 指标未被采集，对应卡片将空白"
@@ -51,7 +52,7 @@ func TestVerifyMetricsCollected_AgentsCannotReachUs(t *testing.T) {
 		{"没有装", time.Time{}, time.Hour, false},
 	} {
 		_, printed := loggertest.CaptureExport(t)
-		VerifyMetricsCollected(context.Background(), &cannedRows{}, NodeMetricsDue(tc.since, started.Add(tc.after)))
+		VerifyMetricsCollected(context.Background(), &cannedRows{}, metrics.NodeMetricsDue(tc.since, started.Add(tc.after)))
 		if warned := strings.Contains(printed.String(), "level=WARN"); warned != tc.want {
 			t.Errorf("%s：警告 = %v：%s", tc.name, warned, printed)
 		}

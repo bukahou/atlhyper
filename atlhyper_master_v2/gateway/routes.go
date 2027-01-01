@@ -11,6 +11,7 @@ package gateway
 
 import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/config"
@@ -359,17 +360,17 @@ func (r *Router) registerRoutes() {
 		scope string
 		perm  perm
 	}{
-		{insight.ScopeInfra, pMetricsRead},
-		{insight.ScopeNode, pMetricsRead},
-		{insight.ScopeResource, pClusterRead},
-		{insight.ScopeServices, pAPMSummaryRead},
-		{insight.ScopeService, pAPMSummaryRead},
-		{insight.ScopeMap, pAPMSummaryRead},
-		{insight.ScopeSLO, pSLORead},
-		{insight.ScopeIncidents, pAIOpsRead},
-		{insight.ScopeTrace, pTracesRead},
-		{insight.ScopeCapacity, pMetricsRead},
-		{insight.ScopeErrors, pAPMSummaryRead},
+		{phrases.ScopeInfra, pMetricsRead},
+		{phrases.ScopeNode, pMetricsRead},
+		{phrases.ScopeResource, pClusterRead},
+		{phrases.ScopeServices, pAPMSummaryRead},
+		{phrases.ScopeService, pAPMSummaryRead},
+		{phrases.ScopeMap, pAPMSummaryRead},
+		{phrases.ScopeSLO, pSLORead},
+		{phrases.ScopeIncidents, pAIOpsRead},
+		{phrases.ScopeTrace, pTracesRead},
+		{phrases.ScopeCapacity, pMetricsRead},
+		{phrases.ScopeErrors, pAPMSummaryRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}

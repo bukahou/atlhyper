@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -26,11 +27,11 @@ const noRows = "SELECT 1 WHERE 1 = 0"
 func (c *dropsClient) Query(ctx context.Context, q string, _ ...any) (sdk.Rows, error) {
 	name, rows := "recent", c.recent
 	switch usual := strings.Contains(q, "< now()"); {
-	case usual && strings.Contains(q, metricPacketDrops):
+	case usual && strings.Contains(q, metricnames.MetricPacketDrops):
 		name, rows = "buckets", c.buckets
 	case usual:
 		name, rows = "windows", c.windows
-	case !strings.Contains(q, metricPacketDrops):
+	case !strings.Contains(q, metricnames.MetricPacketDrops):
 		name, rows = "scraped", c.scraped
 	}
 	c.asked = append(c.asked, name)

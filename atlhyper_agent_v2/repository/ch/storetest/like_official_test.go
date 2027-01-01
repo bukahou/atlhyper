@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // inStore 用 ClickHouse 容器里自带的客户端查，原样给出
@@ -69,9 +69,9 @@ func TestCollectorStoresLikeOfficial(t *testing.T) {
 	waitFor(t, "ClickHouse 没有起来", 90*time.Second, answers("http://127.0.0.1:8123/ping"))
 	fakes := newFakes()
 	targets := serveFakes(t, fakes)
-	fakes[query.IngressJobNginx].add(traffic{nginxLabels("web-a", "GET", "/", "200"), 60, .02}, traffic{nginxLabels("web-a", "POST", "/api", "500"), 10, .4})
-	fakes[query.IngressJobTraefik].add(traffic{traefikLabels("GET", "200"), 80, .05}, traffic{traefikLabels("POST", "502"), 20, .05})
-	fakes[query.IngressJobCilium].add(traffic{envoyLabels("public", "8080", "2"), 50, .03}, traffic{envoyLabels("public", "9090", "5"), 5, .03})
+	fakes[metricnames.IngressJobNginx].add(traffic{nginxLabels("web-a", "GET", "/", "200"), 60, .02}, traffic{nginxLabels("web-a", "POST", "/api", "500"), 10, .4})
+	fakes[metricnames.IngressJobTraefik].add(traffic{traefikLabels("GET", "200"), 80, .05}, traffic{traefikLabels("POST", "502"), 20, .05})
+	fakes[metricnames.IngressJobCilium].add(traffic{envoyLabels("public", "8080", "2"), 50, .03}, traffic{envoyLabels("public", "9090", "5"), 5, .03})
 	sent := time.Now()
 
 	const official, ours = "byofficial", "byours"

@@ -15,6 +15,7 @@ import (
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	slomodel "AtlHyper/model_v3/slo"
 )
 
 // CommandRunner 经 Agent 执行只读指令并等结果（operations.CommandService 满足）
@@ -42,7 +43,7 @@ type ClusterLister interface {
 
 // OverviewReader 集群概览；集群没有数据时返回 (nil, nil)（service.Query 满足）
 type OverviewReader interface {
-	GetOverview(ctx context.Context, clusterID string) (*cluster.ClusterOverview, error)
+	GetOverview(ctx context.Context, clusterID string) (*model.ClusterOverview, error)
 }
 
 // Deps 工具用到的依赖。可选的依赖为 nil 时对应工具不注册（清单里也就没有它）
@@ -123,6 +124,8 @@ type SLOViewReader interface {
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)
 	// GetSLODomainLatency 入口的延迟与状态码分布（GET /api/v2/slo/domains/latency 调的同一个函数）
 	GetSLODomainLatency(ctx context.Context, clusterID, host, timeRange string) (*model.LatencyDistributionResponse, error)
+	// SLODomainDistribution 快照里那份入口统计按这个域名合起来（与 SLO 页入口详情同一个合并函数）；背后是哪些服务先按 mappings 认，再从 windowed、recent 反查
+	SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse
 }
 
 // ErrorGroupReader 错误页的两个读接口（errorgroups.ErrorGroups 满足）

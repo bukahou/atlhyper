@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/machine"
 )
 
 type oneCluster struct{}
@@ -51,7 +52,7 @@ func TestMachineData_EndToEnd(t *testing.T) {
 	var got []string
 	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		got = append(got, r.Header.Get(machineintake.HeaderHost)+" "+string(body))
+		got = append(got, r.Header.Get(machine.HeaderHost)+" "+string(body))
 	}))
 	defer collector.Close()
 	client := gateway.NewMasterGateway(master.URL, "c1", tokens["c1"], 5*time.Second)

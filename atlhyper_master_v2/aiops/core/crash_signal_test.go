@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -102,7 +102,7 @@ func (sc crashScenario) snapshot(start, now time.Time, hideReadyTime bool) *clus
 		ClusterID: mergeCluster, FetchedAt: now,
 		Nodes:       []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "web", Name: "api", Replicas: 1, Ready: ready, Available: ready}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "web", Name: "api-5d9f", OwnerKind: "Deployment", OwnerName: "api"},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "web", Name: "api-5d9f", OwnerKind: "Deployment", OwnerName: "api"},
 			Replicas: 1, ReadyReplicas: ready, AvailableReplicas: ready}},
 		Pods: []cluster.Pod{pod},
 	}

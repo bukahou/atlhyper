@@ -5,18 +5,18 @@ package apm
 import (
 	"math"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // NodeStatusOf 根据成功率判断拓扑节点的健康状态
-func NodeStatusOf(successRate float64) model_v3.HealthStatus {
+func NodeStatusOf(successRate float64) kube.HealthStatus {
 	switch {
 	case successRate < 0.95:
-		return model_v3.HealthStatusCritical
+		return kube.HealthStatusCritical
 	case successRate < 0.99:
-		return model_v3.HealthStatusWarning
+		return kube.HealthStatusWarning
 	default:
-		return model_v3.HealthStatusHealthy
+		return kube.HealthStatusHealthy
 	}
 }
 

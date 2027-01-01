@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestJobItem_ResultAndDuration(t *testing.T) {
@@ -35,7 +35,7 @@ func TestCronJobItemsWithJobs_LastRun(t *testing.T) {
 	t1 := time.Date(2026, 11, 30, 4, 0, 0, 0, time.UTC)
 	t2 := t1.Add(time.Hour)
 	owned := func(name string, start time.Time, ok bool) cluster.Job {
-		j := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: name, OwnerKind: "CronJob", OwnerName: "backup"}, StartTime: &start}
+		j := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "data", Name: name, OwnerKind: "CronJob", OwnerName: "backup"}, StartTime: &start}
 		if ok {
 			j.Complete = true
 		} else {
@@ -44,7 +44,7 @@ func TestCronJobItemsWithJobs_LastRun(t *testing.T) {
 		}
 		return j
 	}
-	crons := []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "backup"}}, {CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "never"}}}
+	crons := []cluster.CronJob{{CommonMeta: kube.CommonMeta{Namespace: "data", Name: "backup"}}, {CommonMeta: kube.CommonMeta{Namespace: "data", Name: "never"}}}
 	got := CronJobItemsWithJobs(crons, []cluster.Job{owned("backup-1", t1, true), owned("backup-2", t2, false)})
 	if got[0].LastRun == nil || got[0].LastRun.At != "2026-11-30T05:00:00Z" || got[0].LastRun.Result.Code != model.JobFailed {
 		t.Errorf("取开始得最晚的那次：%+v", got[0].LastRun)

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -54,7 +54,7 @@ func ctr(reqMem, limMem string) cluster.ContainerDetail {
 
 func snapshot() *cluster.ClusterSnapshot {
 	rs := func(name, owner string, at time.Time) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Name: name, Namespace: "shop", OwnerKind: "Deployment", OwnerName: owner, CreatedAt: at}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: "shop", OwnerKind: "Deployment", OwnerName: owner, CreatedAt: at}}
 	}
 	s := &cluster.ClusterSnapshot{
 		ReplicaSets: []cluster.ReplicaSet{rs("checkout-old", "checkout", t0.Add(-48*time.Hour)), rs("checkout-new", "checkout", t0), rs("other-1", "other", t0)},

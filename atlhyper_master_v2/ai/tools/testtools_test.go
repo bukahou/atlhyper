@@ -69,7 +69,7 @@ func hiddenCoverageFixture() *questionFixture { return coverageFixture(true) }
 // coverageFixture 推荐问题夹具 + 名单外的几处对象；withHidden 时各处再混进名单命名空间的对象（汇总里的数按混进之后算，像真的读到的那样）
 func coverageFixture(withHidden bool) *questionFixture {
 	f := newQuestionFixture()
-	f.overview.Alerts.Recent = []cluster.RecentAlert{{Kind: "Pod", Namespace: "shop", Name: "web", Reason: "BackOff"}}
+	f.overview.Alerts.Recent = []model.RecentAlert{{Kind: "Pod", Namespace: "shop", Name: "web", Reason: "BackOff"}}
 	f.snapshot.Routes = []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/gateway"}}}
 	if !withHidden {
 		return f
@@ -91,7 +91,7 @@ func coverageFixture(withHidden bool) *questionFixture {
 	f.throttled.Total++
 	f.throttled.Items = append([]model.ThrottledContainer{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: hiddenNS, Name: "tool-a"}, Container: "app", Pct: 80}}, f.throttled.Items...)
 	f.slo.Domains[0].Services = append(f.slo.Domains[0].Services, model.ServiceSLO{ServiceKey: hiddenNS + "/tool-a", ServiceName: "tool-a", Namespace: hiddenNS, Status: "healthy"})
-	f.overview.Alerts.Recent = append(f.overview.Alerts.Recent, cluster.RecentAlert{Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"})
+	f.overview.Alerts.Recent = append(f.overview.Alerts.Recent, model.RecentAlert{Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"})
 	f.service.Callees = append(f.service.Callees, model.ServiceCall{Name: "tool-a", Namespace: hiddenNS, Type: "service"})
 	f.snapshot.Routes = append(f.snapshot.Routes, cluster.HostRoute{Host: "tool.example.com", Backends: []string{hiddenNS + "/tool-a"}})
 	return f
@@ -271,7 +271,7 @@ func hiddenCoverageRegistry(f *questionFixture, agent *hiddenAgent) *toolkit.Reg
 	withHidden := len(f.incidents) > len(newQuestionFixture().incidents)
 	reg := toolkit.NewRegistry()
 	Register(reg, Deps{
-		Overview:    fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
+		Overview:    fakeOverviewReader{overviews: map[string]*model.ClusterOverview{"c1": f.overview}},
 		Snapshots:   fakeSnaps{f.snapshot},
 		SLORoutes:   fakeSLORoutes{},
 		AIOps:       hiddenAIOps{fixtureAIOps{f.incidents}, withHidden},

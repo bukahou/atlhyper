@@ -1,7 +1,5 @@
 package aiops
 
-import "AtlHyper/atlhyper_master_v2/database"
-
 // 事件恢复后再出问题算不算同一起（IncidentDetail.RecurRule）
 const (
 	// RecurRuleReopen 恢复后稳定满 model.IncidentRecurWithinSeconds 再出问题另开一起，不到算这一起的复发
@@ -15,7 +13,7 @@ const (
 // RecurRuleOf 推进事件时用的规则（风险状态机、告警条件与自带检测都按它判要不要另开）：告警条件与自带检测开的（过线立即升级）、
 // 风险状态机开的升级到过「事件中」的 → reopen；风险状态机开的只到过警告的 → same
 func RecurRuleOf(source string, reachedIncident bool) string {
-	if source == database.IncidentSourceDetected && !reachedIncident {
+	if source == IncidentSourceDetected && !reachedIncident {
 		return RecurRuleSame
 	}
 	return RecurRuleReopen

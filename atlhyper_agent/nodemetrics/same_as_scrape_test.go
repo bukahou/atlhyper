@@ -26,7 +26,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"

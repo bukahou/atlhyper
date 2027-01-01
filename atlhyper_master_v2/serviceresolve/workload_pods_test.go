@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -12,8 +12,8 @@ import (
 func TestPodsOwnedBy(t *testing.T) {
 	s := &cluster.ClusterSnapshot{
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "other-1", OwnerKind: "Deployment", OwnerName: "other"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "other-1", OwnerKind: "Deployment", OwnerName: "other"}},
 		},
 		Pods: []cluster.Pod{
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "web-1-a", OwnerKind: "ReplicaSet", OwnerName: "web-1"}},
@@ -74,8 +74,8 @@ func TestSelectedBackends(t *testing.T) {
 func TestServicePods(t *testing.T) {
 	s := &cluster.ClusterSnapshot{
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "batch-1", OwnerKind: "Deployment", OwnerName: "batch"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "batch-1", OwnerKind: "Deployment", OwnerName: "batch"}},
 		},
 		Pods: []cluster.Pod{
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}},

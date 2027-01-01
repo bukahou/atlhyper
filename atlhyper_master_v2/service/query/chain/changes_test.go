@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 func change(kind, ns, name string, at time.Time, detail string) model.ChangeItem {
@@ -38,20 +38,20 @@ func TestWithChanges(t *testing.T) {
 		t.Errorf("时间轴内的调副本，加上开始前 10 分钟的发布（在时间轴外，但不久前、有关，列出来并写出早多久）：%+v", c.Changes)
 	}
 	got := codes(c.ChangeSummary)
-	if len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset || c.ChangeSummary[0].Params["name"] != "checkout" {
+	if len(got) != 1 || got[0] != phrases.CodeChangesDeployBeforeOnset || c.ChangeSummary[0].Params["name"] != "checkout" {
 		t.Errorf("结论：%v %+v", got, c.ChangeSummary)
 	}
 
 	quiet := &model.IncidentChain{Window: c.Window}
 	WithChanges(quiet, nil, &onset, t0, "shop", time.Time{}, nil, nil)
-	if got := codes(quiet.ChangeSummary); len(got) != 2 || got[0] != insight.CodeChangesNoneInWindow || got[1] != insight.CodeChangesNoDeploy24h || quiet.Changes == nil {
+	if got := codes(quiet.ChangeSummary); len(got) != 2 || got[0] != phrases.CodeChangesNoneInWindow || got[1] != phrases.CodeChangesNoDeploy24h || quiet.Changes == nil {
 		t.Errorf("什么都没有：%v %+v", got, quiet.Changes)
 	}
 
 	// 方案换镜像也算发布
 	img := &model.IncidentChain{Window: c.Window}
 	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{}, nil, nil)
-	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset {
+	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != phrases.CodeChangesDeployBeforeOnset {
 		t.Errorf("AtlHyper 换镜像：%v", got)
 	}
 }
@@ -62,7 +62,7 @@ func TestWithChanges_RecordingGap(t *testing.T) {
 	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
 	quiet := &model.IncidentChain{Window: window}
 	WithChanges(quiet, nil, &onset, t0, "shop", t0.Add(-3*time.Hour), nil, nil)
-	if got := codes(quiet.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesRecordingGap || quiet.ChangeSummary[0].Params["at"] != t0.Add(-3*time.Hour).UTC().Format(time.RFC3339) {
+	if got := codes(quiet.ChangeSummary); len(got) != 1 || got[0] != phrases.CodeChangesRecordingGap || quiet.ChangeSummary[0].Params["at"] != t0.Add(-3*time.Hour).UTC().Format(time.RFC3339) {
 		t.Errorf("重启过：%v %+v", got, quiet.ChangeSummary)
 	}
 	// 重启在开始前 24 小时之外：照常下结论
@@ -138,7 +138,7 @@ func TestWithEntryPath(t *testing.T) {
 		change(changes.KindScale, "batch", "worker", t0.Add(3*time.Minute), "{}"),   // 无关
 	}
 	related := map[string]bool{"shop/deployment/web": true}
-	declared := model.NewPhrase(insight.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": "公网流量先经过它"})
+	declared := model.NewPhrase(phrases.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": "公网流量先经过它"})
 
 	// 没有声明：隧道仍在折叠里
 	c := &model.IncidentChain{Window: window}
@@ -155,7 +155,7 @@ func TestWithEntryPath(t *testing.T) {
 	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "tunnel" {
 		t.Fatalf("隧道进有关、时间倒序：%+v", c.Changes)
 	}
-	if r := c.Changes[1].Related; r == nil || r.Code != insight.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
+	if r := c.Changes[1].Related; r == nil || r.Code != phrases.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
 		t.Errorf("写出为什么有关：%+v", r)
 	}
 	if c.Changes[0].Related != nil {

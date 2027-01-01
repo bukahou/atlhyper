@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func recoverySnap(rs, pod string, ready bool, at time.Time) *cluster.ClusterSnapshot {
@@ -17,7 +17,7 @@ func recoverySnap(rs, pod string, ready bool, at time.Time) *cluster.ClusterSnap
 		status = "True"
 	}
 	return &cluster.ClusterSnapshot{ClusterID: "c1",
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: rs, Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: rs, Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: pod, OwnerKind: "ReplicaSet", OwnerName: rs},
 			Status: cluster.PodStatus{Conditions: []cluster.PodCondition{{Type: "Ready", Status: status, LastTransitionTime: at.UTC().Format(time.RFC3339)}}}}},
 	}

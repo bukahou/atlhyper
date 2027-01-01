@@ -10,7 +10,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
+)
+
+// NotifySource 告警来源
+type NotifySource string
+
+const (
+	NotifySourceIncident  NotifySource = "incident"  // AIOps 事件
+	NotifySourceHeartbeat NotifySource = "heartbeat" // Agent 心跳
+	NotifySourceTelemetry NotifySource = "telemetry" // 监控数据断了（采集器停了、库查不了）
+	NotifySourceProbe     NotifySource = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
 )
 
 // ErrInvalidNotifyInput 通知设置的输入不合规；接口据此返回 400
@@ -115,15 +125,15 @@ func validateNotifyRange(field string, value, min, max int) error {
 }
 
 func validateNotifySeverity(field, value string) error {
-	if _, known := alert.ParseSeverity(value); !known {
+	if severity.Rank(value) == 0 {
 		return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 low / medium / high / critical 之一", field)
 	}
 	return nil
 }
 
 func validateNotifySource(field, value string) error {
-	switch alert.Source(value) {
-	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceTelemetry, alert.SourceProbe:
+	switch NotifySource(value) {
+	case NotifySourceIncident, NotifySourceHeartbeat, NotifySourceTelemetry, NotifySourceProbe:
 		return nil
 	}
 	return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 incident / heartbeat / telemetry / probe 之一", field)

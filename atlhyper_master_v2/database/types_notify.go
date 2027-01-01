@@ -2,7 +2,11 @@
 // 通知模块的持久化模型：策略、告警、送达记录、接收人、路由规则、静默
 package database
 
-import "time"
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
 
 // NotifyPolicy 全局通知策略（单行）
 type NotifyPolicy struct {
@@ -145,8 +149,8 @@ type NotifyDeliveryQueryOpts struct {
 
 // 接收人类型
 const (
-	NotifyReceiverSlack = "slack"
-	NotifyReceiverEmail = "email"
+	NotifyReceiverSlack = model.NotifyReceiverSlack
+	NotifyReceiverEmail = model.NotifyReceiverEmail
 )
 
 // NotifyReceiver 接收人。

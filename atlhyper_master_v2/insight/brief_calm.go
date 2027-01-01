@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -44,7 +45,7 @@ func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.Overvie
 		in.services = nil
 	}
 	calmState(out, in, fresh, now)
-	out.Suggestions = phrases(CodeAskLast24h, CodeAskSlowestService, CodeAskTightestNode)
+	out.Suggestions = plainPhrases(phrases.CodeAskLast24h, phrases.CodeAskSlowestService, phrases.CodeAskTightestNode)
 	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig), Watch: b.watch(ctx, clusterID, in, now)}
 	if in.ov != nil {
 		out.Calm.Last7d = &in.ov.Last7d
@@ -67,26 +68,26 @@ func calmState(out *model.OverviewBrief, in calmInput, fresh *model.FreshnessRes
 	switch {
 	case fresh != nil && fresh.Headline.Status == model.FreshnessStale && fresh.Headline.At != nil:
 		at := map[string]any{"at": *fresh.Headline.At}
-		say(model.BriefPillLost, model.ToneWarn, model.NewPhrase(CodeBriefLost, at), model.NewPhrase(CodeBriefLostThen, at))
+		say(model.BriefPillLost, model.ToneWarn, model.NewPhrase(phrases.CodeBriefLost, at), model.NewPhrase(phrases.CodeBriefLostThen, at))
 	case in.ov == nil:
-		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(CodeBriefIncidentsUnknown, nil), model.NewPhrase(CodeBriefUnknownThen, nil))
+		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(phrases.CodeBriefIncidentsUnknown, nil), model.NewPhrase(phrases.CodeBriefUnknownThen, nil))
 	case fresh == nil || in.sig.Nodes == 0 && in.sig.Basis == nil:
-		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(CodeBriefDataUnknown, nil), model.NewPhrase(CodeBriefUnknownThen, nil))
+		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(phrases.CodeBriefDataUnknown, nil), model.NewPhrase(phrases.CodeBriefUnknownThen, nil))
 	case telemetry.Status == model.FreshnessStale && telemetry.LastDataAt != "":
-		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(CodeBriefBlind, map[string]any{"at": telemetry.LastDataAt}), model.NewPhrase(CodeBriefBlindThen, nil))
+		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(phrases.CodeBriefBlind, map[string]any{"at": telemetry.LastDataAt}), model.NewPhrase(phrases.CodeBriefBlindThen, nil))
 	case telemetry.Status == model.FreshnessStale, telemetry.Status == model.FreshnessAbsent && !learning:
-		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(CodeBriefBlindNever, nil), model.NewPhrase(CodeBriefBlindThen, nil))
+		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(phrases.CodeBriefBlindNever, nil), model.NewPhrase(phrases.CodeBriefBlindThen, nil))
 	case learning:
-		say(model.BriefPillLearning, model.ToneOK, model.NewPhrase(CodeBriefCalmLearning, map[string]any{"at": *in.ov.WatchedSince}), scopePhrases(in, telemetry, true)...)
+		say(model.BriefPillLearning, model.ToneOK, model.NewPhrase(phrases.CodeBriefCalmLearning, map[string]any{"at": *in.ov.WatchedSince}), scopePhrases(in, telemetry, true)...)
 	default:
-		say(model.BriefPillAllClear, model.ToneOK, model.NewPhrase(CodeBriefCalm, nil), scopePhrases(in, telemetry, false)...)
+		say(model.BriefPillAllClear, model.ToneOK, model.NewPhrase(phrases.CodeBriefCalm, nil), scopePhrases(in, telemetry, false)...)
 	}
 }
 
 // scopePhrases 看着几个服务、网址、节点，和平时一不一样；发布之后变差的点名，还说不准的写几个。还在学、读不到风险时不说一不一样
 func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bool) []model.Phrase {
 	if telemetry.Status == model.FreshnessNotInstalled {
-		return []model.Phrase{model.NewPhrase(CodeBriefScopeK8s, map[string]any{"nodes": in.sig.Nodes})}
+		return []model.Phrase{model.NewPhrase(phrases.CodeBriefScopeK8s, map[string]any{"nodes": in.sig.Nodes})}
 	}
 	hosts := 0
 	if in.slo != nil {
@@ -97,7 +98,7 @@ func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bo
 	if in.services != nil {
 		params["services"] = len(in.services.Items)
 		if n := in.services.Facets.Health.Unknown; n > 0 && !learning {
-			but = append(but, model.NewPhrase(CodeBriefUnsure, map[string]any{"count": n}))
+			but = append(but, model.NewPhrase(phrases.CodeBriefUnsure, map[string]any{"count": n}))
 		}
 	}
 	odd := 0
@@ -105,15 +106,15 @@ func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bo
 		notes, more := anomalyNotes(in.risk)
 		odd = len(notes) + more
 	}
-	code := CodeBriefScope
+	code := phrases.CodeBriefScope
 	switch {
 	case learning || in.risk == nil || in.slo == nil || in.services == nil:
-		code = CodeBriefScopeWatched
+		code = phrases.CodeBriefScopeWatched
 	case odd > 0:
 		params["count"] = odd
-		code = CodeBriefScopeExcept
+		code = phrases.CodeBriefScopeExcept
 	case len(but) > 0: // 先说是哪几个，再说「其余的都和平时一样」：不让人往下找
-		return append(but, model.NewPhrase(CodeBriefScopeBut, params))
+		return append(but, model.NewPhrase(phrases.CodeBriefScopeBut, params))
 	}
 	return append([]model.Phrase{model.NewPhrase(code, params)}, but...)
 }

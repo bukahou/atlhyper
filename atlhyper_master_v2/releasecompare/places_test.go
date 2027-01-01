@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service/query"
 	"AtlHyper/model_v3/apm"
@@ -55,7 +56,7 @@ func (p *play) detail(name string) (*model.ServiceDetailView, *model.Insight) {
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	in, err := insight.NewInsightService(insight.Sources{Services: p.q}).Build(context.Background(), insight.Request{Scope: insight.ScopeService, ClusterID: playCluster, Key: "shop/" + name, From: p.now(), To: p.now()})
+	in, err := insight.NewInsightService(insight.Sources{Services: p.q}).Build(context.Background(), insight.Request{Scope: phrases.ScopeService, ClusterID: playCluster, Key: "shop/" + name, From: p.now(), To: p.now()})
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func saidOf(r model.ServiceRow) place {
 // 清单、详情、变更三处对同一个服务说的一样：清单写正常的，点进去不说变慢；点进去说变慢的，清单不写正常
 func TestPlaces_ListAndDetailAgree(t *testing.T) {
 	t.Parallel()
-	releaseCodes := []string{insight.CodeServiceReleaseSlower, insight.CodeServiceReleaseSlowerUsual, insight.CodeServiceReleaseErrors}
+	releaseCodes := []string{phrases.CodeServiceReleaseSlower, phrases.CodeServiceReleaseSlowerUsual, phrases.CodeServiceReleaseErrors}
 	for name, c := range map[string]struct {
 		app    *playApp
 		status string // 放到第 80 分钟
@@ -115,7 +116,7 @@ func TestPlaces_ListAndDetailAgree(t *testing.T) {
 						worse = worse || ph.Code == code
 					}
 				}
-				if normal := row.Status.Code == model.ServiceOK; normal == worse || normal != (in.Headline.Code == insight.CodeServiceOK) {
+				if normal := row.Status.Code == model.ServiceOK; normal == worse || normal != (in.Headline.Code == phrases.CodeServiceOK) {
 					t.Fatalf("第 %d 分钟：清单写 %s，点进去说 %s %v", m, row.Status.Code, in.Headline.Code, in.Detail)
 				}
 				if after := p.rows()[0].After; (after.Tone == model.ToneWarn) != (row.Status.Tone == model.ToneWarn) {
@@ -138,7 +139,7 @@ func TestPlaces_NumbersOnTheRow(t *testing.T) {
 		t.Errorf("变慢：%+v，要 %+v", got, want)
 	}
 	_, in := p.detail("checkout")
-	if h := in.Headline; h.Code != insight.CodeServiceReleaseSlower || h.Params["beforeMs"] != 60.0 || h.Params["afterMs"] != 225.0 || h.Params["minutes"] != 30 || h.Params["at"] != at {
+	if h := in.Headline; h.Code != phrases.CodeServiceReleaseSlower || h.Params["beforeMs"] != 60.0 || h.Params["afterMs"] != 225.0 || h.Params["minutes"] != 30 || h.Params["at"] != at {
 		t.Errorf("点进去：%+v", h)
 	}
 	e := shipOne(t, app("cart").fails(shipped, 9999)).until(shipped + 40)
@@ -152,27 +153,27 @@ func TestPlaces_DetailNotes(t *testing.T) {
 	t.Parallel()
 	last := func(p *play) string {
 		_, in := p.detail("checkout")
-		if in.Headline.Code != insight.CodeServiceOK || len(in.Detail) == 0 {
+		if in.Headline.Code != phrases.CodeServiceOK || len(in.Detail) == 0 {
 			t.Errorf("顶上照说正常，后面补一句：%+v", in)
 			return ""
 		}
 		return in.Detail[0].Code
 	}
 	p := shipOne(t, app("checkout").slow(shipped, shipped+15))
-	if got := last(p.until(shipped + 5)); got != insight.CodeServiceReleaseWatching {
+	if got := last(p.until(shipped + 5)); got != phrases.CodeServiceReleaseWatching {
 		t.Errorf("刚发布：%s", got)
 	}
-	if got := last(p.until(shipped + 40)); got != insight.CodeServiceReleaseRecovered {
+	if got := last(p.until(shipped + 40)); got != phrases.CodeServiceReleaseRecovered {
 		t.Errorf("好了：%s", got)
 	}
 	q := shipOne(t, app("checkout"))
 	q.down = func(int) bool { return true }
-	if got := last(q.until(shipped + 40)); got != insight.CodeServiceReleaseUnread {
+	if got := last(q.until(shipped + 40)); got != phrases.CodeServiceReleaseUnread {
 		t.Errorf("没查到：%s", got)
 	}
 	quiet := app("checkout").slow(shipped, 9999)
 	quiet.perMin = between(shipped+32, 9999, .5, 20)
-	if got := last(shipOne(t, quiet).until(shipped + 60)); got != insight.CodeServiceReleaseUnclear {
+	if got := last(shipOne(t, quiet).until(shipped + 60)); got != phrases.CodeServiceReleaseUnclear {
 		t.Errorf("看不出好没好：%s", got)
 	}
 }
@@ -209,8 +210,8 @@ func TestPlaces_MapAgrees(t *testing.T) {
 	if err != nil || len(m.Nodes) != 1 || m.Nodes[0].Status != rowOf(p.list(), "checkout").Status || m.Nodes[0].Status.Code != model.ServiceReleaseWorse {
 		t.Errorf("%+v %v", m, err)
 	}
-	in, err := insight.NewInsightService(insight.Sources{Services: p.q}).Build(context.Background(), insight.Request{Scope: insight.ScopeMap, ClusterID: playCluster, From: p.now(), To: p.now()})
-	if err != nil || in.Headline.Code != insight.CodeMapReleaseWorse || in.Headline.Params["first"] != "checkout" {
+	in, err := insight.NewInsightService(insight.Sources{Services: p.q}).Build(context.Background(), insight.Request{Scope: phrases.ScopeMap, ClusterID: playCluster, From: p.now(), To: p.now()})
+	if err != nil || in.Headline.Code != phrases.CodeMapReleaseWorse || in.Headline.Params["first"] != "checkout" {
 		t.Errorf("%+v %v", in, err)
 	}
 }

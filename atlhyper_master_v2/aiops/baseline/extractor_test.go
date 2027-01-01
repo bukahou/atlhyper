@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -588,14 +588,14 @@ func makeContainerWithTime(name, state, stateReason string, ready bool, restarts
 
 func makeEvent(typ, reason, involvedKind, involvedNS, involvedName string, lastTimestamp time.Time) cluster.Event {
 	return cluster.Event{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      reason + "-event",
 			Namespace: involvedNS,
 		},
 		Type:           typ,
 		Reason:         reason,
 		LastTimestamp:  lastTimestamp,
-		InvolvedObject: model_v3.ResourceRef{Kind: involvedKind, Namespace: involvedNS, Name: involvedName},
+		InvolvedObject: kube.ResourceRef{Kind: involvedKind, Namespace: involvedNS, Name: involvedName},
 	}
 }
 
@@ -675,7 +675,7 @@ func makeDeployment(namespace, name string, replicas, ready int32) cluster.Deplo
 // makeReplicaSet 创建 ReplicaSet（通过 OwnerKind/OwnerName 关联 Deployment）
 func makeReplicaSet(namespace, name, ownerName string) cluster.ReplicaSet {
 	return cluster.ReplicaSet{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      name,
 			Namespace: namespace,
 			OwnerKind: "Deployment",

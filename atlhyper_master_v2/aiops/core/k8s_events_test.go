@@ -10,17 +10,17 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/testtools"
 )
 
 // podEvent 与 Agent 报上来的同形：对象是 checkout 的 Pod
 func podEvent(uid, typ, reason, msg string, count int32, first, last time.Time) cluster.Event {
 	return cluster.Event{
-		CommonMeta: model_v3.CommonMeta{UID: uid, Name: "checkout-7d-a." + uid, Namespace: "shop", Kind: "Event"},
+		CommonMeta: kube.CommonMeta{UID: uid, Name: "checkout-7d-a." + uid, Namespace: "shop", Kind: "Event"},
 		Type:       typ, Reason: reason, Message: msg, Count: count, FirstTimestamp: first, LastTimestamp: last,
-		InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d-a", APIVersion: "v1"},
+		InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d-a", APIVersion: "v1"},
 	}
 }
 

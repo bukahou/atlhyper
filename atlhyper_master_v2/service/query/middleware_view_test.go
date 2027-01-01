@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 func systemOf(t *testing.T, list *model.MiddlewareList, id string) *model.MiddlewareSystem {
@@ -53,7 +53,7 @@ func TestListMiddleware_View(t *testing.T) {
 	if tidb.Load != nil || tidb.Main == nil || tidb.Main.Key != "storage" || tidb.Incidents == nil || len(tidb.Incidents) != 0 {
 		t.Errorf("没有人用、没有出过事：%+v", tidb)
 	}
-	if got.Insight.Headline.Code != insight.CodeMiddlewareTrouble || got.Insight.Headline.Params["system"] != "Redis shop/cache" {
+	if got.Insight.Headline.Code != phrases.CodeMiddlewareTrouble || got.Insight.Headline.Params["system"] != "Redis shop/cache" {
 		t.Errorf("%+v", got.Insight)
 	}
 }

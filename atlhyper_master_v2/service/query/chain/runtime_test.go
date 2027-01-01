@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -87,7 +87,7 @@ func TestWithRuntime_RoleAndDelay(t *testing.T) {
 	if otherRT.Role != model.ChainRolePropagated || otherRT.DelayFromRootSeconds == nil || *otherRT.DelayFromRootSeconds != 180 {
 		t.Errorf("别的服务的运行时比源头晚 3 分钟：%+v", otherRT)
 	}
-	if w := whyOf(&rootRT, nil); w == nil || w.Phrase.Code != insight.CodeWhyRootFirst {
+	if w := whyOf(&rootRT, nil); w == nil || w.Phrase.Code != phrases.CodeWhyRootFirst {
 		t.Errorf("源头的运行时一行说它是源头：%+v", w)
 	}
 }

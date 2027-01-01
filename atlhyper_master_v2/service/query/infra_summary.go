@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // GetInfraSummary 基础设施页顶上四个数与「按命名空间」；集群还没上报时返回 ErrSnapshotNotReady，只是没有节点读数时那几项为空
@@ -40,10 +40,10 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	}
 	for i := range snap.Nodes {
 		n := &snap.Nodes[i]
-		addTo(&capCPU, model_v3.ParseCPU, n.Capacity.CPU)
-		addTo(&out.Capacity.MemoryBytes, model_v3.ParseMemory, n.Capacity.Memory)
-		addTo(&allocCPU, model_v3.ParseCPU, n.Allocatable.CPU)
-		addTo(&allocMem, model_v3.ParseMemory, n.Allocatable.Memory)
+		addTo(&capCPU, kube.ParseCPU, n.Capacity.CPU)
+		addTo(&out.Capacity.MemoryBytes, kube.ParseMemory, n.Capacity.Memory)
+		addTo(&allocCPU, kube.ParseCPU, n.Allocatable.CPU)
+		addTo(&allocMem, kube.ParseMemory, n.Allocatable.Memory)
 		if pods, err := strconv.Atoi(n.Allocatable.Pods); err == nil {
 			out.Pods.Capacity += pods
 			out.Pods.PerNodeMax = max(out.Pods.PerNodeMax, pods)
@@ -86,8 +86,8 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 		}
 		// 申请量按容器之和计（init 容器只在启动时占用，不算进长期申请）
 		for _, c := range p.Containers {
-			addTo(&reqCPU, model_v3.ParseCPU, c.Requests["cpu"])
-			addTo(&reqMem, model_v3.ParseMemory, c.Requests["memory"])
+			addTo(&reqCPU, kube.ParseCPU, c.Requests["cpu"])
+			addTo(&reqMem, kube.ParseMemory, c.Requests["memory"])
 		}
 		acc := byNS[p.Summary.Namespace]
 		if acc == nil {
@@ -95,10 +95,10 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 			byNS[p.Summary.Namespace] = acc
 		}
 		acc.pods++
-		if v, ok := model_v3.ParseCPU(p.Status.CPUUsage); ok && p.Status.CPUUsage != "" {
+		if v, ok := kube.ParseCPU(p.Status.CPUUsage); ok && p.Status.CPUUsage != "" {
 			acc.cpu, acc.hasCPU = acc.cpu+v, true
 		}
-		if v, ok := model_v3.ParseMemory(p.Status.MemoryUsage); ok && p.Status.MemoryUsage != "" {
+		if v, ok := kube.ParseMemory(p.Status.MemoryUsage); ok && p.Status.MemoryUsage != "" {
 			acc.mem, acc.hasMm = acc.mem+v, true
 		}
 	}

@@ -1,4 +1,4 @@
-// collector_intake.go 最近一天里有多少数据没收下、没写进库，现在等着写的排了多长。指标的名字见 collector_intake_catalog.go。
+// collector_intake.go 最近一天里有多少数据没收下、没写进库，现在等着写的排了多长。指标的名字见 common/metricnames。
 package query
 
 import (
@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -59,7 +60,7 @@ func (r *collectorIntakeRepository) RecentTelemetryIntake(ctx context.Context) (
 
 // intakeCountersQuery 各条累计值这一天里的每个点。只在真的丢过之后才有这些序列，平时一行都没有
 func intakeCountersQuery() string {
-	names := CollectorIntakeMetrics()
+	names := metricnames.CollectorIntakeMetrics()
 	counters := names[:len(names)-2] // 后两个是队列的
 	return fmt.Sprintf(`
 		SELECT metric, arrayMap(x -> x.1, points) AS at, arrayMap(x -> x.2, points) AS value
@@ -79,7 +80,7 @@ func intakeQueuesQuery() string {
 		FROM otel_metrics_gauge
 		WHERE ServiceName = '' AND MetricName IN ('%[1]s', '%[2]s') AND TimeUnix >= now() - INTERVAL %[3]d SECOND
 		GROUP BY exporter, signal
-		LIMIT %[4]d`, collectorQueueSize, collectorQueueCapacity, int64(intakeQueueWindow/time.Second), maxIntakeSeries)
+		LIMIT %[4]d`, metricnames.CollectorQueueSize, metricnames.CollectorQueueCapacity, int64(intakeQueueWindow/time.Second), maxIntakeSeries)
 }
 
 // query 两样都没有时是 nil：采集器没有抓自己
@@ -114,12 +115,12 @@ func (r *collectorIntakeRepository) addCounters(ctx context.Context, out *cluste
 		}
 		series++
 		loss := grownSince(at, value, since)
-		for _, s := range intakeSignalSuffixes {
-			loss.Signal = s.signal
+		for _, s := range metricnames.IntakeSignalSuffixes {
+			loss.Signal = s.Signal
 			switch metric {
-			case collectorLostPrefix + s.suffix:
+			case metricnames.CollectorLostPrefix + s.Suffix:
 				out.Lost = addLoss(out.Lost, loss)
-			case collectorRefusedPrefix + s.suffix:
+			case metricnames.CollectorRefusedPrefix + s.Suffix:
 				out.Refused = addLoss(out.Refused, loss)
 			}
 		}

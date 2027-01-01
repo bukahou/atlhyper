@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // testSnapshot 两个网关：main 由网关实现自己管端点（Service 没有选择器），inner 背后是一个 Deployment；
@@ -32,7 +32,7 @@ func testSnapshot() *cluster.ClusterSnapshot {
 			{Summary: cluster.ServiceSummary{Namespace: "gw", Name: "gw-main"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "main"}},
 			{Summary: cluster.ServiceSummary{Namespace: "edge", Name: "gw-inner"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "inner"}, Selector: map[string]string{"app": "inner-proxy"}},
 		},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "edge", Name: "inner-proxy-1", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "edge", Name: "inner-proxy-1", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "edge", Name: "inner-proxy-1-a", OwnerKind: "ReplicaSet", OwnerName: "inner-proxy-1"}, Labels: map[string]string{"app": "inner-proxy"}}},
 		Deployments: []cluster.Deployment{
 			{Summary: cluster.DeploymentSummary{Namespace: "edge", Name: "tunnel"}},
@@ -259,10 +259,10 @@ func TestForIncident_ReasonsWithAndWithoutDeclared(t *testing.T) {
 		t.Fatalf("入口事件、没有声明：%+v", p)
 	}
 	reasons := p.RelatedReasons()
-	if r, ok := reasons["edge/deployment/inner-proxy"]; !ok || r.Code != insight.CodeChangesRelatedEntryGatewayWorkload || r.Params["name"] != "inner" {
+	if r, ok := reasons["edge/deployment/inner-proxy"]; !ok || r.Code != phrases.CodeChangesRelatedEntryGatewayWorkload || r.Params["name"] != "inner" {
 		t.Errorf("网关背后的工作负载有关：%+v", reasons)
 	}
-	if r, ok := reasons["edge/gateway/inner"]; !ok || r.Code != insight.CodeChangesRelatedEntryGateway {
+	if r, ok := reasons["edge/gateway/inner"]; !ok || r.Code != phrases.CodeChangesRelatedEntryGateway {
 		t.Errorf("网关对象有关：%+v", reasons)
 	}
 	if _, ok := reasons["edge/deployment/tunnel"]; ok {
@@ -277,7 +277,7 @@ func TestForIncident_ReasonsWithAndWithoutDeclared(t *testing.T) {
 	}
 	p = s.ForIncident(ctx, "c1", "shop/ingress/web", nil, snap)
 	reasons = p.RelatedReasons()
-	if r, ok := reasons["edge/deployment/tunnel"]; !ok || r.Code != insight.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
+	if r, ok := reasons["edge/deployment/tunnel"]; !ok || r.Code != phrases.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
 		t.Errorf("声明的组件有关，并写出说明：%+v", reasons)
 	}
 	if _, ok := reasons["edge/deployment/inner-proxy"]; ok {

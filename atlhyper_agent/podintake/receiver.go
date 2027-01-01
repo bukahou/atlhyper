@@ -26,7 +26,7 @@ import (
 
 var receiverType = component.MustNewType("pod_intake")
 
-// Config 由 atlhyper_station/collectorconfig 生成
+// Config 由 common/collectorconfig 生成
 type Config struct {
 	GRPC string `mapstructure:"grpc"` // 两个口听在哪，主机:端口
 	HTTP string `mapstructure:"http"`

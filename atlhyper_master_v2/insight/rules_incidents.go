@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // IncidentsSource 事件页的数据：就是事件页自己显示的汇总
@@ -33,30 +34,30 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 	switch {
 	case o.Active > 0 && o.ActiveFirst != nil:
 		out.Tone = model.ToneCrit
-		out.Headline = model.NewPhrase(CodeIncidentsActive, withSubject(map[string]any{"count": o.Active}, o.ActiveFirst.SubjectType, o.ActiveFirst.SubjectName))
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsActive, withSubject(map[string]any{"count": o.Active}, o.ActiveFirst.SubjectType, o.ActiveFirst.SubjectName))
 		out.Detail, out.Actions = activeIncidentLines(o)
 	case o.Last7d == 0 && o.WatchedSince != nil:
-		out.Headline = model.NewPhrase(CodeIncidentsQuietSince, map[string]any{"at": *o.WatchedSince})
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsQuietSince, map[string]any{"at": *o.WatchedSince})
 	case o.Last7d == 0:
-		out.Headline = model.NewPhrase(CodeIncidentsQuietWeek, nil)
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsQuietWeek, nil)
 	case o.MTTR.Lost > 0:
 		// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
-		out.Headline = model.NewPhrase(CodeIncidentsCalmLost, map[string]any{"count": o.Last7d, "lost": o.MTTR.Lost})
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsCalmLost, map[string]any{"count": o.Last7d, "lost": o.MTTR.Lost})
 		out.Detail = mttrLine(o)
 	case o.MTTR.NewUsual > 0:
 		// 有人认作新的平时的：没有恢复
-		out.Headline = model.NewPhrase(CodeIncidentsCalmNewUsual, map[string]any{"count": o.Last7d, "accepted": o.MTTR.NewUsual})
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsCalmNewUsual, map[string]any{"count": o.Last7d, "accepted": o.MTTR.NewUsual})
 		out.Detail = mttrLine(o)
 	case o.MTTR.Recovering > 0:
 		// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」
-		out.Headline = model.NewPhrase(CodeIncidentsCalmRecovering, map[string]any{"count": o.Last7d, "recovering": o.MTTR.Recovering})
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsCalmRecovering, map[string]any{"count": o.Last7d, "recovering": o.MTTR.Recovering})
 		out.Detail = mttrLine(o)
 	default:
-		out.Headline = model.NewPhrase(CodeIncidentsCalm, map[string]any{"count": o.Last7d})
+		out.Headline = model.NewPhrase(phrases.CodeIncidentsCalm, map[string]any{"count": o.Last7d})
 		out.Detail = mttrLine(o)
 	}
 	if len(o.Recurring) > 0 && o.Recurring[0].Count >= 2 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeIncidentsRecurring, map[string]any{"name": o.Recurring[0].Name, "count": o.Recurring[0].Count}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeIncidentsRecurring, map[string]any{"name": o.Recurring[0].Name, "count": o.Recurring[0].Count}))
 		if out.Tone == model.ToneOK {
 			out.Tone = model.ToneWarn
 		}
@@ -69,7 +70,7 @@ func mttrLine(o *model.IncidentsOverview) []model.Phrase {
 	if o.MTTRSeconds == nil {
 		return nil
 	}
-	return []model.Phrase{model.NewPhrase(CodeIncidentsMTTR, map[string]any{"count": o.MTTR.Closed + o.MTTR.Recovering, "mttrSeconds": *o.MTTRSeconds})}
+	return []model.Phrase{model.NewPhrase(phrases.CodeIncidentsMTTR, map[string]any{"count": o.MTTR.Closed + o.MTTR.Recovering, "mttrSeconds": *o.MTTRSeconds})}
 }
 
 // maxActiveLinks 顶上那句最多给几起进行中的事件各一个「查看」按钮
@@ -90,14 +91,14 @@ func activeIncidentLines(o *model.IncidentsOverview) ([]model.Phrase, []model.In
 			clearing++
 		}
 		if i < maxActiveLinks {
-			actions = append(actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: inc.ID, Name: subjectShown(inc.SubjectType, inc.SubjectName)}})
+			actions = append(actions, model.InsightAction{Code: phrases.ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: inc.ID, Name: subjectShown(inc.SubjectType, inc.SubjectName)}})
 		}
 		if inc.RootIncidentID != "" && inc.RootSubjectName != "" {
-			detail = append(detail, model.NewPhrase(CodeIncidentsMember, withSubject(map[string]any{"root": inc.RootSubjectName}, inc.SubjectType, inc.SubjectName)))
+			detail = append(detail, model.NewPhrase(phrases.CodeIncidentsMember, withSubject(map[string]any{"root": inc.RootSubjectName}, inc.SubjectType, inc.SubjectName)))
 		}
 	}
 	if clearing > 0 {
-		detail = append(detail, model.NewPhrase(CodeIncidentsClearing, map[string]any{"count": clearing}))
+		detail = append(detail, model.NewPhrase(phrases.CodeIncidentsClearing, map[string]any{"count": clearing}))
 	}
 	return detail, actions
 }

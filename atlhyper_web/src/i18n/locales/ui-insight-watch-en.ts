@@ -1,4 +1,4 @@
-// Overview, "worth a look": what is off in each row (codes in the Master’s insight/codes_watch.go)
+// Overview, "worth a look": what is off in each row (codes in the Master’s phrases/codes_watch.go)
 export const watchCodesEn = {
   "watch.anomaly": "{signal}, not enough to alert",
   "watch.goroutines": "{now} goroutines (threads), usually about {usual}, not enough to alert",

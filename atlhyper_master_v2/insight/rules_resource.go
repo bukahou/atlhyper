@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
@@ -147,14 +148,14 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aio
 			}
 		}
 	default:
-		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeResourceNoJudgement, nil)}, nil
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(phrases.CodeResourceNoJudgement, nil)}, nil
 	}
 	return nil, ErrNotFound
 }
 
 // statusInsight 没有更细规则的类：照清单同一套状态说一句
 func statusInsight(kind string, st model.ViewStatus) *model.Insight {
-	return &model.Insight{Tone: st.Tone, Headline: model.NewPhrase(CodeResourceStatus, map[string]any{"kind": kind, "state": st.Code})}
+	return &model.Insight{Tone: st.Tone, Headline: model.NewPhrase(phrases.CodeResourceStatus, map[string]any{"kind": kind, "state": st.Code})}
 }
 
 // jobInsightWith Job：结果；还在跑时比平时慢一倍以上要说；开始时间和进行中的事件只差几分钟要点名（E20）
@@ -165,7 +166,7 @@ func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aio
 		elapsed := int64(now.Sub(*j.StartTime) / time.Second)
 		if typical := convert.TypicalJobSeconds(snap.Jobs, j.Namespace, j.OwnerName, j.Name); typical != nil && *typical > 0 && elapsed > 2**typical {
 			out.Tone = model.ToneWarn
-			out.Headline = model.NewPhrase(CodeResourceJobSlow, map[string]any{"elapsedSeconds": elapsed, "typicalSeconds": *typical})
+			out.Headline = model.NewPhrase(phrases.CodeResourceJobSlow, map[string]any{"elapsedSeconds": elapsed, "typicalSeconds": *typical})
 		}
 	}
 	if j.StartTime == nil {
@@ -179,11 +180,11 @@ func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aio
 		}
 	}
 	if near != nil {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeResourceJobNearIncident, withSubject(map[string]any{
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceJobNearIncident, withSubject(map[string]any{
 			"at": j.StartTime.UTC().Format(time.RFC3339), "incidentAt": near.StartedAt.UTC().Format(time.RFC3339),
 			"minutes": int(near.StartedAt.Sub(*j.StartTime).Abs().Minutes()),
 		}, near.SubjectType, near.SubjectName)))
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: near.ID}})
+		out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: near.ID}})
 	}
 	return out
 }
@@ -191,13 +192,13 @@ func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aio
 // cronJobInsight CronJob：暂停了、上一次失败、其余正常（上一次 = 集群里留着的它创建的 Job 里开始最晚的）
 func cronJobInsight(c *cluster.CronJob, snap *cluster.ClusterSnapshot) *model.Insight {
 	if c.Suspend {
-		return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeResourceCronJobSuspended, nil)}
+		return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(phrases.CodeResourceCronJobSuspended, nil)}
 	}
 	items := convert.CronJobItemsWithJobs([]cluster.CronJob{*c}, snap.Jobs)
 	if len(items) == 1 && items[0].LastRun != nil && items[0].LastRun.Result.Code == model.JobFailed {
-		return &model.Insight{Tone: model.ToneCrit, Headline: model.NewPhrase(CodeResourceCronJobLastFailed, nil)}
+		return &model.Insight{Tone: model.ToneCrit, Headline: model.NewPhrase(phrases.CodeResourceCronJobLastFailed, nil)}
 	}
-	return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeResourceCronJobOK, nil)}
+	return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(phrases.CodeResourceCronJobOK, nil)}
 }
 
 // podIssue 一个 Pod 最要紧的问题（按 拉不到镜像 > 内存超限被终止 > 反复退出 > 还没起来 > 没就绪 > 重启过 的顺序取第一个）
@@ -211,38 +212,38 @@ func podIssueOf(p *cluster.Pod, now time.Time) podIssue {
 	cs := p.Containers
 	for i := range cs {
 		if r := cs[i].StateReason; r == "ImagePullBackOff" || r == "ErrImagePull" {
-			return podIssue{IssueImagePull, model.ToneCrit, &cs[i]}
+			return podIssue{phrases.IssueImagePull, model.ToneCrit, &cs[i]}
 		}
 	}
 	for i := range cs {
 		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 && !oomBefore(&cs[i], now.Add(-RecentTerminationWindow)) {
-			return podIssue{IssueOOM, model.ToneCrit, &cs[i]}
+			return podIssue{phrases.IssueOOM, model.ToneCrit, &cs[i]}
 		}
 	}
 	for i := range cs {
 		if cs[i].StateReason == "CrashLoopBackOff" {
-			return podIssue{IssueCrashLoop, model.ToneCrit, &cs[i]}
+			return podIssue{phrases.IssueCrashLoop, model.ToneCrit, &cs[i]}
 		}
 	}
 	if p.IsPending() {
-		return podIssue{IssuePending, model.ToneWarn, nil}
+		return podIssue{phrases.IssuePending, model.ToneWarn, nil}
 	}
 	if p.IsSucceeded() {
 		return podIssue{}
 	}
 	for i := range cs {
 		if !cs[i].Ready {
-			return podIssue{IssueNotReady, model.ToneWarn, &cs[i]}
+			return podIssue{phrases.IssueNotReady, model.ToneWarn, &cs[i]}
 		}
 	}
 	for i := range cs {
 		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 {
-			return podIssue{IssueOOMEarlier, model.ToneWarn, &cs[i]} // 走到这里的都早于 RecentTerminationWindow
+			return podIssue{phrases.IssueOOMEarlier, model.ToneWarn, &cs[i]} // 走到这里的都早于 RecentTerminationWindow
 		}
 	}
 	for i := range cs {
 		if cs[i].RestartCount > 0 {
-			return podIssue{IssueRestarted, model.ToneWarn, &cs[i]}
+			return podIssue{phrases.IssueRestarted, model.ToneWarn, &cs[i]}
 		}
 	}
 	return podIssue{}
@@ -261,33 +262,33 @@ func podInsight(p *cluster.Pod, now time.Time) *model.Insight {
 	switch pi.issue {
 	case "":
 		out.Tone = model.ToneOK
-		out.Headline = model.NewPhrase(CodeResourceOK, nil)
-	case IssueImagePull:
-		out.Headline = model.NewPhrase(CodeResourcePodImagePull, map[string]any{"container": c.Name, "image": c.Image})
-	case IssueOOM:
-		out.Headline = model.NewPhrase(CodeResourcePodOOM, map[string]any{"container": c.Name, "restarts": c.RestartCount})
+		out.Headline = model.NewPhrase(phrases.CodeResourceOK, nil)
+	case phrases.IssueImagePull:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodImagePull, map[string]any{"container": c.Name, "image": c.Image})
+	case phrases.IssueOOM:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodOOM, map[string]any{"container": c.Name, "restarts": c.RestartCount})
 		if limit := c.Limits["memory"]; limit != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceMemoryLimit, map[string]any{"limit": limit}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceMemoryLimit, map[string]any{"limit": limit}))
 		}
-	case IssueOOMEarlier:
+	case phrases.IssueOOMEarlier:
 		at, _ := c.LastTerminatedAt() // 走到这一类的时刻都已知
-		out.Headline = model.NewPhrase(CodeResourcePodOOMEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339), "restarts": c.RestartCount})
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodOOMEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339), "restarts": c.RestartCount})
 		if limit := c.Limits["memory"]; limit != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceMemoryLimit, map[string]any{"limit": limit}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceMemoryLimit, map[string]any{"limit": limit}))
 		}
-	case IssueCrashLoop:
-		out.Headline = model.NewPhrase(CodeResourcePodCrashLoop, map[string]any{"container": c.Name, "restarts": c.RestartCount})
+	case phrases.IssueCrashLoop:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodCrashLoop, map[string]any{"container": c.Name, "restarts": c.RestartCount})
 		if c.LastTerminationReason != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceLastExit, map[string]any{"reason": c.LastTerminationReason}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceLastExit, map[string]any{"reason": c.LastTerminationReason}))
 		}
-	case IssuePending:
-		out.Headline = model.NewPhrase(CodeResourcePodPending, nil)
-	case IssueNotReady:
-		out.Headline = model.NewPhrase(CodeResourcePodNotReady, map[string]any{"container": c.Name})
-	case IssueRestarted:
-		out.Headline = model.NewPhrase(CodeResourcePodRestarted, map[string]any{"container": c.Name, "restarts": c.RestartCount})
+	case phrases.IssuePending:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodPending, nil)
+	case phrases.IssueNotReady:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodNotReady, map[string]any{"container": c.Name})
+	case phrases.IssueRestarted:
+		out.Headline = model.NewPhrase(phrases.CodeResourcePodRestarted, map[string]any{"container": c.Name, "restarts": c.RestartCount})
 		if c.LastTerminationReason != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceLastExit, map[string]any{"reason": c.LastTerminationReason}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceLastExit, map[string]any{"reason": c.LastTerminationReason}))
 		}
 	}
 	return out
@@ -297,25 +298,25 @@ func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod, now time.Tim
 	out := &model.Insight{Tone: c.Status.Tone}
 	switch c.Status.Code {
 	case model.WorkloadStopped:
-		out.Headline = model.NewPhrase(CodeResourceWorkloadStopped, nil)
+		out.Headline = model.NewPhrase(phrases.CodeResourceWorkloadStopped, nil)
 	case model.WorkloadUpdating:
-		out.Headline = model.NewPhrase(CodeResourceWorkloadUpdating, map[string]any{"updated": c.Updated, "desired": c.Desired})
+		out.Headline = model.NewPhrase(phrases.CodeResourceWorkloadUpdating, map[string]any{"updated": c.Updated, "desired": c.Desired})
 	case model.WorkloadDown:
-		out.Headline = model.NewPhrase(CodeResourceWorkloadDown, map[string]any{"desired": c.Desired})
+		out.Headline = model.NewPhrase(phrases.CodeResourceWorkloadDown, map[string]any{"desired": c.Desired})
 	case model.WorkloadDegraded:
-		out.Headline = model.NewPhrase(CodeResourceWorkloadDegraded, map[string]any{"ready": c.Ready, "desired": c.Desired})
+		out.Headline = model.NewPhrase(phrases.CodeResourceWorkloadDegraded, map[string]any{"ready": c.Ready, "desired": c.Desired})
 	default:
-		out.Headline = model.NewPhrase(CodeResourceOK, nil)
+		out.Headline = model.NewPhrase(phrases.CodeResourceOK, nil)
 	}
 	// 有问题的 Pod（只看会让服务受影响的几种，重启过但现在正常的、早先因内存超限被终止但现在正常的不算）
 	for _, p := range pods {
 		pi := podIssueOf(p, now)
-		if pi.issue == "" || pi.issue == IssueRestarted || pi.issue == IssueOOMEarlier {
+		if pi.issue == "" || pi.issue == phrases.IssueRestarted || pi.issue == phrases.IssueOOMEarlier {
 			continue
 		}
 		ref := p.Summary.Namespace + "/" + p.Summary.Name
-		out.Detail = append(out.Detail, model.NewPhrase(CodeResourceBadPod, map[string]any{"pod": p.Summary.Name, "issue": pi.issue}))
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewPod, Target: model.InsightTarget{Kind: "pod", Ref: ref}})
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeResourceBadPod, map[string]any{"pod": p.Summary.Name, "issue": pi.issue}))
+		out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewPod, Target: model.InsightTarget{Kind: "pod", Ref: ref}})
 		if out.Tone == model.ToneOK {
 			out.Tone = pi.tone
 		}
@@ -327,13 +328,13 @@ func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod, now time.Tim
 func jobInsight(result string) *model.Insight {
 	switch result {
 	case model.JobFailed:
-		return &model.Insight{Tone: model.ToneCrit, Headline: model.NewPhrase(CodeResourceJobFailed, nil)}
+		return &model.Insight{Tone: model.ToneCrit, Headline: model.NewPhrase(phrases.CodeResourceJobFailed, nil)}
 	case model.JobRunning:
-		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeResourceJobRunning, nil)}
+		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(phrases.CodeResourceJobRunning, nil)}
 	case model.JobSucceeded:
-		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeResourceJobSucceeded, nil)}
+		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(phrases.CodeResourceJobSucceeded, nil)}
 	}
-	return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeResourceJobPending, nil)}
+	return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(phrases.CodeResourceJobPending, nil)}
 }
 
 func ownedPods(snap *cluster.ClusterSnapshot, ns, kind, name string) []*cluster.Pod {

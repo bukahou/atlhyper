@@ -1,4 +1,4 @@
-// SLO 页与入口的结论（代码见主控 insight 的 codes.go、codes_slo.go）
+// SLO 页与入口的结论（代码见主控 phrases 的 codes.go、codes_slo.go）
 export const sloCodesJa = {
   "slo.none": "外部向けドメインの SLO データがまだありません。",
   "slo.ok": "{total} 個のドメインがすべて目標を満たしています（{span}で計算）。",

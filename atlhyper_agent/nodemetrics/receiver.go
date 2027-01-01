@@ -32,7 +32,7 @@ var programsType = component.MustNewType("program_usage")
 // disksType 送盘的健康的那一部分
 var disksType = component.MustNewType("disk_health")
 
-// Config 接收器的设置，由 atlhyper_station/collectorconfig 生成
+// Config 接收器的设置，由 common/collectorconfig 生成
 type Config struct {
 	scraperhelper.ControllerConfig `mapstructure:",squash"`
 

@@ -5,13 +5,12 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/middleware"
 )
 
 // Judge 一套给页面的样子，好坏都判好了
 func Judge(src *middleware.System) model.MiddlewareSystem {
-	out := convert.MiddlewareSystem(src)
+	out := systemView(src)
 	var states []model.ViewStatus
 	for i := range out.Instances {
 		one := &out.Instances[i]

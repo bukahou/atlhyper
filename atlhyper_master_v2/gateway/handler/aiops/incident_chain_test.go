@@ -212,7 +212,7 @@ func TestInvestigation_Responses(t *testing.T) {
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
 		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
 		Rejections: []aiops.InvestigationRejectedPoint{}, Moments: []aiops.IncidentMoment{},
-		BudgetSkip: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
+		BudgetSkip: &aiops.BudgetExhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int

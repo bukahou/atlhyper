@@ -100,7 +100,7 @@ func (s *aiServiceImpl) loadAIConfigForRole(ctx context.Context, role string) (*
 						return cfg, nil
 					}
 				}
-				return nil, fmt.Errorf("角色 %s: %w", role, &BudgetExhaustedError{Exhaustion: *budget.ExhaustionOf(current, time.Now())})
+				return nil, fmt.Errorf("角色 %s: %w", role, &BudgetExhaustedError{BudgetExhaustion: *budget.ExhaustionOf(current, time.Now())})
 			}
 		}
 

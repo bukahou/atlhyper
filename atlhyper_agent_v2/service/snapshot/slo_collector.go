@@ -16,7 +16,7 @@ import (
 	"slices"
 	"time"
 
-	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/atlhyper_agent_v2/service/probededuct"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -134,7 +134,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 }
 
 // subtractProbes 当前与上一周期、历史曲线都扣掉 AtlHyper 自己的外部探测
-// （次数与延迟分布，见 query.SubtractProbeResponses / SubtractProbeHistory）。
+// （次数与延迟分布，见 probededuct.SubtractProbeResponses / SubtractProbeHistory）。
 // 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）；
 // 耗时查不到时只扣次数
 func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO, history []slo.SLOHistoryPoint) []slo.SLOHistoryPoint {
@@ -146,7 +146,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
 		return history
 	}
-	bounds := chquery.LatencyBounds(slices.Concat(current, previous), history)
+	bounds := probededuct.LatencyBounds(slices.Concat(current, previous), history)
 	// 历史用当前窗口的条目对域名：先扣历史（条目的 ServiceKey 不会变，扣次数不影响对应关系）
 	if slotCounts, err := s.probeCounter.ResponsesBySlot(ctx, wc.since, wc.bucket); err != nil {
 		log.Warn("查各段的探测次数失败，SLO 历史没扣探测请求", "window", wc.key, "err", err)
@@ -155,7 +155,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 		if err != nil {
 			log.Warn("查各段的探测耗时失败，SLO 历史只扣次数", "window", wc.key, "err", err)
 		}
-		history = chquery.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
+		history = probededuct.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
 	}
 	for _, part := range []struct {
 		items    []slo.IngressSLO
@@ -175,7 +175,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 				byHost[slot.Host] = v
 			}
 		}
-		chquery.SubtractProbeResponses(part.items, counts, byHost, backends, wc.since)
+		probededuct.SubtractProbeResponses(part.items, counts, byHost, backends, wc.since)
 	}
 	return history
 }

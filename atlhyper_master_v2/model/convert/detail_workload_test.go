@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func detailSnap() *cluster.ClusterSnapshot {
@@ -21,7 +21,7 @@ func detailSnap() *cluster.ClusterSnapshot {
 	}
 	job := func(name string, start time.Time, secs int, done bool) cluster.Job {
 		end := start.Add(time.Duration(secs) * time.Second)
-		j := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "CronJob", OwnerName: "sync"}, StartTime: &start}
+		j := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "CronJob", OwnerName: "sync"}, StartTime: &start}
 		if done {
 			j.Complete, j.Succeeded, j.FinishTime = true, 1, &end
 		} else {
@@ -30,7 +30,7 @@ func detailSnap() *cluster.ClusterSnapshot {
 		return j
 	}
 	return &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "api-abc", OwnerKind: "Deployment", OwnerName: "api"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "api-abc", OwnerKind: "Deployment", OwnerName: "api"}}},
 		Pods: []cluster.Pod{
 			pod("api-abc-1", "ReplicaSet", "api-abc", "Running", 0),
 			pod("api-abc-2", "ReplicaSet", "api-abc", "Pending", 0),
@@ -77,7 +77,7 @@ func TestJobAndCronJobDetail(t *testing.T) {
 	if j.Owner == nil || j.Owner.Kind != "cronjob" || j.TypicalSeconds == nil || *j.TypicalSeconds != 720 || j.Result.Code != model.JobRunning {
 		t.Errorf("Job：%+v", j)
 	}
-	cj := CronJobDetail(&cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *", ConcurrencyPolicy: "Forbid"}, snap, relatedNow)
+	cj := CronJobDetail(&cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "sync"}, Schedule: "30 13 * * *", ConcurrencyPolicy: "Forbid"}, snap, relatedNow)
 	if len(cj.Runs) != 4 || cj.Runs[0].Job != "sync-4" || cj.ConcurrencyPolicy != "forbid" || *cj.TypicalSeconds != 720 {
 		t.Errorf("CronJob：%+v", cj)
 	}

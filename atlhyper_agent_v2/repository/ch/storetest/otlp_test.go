@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_agent_v2/service/probe"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/common/selfresource"
 	"AtlHyper/model_v3/apm"
 	probemodel "AtlHyper/model_v3/probe"
@@ -227,15 +227,15 @@ func sendMetrics(t testing.TB, now time.Time) {
 		for _, name := range apm.RequestDurationMetrics {
 			app = append(app, histogram(name, 100*(i+1), at, map[string]any{"http.request.method": "POST", "http.route": "/orders", "http.response.status_code": 200}))
 		}
-		pod := map[string]any{query.KubeletAttrNamespace: namespace, query.KubeletAttrPod: podName, "k8s.pod.uid": "00000000-0000-0000-0000-0000000000c0"}
-		inContainer := map[string]any{query.KubeletAttrNamespace: namespace, query.KubeletAttrPod: podName, query.KubeletAttrContainer: container}
-		run := map[string]any{query.KubeletAttrContainerID: "run-1"}
+		pod := map[string]any{metricnames.KubeletAttrNamespace: namespace, metricnames.KubeletAttrPod: podName, "k8s.pod.uid": "00000000-0000-0000-0000-0000000000c0"}
+		inContainer := map[string]any{metricnames.KubeletAttrNamespace: namespace, metricnames.KubeletAttrPod: podName, metricnames.KubeletAttrContainer: container}
+		run := map[string]any{metricnames.KubeletAttrContainerID: "run-1"}
 		send(t, "metrics", object{"resourceMetrics": []object{
 			metricsOf(resourceOf(service), app),
-			metricsOf(pod, []object{gauge(query.KubeletPodCPU, 0.1*step, at, nil), gauge(query.KubeletPodMemory, 1e8*step, at, nil)}),
-			metricsOf(inContainer, []object{gauge(query.KubeletContainerCPU, 0.1*step, at, nil), gauge(query.KubeletContainerMemory, 1e8*step, at, nil),
-				sum(query.KubeletThrottlePeriods, 100*step, at, run), sum(query.KubeletThrottledPeriods, 10*step, at, run), sum(query.KubeletThrottledTime, 1e9*step, at, run)}),
-			metricsOf(map[string]any{query.KubeletAttrNamespace: namespace, query.KubeletAttrPVC: claim}, []object{gauge(query.KubeletVolumeCapacity, 1e10, at, nil), gauge(query.KubeletVolumeAvailable, 1e10-1e8*step, at, nil)}),
+			metricsOf(pod, []object{gauge(metricnames.KubeletPodCPU, 0.1*step, at, nil), gauge(metricnames.KubeletPodMemory, 1e8*step, at, nil)}),
+			metricsOf(inContainer, []object{gauge(metricnames.KubeletContainerCPU, 0.1*step, at, nil), gauge(metricnames.KubeletContainerMemory, 1e8*step, at, nil),
+				sum(metricnames.KubeletThrottlePeriods, 100*step, at, run), sum(metricnames.KubeletThrottledPeriods, 10*step, at, run), sum(metricnames.KubeletThrottledTime, 1e9*step, at, run)}),
+			metricsOf(map[string]any{metricnames.KubeletAttrNamespace: namespace, metricnames.KubeletAttrPVC: claim}, []object{gauge(metricnames.KubeletVolumeCapacity, 1e10, at, nil), gauge(metricnames.KubeletVolumeAvailable, 1e10-1e8*step, at, nil)}),
 		}})
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	slomodel "AtlHyper/model_v3/slo"
@@ -27,7 +28,7 @@ type questionFixture struct {
 	throttled      model.ThrottledRanking
 	hours          aiops.ServiceHourReader
 	nodes          []model.NodeMetricsView
-	overview       *cluster.ClusterOverview
+	overview       *model.ClusterOverview
 	snapshot       *cluster.ClusterSnapshot
 	// conditionTarget 事件详情里条件盯的对象
 	conditionTarget *model.ConditionTargetView
@@ -110,9 +111,9 @@ func newQuestionFixture() *questionFixture {
 		},
 	}
 	// 概览来自 K8s 的节点用量（另一个出处，与基础设施页不同）
-	f.overview = &cluster.ClusterOverview{ClusterID: "c1",
-		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "node-3", MemUsage: 34.5}, {Node: "node-4", MemUsage: 31.5}}},
-		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "node-3", HasData: true}}}
+	f.overview = &model.ClusterOverview{ClusterID: "c1",
+		Nodes:     model.OverviewNodes{Usage: []model.OverviewNodeUsage{{Node: "node-3", MemUsage: 34.5}, {Node: "node-4", MemUsage: 31.5}}},
+		Workloads: model.OverviewWorkloads{PeakStats: &model.PeakStats{PeakMem: 34.5, PeakMemNode: "node-3", HasData: true}}}
 	ing := []slomodel.IngressSLO{
 		{ServiceKey: "shop/gateway", DisplayName: "shop.example.com", TotalRequests: 9352, SuccessRate: 93.86, ErrorRate: 6.14, P99Ms: 410},
 	}
@@ -147,7 +148,7 @@ func (f fixtureAIOps) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]
 func (f *questionFixture) registry() *toolkit.Registry {
 	reg := toolkit.NewRegistry()
 	Register(reg, Deps{
-		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
+		Overview:  fakeOverviewReader{overviews: map[string]*model.ClusterOverview{"c1": f.overview}},
 		Snapshots: fakeSnaps{f.snapshot},
 		SLORoutes: fakeSLORoutes{},
 		AIOps:     fixtureAIOps{f.incidents},
@@ -282,6 +283,11 @@ func (e *fixtureErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*m
 		return nil, model.ErrErrorGroupNotFound
 	}
 	return e.detail, nil
+}
+
+// SLODomainDistribution 与查询层同一个函数
+func (fixturePages) SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse {
+	return sloview.DomainDistribution(domain, source, windowed, recent, mappings)
 }
 
 func (p fixturePages) GetSLODomainLatency(context.Context, string, string, string) (*model.LatencyDistributionResponse, error) {

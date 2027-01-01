@@ -13,8 +13,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -104,7 +104,7 @@ func TestEvaluateSubjects_PodsOfOneWorkloadShareOneIncident(t *testing.T) {
 			rsOwnedPod("shop", "api-7d9f-b", "api-7d9f"),
 		},
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "api-7d9f", OwnerKind: "Deployment", OwnerName: "api"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "api-7d9f", OwnerKind: "Deployment", OwnerName: "api"}},
 		},
 	}
 	entityRisks := map[string]*aiops.EntityRisk{

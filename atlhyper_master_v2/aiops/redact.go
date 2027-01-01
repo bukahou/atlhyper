@@ -3,8 +3,6 @@ package aiops
 import (
 	"encoding/json"
 	"slices"
-
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 「谁做的」（处理人、时间线里的操作人、转交对象与留言）只给能看操作人的人；网关按权限决定是否裁剪
@@ -115,7 +113,7 @@ const ConditionSpecificsPermission = "notify.manage"
 // 条件开的事件清空条件名、标上 ConditionHidden；维护时段里的清空时段名与编号、标上 LabelHidden（发布的是工作负载名，照给）
 func (inc *Incident) WithoutNotifySettings() *Incident {
 	cp := *inc
-	if inc.Source == database.IncidentSourceCondition {
+	if inc.Source == IncidentSourceCondition {
 		cp.ConditionName, cp.ConditionHidden = "", true
 	}
 	if inc.Expected != nil {
@@ -210,7 +208,7 @@ func (d *IncidentDetail) WithoutNotifySettings() *IncidentDetail {
 			}
 			tc := *t
 			switch {
-			case t.EventType == TimelineAnomalyDetected && d.Source == database.IncidentSourceCondition:
+			case t.EventType == TimelineAnomalyDetected && d.Source == IncidentSourceCondition:
 				tc.Detail = ""
 			case t.EventType == TimelineConditionMatched:
 				tc.Detail = conditionMatchWithoutName(t.Detail)

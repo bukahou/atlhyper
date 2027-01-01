@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -24,7 +25,7 @@ func calmKPIs(sig *model.OverviewSignals) []model.BriefKPI {
 }
 
 func emptyKPI(key, unit string) model.BriefKPI {
-	return model.BriefKPI{Key: key, Unit: unit, Tone: model.ToneOK, Note: model.NewPhrase(CodeKPINoData, nil)}
+	return model.BriefKPI{Key: key, Unit: unit, Tone: model.ToneOK, Note: model.NewPhrase(phrases.CodeKPINoData, nil)}
 }
 
 func rpsKPI(sig *model.OverviewSignals) model.BriefKPI {
@@ -35,11 +36,11 @@ func rpsKPI(sig *model.OverviewSignals) model.BriefKPI {
 	low, high, ok := hourRange(sig.RPS)
 	switch {
 	case !ok:
-		k.Note = model.NewPhrase(CodeKPITooShort, nil)
+		k.Note = model.NewPhrase(phrases.CodeKPITooShort, nil)
 	case near(*k.Value, low, high) || max(*k.Value, high) < kpiQuietRPS:
-		k.Note = model.NewPhrase(CodeKPISame, nil)
+		k.Note = model.NewPhrase(phrases.CodeKPISame, nil)
 	default:
-		k.Note = model.NewPhrase(CodeKPIHourRPS, map[string]any{"low": low, "high": high})
+		k.Note = model.NewPhrase(phrases.CodeKPIHourRPS, map[string]any{"low": low, "high": high})
 	}
 	return k
 }
@@ -50,7 +51,7 @@ func failedKPI(sig *model.OverviewSignals) model.BriefKPI {
 	if sig.Failed != nil {
 		v := float64(*sig.Failed)
 		k.Value = &v
-		k.Note = model.NewPhrase(CodeKPIFailedOf, map[string]any{"minutes": int(slo.IngressRecentWindow.Minutes()), "count": sig.Requests})
+		k.Note = model.NewPhrase(phrases.CodeKPIFailedOf, map[string]any{"minutes": int(slo.IngressRecentWindow.Minutes()), "count": sig.Requests})
 	}
 	return k
 }
@@ -62,16 +63,16 @@ func p95KPI(sig *model.OverviewSignals) model.BriefKPI {
 	}
 	low, high, ok := hourRange(sig.P95Ms)
 	if !ok {
-		k.Note = model.NewPhrase(CodeKPITooShort, nil)
+		k.Note = model.NewPhrase(phrases.CodeKPITooShort, nil)
 		return k
 	}
 	params := map[string]any{"lowMs": low, "highMs": high}
-	k.Note = model.NewPhrase(CodeKPIHourMs, params)
+	k.Note = model.NewPhrase(phrases.CodeKPIHourMs, params)
 	if *k.Value > high*kpiSlack && !sig.P95Estimated {
 		k.Tone = model.ToneWarn
 		if len(sig.Ingresses) > 1 && sig.Ingresses[0].P95Ms > *k.Value*kpiPulledFactor {
 			params["service"] = sig.Ingresses[0].Name
-			k.Note = model.NewPhrase(CodeKPIPulledBy, params)
+			k.Note = model.NewPhrase(phrases.CodeKPIPulledBy, params)
 		}
 	}
 	return k
