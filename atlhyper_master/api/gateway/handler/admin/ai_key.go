@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -155,7 +155,7 @@ func decodeAIKeyRequest(w http.ResponseWriter, r *http.Request) (AIKeyRequest, b
 
 // vendorChoosable 新建、或把已有的换成它时能不能选这家；不能时已写出 400
 func vendorChoosable(w http.ResponseWriter, vendor string) bool {
-	if !slices.Contains(supportedProviders, vendor) {
+	if _, known := llm.VendorOf(vendor); !known {
 		handler.WriteFieldProblem(w, "provider", model.ProblemNotAllowed, nil, "unsupported provider type")
 		return false
 	}

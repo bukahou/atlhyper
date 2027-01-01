@@ -19,12 +19,6 @@ const (
 	maxOutputTokens = 32000 // 思考也计入输出上限
 )
 
-func init() {
-	llm.Register("anthropic", func(cfg llm.Config) (llm.LLMClient, error) {
-		return NewAnthropicClient(cfg)
-	})
-}
-
 // Client Claude 客户端：AI 服务每次请求建一个，底层 SDK 客户端按认证方式复用（见 NewAnthropicClient）
 type Client struct {
 	api   *anthropicsdk.Client

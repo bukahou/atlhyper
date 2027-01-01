@@ -5,11 +5,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	_ "AtlHyper/atlhyper_master/investigate/llm/anthropic" // 注册 anthropic provider
-	_ "AtlHyper/atlhyper_master/investigate/llm/bedrock"   // 注册 bedrock provider
-	_ "AtlHyper/atlhyper_master/investigate/llm/gemini"    // 注册 gemini provider
-	_ "AtlHyper/atlhyper_master/investigate/llm/ollama"    // 注册 ollama provider
-	_ "AtlHyper/atlhyper_master/investigate/llm/openai"    // 注册 openai provider
+	_ "AtlHyper/atlhyper_master/investigate/llm/vendors" // 登记各家模型厂商
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -37,7 +33,7 @@ func NewService(
 		convRepo:     convRepo,
 		msgRepo:      msgRepo,
 
-		bedrockRegion: cfg.BedrockRegion,
-		newClient:     llm.NewLLMClient,
+		region:    cfg.Region,
+		newClient: llm.NewLLMClient,
 	}
 }

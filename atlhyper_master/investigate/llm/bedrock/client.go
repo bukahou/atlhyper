@@ -11,12 +11,6 @@ import (
 	"github.com/aws/smithy-go/auth/bearer"
 )
 
-func init() {
-	llm.Register("bedrock", func(cfg llm.Config) (llm.LLMClient, error) {
-		return NewBedrockClient(cfg)
-	})
-}
-
 // Client Bedrock 客户端
 type Client struct {
 	api   *bedrockruntime.Client

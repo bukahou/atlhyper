@@ -12,13 +12,12 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
 // ServiceConfig AI 服务的部署级配置（不随提供商存库的）
 type ServiceConfig struct {
-	BedrockRegion string // Bedrock 区域（Master 配置 MASTER_AI_BEDROCK_REGION；所有 bedrock provider 共用）
+	Region string // 云区域（Master 配置 MASTER_AI_BEDROCK_REGION；要区域的厂商共用，见 llm.Vendor.NeedsRegion）
 }
 
 // aiServiceImpl AIService 实现
@@ -35,7 +34,7 @@ type aiServiceImpl struct {
 	errorNames   ErrorGroupNamer // nil = 按指纹查错误的那一步写指纹的前 8 位
 	base         toolbase.Base   // nil = 一个工具也不给（启动时由装配方注入）
 
-	bedrockRegion string // 来自 Master 配置，不来自数据库
+	region string // 云区域：来自 Master 配置，不来自数据库
 
 	// newClient 按配置创建模型客户端（默认 llm.NewLLMClient；测试替换）
 	newClient func(llm.Config) (llm.LLMClient, error)
@@ -43,7 +42,7 @@ type aiServiceImpl struct {
 
 // createClient 按配置创建模型客户端：发请求的都经这里。没有密钥、地址又不是官方的不建（保存时也拦，这里管以前存下的与密钥解不开的）
 func (s *aiServiceImpl) createClient(cfg llm.Config) (llm.LLMClient, error) {
-	if cfg.APIKey == "" && !model.KeylessAddressAllowed(cfg.Provider, cfg.BaseURL) {
+	if cfg.APIKey == "" && !llm.KeylessAddressAllowed(cfg.Provider, cfg.BaseURL) {
 		return nil, ErrKeyNeeded
 	}
 	if s.newClient != nil {

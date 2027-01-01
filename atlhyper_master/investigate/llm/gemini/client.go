@@ -20,12 +20,6 @@ import (
 
 var log = logger.Module("Gemini")
 
-func init() {
-	llm.Register("gemini", func(cfg llm.Config) (llm.LLMClient, error) {
-		return NewGeminiClient(cfg.APIKey, cfg.Model)
-	})
-}
-
 // Client Gemini 客户端
 type Client struct {
 	client *genai.Client
