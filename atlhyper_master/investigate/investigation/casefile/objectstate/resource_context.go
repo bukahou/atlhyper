@@ -45,9 +45,10 @@ type resourceInput struct {
 	podSeries PodSeriesReader // nil = 没接上
 	// nodeHistory 经 Agent 的节点历史（快照盖不住时查）；nil = 没接上
 	nodeHistory AgentQuerySource
-	// incidents 这段时间开立的事件（认同类 Pod 有没有开事件）；incidentsUnknown = 读不出（不说「没有事件」）
+	// incidents 这段时间开立的事件（认同类 Pod 有没有开事件）；incidentsUnknown = 读不出，incidentsCut = 太多没看完（都不说「没有事件」）
 	incidents        []*database.AIOpsIncident
 	incidentsUnknown bool
+	incidentsCut     bool
 }
 
 // ResourceEvidence 资源证据（时间是原值，渲染时换时区）：节点看 [nodeFrom, to]，Pod 的内存曲线看 [from, to]
@@ -116,7 +117,8 @@ func gatherResources(ctx context.Context, in resourceInput) *ResourceEvidence {
 	}
 	ev.peers = collectPeers(in.snap, pods, in.incidents)
 	if ev.peers != nil {
-		ev.peers.incidentsUnknown, ev.peers.round = in.incidentsUnknown, incidentRound{Start: in.round, recurred: in.recurred}
+		ev.peers.incidentsUnknown, ev.peers.incidentsCut = in.incidentsUnknown, in.incidentsCut
+		ev.peers.round = incidentRound{Start: in.round, recurred: in.recurred}
 	}
 	return ev
 }
@@ -234,17 +236,21 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 	return out
 }
 
-// CollectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
+// CollectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道，没看完时写明只看了最近几起）
 func CollectResources(ctx context.Context, src ResourceSources, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
 	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *ResourceEvidence {
 	r, now := RoundOf(inc, timeline), time.Now()
 	round := r.Start
 	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, recurred: r.recurred, now: now, snap: snap, podSeries: src.PodSeries, nodeHistory: src.NodeHistory}
 	if len(incidentPods(entities)) > 0 {
-		list, err := src.IncidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
+		list, err := src.IncidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(),
+			Limit: maxPeerIncidents + 1}) // 多要一起：认得出有没有看完
 		if err != nil {
 			log.Warn("读这段时间的事件失败，同类 Pod 有没有开事件写不知道", "incident", inc.ID, "err", err)
 			in.incidentsUnknown = true
+		}
+		if len(list) > maxPeerIncidents {
+			list, in.incidentsCut = list[:maxPeerIncidents], true
 		}
 		in.incidents = ExcludeIncident(list, inc.ID)
 	}
