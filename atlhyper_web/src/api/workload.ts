@@ -6,53 +6,7 @@
 
 import type { paths } from "@/types/api.gen";
 import type { CommandResponse, OpsTargetRequest } from "./commands";
-import { get, post } from "./request";
-import type { CollectedList } from "./list-collection";
-
-// ============================================================
-// 列表项类型（从 API 嵌套结构中提取 summary 字段）
-// ============================================================
-
-/** DaemonSetListItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
-export type DaemonSetListItem = import("@/types/api.gen").components["schemas"]["K8sDaemonSetItem"];
-
-/** StatefulSetListItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
-export type StatefulSetListItem = import("@/types/api.gen").components["schemas"]["K8sStatefulSetItem"];
-
-// ============================================================
-// 响应类型
-// ============================================================
-
-interface ListParams {
-  cluster_id: string;
-  namespace?: string;
-}
-
-type StatefulSetListResponse = CollectedList<StatefulSetListItem>;
-
-type DaemonSetListResponse = CollectedList<DaemonSetListItem>;
-
-// ============================================================
-// StatefulSet API
-// ============================================================
-
-/**
- * 获取 StatefulSet 列表
- */
-export function getStatefulSetList(params: ListParams, signal?: AbortSignal) {
-  return get<StatefulSetListResponse>("/api/v2/statefulsets", params, signal);
-}
-
-// ============================================================
-// DaemonSet API
-// ============================================================
-
-/**
- * 获取 DaemonSet 列表
- */
-export function getDaemonSetList(params: ListParams, signal?: AbortSignal) {
-  return get<DaemonSetListResponse>("/api/v2/daemonsets", params, signal);
-}
+import { post } from "./request";
 
 // ============================================================
 // 写操作（需要 Operator 权限）

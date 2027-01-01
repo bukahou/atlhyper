@@ -7,40 +7,28 @@ import type { ListCollection } from "@/api/list-collection";
 
 type ApiSchemas = components["schemas"];
 
-// 集群信息（Master V2 使用 camelCase）
-export interface ClusterInfo {
-  clusterId: string;
-  status: string;
-  lastSeen: string;
-  nodeCount: number;
-  podCount: number;
-  otelAvailable: boolean;
-}
+export type ClusterInfo = ApiSchemas["AgentClusterInfo"];
 
-/** K8s 资源状态的显示等级（后端判定，状态徽章只按它上色） */
-type StatusLevel = "success" | "warning" | "error" | "info" | "default";
-
-// Pod 列表项 - 匹配后端 model.PodItem
-/** PodItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
-export type PodItem = import("@/types/api.gen").components["schemas"]["K8sPodItem"];
-
-/** DeploymentItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
-export type DeploymentItem = import("@/types/api.gen").components["schemas"]["K8sDeploymentItem"];
-
-// Service 列表项 - 匹配后端 API 返回格式
-/** ServiceItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
-export type ServiceItem = import("@/types/api.gen").components["schemas"]["K8sServiceItem"];
-
-// Namespace 列表项 - 匹配后端 API 返回格式
-export interface NamespaceItem {
-  name: string;
-  status: string;
-  statusLevel: StatusLevel;
-  podCount: number;
-  labelCount: number;
-  annotationCount: number;
-  createdAt: string;
-}
+// 资源列表的一行：类型由 api/openapi.yaml 生成（字段改动只改后端与规格）
+export type PodItem = ApiSchemas["K8sPodItem"];
+export type DeploymentItem = ApiSchemas["K8sDeploymentItem"];
+export type StatefulSetListItem = ApiSchemas["K8sStatefulSetItem"];
+export type DaemonSetListItem = ApiSchemas["K8sDaemonSetItem"];
+export type JobItem = ApiSchemas["K8sJobItem"];
+export type CronJobItem = ApiSchemas["K8sCronJobItem"];
+export type HPAItem = ApiSchemas["K8sHPAItem"];
+export type ServiceItem = ApiSchemas["K8sServiceItem"];
+/** 已按 host × path 展开，一条规则一行 */
+export type IngressItem = ApiSchemas["K8sIngressItem"];
+export type GatewayItem = ApiSchemas["K8sGatewayItem"];
+export type HTTPRouteItem = ApiSchemas["K8sHTTPRouteItem"];
+export type NetworkPolicyItem = ApiSchemas["K8sNetworkPolicyItem"];
+export type PVItem = ApiSchemas["K8sPVItem"];
+export type PVCItem = ApiSchemas["K8sPVCItem"];
+export type ServiceAccountItem = ApiSchemas["K8sServiceAccountItem"];
+export type ResourceQuotaItem = ApiSchemas["K8sResourceQuotaItem"];
+export type LimitRangeItem = ApiSchemas["K8sLimitRangeItem"];
+export type NamespaceItem = ApiSchemas["K8sNamespaceItem"];
 
 // ConfigMap 列表项 —— 字段与 GET /api/v2/configmaps 的返回一致。
 // 列表只带键名；键值内容经指令通道单独读取，这里没有大小信息。
@@ -63,20 +51,6 @@ export interface SecretDTO {
   age?: string;
   type: string; // Opaque, kubernetes.io/tls, etc.
   dataKeys?: string[]; // 只有键名，不含值
-}
-
-// Ingress 列表项 - 匹配后端 model.IngressItem
-export interface IngressItem {
-  name: string;
-  namespace: string;
-  host: string;
-  /** 后端判的状态（颜色 + 代码） */
-  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
-  path: string;
-  serviceName: string;
-  servicePort: string;
-  tls: boolean;
-  createdAt: string;
 }
 
 // 事件（listEvents）：类型由 api/openapi.yaml 生成（types/api.gen.ts）

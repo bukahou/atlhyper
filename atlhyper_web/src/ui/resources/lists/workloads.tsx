@@ -4,13 +4,9 @@
  * 工作负载五类的清单：Deployment、StatefulSet、DaemonSet、Job、CronJob。状态与结果都由后端给代码。
  */
 import { useQuery } from "@tanstack/react-query";
-import type { DeploymentItem } from "@/types/cluster";
-import type { DaemonSetListItem, StatefulSetListItem } from "@/api/workload";
-import type { JobItem } from "@/api/job";
-import type { CronJobItem } from "@/api/cronjob";
+import type { CronJobItem, DaemonSetListItem, DeploymentItem, JobItem, StatefulSetListItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
-import { cronJobListQuery, daemonSetListQuery, jobListQuery, statefulSetListQuery } from "@/queries/cluster-workload";
-import { deploymentListQuery } from "@/queries/cluster-lists";
+import { resourceListQuery } from "@/queries/cluster-lists";
 import { ago, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Tag } from "@/ui/primitives/basic";
@@ -37,7 +33,7 @@ function useText() {
 
 export function DeploymentList({ clusterId, filter }: Props) {
   const { s, since } = useText();
-  const query = useQuery(deploymentListQuery(clusterId));
+  const query = useQuery(resourceListQuery("deployment", clusterId));
   return (
     <KindTable<DeploymentItem>
       kind="deployment"
@@ -66,7 +62,7 @@ export function DeploymentList({ clusterId, filter }: Props) {
 
 export function StatefulSetList({ clusterId, filter }: Props) {
   const { s } = useText();
-  const query = useQuery(statefulSetListQuery(clusterId));
+  const query = useQuery(resourceListQuery("statefulset", clusterId));
   return (
     <KindTable<StatefulSetListItem>
       kind="statefulset"
@@ -95,7 +91,7 @@ export function StatefulSetList({ clusterId, filter }: Props) {
 
 export function DaemonSetList({ clusterId, filter }: Props) {
   const { s } = useText();
-  const query = useQuery(daemonSetListQuery(clusterId));
+  const query = useQuery(resourceListQuery("daemonset", clusterId));
   return (
     <KindTable<DaemonSetListItem>
       kind="daemonset"
@@ -126,7 +122,7 @@ const JOB_TONE: Record<string, "" | "warn" | "crit" | "ok"> = { failed: "crit", 
 
 export function JobList({ clusterId, filter }: Props) {
   const { s, since, duration } = useText();
-  const query = useQuery(jobListQuery(clusterId));
+  const query = useQuery(resourceListQuery("job", clusterId));
   return (
     <KindTable<JobItem>
       kind="job"
@@ -154,7 +150,7 @@ export function JobList({ clusterId, filter }: Props) {
 
 export function CronJobList({ clusterId, filter }: Props) {
   const { s, since, duration, at } = useText();
-  const query = useQuery(cronJobListQuery(clusterId));
+  const query = useQuery(resourceListQuery("cronjob", clusterId));
   return (
     <KindTable<CronJobItem>
       kind="cronjob"

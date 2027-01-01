@@ -1,7 +1,7 @@
 /**
  * Gateway 一类的写法：监听写成「协议 端口 · 允许的域名」；HTTPRoute 挂在的 Gateway（namespace/name）换成抽屉要的对象。
  */
-import type { GatewayItem } from "@/api/scaling-routing";
+import type { GatewayItem } from "@/types/cluster";
 import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { fill } from "@/lib/format/template";
 

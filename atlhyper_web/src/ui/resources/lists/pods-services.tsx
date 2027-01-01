@@ -6,7 +6,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PodItem, ServiceItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
-import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
+import { resourceListQuery } from "@/queries/cluster-lists";
 import { capitalized } from "@/lib/format/template";
 import { spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -23,7 +23,7 @@ export function PodList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const p = t.ui.infra.node.pods;
-  const query = useQuery(podListQuery(clusterId));
+  const query = useQuery(resourceListQuery("pod", clusterId));
   const now = useNow(60_000);
   return (
     <KindTable<PodItem>
@@ -67,7 +67,7 @@ export function PodList({ clusterId, filter }: Props) {
 export function ServiceList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const query = useQuery(serviceListQuery(clusterId));
+  const query = useQuery(resourceListQuery("service", clusterId));
   return (
     <KindTable<ServiceItem>
       kind="service"

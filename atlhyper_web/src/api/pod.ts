@@ -7,41 +7,7 @@
 import type { CommandResponse, OpsTargetRequest } from "./commands";
 import type { components } from "@/types/api.gen";
 import { get, post } from "./request";
-import type { PodItem } from "@/types/cluster";
-import type { CollectedList, ListCollection } from "./list-collection";
-
-// ============================================================
-// 查询参数类型
-// ============================================================
-
-interface PodListParams {
-  cluster_id: string;
-  namespace?: string;
-  node?: string;
-  phase?: string;
-  /** memory = 按当前内存用量从高到低（后端排） */
-  sort?: "memory";
-  limit?: number;
-  offset?: number;
-}
-
-// ============================================================
-// 响应类型（后端返回扁平结构）
-// ============================================================
-
-type PodListResponse = CollectedList<PodItem>;
-
-// ============================================================
-// API 方法
-// ============================================================
-
-/**
- * 获取 Pod 列表
- * GET /api/v2/pods?cluster_id=xxx&namespace=xxx
- */
-export function getPodList(params: PodListParams, signal?: AbortSignal) {
-  return get<PodListResponse>("/api/v2/pods", params, signal);
-}
+import type { ListCollection } from "./list-collection";
 
 /** 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列（排序由后端做） */
 export type NodePods = components["schemas"]["NodePods"];

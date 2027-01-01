@@ -8750,6 +8750,7 @@ export interface components {
             podCount: number;
             otelAvailable: boolean;
         };
+        /** @description 按 host × path 展开，一条规则一行 */
         K8sIngressItem: {
             name: string;
             namespace: string;
@@ -8950,13 +8951,16 @@ export interface components {
             name: string;
             namespace: string;
             scopes?: string[];
+            /** @description 没写为不给 */
             hard?: {
                 [key: string]: string;
             };
+            /** @description 没写为不给 */
             used?: {
                 [key: string]: string;
             };
             status: components["schemas"]["ViewStatus"];
+            /** @description 每一项的已用、上限与占比，占比高的在前 */
             usage: components["schemas"]["K8sQuotaUsage"][];
             createdAt: string;
             age: string;
@@ -15014,6 +15018,7 @@ export interface components {
             resource: string;
             used: string;
             hard: string;
+            /** @description 已用占上限的比例；读不懂时为 null */
             ratio: number | null;
         };
         LimitRangeLimit: {

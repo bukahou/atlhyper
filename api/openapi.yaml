@@ -17740,6 +17740,7 @@ components:
           type: boolean
     K8sIngressItem:
       type: object
+      description: 按 host × path 展开，一条规则一行
       additionalProperties: false
       required: [name, namespace, host, path, serviceName, servicePort, tls, status, createdAt]
       properties:
@@ -18143,16 +18144,19 @@ components:
             type: string
         hard:
           type: object
+          description: 没写为不给
           additionalProperties:
             type: string
         used:
           type: object
+          description: 没写为不给
           additionalProperties:
             type: string
         status:
           $ref: '#/components/schemas/ViewStatus'
         usage:
           type: array
+          description: 每一项的已用、上限与占比，占比高的在前
           items:
             $ref: '#/components/schemas/K8sQuotaUsage'
         createdAt:
@@ -29349,6 +29353,7 @@ components:
           type: string
         ratio:
           type: number
+          description: 已用占上限的比例；读不懂时为 null
           nullable: true
     LimitRangeLimit:
       type: object
