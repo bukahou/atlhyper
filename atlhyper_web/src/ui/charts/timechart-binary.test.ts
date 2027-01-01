@@ -17,7 +17,7 @@ describe("二进制单位的轴", () => {
       { t: 0, v: 200 * MiB },
       { t: 60_000, v: 300 * MiB },
     ];
-    const g = timeChartGeometry(pts, 400, 160, undefined, GiB, [], undefined, "binary");
+    const g = timeChartGeometry(pts, 400, 160, undefined, GiB, "binary");
     expect(g?.yTicks.map((tk) => formatBytes(tk.v, 0))).toEqual(["0 B", "512 MiB", "1 GiB"]);
     // 阳性对照：不按二进制取时还是十进制的刻度
     const dec = timeChartGeometry(pts, 400, 160, undefined, GiB);

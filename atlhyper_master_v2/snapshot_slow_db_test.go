@@ -46,7 +46,7 @@ func TestSnapshotSlowDB_ResponsesAndPagesStayFast(t *testing.T) {
 	start := time.Now().Add(-3 * time.Hour).Truncate(time.Second)
 	clock := start
 	store := datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
-	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents, SLORepo: db.SLO,
+	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents,
 		Expected: expected.Judges{expected.NewWindowJudge(slowWindows{db.MaintenanceWindows, 150 * time.Millisecond})}, Now: func() time.Time { return clock }})
 	var mu sync.Mutex
 	handled := map[string]time.Time{} // 集群 → 最近一份处理完的时刻

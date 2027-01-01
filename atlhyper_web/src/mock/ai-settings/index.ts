@@ -1,1 +1,1 @@
-export { mockAutonomy, mockBudgets, mockProviderList, mockRolesOverview, mockWritingLanguage } from "./data";
+export { mockAutonomy, mockBudgets, mockProviderList, mockWritingLanguage } from "./data";

@@ -23,7 +23,7 @@ func TestScorer_SignalsTop3(t *testing.T) {
 	}
 
 	s := NewScorer(nil)
-	s.Calculate("test", graph, anomalies, nil)
+	s.Calculate("test", graph, anomalies)
 
 	a := s.GetEntityRisk("test", "default/pod/a")
 	if a == nil || len(a.Signals) != 3 {

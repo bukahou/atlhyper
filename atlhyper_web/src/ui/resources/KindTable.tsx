@@ -54,7 +54,7 @@ const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment:
 
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ kind, title, query, columns, toRow, filter, total, empty }: { kind: string; title: string; /** 列表与这一类这一轮的采集情况（各类列表同一个形状） */ query: UseQueryResult<{ items: T[]; collection?: ListCollection }>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number; /** 没有数据时的说法（默认「暂无」） */ empty?: ReactNode }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total }: { kind: string; title: string; /** 列表与这一类这一轮的采集情况（各类列表同一个形状） */ query: UseQueryResult<{ items: T[]; collection?: ListCollection }>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
@@ -92,7 +92,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12 kind-list">
       {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度，免得同一件事说两遍 */}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, empty ?? s.empty, t.ui.states.collection.emptyWithNote)}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, s.empty, t.ui.states.collection.emptyWithNote)}>
         {() => (
           <CollectedBody view={view}>
             {shown.length === 0 ? (

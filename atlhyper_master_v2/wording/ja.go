@@ -186,7 +186,6 @@ var japanese = Copy{
 		TelemetryGap:     "監視データが途絶",
 		ProbeUnreachable: "{host} に外部から接続できません",
 		CertExpiring:     "{host} の証明書の期限が近づいています",
-		K8sEvent:         "{kind} {resource} {reason}",
 		GroupPlatform:    "ノード {node} {problem}。ノードを含め {n} 件の対象に問題",
 		GroupNode:        "ノード {node} {problem}。ノードを含め {n} 件の対象に問題",
 		GroupRelease:     "{app}（{revision}）のリリース後に {n} 件のサービスで問題",
@@ -207,7 +206,7 @@ var japanese = Copy{
 		Labels: Labels{
 			Kind: "変化", Subject: "対象", RootCause: "中心の対象", More: "詳細", UsualFrom: "普段の値の根拠", Duration: "継続時間",
 			Recurrence: "再発回数", Occurrences24h: "過去 24 時間の発生回数", Reoccurrences: "今回の繰り返し回数", LastHeartbeat: "最後のハートビート",
-			TelemetryBlind: "この間に見えないもの", TelemetryLook: "最初に見る所", EventReason: "イベントの理由", EventCount: "イベントの回数",
+			TelemetryBlind: "この間に見えないもの", TelemetryLook: "最初に見る所",
 			ProbeFailures: "連続失敗回数", ProbeError: "直近の失敗", CertDaysLeft: "証明書の残り日数", CertNotAfter: "証明書の有効期限",
 			GroupTargets: "同時に問題が起きた対象", StartedAt: "開始時刻", Impact: "影響範囲", ImpactOutcome: "影響を受けた対象",
 			Note: "メッセージ", Plan: "プラン", PlanTarget: "変更対象", At: "時刻",

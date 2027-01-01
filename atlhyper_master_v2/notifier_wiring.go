@@ -35,7 +35,6 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),
 		SMTP:                   db.NotifySMTP,
-		Events:                 db.Event,
 		Agents:                 store,
 		PublicURL:              cfg.Server.PublicURL,
 		Location:               location,
@@ -51,7 +50,6 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		NodeAgents:             nodeAgents,
 		NodeAgentEnabled:       func() bool { return detectors.Enabled(model.DetectorNodeAgentGone) },
 		PlanWaitingEnabled:     func() bool { return detectors.Enabled(model.DetectorPlanWaiting) },
-		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	}
 }
 

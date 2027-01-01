@@ -81,8 +81,6 @@ type PodContainerDetail struct {
 	// SpecImage Pod spec 里写的镜像；ImageID 运行中的镜像 ID（容器状态的 imageID）。旧版 Agent 不带
 	SpecImage string          `json:"specImage,omitempty"`
 	ImageID   string          `json:"imageId,omitempty"`
-	Command   []string        `json:"command,omitempty"`
-	Args      []string        `json:"args,omitempty"`
 	Ports     []ContainerPort `json:"ports,omitempty"`
 	Envs      []EnvVar        `json:"envs,omitempty"`
 	// EnvFrom 整份引用的 ConfigMap / Secret（见 ContainerDetail.EnvFrom）；旧版 Agent 不带

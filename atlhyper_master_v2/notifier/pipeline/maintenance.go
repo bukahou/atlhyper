@@ -30,9 +30,9 @@ func (p *AlertPipeline) loadWindows(ctx context.Context) []*database.Maintenance
 	return windows
 }
 
-// inMaintenance 这条告警是不是维护时段里才出的：只看不经过事件的三种来源。时段开始前就在持续的不算，照常通知
+// inMaintenance 这条告警是不是维护时段里才出的：只看不经过事件的两种来源。时段开始前就在持续的不算，照常通知
 func (p *AlertPipeline) inMaintenance(a *alert.Alert, current *settings, now time.Time) bool {
-	if a.Source != alert.SourceHeartbeat && a.Source != alert.SourceTelemetry && a.Source != alert.SourceK8sEvent {
+	if a.Source != alert.SourceHeartbeat && a.Source != alert.SourceTelemetry {
 		return false
 	}
 	target := maintenance.Target{ClusterID: a.ClusterID, Namespace: a.Label(alert.LabelNamespace), Subject: a.Label(alert.LabelSubject)}

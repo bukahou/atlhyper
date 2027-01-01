@@ -459,7 +459,8 @@ func (d *databases) rows(t *testing.T) {
 	const points = `FROM (SELECT ResourceAttributes['k8s.pod.name'] AS pod, MetricName, Attributes, ResourceAttributes, TimeUnix FROM otel_metrics_gauge WHERE ServiceName = '` + middleware.JobName + `'
 		UNION ALL SELECT ResourceAttributes['k8s.pod.name'], MetricName, Attributes, ResourceAttributes, TimeUnix FROM otel_metrics_sum WHERE ServiceName = '` + middleware.JobName + `')
 		WHERE TimeUnix > now() - INTERVAL 3 MINUTE `
-	if most := askStore(t, "SELECT max(n) FROM (SELECT count() AS n "+points+"GROUP BY pod, MetricName, toString(Attributes), toString(ResourceAttributes))"); most > 4 { // 该有 3 个，头尾可能多一个
+	// 正常 3 个；头尾各可能多 1 个，采集器重新读配置时再多 1 个；收了两遍至少 6 个
+	if most := askStore(t, "SELECT max(n) FROM (SELECT count() AS n "+points+"GROUP BY pod, MetricName, toString(Attributes), toString(ResourceAttributes))"); most > 5 {
 		t.Errorf("三分钟里一条序列有 %d 个点", most)
 	}
 	t.Logf("各个 Pod 几条序列（一分钟就是几行）：\n%s", askStoreText(t, "SELECT pod, uniqExact(MetricName, toString(Attributes), toString(ResourceAttributes)) "+points+"GROUP BY pod ORDER BY pod"))

@@ -60,10 +60,6 @@ func TestFingerprints(t *testing.T) {
 	if got := HeartbeatFingerprint("prod"); got != "heartbeat:prod" {
 		t.Errorf("心跳指纹不对: %q", got)
 	}
-	got := K8sEventFingerprint("prod", "Pod", "shop", "api-1", "BackOff")
-	if got != "k8s_event:prod:Pod/shop/api-1:BackOff" {
-		t.Errorf("K8s 事件指纹不对: %q", got)
-	}
 }
 
 func TestKind_Opens(t *testing.T) {

@@ -29,7 +29,7 @@ func entityDetailEngine() *engine {
 	e := &engine{corr: correlator.NewCorrelator(), scorer: risk.NewScorer(nil), anomalyCache: map[string][]*aiops.AnomalyResult{detailCluster: anomalies}}
 	e.corr.Update(detailCluster, g)
 	e.scorer.SetClock(func() time.Time { return time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC) })
-	e.scorer.Calculate(detailCluster, g, anomalies, nil)
+	e.scorer.Calculate(detailCluster, g, anomalies)
 	return e
 }
 

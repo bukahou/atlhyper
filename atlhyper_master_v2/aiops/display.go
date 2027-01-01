@@ -105,7 +105,7 @@ func EdgeLabel(edge string) string {
 	return edge
 }
 
-// riskLevelLabel 风险等级的叫法（RiskLevel 与 ClusterRiskLevel 的取值）
+// riskLevelLabel 风险等级的叫法（RiskLevel 的取值）
 var riskLevelLabel = map[string]string{
 	"healthy":  "健康",
 	"low":      "低",

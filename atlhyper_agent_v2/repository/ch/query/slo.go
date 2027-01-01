@@ -175,7 +175,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 			item.StatusCodes = append(item.StatusCodes, slo.StatusCodeCount{Code: code, Count: cnt})
 		}
 		if hist, ok := histMap[key]; ok {
-			_, item.P90Ms, item.P95Ms, item.P99Ms, item.LatencyBuckets = histToLatency(hist)
+			item.P95Ms, item.P99Ms, item.LatencyBuckets = histToLatency(hist)
 			// 均值取自 Sum/Count（精确），而非从桶估算（受桶宽限制只能近似）
 			item.AvgMs = histAvgMs(hist)
 			item.LatencyCoarse = hist.buckets.Coarse()

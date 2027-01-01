@@ -27,9 +27,9 @@ export const CardBody = ({ children, className }: { children: ReactNode; classNa
   <div className={`card-bd${className ? ` ${className}` : ""}`}>{children}</div>
 );
 
-export function PageHeader({ id, title, desc, actions, className }: { id?: string; title: ReactNode; desc?: ReactNode; actions?: ReactNode; className?: string }) {
+export function PageHeader({ title, desc, actions, className }: { title: ReactNode; desc?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <div id={id} className={`ph${className ? ` ${className}` : ""}`}>
+    <div className={`ph${className ? ` ${className}` : ""}`}>
       <div>
         <h1>{title}</h1>
         {desc && <p>{desc}</p>}
@@ -39,9 +39,9 @@ export function PageHeader({ id, title, desc, actions, className }: { id?: strin
   );
 }
 
-export function Stat({ label, value, unit, note, tone, className = "c3" }: { label: ReactNode; value: ReactNode; unit?: ReactNode; note?: ReactNode; tone?: Tone; className?: string }) {
+export function Stat({ label, value, unit, note, tone }: { label: ReactNode; value: ReactNode; unit?: ReactNode; note?: ReactNode; tone?: Tone }) {
   return (
-    <section className={`card stat ${className}`}>
+    <section className="card stat c3">
       <span>
         {label}
         {tone && <Dot tone={tone} />}

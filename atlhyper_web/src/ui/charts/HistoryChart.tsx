@@ -34,31 +34,33 @@ export interface HistoryChartProps {
   scale?: AxisScale;
   marks?: TimeMark[];
   mergedMark?: MergedMarkText;
-  height?: number;
   empty: ReactNode;
 }
 
 /** 坐标轴上那句话的一半有多宽：汉字、假名 11，其余 6.7（等宽字，11 像素） */
 const halfWidth = (text: string) => [...text].reduce((w, c) => w + (c > "\u2e80" ? 11 : 6.7), 0) / 2;
 
-export function HistoryChart({ lines, stepMs, span, label, format, yMax, scale, marks = [], mergedMark, height = 160, empty }: HistoryChartProps) {
+/** 图高 */
+const HEIGHT = 160;
+
+export function HistoryChart({ lines, stepMs, span, label, format, yMax, scale, marks = [], mergedMark, empty }: HistoryChartProps) {
   const { t } = useI18n();
   const now = useNow(60_000);
   const [box, width] = useMeasuredWidth();
   const { at, setAt } = useMoment();
   const { from, to } = span;
-  const g = useMemo(() => historyGeometry(lines.map((l) => l.cells), width, height, { stepMs, span: { from, to }, yMax, scale }), [lines, width, height, stepMs, from, to, yMax, scale]);
+  const g = useMemo(() => historyGeometry(lines.map((l) => l.cells), width, HEIGHT, { stepMs, span: { from, to }, yMax, scale }), [lines, width, stepMs, from, to, yMax, scale]);
   const point = (e: PointerEvent<SVGSVGElement>) => setAt(g!.cellAtX(e.nativeEvent.offsetX));
   const x = g && at !== null ? g.xAt(at) : null;
   const iso = (ms: number) => new Date(ms).toISOString();
   const said = x !== null && at !== null ? fill(t.ui.history.cell, { from: shortDateTime(iso(at), now), span: windowText(stepMs / 1000, t.ui.time.span) }) : "";
   const half = Math.min(halfWidth(said) + 4, width / 2);
   return (
-    <div className="chart mg-area" ref={box} role="img" aria-label={label} style={{ minHeight: height }}>
+    <div className="chart mg-area" ref={box} role="img" aria-label={label} style={{ minHeight: HEIGHT }}>
       {!g ? (
         width > 0 && <div className="empty">{empty}</div>
       ) : (
-        <svg width={width} height={height} onPointerDown={point} onPointerMove={point} onPointerLeave={() => setAt(null)}>
+        <svg width={width} height={HEIGHT} onPointerDown={point} onPointerMove={point} onPointerLeave={() => setAt(null)}>
           {g.blankTo > 1 && <rect className="hs-blank" x={0} y={0} width={g.blankTo} height={g.bottom} />}
           {lines.map((l, i) => g.bands[i] && !l.thin && <path key={l.key} className={`hs-band lay-${l.key}`} d={g.bands[i]} />)}
           {lines.map((l, i) => <path key={l.key} className={l.thin ? `ar-line ln-${l.key}` : `ar-top lay-${l.key}`} d={g.lines[i]} />)}
@@ -70,13 +72,13 @@ export function HistoryChart({ lines, stepMs, span, label, format, yMax, scale, 
           ))}
           <line className="gl z" x1={0} x2={width} y1={g.bottom} y2={g.bottom} />
           {g.xTicks.map((k) => (
-            <text key={k.t} className="xl" x={k.x} y={height - 5} textAnchor="middle">{shortDate(iso(k.t), now)}</text>
+            <text key={k.t} className="xl" x={k.x} y={HEIGHT - 5} textAnchor="middle">{shortDate(iso(k.t), now)}</text>
           ))}
           {drawMarks(marks, g.xOf, mergedMark, width).map((m, i) => <MarkLine key={i} mark={m} top={4} bottom={g.bottom} />)}
           {x !== null && (
             <g className="ar-at">
               <line x1={x} x2={x} y1={0} y2={g.bottom} />
-              <text className="xl" x={Math.min(Math.max(x, half), width - half)} y={height - 5} textAnchor="middle">{said}</text>
+              <text className="xl" x={Math.min(Math.max(x, half), width - half)} y={HEIGHT - 5} textAnchor="middle">{said}</text>
             </g>
           )}
         </svg>

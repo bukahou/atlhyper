@@ -19,7 +19,6 @@ export const historyJa: typeof historyZh = {
   size: "全体 {size}",
   requests: "計 {n} 件",
   overall: "期間全体",
-  perHour: "平均 毎時 {n} 件",
   fewestMost: "最少の 1 時間 {fewest}、最多 {most}",
   slowest: "最も遅い 1 時間 {time}：{ms}",
   noRequests: "この期間にリクエストはありません。",

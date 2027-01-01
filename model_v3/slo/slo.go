@@ -17,7 +17,6 @@ type IngressSLO struct {
 	RPS           float64           `json:"rps"`
 	SuccessRate   float64           `json:"successRate"` // 百分数（0-100）
 	ErrorRate     float64           `json:"errorRate"`   // 百分数（0-100）；与 APM 的比率（0-1）不同
-	P90Ms         float64           `json:"p90Ms"`
 	P95Ms         float64           `json:"p95Ms"`
 	P99Ms         float64           `json:"p99Ms"`
 	AvgMs         float64           `json:"avgMs"`

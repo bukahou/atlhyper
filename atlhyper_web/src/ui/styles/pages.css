@@ -7,10 +7,6 @@
 
 .hero-ask{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px 16px;background:color-mix(in srgb,var(--bg) 35%,transparent)} .hero-ask .chips{margin-top:12px} .hero-ask .ask-box{border-color:var(--accent)}
 .hero-ask.off{display:flex;align-items:center;gap:8px;padding:10px 20px;color:var(--fg3);font-size:13px} .hero-ask.off .ic{flex:none;width:14px;height:14px}
-.kpi{position:relative;padding:14px 16px 62px;overflow:hidden}
-
-.kpi p{font-size:12px;color:var(--fg3);margin-top:2px}
-.kpi .spark{position:absolute;left:0;right:0;bottom:0;height:52px}
 
 .node{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 11px 9px;background:var(--bg);min-width:0}
 .node:hover{border-color:var(--line2)}
@@ -69,11 +65,6 @@
 .fig figcaption a:hover{color:var(--fg)}
 .fig .chart{height:190px;margin-top:8px} .fig-advice{list-style:decimal;padding-left:1.3em;margin:8px 0 4px;display:grid;gap:10px;font-size:14px;line-height:1.6} .ans .fig-advice p{margin:2px 0 0;font-size:13px} .ans .fig-advice .t-warn{color:var(--warn)}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:4px}
-.act{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.55}
-.act b{font-weight:600;font-size:14px}
-.act p{color:var(--fg2);font-size:13px;flex:1}
-.act .btn{align-self:flex-start;margin-top:6px}
-.act.first{border-color:rgba(127,162,255,.45);background:linear-gradient(180deg,rgba(127,162,255,.08),transparent 60%),var(--surface)}
 .th-side{min-width:0;align-self:start;position:sticky;top:76px;display:grid;gap:10px}
 .th-side h2{font:600 12.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.06em;margin-bottom:4px}
 .ref{display:block;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px 0;overflow:hidden}
@@ -93,12 +84,6 @@
 .two b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .two small{font-size:12px;color:var(--fg3);overflow:hidden;text-overflow:ellipsis}
 
-.ev{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px 12px 52px;overflow:hidden;min-width:0}
-.ev span{font-size:12.5px;color:var(--fg2)}
-.ev strong{display:block;font:600 24px/1.2 var(--f-ui);letter-spacing:-.02em;margin-top:2px}
-.ev strong small{font:400 13px var(--f-ui);color:var(--fg2);margin-left:4px;letter-spacing:0}
-.ev p{font-size:12px;color:var(--fg3);line-height:1.5;margin-top:2px}
-.ev .spark{position:absolute;left:0;right:0;bottom:0;height:42px}
 .tl{padding:2px 16px 14px}
 .tl li{display:grid;grid-template-columns:44px 7px 1fr;gap:12px;align-items:baseline;padding:7px 0;font-size:13px;position:relative}
 .tl time{font:400 12px var(--f-mono);color:var(--fg3)}
@@ -106,11 +91,6 @@
 .tl li + li::before{content:"";position:absolute;left:59px;top:-9px;height:18px;width:1px;background:var(--line2)}
 .tl span{color:var(--fg2)}
 
-.nx{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
-.nx:first-child{border-top:0;padding-top:4px}
-.nx div{flex:1;min-width:0}
-.nx b{font-weight:500;font-size:13.5px}
-.nx p{font-size:12px;color:var(--fg3)}
 
 /* ---------- 服务 ---------- */
 .dep{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) minmax(64px,max-content);align-items:center;gap:12px;min-height:32px;font-size:13px}
@@ -194,26 +174,20 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .login .back:hover{color:var(--fg)}
 
 /* ---------- 故障链 ---------- */
-.chain{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr) minmax(92px,auto);grid-template-rows:repeat(var(--n),var(--rh)) 24px}
-.cl{grid-column:1;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 12px 0 16px;border-top:1px solid var(--line);min-width:0;cursor:pointer}
+.chain{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) minmax(84px,auto);grid-template-rows:repeat(var(--n),var(--rh)) 24px}
+.cl{grid-column:1;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 12px 0 4px;border-top:1px solid var(--line);min-width:0;cursor:pointer}
 .cl:first-child{border-top:0}
-.cl .row{gap:6px}
-.cl .tag{height:18px;padding:0 6px;font-size:11px}
+.cl .tag{height:18px;margin-left:4px;padding:0 6px;font-size:11px;vertical-align:1px}
 .cl b{font:500 13px var(--f-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cl small{font-size:11.5px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cplot{grid-column:2;min-width:0;cursor:crosshair}
-.cv{grid-column:3;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding:0 16px 0 10px;border-top:1px solid var(--line);cursor:pointer;text-align:right}
+.cv{grid-column:3;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding:0 4px 0 10px;border-top:1px solid var(--line);cursor:pointer;text-align:right}
 .cv[style*="grid-row:1"]{border-top:0}
 .cv strong{font:600 14px/1.3 var(--f-ui);white-space:nowrap}
 .cv small{font-size:11.5px;color:var(--fg3);white-space:nowrap}
-.cl.on,.cv.on{background:var(--raised)}
-.cband{fill:transparent} .cband.on{fill:var(--raised)}
 .prop{fill:none;stroke:color-mix(in srgb,var(--crit) 62%,var(--fg));stroke-width:1.6;stroke-dasharray:4 5}
 .pd{fill:var(--bg);stroke:var(--crit);stroke-width:2.5}
 .pdl{font:500 10.5px var(--f-mono);fill:var(--fg);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
-.chain.compact .cl{padding-left:4px} .chain.compact .cv{padding-right:4px}
-.chain.compact{grid-template-columns:minmax(120px,190px) minmax(0,1fr) minmax(84px,auto)}
-.chain.compact .cl b .tag{vertical-align:1px;margin-left:4px}
 
 .card-ft{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg3)}
 
@@ -225,15 +199,10 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .plan{padding:2px 16px 12px;display:grid;gap:8px}
 .plan b{font-weight:600;font-size:14px}
 .plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)} .plan p.crit{color:var(--crit)} .plan p.ok{color:var(--ok)}
-.codeblk.diff{line-height:1.7}
 .flow4{display:flex;gap:4px;counter-reset:f;font-size:11.5px;color:var(--fg3)}
 .flow4 li{flex:1 0 auto;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center} .flow4 li:last-child{flex-shrink:1;min-width:0}
 .flow4 li.done{border-color:var(--ok);color:var(--fg2)} .flow4 li.now{border-color:var(--accent);color:var(--fg);font-weight:500}
 
-.cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px;gap:3px 10px;align-items:center;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
-.cmp:first-of-type{border-top:0}
-.cmp > span:first-child{grid-row:span 2;color:var(--fg2)}
-.cmp em{font:400 12px var(--f-mono);font-style:normal;text-align:right;color:var(--fg2)}
 
 .alignrow{display:grid;grid-template-columns:1fr;gap:2px;margin-top:10px}
 .alignrow span{font-size:11.5px;color:var(--fg3)}
@@ -265,20 +234,17 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 
 /* 窄屏下的故障链：左边只留名字，右边只留数，把宽度让给中间的曲线 */
 @media(max-width:640px){
-  .chain,.chain.compact{grid-template-columns:104px minmax(0,1fr) 64px}
-  .cl{padding:0 6px 0 10px} .chain.compact .cl{padding-left:2px}
-  .cl small,.cl .row .tag.line{display:none}
+  .chain{grid-template-columns:104px minmax(0,1fr) 64px}
+  .cl{padding:0 6px 0 2px}
+  .cl small{display:none}
   .cl b{font-size:11.5px;white-space:normal;word-break:break-all;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-  .cv{padding:0 10px 0 4px} .chain.compact .cv{padding-right:2px}
+  .cv{padding:0 2px 0 4px}
   .cv small{display:none} .cv strong{font-size:12px;white-space:normal}
   .pdl{display:none}
 
 }
 
 /* ---------- 第 4 版：外部探测、运行时、剖析、错误、AI 应用、容量、告警条件、认领与复盘 ---------- */
-.cl.sub{padding-left:34px}
-.cl.sub b::before{content:"↳";color:var(--fg3);margin-right:6px;font-family:var(--f-ui)}
-.chain.compact .cl.sub{padding-left:20px}
 .segtrack{flex:1;min-width:48px;display:block}
 .segbar{display:flex;gap:2px;height:8px;min-width:24px}
 .segbar u{display:block;background:var(--series);min-width:2px;border-radius:2px}
@@ -332,10 +298,8 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 @media(max-width:640px){
   .pm-t{grid-template-columns:repeat(2,minmax(0,1fr))}
   .todo li{grid-template-columns:16px minmax(0,1fr)} .todo li em,.todo li .btn{grid-column:2;justify-self:start}
-  .cl.sub,.chain.compact .cl.sub{padding-left:10px} .cl.sub b::before{margin-right:3px}
 }
 .pm-t.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.lb.o{fill:var(--s2)} .lb.g{fill:var(--s3)}
 .nav a em.devtag{background:none;color:var(--fg3);font:400 11px var(--f-ui);border:1px dashed var(--line2);padding:1px 5px}
 
 /* 故障链选中那一环的证据 */

@@ -114,7 +114,7 @@ func newQuestionFixture() *questionFixture {
 		Nodes:     cluster.OverviewNodes{Usage: []cluster.NodeUsage{{Node: "node-3", MemUsage: 34.5}, {Node: "node-4", MemUsage: 31.5}}},
 		Workloads: cluster.OverviewWorkloads{PeakStats: &cluster.PeakStats{PeakMem: 34.5, PeakMemNode: "node-3", HasData: true}}}
 	ing := []slomodel.IngressSLO{
-		{ServiceKey: "shop/gateway", DisplayName: "shop.example.com", TotalRequests: 9352, SuccessRate: 93.86, ErrorRate: 6.14, P90Ms: 90, P99Ms: 410},
+		{ServiceKey: "shop/gateway", DisplayName: "shop.example.com", TotalRequests: 9352, SuccessRate: 93.86, ErrorRate: 6.14, P99Ms: 410},
 	}
 	f.snapshot = &cluster.ClusterSnapshot{ClusterID: "c1", OTel: &cluster.OTelSnapshot{SLOIngress: ing,
 		SLOWindows: map[string]*slomodel.SLOWindowData{"24h": {Current: ing}, "7d": {Current: ing}}}}

@@ -15,7 +15,7 @@ export const notifyOutlineZh = {
   what: "什么事",
   to: "发给",
   why: "按什么",
-  topics: { incident: "出了事（事件）", heartbeat: "Station 失联", telemetry: "监控数据断了", k8s_event: "逐条的 K8s 事件" },
+  topics: { incident: "出了事（事件）", heartbeat: "Station 失联", telemetry: "监控数据断了" },
   everySeverity: "每一档严重度",
   severities: "严重度 {list}",
   otherClusters: "其余集群",

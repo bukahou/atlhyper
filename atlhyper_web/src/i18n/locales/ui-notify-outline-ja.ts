@@ -16,7 +16,7 @@ export const notifyOutlineJa: typeof notifyOutlineZh = {
   what: "何が起きたら",
   to: "送信先",
   why: "決めているもの",
-  topics: { incident: "問題が起きた（インシデント）", heartbeat: "Station が応答しない", telemetry: "監視データが途切れた", k8s_event: "K8s イベント 1 件ごと" },
+  topics: { incident: "問題が起きた（インシデント）", heartbeat: "Station が応答しない", telemetry: "監視データが途切れた" },
   everySeverity: "すべての重大度",
   severities: "重大度 {list}",
   otherClusters: "その他のクラスタ",

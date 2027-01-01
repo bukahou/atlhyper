@@ -2,7 +2,6 @@
  * 服务详情「剖析」页签的中文文案。日文在 ui-profiles-ja.ts。
  */
 export const profilesZh = {
-  tab: "剖析",
   capture: "抓一次剖析",
   kinds: { cpu: "CPU 时间", heap: "内存被谁占着", goroutine: "协程都停在哪" } as Record<string, string>,
   kindShort: { cpu: "CPU", heap: "堆内存", goroutine: "协程" } as Record<string, string>,

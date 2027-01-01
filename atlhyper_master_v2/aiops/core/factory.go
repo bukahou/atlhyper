@@ -34,7 +34,6 @@ type EngineConfig struct {
 	GraphRepo    database.AIOpsGraphRepository
 	BaselineRepo database.AIOpsBaselineRepository
 	IncidentRepo database.AIOpsIncidentRepository
-	SLORepo      database.SLORepository
 	// NewUsuals 「持续变差」里被人认作新的平时的几项；nil = 不能认
 	NewUsuals database.NewUsualRepository
 	// MemoryTrends 各容器的内存走势落在哪里；nil = 不落库，主控重启后从头看起
@@ -81,7 +80,6 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		scorer:        risk.NewScorer(nil),
 		incidentStore: incStore,
 		graphRepo:     cfg.GraphRepo,
-		sloRepo:       cfg.SLORepo,
 		detectors:     cfg.Detectors,
 		newUsuals:     newUsuals{repo: cfg.NewUsuals},
 		memory:        memoryTrends{tracker: memoryfill.NewTracker(), repo: cfg.MemoryTrends},

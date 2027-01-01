@@ -11,7 +11,6 @@ export const glanceJa: typeof glanceZh = {
     episodes: "途中で復旧をはさみ {n} 回発生、合計 {d}",
     dragged: "巻き込まれた対象：{names}",
     draggedMore: "巻き込まれた対象：{names} など {n} 件",
-    owner: "担当者：{who}",
   },
   why: {
     title: "なぜ",
@@ -23,7 +22,6 @@ export const glanceJa: typeof glanceZh = {
     furtherLikely: "さらにさかのぼると（未確認）：{s}",
     see: "推移を見る",
     more: "ほかの根拠 {n} 件",
-    none: "根拠は記載されていません。",
   },
   todo: {
     title: "どうする",
@@ -47,7 +45,6 @@ export const glanceJa: typeof glanceZh = {
     late: "{d}後",
     early: "{d}前",
     same: "同時",
-    from: "{at} 開始",
     replicas: "使えるレプリカ · 全 {n} 件",
     replicasIntact: "問題のあるコンテナがあります。使えるレプリカは減っておらず、{n} 件すべてそろっています",
     newVersion: "新しいバージョンは 1 件も起動していません。使えるレプリカは減っておらず、{n} 件すべてそろっています",

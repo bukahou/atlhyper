@@ -66,7 +66,7 @@ func TestRoute(t *testing.T) {
 		{"禁用的规则排在最前也不生效", []*database.NotifyRule{disabled, prodHigh},
 			Target{"prod", alert.SourceIncident, alert.SeverityHigh}, 1, []int64{1, 2}, false},
 		{"空条件匹配任何集群与来源", []*database.NotifyRule{prodHigh, catchAll},
-			Target{"test", alert.SourceK8sEvent, alert.SeverityLow}, 4, []int64{1}, false},
+			Target{"test", alert.SourceTelemetry, alert.SeverityLow}, 4, []int64{1}, false},
 		{"都不命中：默认策略，空的默认接收人 = 全部已启用的", []*database.NotifyRule{prodHigh},
 			Target{"test", alert.SourceIncident, alert.SeverityHigh}, 0, []int64{1, 2}, false},
 		{"默认策略下严重度不到门槛：不发送", []*database.NotifyRule{prodHigh},

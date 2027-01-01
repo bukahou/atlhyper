@@ -6884,10 +6884,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / machine_container_stopped {machine, container}（外面的机器上的容器停了、没有再起来） / disk_filling {host, mount}（节点或机器上的一块盘快满了） / hardware_failing {host, part, name, health}（health 是哪一样不对的代号，与 HealthFinding 的 code 同一套；不记得时后三样为空）/ middleware_trouble {system, problem}（集群里的一套数据库、缓存出问题了：system 是给人看的名字，problem 是最要紧的那一样，与 MiddlewareFinding 的 code 同一套，不记得时为空） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / machine_container_stopped {machine, container}（外面的机器上的容器停了、没有再起来） / disk_filling {host, mount}（节点或机器上的一块盘快满了） / hardware_failing {host, part, name, health}（health 是哪一样不对的代号，与 HealthFinding 的 code 同一套；不记得时后三样为空）/ middleware_trouble {system, problem}（集群里的一套数据库、缓存出问题了：system 是给人看的名字，problem 是最要紧的那一样，与 MiddlewareFinding 的 code 同一套，不记得时为空） / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "machine_silent" | "script_failed" | "script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "machine_silent" | "script_failed" | "script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
             params: {
                 [key: string]: string;
             };
@@ -8999,7 +8999,7 @@ export interface components {
         };
         NotifyOutlineTopic: {
             /** @enum {string} */
-            source: "incident" | "heartbeat" | "telemetry" | "k8s_event";
+            source: "incident" | "heartbeat" | "telemetry";
             /** @description 策略里关着的为 false，paths 为空 */
             on: boolean;
             /** @description 重的在前；每一档严重度、每个集群只落在其中一条里 */
@@ -9051,7 +9051,6 @@ export interface components {
             groupWaitSeconds: number;
             groupIntervalSeconds: number;
             repeatIntervalSeconds: number;
-            k8sEventAlertsEnabled: boolean;
             defaultReceiverIds: number[];
             /** @description 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并 */
             reoccurWindowSeconds: number;
@@ -9080,7 +9079,7 @@ export interface components {
             position: number;
             enabled: boolean;
             clusterIds: string[];
-            sources: ("incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe")[];
+            sources: ("incident" | "heartbeat" | "telemetry" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
             /** @description 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里 */
@@ -9117,7 +9116,7 @@ export interface components {
             name: string;
             enabled: boolean | null;
             clusterIds: string[];
-            sources: ("incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe")[];
+            sources: ("incident" | "heartbeat" | "telemetry" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
             receiverIds: number[];
@@ -9262,7 +9261,6 @@ export interface components {
             groupWaitSeconds: number | null;
             groupIntervalSeconds: number | null;
             repeatIntervalSeconds: number | null;
-            k8sEventAlertsEnabled: boolean | null;
             defaultReceiverIds: number[] | null;
             reoccurWindowSeconds: number | null;
             reoccurSettleSeconds: number | null;

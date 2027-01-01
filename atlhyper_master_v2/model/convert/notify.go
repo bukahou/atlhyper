@@ -22,7 +22,6 @@ func NotifyPolicy(src *database.NotifyPolicy) model.NotifyPolicy {
 		GroupWaitSeconds:      src.GroupWaitSeconds,
 		GroupIntervalSeconds:  src.GroupIntervalSeconds,
 		RepeatIntervalSeconds: src.RepeatIntervalSeconds,
-		K8sEventAlertsEnabled: src.K8sEventAlertsEnabled,
 		DefaultReceiverIDs:    nonNilInt64s(src.DefaultReceiverIDs),
 
 		ReoccurWindowSeconds:         src.ReoccurWindowSeconds,

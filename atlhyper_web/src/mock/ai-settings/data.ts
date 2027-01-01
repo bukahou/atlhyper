@@ -1,28 +1,9 @@
 /**
  * AI 设置页的演示数据（无 ai.settings.read 权限时整页展示，均为虚构）
  */
-import type { ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
+import type { ProviderListResponse, RoleBudget } from "@/api/ai-provider";
 import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import type { AIAutonomy } from "@/api/ai-autonomy";
-
-// Mock: 角色总览
-export const mockRolesOverview: RoleOverview[] = [
-  {
-    role: "background",
-    roleName: "Background Analysis",
-    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash", contextWindow: 1048576 },
-  },
-  {
-    role: "chat",
-    roleName: "AI Chat",
-    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash", contextWindow: 1048576 },
-  },
-  {
-    role: "analysis",
-    roleName: "Deep Analysis",
-    provider: null,
-  },
-];
 
 // Mock: 角色预算
 export const mockBudgets: RoleBudget[] = [

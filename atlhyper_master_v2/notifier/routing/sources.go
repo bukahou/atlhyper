@@ -19,18 +19,10 @@ func LiveSources() []SourceSeverities {
 		{alert.SourceIncident, []alert.Severity{alert.SeverityCritical, alert.SeverityHigh, alert.SeverityMedium, alert.SeverityLow}},
 		{alert.SourceHeartbeat, []alert.Severity{alert.HeartbeatSeverity}},
 		{alert.SourceTelemetry, []alert.Severity{alert.TelemetryGapSeverity, alert.TelemetryNoteSeverity}},
-		{alert.SourceK8sEvent, []alert.Severity{alert.K8sEventSeverity}},
 	}
 }
 
-// SourceEnabled 这个来源的告警此刻是否允许通知。事件与旧的 K8s 事件告警各有开关；心跳与监控数据断了没有开关
+// SourceEnabled 这个来源的告警此刻是否允许通知。只有事件有开关；心跳与监控数据断了没有
 func SourceEnabled(policy *database.NotifyPolicy, source alert.Source) bool {
-	switch source {
-	case alert.SourceIncident:
-		return policy.IncidentAlertsEnabled
-	case alert.SourceK8sEvent:
-		return policy.K8sEventAlertsEnabled
-	default:
-		return true
-	}
+	return source != alert.SourceIncident || policy.IncidentAlertsEnabled
 }

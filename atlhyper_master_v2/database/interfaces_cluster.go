@@ -16,10 +16,6 @@ type ClusterEventRepository interface {
 	ListByCluster(ctx context.Context, clusterID string, opts EventQueryOpts) ([]*ClusterEvent, error)
 	ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*ClusterEvent, error)
 
-	// 告警服务专用
-	GetLatestEventID(ctx context.Context) (int64, error)
-	GetEventsSince(ctx context.Context, sinceID int64) ([]*ClusterEvent, error)
-
 	// 清理
 	DeleteBefore(ctx context.Context, clusterID string, before time.Time) (int64, error)
 	DeleteOldest(ctx context.Context, clusterID string, keepCount int) (int64, error)

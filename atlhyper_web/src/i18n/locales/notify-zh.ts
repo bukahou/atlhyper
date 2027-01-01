@@ -39,7 +39,7 @@ export const zhNotifications: NotificationsTranslations = {
       send_unreachable: "连不上对方：{detail}", send_rejected: "对方拒收了：{detail}", send_auth: "邮件服务器认证没过：{detail}", send_config: "接收人的配置有问题：{detail}", send_other: "{detail}",
     },
     fields: {
-      incidentAlertsEnabled: "事件通知", notifyResolved: "恢复通知", k8sEventAlertsEnabled: "K8s 事件通知",
+      incidentAlertsEnabled: "事件通知", notifyResolved: "恢复通知",
       name: "名称", comment: "说明", startsAt: "开始时间", endsAt: "结束时间", minSeverity: "最低严重度", severity: "严重度", source: "来源", sources: "来源", clusterId: "集群", clusterIds: "集群", namespace: "命名空间",
       subject: "对象", receiverIds: "接收人", defaultReceiverIds: "默认接收人", warningFlapThreshold: "警告级反复阈值", groupWaitSeconds: "分组等待（秒）", groupIntervalSeconds: "分组间隔（秒）",
       repeatIntervalSeconds: "重复间隔（秒）", reoccurWindowSeconds: "多久内又触发算反复（秒）", reoccurSettleSeconds: "反复中的恢复要稳定多久（秒）", reoccurNoticeIntervalSeconds: "「反复出现」的最小间隔（秒）", type: "类型",
@@ -251,9 +251,6 @@ export const zhNotifications: NotificationsTranslations = {
     reoccurSettleSecondsHint: "反复中的问题又结束时，稳定满这么久才发恢复通知；期间又触发不另发「触发」。",
     reoccurNoticeIntervalSeconds: "「反复出现」的最小间隔",
     reoccurNoticeIntervalSecondsHint: "「反复出现」至多这么久一条；严重度升高或成员变多照发。没发出去的记在日志里。",
-    k8sEventAlertsEnabled: "逐条发 K8s 事件的通知",
-    k8sEventAlertsEnabledHint:
-      "默认关闭：同一个问题既会作为 K8s Warning 事件逐条发通知，又会进入 AIOps 事件并发事件通知，两者并行会重复。只有不使用事件通知时才需要打开。",
     defaultReceivers: "默认接收人",
     defaultReceiversHint: "没有规则命中时发给谁。不选 = 全部已启用的接收人。",
     noReceiversYet: "还没有接收人，请先到「接收人」页签新建。",

@@ -45,7 +45,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
       onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`),
     });
   };
-  const sw = (key: "incidentAlertsEnabled" | "notifyResolved" | "k8sEventAlertsEnabled") => (
+  const sw = (key: "incidentAlertsEnabled" | "notifyResolved") => (
     <Switch on={form[key]} label={p[key]} onChange={real ? (v) => setForm({ ...form, [key]: v }) : undefined} />
   );
   const num = (field: NotifyPolicyNumberField) => (
@@ -74,7 +74,6 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
           {row(p.notifyResolved, p.notifyResolvedHint, sw("notifyResolved"))}
           {row(p.minSeverity, p.minSeverityHint, <Seg label={p.minSeverity} value={form.minSeverity} disabled={!real} onChange={(v) => setForm({ ...form, minSeverity: v })} options={NOTIFY_SEVERITIES.map((s) => ({ value: s, label: n.severity[s] }))} />)}
           {row(p.warningFlapThreshold, p.warningFlapThresholdHint, num("warningFlapThreshold"))}
-          {row(p.k8sEventAlertsEnabled, p.k8sEventAlertsEnabledHint, sw("k8sEventAlertsEnabled"))}
         </div>
       </Card>
       <Card title={p.timingSection}>

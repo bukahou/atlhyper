@@ -39,7 +39,7 @@ func TestNotifyPolicy_DefaultsWhenRowMissing(t *testing.T) {
 	}
 	want := database.DefaultNotifyPolicy()
 	if policy.MinSeverity != want.MinSeverity || policy.GroupWaitSeconds != 30 || policy.RepeatIntervalSeconds != 14400 ||
-		!policy.IncidentAlertsEnabled || policy.K8sEventAlertsEnabled || policy.WarningFlapThreshold != 3 ||
+		!policy.IncidentAlertsEnabled || policy.WarningFlapThreshold != 3 ||
 		policy.DefaultReceiverIDs == nil || len(policy.DefaultReceiverIDs) != 0 {
 		t.Errorf("没有策略行时应返回出厂值，实际 %+v", policy)
 	}

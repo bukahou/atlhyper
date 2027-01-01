@@ -161,12 +161,6 @@ type AISeed struct {
 	BaseURL  string `env:"MASTER_AI_SEED_BASE_URL"` // 自定义 API 地址（Ollama 使用）
 }
 
-// EventAlertConfig 旧的逐条 K8s 事件告警的配置。
-// 是否开启不在这里：由通知策略里的 k8sEventAlertsEnabled 控制（设置页可改，默认关）
-type EventAlertConfig struct {
-	CheckInterval time.Duration `env:"MASTER_EVENT_ALERT_INTERVAL" envDefault:"30s"` // 轮询间隔
-}
-
 // LogConfig 日志配置
 type LogConfig struct {
 	Level  string `env:"MASTER_LOG_LEVEL" envDefault:"info"`  // 日志级别: debug / info / warn / error
@@ -188,7 +182,6 @@ type AppConfig struct {
 	DataHub    DataHubConfig
 	Database   DatabaseConfig
 	Event      EventConfig
-	EventAlert EventAlertConfig
 	Timeout    TimeoutConfig
 	AgentReads AgentReadsConfig
 	JWT        JWTConfig

@@ -16,7 +16,7 @@ export const notifyOutlineEn: typeof notifyOutlineZh = {
   what: "What happens",
   to: "Sent to",
   why: "Decided by",
-  topics: { incident: "Something breaks (incidents)", heartbeat: "Station offline", telemetry: "Monitoring data stops", k8s_event: "Every single K8s event" },
+  topics: { incident: "Something breaks (incidents)", heartbeat: "Station offline", telemetry: "Monitoring data stops" },
   everySeverity: "Every severity",
   severities: "Severity {list}",
   otherClusters: "all other clusters",

@@ -35,10 +35,3 @@ type PolicyReader interface {
 type AgentLister interface {
 	ListAgents() ([]agentmodel.AgentInfo, error)
 }
-
-// ClusterEventReader 读持久化的 K8s Warning 事件
-type ClusterEventReader interface {
-	GetLatestEventID(ctx context.Context) (int64, error)
-	GetEventsSince(ctx context.Context, sinceID int64) ([]*database.ClusterEvent, error)
-	ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*database.ClusterEvent, error)
-}

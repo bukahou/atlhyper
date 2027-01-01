@@ -30,7 +30,6 @@ const (
 	TitleDiskFilling       = "disk_filling"              // {host, mount}
 	TitleHardwareFailing   = "hardware_failing"          // {host, part, name, health}：health 是哪一样不对的代号；不记得时后三样为空
 	TitleMiddlewareTrouble = "middleware_trouble"        // {system, problem}：problem 是哪一样不对的代号，不记得时为空
-	TitleK8sEvent          = "k8s_event"                 // {kind} {resource} {reason}
 	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …），
 	// {objects} 同样几个对象写成「类型|命名空间/名字」（域名没有类型，写成「|域名」，逗号分隔），界面按类型写成各自的语言；条件的另带 {condition}
 	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
@@ -53,7 +52,7 @@ const (
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleNodeClockOff, TitleNodeAgentGone, TitleNodeAgentsGone, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleMachineSilent, TitleScriptFailed, TitleScriptLate, TitleContainerStopped, TitleDiskFilling, TitleHardwareFailing, TitleMiddlewareTrouble, TitleK8sEvent,
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleNodeClockOff, TitleNodeAgentGone, TitleNodeAgentsGone, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleMachineSilent, TitleScriptFailed, TitleScriptLate, TitleContainerStopped, TitleDiskFilling, TitleHardwareFailing, TitleMiddlewareTrouble,
 	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease, TitleCoGroupTogether, TitleCoGroupEntry, TitleCoGroupDependency}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
@@ -114,12 +113,6 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		return TitleTelemetryGap, map[string]string{"cluster": a.ClusterID}
 	case SourceProbe:
 		return probeTitle(a)
-	case SourceK8sEvent:
-		resource := a.Details[DetailEventName]
-		if ns := a.Labels[LabelNamespace]; ns != "" {
-			resource = ns + "/" + resource
-		}
-		return TitleK8sEvent, map[string]string{"kind": a.Details[DetailEventKind], "resource": resource, "reason": a.Details[DetailEventReason]}
 	}
 	return "", map[string]string{}
 }

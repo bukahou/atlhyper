@@ -17,8 +17,6 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		Name:      spec.Name,
 		Image:     spec.Image,
 		SpecImage: spec.Image,
-		Command:   spec.Command,
-		Args:      spec.Args,
 	}
 
 	// Ports

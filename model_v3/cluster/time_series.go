@@ -60,7 +60,6 @@ type SLOServiceTimeSeries struct {
 	Points      []SLOTimePoint `json:"points"`
 }
 
-// SLOTimePoint SLO 时序数据点（1 分钟粒度，7 字段）
 // SLOSitePoint 全站一分钟的点；P95Ms 为 nil = 各入口的桶边界不一样，相加不了
 type SLOSitePoint struct {
 	Timestamp time.Time `json:"timestamp"`
@@ -69,14 +68,11 @@ type SLOSitePoint struct {
 	P95Ms     *float64  `json:"p95Ms"`
 }
 
+// SLOTimePoint 一个入口一分钟的点
 type SLOTimePoint struct {
-	Timestamp   time.Time `json:"timestamp"`
-	RPS         float64   `json:"rps"`
-	SuccessRate float64   `json:"successRate"`
-	// P95Ms 旧版 Agent 不上报，为 0
-	P95Ms     float64 `json:"p95Ms,omitempty"`
-	P99Ms     float64 `json:"p99Ms"`
-	ErrorRate float64 `json:"errorRate"`
+	Timestamp time.Time `json:"timestamp"`
+	RPS       float64   `json:"rps"`
+	ErrorRate float64   `json:"errorRate"` // 百分数
 }
 
 // APMServiceTimeSeries 单服务 APM 预聚合时序

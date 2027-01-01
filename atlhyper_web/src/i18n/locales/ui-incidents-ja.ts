@@ -35,8 +35,6 @@ export const incidentsJa: typeof incidentsZh = {
   subjectType: { node_hardware: "ディスクとメモリ", machine_hardware: "ディスクとメモリ", database: "データベース", outside: "クラスター外のアドレス", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", machine: "マシン", machine_script: "スクリプト", machine_container: "コンテナ", node_disk: "ディスク", machine_disk: "ディスク", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: whatJa.clusterLogs, host: "ドメイン" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
-    title: "障害チェーン",
-    propagation: "最初に問題が出た段から最後の段まで {d}",
     root: "発生源",
     after: "{d} 後",
     changesAside: "障害チェーンの時間軸内と開始前 {before}以内のもの（このインシデントの対象と関係しないものは折りたたみ）。結論は開始前 24 時間も見ています",
@@ -57,10 +55,9 @@ export const incidentsJa: typeof incidentsZh = {
     onsetAt: "{time} 開始",
     metric: { "service.error_rate": "エラー率", "runtime.goroutines": "ゴルーチン / スレッド数", "runtime.heap_bytes": "ヒープメモリ", "db.pool.used": "使用中の接続", "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "call.error_rate": "呼び出し失敗率", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
     reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました（照会エラー）", no_series: "この期間のデータはありません", no_history: "直近 1 時間分の系列しか保持しておらず、インシデントの期間はもう残っていません", too_long: "時間軸が長すぎる（約 5 日以上）ため、系列を一度に取得できません", beyond_retention: "インシデントの期間がデータの保持期間（約 7 日）より前のため、系列を取得できません", timeout: "系列の取得がタイムアウトしました。しばらくしてから見てください", agent_offline: "クラスタの Station がオフラインのため、系列を取得できません" },
-    legend: { onset: "問題が始まった後", mark: "K8s イベント" },
+    legend: { },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
     empty: "このインシデントにはチェーンに並べられるメンバー（サービス・Pod・ノード）がありません。",
-    pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間" },
     linked: {
       linkedRoot: "根本のインシデント",
@@ -118,7 +115,6 @@ export const incidentsJa: typeof incidentsZh = {
     rejections: "差し戻し（{n} 件）",
     retry: "もう一度調査する",
     confidence: "確度 {pct}%",
-    columns: { confirmed: "確認済み", ruledOut: "除外", open: "未確定" },
     steps: "調査の経過（{n} ステップ）",
     meta: "{time} · 所要 {d} · {model}",
     legacy: "改版前のレポートのため、文章の結論のみです。",

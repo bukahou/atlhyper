@@ -16,11 +16,11 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{
 		SLOTimeSeries: []cluster.SLOServiceTimeSeries{
 			{ServiceName: "a", Points: []cluster.SLOTimePoint{
-				{Timestamp: end, RPS: 30, ErrorRate: 2, P95Ms: 100},
+				{Timestamp: end, RPS: 30, ErrorRate: 2},
 				{Timestamp: end.Add(-2 * time.Minute), RPS: 0},
 			}},
 			{ServiceName: "b", Points: []cluster.SLOTimePoint{
-				{Timestamp: end.Add(20 * time.Second), RPS: 10, ErrorRate: 10, P95Ms: 500},
+				{Timestamp: end.Add(20 * time.Second), RPS: 10, ErrorRate: 10},
 			}},
 		},
 		SLOIngress:   []slo.IngressSLO{{ServiceKey: "a", DisplayName: "shop.example.com", RPS: 30, P95Ms: 100}, {ServiceKey: "b", RPS: 10, P95Ms: 500}},
@@ -58,7 +58,7 @@ func TestOverviewSignals_AgentSiteSeries(t *testing.T) {
 	end := time.Date(2026, 11, 30, 5, 59, 0, 0, time.UTC)
 	p95 := 75.0
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{
-		SLOTimeSeries: []cluster.SLOServiceTimeSeries{{ServiceName: "a", Points: []cluster.SLOTimePoint{{Timestamp: end, RPS: 30, P95Ms: 100}}}},
+		SLOTimeSeries: []cluster.SLOServiceTimeSeries{{ServiceName: "a", Points: []cluster.SLOTimePoint{{Timestamp: end, RPS: 30}}}},
 		SLOSiteSeries: []cluster.SLOSitePoint{
 			{Timestamp: end, RPS: 10, ErrorRate: 1, P95Ms: &p95},
 			{Timestamp: end.Add(-time.Minute), RPS: 8},

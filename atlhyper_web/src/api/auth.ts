@@ -179,8 +179,8 @@ export function externalLoginURL(provider: string, next: string) {
  * 刚才没让进来的是哪个账号（无需登录）：只给一次，没有时 data 为 null
  * GET /api/v2/auth/refused-account
  */
-export function takeRefusedAccount(signal?: AbortSignal) {
-  return get<Schemas["RefusedAccountResponse"]>("/api/v2/auth/refused-account", undefined, signal);
+export function takeRefusedAccount() {
+  return get<Schemas["RefusedAccountResponse"]>("/api/v2/auth/refused-account");
 }
 
 /**

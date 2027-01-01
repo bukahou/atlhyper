@@ -25,7 +25,6 @@ var log = logger.Module("Notifier")
 type Config struct {
 	Repos  pipeline.Repos             // 通知各表的仓库
 	SMTP   channel.SMTPSettingsReader // 全局发件设置（邮件接收人发送时读取）
-	Events source.ClusterEventReader  // 持久化的 K8s Warning 事件（旧的逐条事件告警用）
 	Agents source.AgentLister         // 各集群 Agent 的在线状态（心跳告警用）
 
 	// PublicURL Master 的对外地址（MASTER_PUBLIC_URL）；空或不合法时通知里不带页面链接
@@ -53,8 +52,7 @@ type Config struct {
 	NodeAgents       source.NodeAgentReader
 	NodeAgentEnabled func() bool
 	// PlanWaitingEnabled 「方案等你处理」此刻开没开；nil = 开着
-	PlanWaitingEnabled    func() bool
-	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
+	PlanWaitingEnabled func() bool
 
 	// 以下两项只在测试里设置
 	Sender               pipeline.Sender // nil = 按接收人的配置真实发送
@@ -68,7 +66,6 @@ type Manager struct {
 	heartbeat *source.HeartbeatSource
 	telemetry *source.TelemetryGapSource
 	notes     *source.DataNoteSource
-	k8sEvents *source.K8sEventSource
 
 	receivers receiverReader
 	settings  pipeline.Repos // 读策略、规则、接收人（说明这起事件适用的通知策略用）
@@ -124,9 +121,6 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		}),
 		notes: source.NewDataNoteSource(cfg.Agents, cfg.Clocks, cfg.TraceShare, cfg.Repos.Alerts, alertPipeline, source.DataNoteConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled,
 			NodeAgents: cfg.NodeAgents, NodeAgentEnabled: cfg.NodeAgentEnabled}),
-		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
-			CheckInterval: cfg.K8sEventCheckInterval,
-		}),
 		receivers: cfg.Repos.Receivers,
 		settings:  cfg.Repos,
 		renderer:  renderer,
@@ -148,18 +142,12 @@ func (m *Manager) Start() error {
 	if err := m.notes.Start(); err != nil {
 		return err
 	}
-	if err := m.k8sEvents.Start(); err != nil {
-		return err
-	}
 	log.Info("通知模块已启动")
 	return nil
 }
 
 // Stop 先停来源，再停管道。重复调用无效果
 func (m *Manager) Stop() {
-	if err := m.k8sEvents.Stop(); err != nil {
-		log.Error("停止 K8s 事件告警来源失败", "err", err)
-	}
 	if err := m.notes.Stop(); err != nil {
 		log.Error("停止时钟与链路采样的告警来源失败", "err", err)
 	}

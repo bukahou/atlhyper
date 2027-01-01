@@ -11,7 +11,6 @@ export const glanceEn: typeof glanceZh = {
     episodes: "Recovered in between: broke {n} {n|time|times}, {d} in all",
     dragged: "Also hit: {names}",
     draggedMore: "Also hit: {names} and more, {n} in all",
-    owner: "Owner: {who}",
   },
   why: {
     title: "Why",
@@ -23,7 +22,6 @@ export const glanceEn: typeof glanceZh = {
     furtherLikely: "Further back (unconfirmed): {s}",
     see: "See the curve",
     more: "{n} more {n|point|points}",
-    none: "No supporting points were given.",
   },
   todo: {
     title: "What to do",
@@ -47,7 +45,6 @@ export const glanceEn: typeof glanceZh = {
     late: "{d} later",
     early: "{d} earlier",
     same: "same moment",
-    from: "from {at}",
     replicas: "Usable replicas · {n} in all",
     replicasIntact: "Some containers have problems; no replica lost, all {n} available",
     newVersion: "No replica of the new version is up; no replica lost, all {n} available",

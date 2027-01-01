@@ -17,7 +17,6 @@ const policy: NotifyPolicy = {
   groupWaitSeconds: 30,
   groupIntervalSeconds: 300,
   repeatIntervalSeconds: 14400,
-  k8sEventAlertsEnabled: false,
   defaultReceiverIds: [],
   reoccurWindowSeconds: 3600,
   reoccurSettleSeconds: 1800,

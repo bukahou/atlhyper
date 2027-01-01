@@ -1,126 +1,15 @@
 /**
- * 通知设置页的演示数据：当前告警与送达记录（没有 notify.manage 权限时整页展示，均为虚构）
+ * 通知设置页的演示数据：送达记录（没有 notify.manage 权限时整页展示，均为虚构）
  *
  * 字段与 types/notify.ts 一致。
- * 覆盖页面上的每一种标记：持续中 / 已结束、被抑制、被静默、各种送达状态。
+ * 覆盖页面上的每一种标记：各种送达状态。
  */
-import type { NotifyAlert, NotifyDelivery } from "@/types/notify";
+import type { NotifyDelivery } from "@/types/notify";
 
 /** 相对现在往前若干分钟的时刻：让演示数据在任何时候打开都像刚发生 */
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
 }
-
-export const MOCK_NOTIFY_ALERTS: NotifyAlert[] = [
-  {
-    fingerprint: "incident:inc-123",
-    source: "incident",
-    clusterId: "prod",
-    severity: "high",
-    status: "firing",
-    kind: "firing",
-    title: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
-    summary: "3 of 4 pods are failing readiness probes",
-    subject: "shop/deployment/api",
-    incidentId: "inc-123",
-    startsAt: minutesAgo(42),
-    endsAt: "",
-    lastNotifiedAt: minutesAgo(12),
-    notifyCount: 2,
-    suppressedBy: "",
-    silencedBy: 0,
-  },
-  {
-    fingerprint: "incident:inc-124",
-    source: "incident",
-    clusterId: "prod",
-    severity: "medium",
-    status: "firing",
-    kind: "flapping",
-    title: "[prod] medium · shop/statefulset/orders-db · repeated warnings (4 in 24h)",
-    summary: "Disk latency keeps crossing the baseline",
-    subject: "shop/statefulset/orders-db",
-    incidentId: "inc-124",
-    startsAt: minutesAgo(95),
-    endsAt: "",
-    lastNotifiedAt: "",
-    notifyCount: 0,
-    suppressedBy: "",
-    silencedBy: 1,
-  },
-  {
-    fingerprint: "heartbeat:staging",
-    source: "heartbeat",
-    clusterId: "staging",
-    severity: "critical",
-    status: "firing",
-    kind: "firing",
-    title: "[staging] critical · agent offline",
-    summary: "No heartbeat from the agent for 5 minutes",
-    subject: "",
-    incidentId: "",
-    startsAt: minutesAgo(18),
-    endsAt: "",
-    lastNotifiedAt: minutesAgo(17),
-    notifyCount: 1,
-    suppressedBy: "",
-    silencedBy: 0,
-  },
-  {
-    fingerprint: "incident:inc-125",
-    source: "incident",
-    clusterId: "staging",
-    severity: "high",
-    status: "firing",
-    kind: "firing",
-    title: "[staging] high · shop/deployment/checkout · error rate above baseline",
-    summary: "5xx rate 4.1% (baseline 0.2%)",
-    subject: "shop/deployment/checkout",
-    incidentId: "inc-125",
-    startsAt: minutesAgo(25),
-    endsAt: "",
-    lastNotifiedAt: "",
-    notifyCount: 0,
-    suppressedBy: "cluster-offline",
-    silencedBy: 0,
-  },
-  {
-    fingerprint: "incident:inc-118",
-    source: "incident",
-    clusterId: "prod",
-    severity: "critical",
-    status: "resolved",
-    kind: "resolved",
-    title: "[prod] critical · shop/deployment/gateway · out of memory restarts",
-    summary: "Recovered after rollout",
-    subject: "shop/deployment/gateway",
-    incidentId: "inc-118",
-    startsAt: minutesAgo(60 * 30),
-    endsAt: minutesAgo(60 * 28),
-    lastNotifiedAt: minutesAgo(60 * 28),
-    notifyCount: 3,
-    suppressedBy: "",
-    silencedBy: 0,
-  },
-  {
-    fingerprint: "k8s_event:prod:Pod/shop/report-job-28871-x2k4j:BackOff",
-    source: "k8s_event",
-    clusterId: "prod",
-    severity: "low",
-    status: "resolved",
-    kind: "resolved",
-    title: "[prod] low · Pod/shop/report-job-28871-x2k4j · BackOff",
-    summary: "Back-off restarting failed container",
-    subject: "shop/pod/report-job-28871-x2k4j",
-    incidentId: "",
-    startsAt: minutesAgo(60 * 50),
-    endsAt: minutesAgo(60 * 49),
-    lastNotifiedAt: minutesAgo(60 * 50),
-    notifyCount: 1,
-    suppressedBy: "",
-    silencedBy: 0,
-  },
-];
 
 /** 就绪检查没通过：3 个副本都不能接请求 */
 const notReady: NotifyDelivery["what"] = {
@@ -252,10 +141,10 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
   {
     id: 1,
     batchId: "b-demo-0001",
-    fingerprint: "k8s_event:prod:Pod/shop/report-job-28871-x2k4j:BackOff",
-    alertTitle: "[prod] low · Pod/shop/report-job-28871-x2k4j · BackOff",
-    title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/report-job-28871-x2k4j", reason: "BackOff" } },
-    what: notReady,
+    fingerprint: "telemetry:prod",
+    alertTitle: "[prod] high · monitoring data lost",
+    title: { code: "telemetry_gap", params: { cluster: "prod" } },
+    what: null,
     receiverId: 0,
     receiverName: "",
     receiverType: "",

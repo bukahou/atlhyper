@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/model_v3/testtools"
@@ -54,8 +56,14 @@ func coverageBase(t *testing.T, withHidden bool, list testtools.List) toolbase.B
 }
 
 // 对话、深度分析、复盘：混着名单对象的集群按名单藏之后，每个工具交给模型的结果与「集群里根本没有这些对象」时逐字相同 ——
-// 明细去掉了，条数、总数、「共 N 条」、汇总也跟着减；点名查名单命名空间与查一个不存在的命名空间逐字相同
+// 明细去掉了，条数、总数、「共 N 条」、汇总也跟着减；点名查名单命名空间与查一个不存在的命名空间逐字相同。
+// 放在假时钟里：query_programs 的结果带着按「现在」算的起止，两次调用跨了一秒就不同
 func TestHiddenResultsMatchClusterWithoutThem(t *testing.T) {
+	synctest.Test(t, hiddenResultsMatchClusterWithoutThem)
+}
+
+func hiddenResultsMatchClusterWithoutThem(t *testing.T) {
+	time.Sleep(time.Until(coverageSeen.Add(10 * time.Minute))) // 假时钟从 2000 年起，拨到夹具的「现在」
 	hiddenWorld := coverageBase(t, true, coverageHidden)
 	cleanWorld := coverageBase(t, false, testtools.List{})
 	calls := map[string]string{}

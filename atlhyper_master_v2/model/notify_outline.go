@@ -44,7 +44,7 @@ type NotifyOutline struct {
 
 // NotifyOutlineTopic 一类事
 type NotifyOutlineTopic struct {
-	Source string `json:"source"` // incident / heartbeat / telemetry / k8s_event
+	Source string `json:"source"` // incident / heartbeat / telemetry
 	On     bool   `json:"on"`     // 策略里关着的为 false，paths 为空
 	// Paths 重的在前；每一档严重度、每个集群只落在其中一条里
 	Paths []NotifyOutlinePath `json:"paths"`

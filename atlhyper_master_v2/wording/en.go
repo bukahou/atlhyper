@@ -187,7 +187,6 @@ var english = Copy{
 		TelemetryGap:     "Monitoring data lost",
 		ProbeUnreachable: "{host} won’t open from outside",
 		CertExpiring:     "Certificate of {host} expires soon",
-		K8sEvent:         "{kind} {resource} {reason}",
 		GroupPlatform:    "Node {node}: {problem}; {n} {n|object|objects} in trouble, the node included",
 		GroupNode:        "Node {node}: {problem}; {n} {n|object|objects} in trouble, the node included",
 		GroupRelease:     "{n} {n|service|services} broke after the release of {app} ({revision})",
@@ -208,7 +207,7 @@ var english = Copy{
 		Labels: Labels{
 			Kind: "Change", Subject: "Object", RootCause: "Leading object", More: "Details", UsualFrom: "How “usually” is measured", Duration: "Duration",
 			Recurrence: "Times recurred", Occurrences24h: "Times in the last 24 hours", Reoccurrences: "Times it came back", LastHeartbeat: "Last heartbeat",
-			TelemetryBlind: "Not watched meanwhile", TelemetryLook: "Check first", EventReason: "Event reason", EventCount: "Event count",
+			TelemetryBlind: "Not watched meanwhile", TelemetryLook: "Check first",
 			ProbeFailures: "Failures in a row", ProbeError: "Latest failure", CertDaysLeft: "Days left on the certificate", CertNotAfter: "Certificate expires",
 			GroupTargets: "Objects in the group", StartedAt: "Started", Impact: "Impact", ImpactOutcome: "Affected objects",
 			Note: "Note", Plan: "Plan", PlanTarget: "Plan target", At: "Time",

@@ -19,7 +19,6 @@ export const historyZh = {
   size: "共 {size}",
   requests: "共 {n} 次",
   overall: "整段时间",
-  perHour: "平均每小时 {n} 次",
   fewestMost: "最少的一小时 {fewest}，最多 {most}",
   slowest: "最慢的一小时 {time}：{ms}",
   noRequests: "这段时间没有请求。",

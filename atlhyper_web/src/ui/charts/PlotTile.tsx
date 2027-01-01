@@ -12,7 +12,7 @@ import { useMoment } from "./shared-moment";
 
 export const PLOT_HEIGHT = 160;
 
-interface PlotTileProps extends Omit<AreaChartProps, "label"> {
+interface PlotTileProps extends Omit<AreaChartProps, "label" | "height"> {
   className?: string;
   title: string;
   /** 没有指着图时的那个数；没有数据时不给 */
@@ -21,8 +21,6 @@ interface PlotTileProps extends Omit<AreaChartProps, "label"> {
   valueNote?: string;
   /** 标题下面的一句或图例 */
   legend?: ReactNode;
-  /** 图下面的几句 */
-  children?: ReactNode;
 }
 
 /** 右上角的数：指着图时是那一刻的，只有一层时才换 */
@@ -34,12 +32,11 @@ export function PlotValue({ layers, format, value, note }: Pick<PlotTileProps, "
   return <><strong>{shown}</strong>{now === undefined && note && <span>{note}</span>}</>;
 }
 
-export function PlotTile({ className, title, value, valueNote, legend, children, ...chart }: PlotTileProps) {
+export function PlotTile({ className, title, value, valueNote, legend, ...chart }: PlotTileProps) {
   return (
     <Tile className={`plot${className ? ` ${className}` : ""}`} title={title} aside={<PlotValue layers={chart.layers} format={chart.format} value={value} note={valueNote} />}>
       <p className="lg">{legend}</p>
       <AreaChart height={PLOT_HEIGHT} {...chart} label={title} />
-      {children}
     </Tile>
   );
 }

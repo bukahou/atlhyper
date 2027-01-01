@@ -103,7 +103,7 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 		t.Errorf("expected SwapUsagePct 2.0, got %f", lastPt.SwapUsagePct)
 	}
 
-	// Flush SLO 时序（6 字段）
+	// Flush SLO 时序
 	sloSeries := c.FlushSLOSeries()
 	if len(sloSeries) != 1 {
 		t.Fatalf("expected 1 SLO series, got %d", len(sloSeries))
@@ -117,9 +117,6 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 	sloPt := sloSeries[0].Points[0]
 	if sloPt.RPS != 100.0 {
 		t.Errorf("expected RPS 100.0, got %f", sloPt.RPS)
-	}
-	if sloPt.P95Ms != 11.0 {
-		t.Errorf("expected P95Ms 11.0, got %f", sloPt.P95Ms)
 	}
 	if sloPt.ErrorRate != 0.5 {
 		t.Errorf("expected ErrorRate 0.5, got %f", sloPt.ErrorRate)

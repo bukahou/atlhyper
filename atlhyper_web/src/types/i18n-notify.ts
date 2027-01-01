@@ -210,8 +210,6 @@ interface NotifyPolicyTabTranslations {
   reoccurSettleSecondsHint: string;
   reoccurNoticeIntervalSeconds: string;
   reoccurNoticeIntervalSecondsHint: string;
-  k8sEventAlertsEnabled: string;
-  k8sEventAlertsEnabledHint: string;
   defaultReceivers: string;
   defaultReceiversHint: string;
   noReceiversYet: string;

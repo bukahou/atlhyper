@@ -72,12 +72,9 @@ func (c *Concentrator) Ingest(
 			c.sloRings[svc.ServiceKey] = ring
 		}
 		ring.put(minute, cluster.SLOTimePoint{
-			Timestamp:   truncated,
-			RPS:         svc.RPS,
-			SuccessRate: svc.SuccessRate,
-			P95Ms:       svc.P95Ms,
-			P99Ms:       svc.P99Ms,
-			ErrorRate:   svc.ErrorRate,
+			Timestamp: truncated,
+			RPS:       svc.RPS,
+			ErrorRate: svc.ErrorRate,
 		})
 	}
 

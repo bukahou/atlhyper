@@ -13,7 +13,6 @@ type NotifyPolicy struct {
 	GroupWaitSeconds      int
 	GroupIntervalSeconds  int
 	RepeatIntervalSeconds int
-	K8sEventAlertsEnabled bool    // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 // 没有规则命中时发给谁；空 = 全部已启用的接收人
 	// 反复的合并：恢复通知发出后这么久内又触发算反复（0 = 不合并）；反复中的恢复要稳定这么久才发；
 	// 「反复出现」至多这么久一条
@@ -33,7 +32,6 @@ func DefaultNotifyPolicy() *NotifyPolicy {
 		GroupWaitSeconds:      30,
 		GroupIntervalSeconds:  300,
 		RepeatIntervalSeconds: 14400,
-		K8sEventAlertsEnabled: false,
 		DefaultReceiverIDs:    []int64{},
 
 		ReoccurWindowSeconds:         3600,

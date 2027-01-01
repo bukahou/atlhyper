@@ -63,7 +63,7 @@ func runClusterA(t *testing.T, before func(s *Scorer), other func(s *Scorer)) cl
 		if other != nil {
 			other(s)
 		}
-		s.Calculate("cluster-a", gA, breach(clusterTestPod), nil)
+		s.Calculate("cluster-a", gA, breach(clusterTestPod))
 		r := s.GetEntityRisk("cluster-a", clusterTestPod)
 		out.scores = append(out.scores, r.RFinal)
 		out.firstTimes = append(out.firstTimes, r.FirstAnomaly-start)
@@ -88,16 +88,16 @@ func TestScorer_FirstAnomalyIsolatedPerCluster(t *testing.T) {
 		other  func(s *Scorer)
 	}{
 		"other cluster healthy, same name": {other: func(s *Scorer) {
-			s.Calculate("cluster-b", gB, []*aiops.AnomalyResult{{EntityKey: clusterTestPod, MetricName: "probe_failed"}}, nil)
+			s.Calculate("cluster-b", gB, []*aiops.AnomalyResult{{EntityKey: clusterTestPod, MetricName: "probe_failed"}})
 		}},
 		"other cluster, different entity anomalous": {other: func(s *Scorer) {
-			s.Calculate("cluster-b", gB, breach("shop/pod/gateway-1"), nil)
+			s.Calculate("cluster-b", gB, breach("shop/pod/gateway-1"))
 		}},
 		"other cluster, no anomalies at all": {other: func(s *Scorer) {
-			s.Calculate("cluster-b", gB, nil, nil)
+			s.Calculate("cluster-b", gB, nil)
 		}},
 		"same name anomalous in other cluster 10 minutes earlier": {before: func(s *Scorer) {
-			s.Calculate("cluster-b", gB, breach(clusterTestPod), nil)
+			s.Calculate("cluster-b", gB, breach(clusterTestPod))
 		}},
 	}
 	for name, c := range cases {
@@ -122,21 +122,21 @@ func TestScorer_RecoveryClearsOnlyOwnCluster(t *testing.T) {
 	s := NewScorer(nil)
 	s.SetClock(func() time.Time { return now })
 	g := singlePodGraph("x")
-	s.Calculate("cluster-a", g, breach(clusterTestPod), nil)
+	s.Calculate("cluster-a", g, breach(clusterTestPod))
 	firstA := s.GetEntityRisk("cluster-a", clusterTestPod).FirstAnomaly
 	now = now.Add(time.Minute)
-	s.Calculate("cluster-b", g, breach(clusterTestPod), nil)
+	s.Calculate("cluster-b", g, breach(clusterTestPod))
 	firstB := s.GetEntityRisk("cluster-b", clusterTestPod).FirstAnomaly
 	if firstB == firstA {
 		t.Fatalf("cluster-b reused cluster-a's first anomaly time %d", firstA)
 	}
 	now = now.Add(time.Minute)
-	s.Calculate("cluster-b", g, nil, nil) // cluster-b 恢复
+	s.Calculate("cluster-b", g, nil) // cluster-b 恢复
 	if got := s.GetEntityRisk("cluster-b", clusterTestPod).FirstAnomaly; got != 0 {
 		t.Errorf("cluster-b first anomaly after recovery = %d, want 0", got)
 	}
 	now = now.Add(time.Minute)
-	s.Calculate("cluster-a", g, breach(clusterTestPod), nil)
+	s.Calculate("cluster-a", g, breach(clusterTestPod))
 	if got := s.GetEntityRisk("cluster-a", clusterTestPod).FirstAnomaly; got != firstA {
 		t.Errorf("cluster-a first anomaly = %d, want %d (unchanged)", got, firstA)
 	}

@@ -12,8 +12,8 @@ export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
 /** 告警来源：AIOps 事件 / Agent 心跳 / 旧的逐条 K8s Warning 事件 */
-export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe";
-export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "k8s_event", "probe"];
+export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "probe";
+export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "probe"];
 
 // ============================================================
 // 通知策略
@@ -30,8 +30,6 @@ export interface NotifyPolicy {
   groupWaitSeconds: number;
   groupIntervalSeconds: number;
   repeatIntervalSeconds: number;
-  /** 旧的逐条 K8s 事件告警 */
-  k8sEventAlertsEnabled: boolean;
   /** 没有规则命中时发给谁；空 = 全部已启用的接收人 */
   defaultReceiverIds: number[];
   /** 恢复通知发出后多久内又触发算反复（秒）；0 = 不合并 */
@@ -49,31 +47,6 @@ export interface NotifyPolicy {
 export type NotifyAlertStatus = "firing" | "resolved";
 /** 告警最近一次变化 */
 type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "reoccurring";
-
-export interface NotifyAlert {
-  fingerprint: string;
-  source: NotifyAlertSource;
-  clusterId: string;
-  severity: NotifySeverity;
-  status: NotifyAlertStatus;
-  kind: NotifyAlertKind;
-  title: string;
-  summary: string;
-  /** 主体键，如 shop/deployment/api；心跳告警没有主体，为空串 */
-  subject: string;
-  /** 对应的 AIOps 事件号；不是事件来源的告警为空串 */
-  incidentId: string;
-  startsAt: string;
-  /** 仍在持续时为空串 */
-  endsAt: string;
-  /** 还没发过通知时为空串 */
-  lastNotifiedAt: string;
-  notifyCount: number;
-  /** 被什么抑制，如 "cluster-offline"；没有被抑制为空串 */
-  suppressedBy: string;
-  /** 命中的静默的 id；没有被静默为 0 */
-  silencedBy: number;
-}
 
 /** 说明类消息的种类：事件处理过程中的一步（与后端 aiops.ActivityKinds 一一对应） */
 type NotifyNoticeKind =

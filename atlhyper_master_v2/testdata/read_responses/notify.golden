@@ -520,23 +520,6 @@
           }
         ],
         "source": "telemetry"
-      },
-      {
-        "on": true,
-        "paths": [
-          {
-            "byPolicy": true,
-            "clusterIds": [],
-            "otherClusters": false,
-            "outcome": "below_min",
-            "receivers": [],
-            "rules": [],
-            "severities": [
-              "low"
-            ]
-          }
-        ],
-        "source": "k8s_event"
       }
     ]
   },
@@ -552,7 +535,6 @@
     "groupIntervalSeconds": 27,
     "groupWaitSeconds": 19,
     "incidentAlertsEnabled": true,
-    "k8sEventAlertsEnabled": true,
     "minSeverity": "critical",
     "notifyResolved": false,
     "reoccurNoticeIntervalSeconds": 55,

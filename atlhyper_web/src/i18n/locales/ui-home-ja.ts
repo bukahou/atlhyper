@@ -20,7 +20,6 @@ export const homeJa: typeof homeZh = {
     todo: "対処",
     causeNone: "まだ調査していません",
     earlier: "{at} の調査結果です。今回の結論はまだありません",
-    gap: "不足しているもの：{s}",
     adviceNone: "提案はありません",
     advicePending: "調査が終わると提案が出ます",
     see: "対処方法を見る",

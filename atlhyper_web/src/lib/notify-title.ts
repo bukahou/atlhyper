@@ -41,7 +41,7 @@ export interface DeliveryTitleExtras {
 
 /**
  * 发送记录的标题：知道出了什么事的写事件列表上的同一句（对象带命名空间）；有代码时按语言文件写成句子（参数由后端给），改版前的旧记录或不认识的代码照原文。
- * paramTexts：某个参数的取值 → 话（如 type 按主体类型、reason 按 K8s 事件原因），没列到的原样
+ * paramTexts：某个参数的取值 → 话（如 type 按主体类型），没列到的原样
  */
 export function deliveryTitleText(
   d: Pick<NotifyDelivery, "alertTitle" | "title"> & Partial<Pick<NotifyDelivery, "what" | "kind">>,
