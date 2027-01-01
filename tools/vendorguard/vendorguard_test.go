@@ -3,6 +3,7 @@
 //
 //   - 各家的包以外：不许写厂商的名字（名字、显示名、链路里的名字、官方地址），按名字分支、按名字列的表都要先写它；
 //     也不许直接引用某一家的包，引用它们的只有 atlhyper_master/investigate/llm/vendors
+//   - 登记了的每一家，vendors 都要引用
 //   - 按名字取说明、建客户端的包要引用 vendors：一家都没登记时认不出任何厂商，「没有密钥只能发到官方地址」也就拦不住
 package vendorguard
 
@@ -102,29 +103,30 @@ func knowsVendor(file *ast.File, set *token.FileSet, names, packages []string) (
 	return out
 }
 
-// asksRegistry 一个文件从登记的说明里取东西的那一行（没有是 0），与它引没引用 vendors
-func asksRegistry(file *ast.File, set *token.FileSet) (line int, registers bool) {
+// callsRegistry 一个文件用到 llm 包里 calls 这几个函数的那一行（没有是 0）
+func callsRegistry(file *ast.File, set *token.FileSet, calls ...string) (line int) {
 	registry := ""
 	for _, spec := range file.Imports {
-		switch importedBy(spec) {
-		case module + llmDir:
+		if importedBy(spec) == module+llmDir {
 			registry = path.Base(llmDir)
 			if spec.Name != nil {
 				registry = spec.Name.Name
 			}
-		case module + vendorsDir:
-			registers = true
 		}
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
-		if s, ok := n.(*ast.SelectorExpr); ok && registry != "" && slices.Contains(registryCalls, s.Sel.Name) {
+		if s, ok := n.(*ast.SelectorExpr); ok && registry != "" && slices.Contains(calls, s.Sel.Name) {
 			if from, ok := s.X.(*ast.Ident); ok && from.Name == registry {
 				line = set.Position(s.Pos()).Line
 			}
 		}
 		return true
 	})
-	return line, registers
+	return line
+}
+
+func importsVendors(file *ast.File) bool {
+	return slices.ContainsFunc(file.Imports, func(spec *ast.ImportSpec) bool { return importedBy(spec) == module+vendorsDir })
 }
 
 // eachProgramFile 逐个看程序文件（不算测试），path 从仓库的最外层写起
@@ -163,6 +165,9 @@ func TestVendorKnowledge_OnlyInVendorPackages(t *testing.T) {
 		if slices.Contains(packages, module+in) || in == vendorsDir {
 			return
 		}
+		if line := callsRegistry(file, set, "Register"); line > 0 {
+			t.Errorf("%s:%d 登记了一家模型厂商，%s 却没引用这个包：主控里没有它", name, line, vendorsDir)
+		}
 		found := knowsVendor(file, set, names, packages)
 		if exceptions[name] != "" {
 			needed[name] = len(found) > 0
@@ -171,11 +176,10 @@ func TestVendorKnowledge_OnlyInVendorPackages(t *testing.T) {
 		for _, f := range found {
 			t.Errorf("%s:%d 认出是哪一家模型厂商：%s。写进那一家的说明（llm.Vendor），这里从说明里读", name, f.line, f.what)
 		}
-		line, imports := asksRegistry(file, set)
-		if line > 0 {
+		if line := callsRegistry(file, set, registryCalls...); line > 0 {
 			asks[in] = name + ":" + strconv.Itoa(line)
 		}
-		registers[in] = registers[in] || imports
+		registers[in] = registers[in] || importsVendors(file)
 	})
 	for in, where := range asks {
 		if !registers[in] {
