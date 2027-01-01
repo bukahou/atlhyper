@@ -28,6 +28,9 @@ func TestViewErrors_NewUIHandlersCarryCode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if len(matches) == 0 { // 文件夹改了名或挪走了，就什么都不查了
+			t.Fatalf("%s 里没有 Go 文件：viewErrorScopes 改成新位置", scope)
+		}
 		files = append(files, matches...)
 	}
 	var bad []string

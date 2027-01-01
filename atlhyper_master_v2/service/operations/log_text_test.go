@@ -114,6 +114,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 	uses := regexp.MustCompile(`command\.(ActionQueryLogs|QueryLogsParams|ActionQueryMachineLogs|QueryMachineLogsParams)\b`)
 	both := regexp.MustCompile(`\bLogKindAll\b`)
 	seen := map[string]bool{}
+	scanned := 0
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
@@ -122,6 +123,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		scanned++
 		rel, _ := filepath.Rel(root, path)
 		if rel == "agentquery/logstation/station.go" { // 测试用的替身
 			return nil
@@ -139,6 +141,9 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if scanned < 1000 { // 根路径不对时只扫到一角，下面会误报名单里的「已经不查日志了」
+		t.Fatalf("只扫到 %d 个源文件：root 要指到整个主控的文件夹。先改 root，别动名单", scanned)
 	}
 	for _, f := range slices.Sorted(maps.Keys(registered)) {
 		if !seen[f] {

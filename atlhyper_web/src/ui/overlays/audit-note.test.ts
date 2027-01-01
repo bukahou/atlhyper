@@ -25,7 +25,9 @@ function tsxFiles(dir: string): string[] {
 
 describe("动手的弹窗写明会记进审计", () => {
   it("有写操作的弹窗都显示 auditNote", () => {
-    const missing = tsxFiles(SRC)
+    const files = tsxFiles(SRC);
+    expect(files.length).toBeGreaterThan(300); // 目录走错时什么都查不到，也就什么都不报
+    const missing = files
       .map((f) => [path.relative(SRC, f), readFileSync(f, "utf8")] as const)
       .filter(([, text]) => text.includes("<Modal") && text.includes("useMutation("))
       .filter(([rel, text]) => !text.includes("auditNote") && !(rel in OWN_WORDING))
