@@ -32,8 +32,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/processor"
-	eventsync "AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
@@ -98,7 +98,7 @@ type flowMaster struct {
 	journal    database.RecurrenceJournal
 	store      datahub.Store
 	bus        mq.CommandBus
-	events     *eventsync.EventPersistService
+	events     *persist.EventPersistService
 	workloads  servicememory.Memory
 	engine     aiops.Engine
 	proc       processor.Processor
@@ -187,8 +187,8 @@ func (r *flowRig) assemble() {
 	db := m.db
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
-	m.events = eventsync.NewEventPersistService(m.store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
-	routes := eventsync.NewRouteUpdater(db.SLO)
+	m.events = persist.NewEventPersistService(m.store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
+	routes := persist.NewRouteUpdater(db.SLO)
 	recorder := changes.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 	journal, err := openRecurrenceJournal(r.dbPath)
 	r.must(err)

@@ -64,9 +64,9 @@ import (
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/intake/processor"
-	"AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/investigation"
@@ -113,7 +113,7 @@ type Master struct {
 	programs      *programaccess.ProgramAccess // 成员连着的外部程序（经 MCP）
 	machines      *machines.Service            // 不在 K8s 里的机器
 	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
-	eventPersist  *sync.EventPersistService
+	eventPersist  *persist.EventPersistService
 	alertManager  notifier.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
 	aiopsEngine   aiops.Engine
@@ -208,10 +208,10 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 4. 初始化 EventPersistService
-	eventPersist := sync.NewEventPersistService(
+	eventPersist := persist.NewEventPersistService(
 		store,
 		db.Event,
-		sync.EventPersistConfig{
+		persist.EventPersistConfig{
 			RetentionDays:   cfg.Event.RetentionDays,
 			MaxCount:        cfg.Event.MaxCount,
 			CleanupInterval: cfg.Event.CleanupInterval,
@@ -221,7 +221,7 @@ func NewMaster() (*Master, error) {
 	log.Info("事件持久化服务初始化完成")
 
 	// 4.1 初始化 SLO 路由映射更新器（仅保留路由映射写入，时序数据已迁移至 OTelSnapshot + ClickHouse）
-	sloRouteUpdater := sync.NewRouteUpdater(db.SLO)
+	sloRouteUpdater := persist.NewRouteUpdater(db.SLO)
 	log.Info("SLO 路由映射更新器初始化完成")
 
 	// 4.2 自带检测的开关（和平时比、容器出问题、Agent 失联）

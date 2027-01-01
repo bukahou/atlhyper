@@ -2,7 +2,7 @@
 //
 // 一个域名背后的每个后端一条（Ingress 再按路径分），写入 slo_route_mapping 表，
 // 供 DomainsV2 API 按真实域名分组、按域名合并后端的读数。
-package sync
+package persist
 
 import (
 	"context"
