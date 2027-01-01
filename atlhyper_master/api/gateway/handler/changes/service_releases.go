@@ -1,4 +1,4 @@
-package handler
+package changes
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -29,24 +30,24 @@ func NewServiceReleasesHandler(svc ServiceReleasesReader) *ServiceReleasesHandle
 
 // List 时间窗与服务详情同一种写法（time_range，或成对的 start_time / end_time；from / to 由 WithFromTo 换成后者），默认最近 15 分钟
 func (h *ServiceReleasesHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID, ns, name := ClusterIDFromQuery(r), r.PathValue("namespace"), r.PathValue("name")
+	clusterID, ns, name := handler.ClusterIDFromQuery(r), r.PathValue("namespace"), r.PathValue("name")
 	if clusterID == "" || ns == "" || name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
 	from, to, ok := h.window(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "时间窗写法不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "时间窗写法不对")
 		return
 	}
 	out, err := h.svc.ServiceReleases(r.Context(), clusterID, ns, name, from, to)
 	switch {
 	case errors.Is(err, releasecompare.ErrNoSnapshot):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 	case err != nil:
-		WriteInternalError(w, "读取服务的发布失败", err)
+		handler.WriteInternalError(w, "读取服务的发布失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }
 
@@ -56,7 +57,7 @@ func (h *ServiceReleasesHandler) window(r *http.Request) (from, to time.Time, ok
 	if start, end := q.Get("start_time"), q.Get("end_time"); start != "" || end != "" {
 		from, err1 := time.Parse(time.RFC3339, start)
 		to, err2 := time.Parse(time.RFC3339, end)
-		if err1 != nil || err2 != nil || !from.Before(to) || to.Sub(from) > MaxTimeWindow {
+		if err1 != nil || err2 != nil || !from.Before(to) || to.Sub(from) > handler.MaxTimeWindow {
 			return time.Time{}, time.Time{}, false
 		}
 		return from.UTC(), to.UTC(), true

@@ -1,4 +1,4 @@
-package handler
+package changes
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/changes/record"
@@ -136,8 +137,8 @@ func TestChanges_RejectsBadParams(t *testing.T) {
 			t.Errorf("%s：status %d", name, rec.Code)
 			continue
 		}
-		var body ViewError
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != CodeInvalidParams {
+		var body handler.ViewError
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != handler.CodeInvalidParams {
 			t.Errorf("%s：body %s", name, rec.Body)
 		}
 	}
@@ -154,17 +155,17 @@ func TestChanges_ActorFollowsCommandsPermission(t *testing.T) {
 
 func TestParseTimeWindow_OnlyOneEnd(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/x?to=2026-11-30T03:00:00Z", nil)
-	from, to, err := ParseTimeWindow(req, time.Hour, hNow)
+	from, to, err := handler.ParseTimeWindow(req, time.Hour, hNow)
 	if err != nil || !to.Equal(hNow.Add(-2*time.Hour)) || !from.Equal(hNow.Add(-3*time.Hour)) {
 		t.Errorf("只给 to：%v %v %v", from, to, err)
 	}
 	req = httptest.NewRequest(http.MethodGet, "/x?from=2026-11-30T04:30:00Z", nil)
-	from, to, err = ParseTimeWindow(req, time.Hour, hNow)
+	from, to, err = handler.ParseTimeWindow(req, time.Hour, hNow)
 	if err != nil || !to.Equal(hNow) || !from.Equal(hNow.Add(-30*time.Minute)) {
 		t.Errorf("只给 from：%v %v %v", from, to, err)
 	}
 	req = httptest.NewRequest(http.MethodGet, "/x?from=2026-10-31T05:00:00Z", nil)
-	if _, _, err = ParseTimeWindow(req, time.Hour, hNow); err != nil {
+	if _, _, err = handler.ParseTimeWindow(req, time.Hour, hNow); err != nil {
 		t.Errorf("正好 30 天应当可以：%v", err)
 	}
 }

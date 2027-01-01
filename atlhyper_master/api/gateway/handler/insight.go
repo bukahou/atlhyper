@@ -118,7 +118,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
 			return
 		}
-		loc, ok := viewerZone(r)
+		loc, ok := ViewerZone(r)
 		if !ok {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
 			return

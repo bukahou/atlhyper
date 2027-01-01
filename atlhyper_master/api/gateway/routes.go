@@ -17,6 +17,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	changesHandler "AtlHyper/atlhyper_master/api/gateway/handler/changes"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
@@ -234,7 +235,7 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
 	releases := releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()})
-	releasesH := handler.NewServiceReleasesHandler(releases)
+	releasesH := changesHandler.NewServiceReleasesHandler(releases)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
 	conformanceH := servicesHandler.NewConformanceHandler(r.service, r.conformanceRecheck)
@@ -328,7 +329,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAuditRead, "/api/v2/audit/logs", auditH.List)
 	// 关于页：组件的确切版本对攻击者有用，和审计同一档（2 级）
 	r.route(mGet, pAuditRead, "/api/v2/about", settingsHandler.NewAboutHandler(r.service).Get)
-	r.route(mGet, pClusterRead, "/api/v2/changes", handler.NewChangesHandler(r.service).List)
+	r.route(mGet, pClusterRead, "/api/v2/changes", changesHandler.NewChangesHandler(r.service).List)
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", k8sHandler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同

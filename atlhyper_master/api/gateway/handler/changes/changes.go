@@ -1,4 +1,4 @@
-package handler
+package changes
 
 import (
 	"net/http"
@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/changes/record"
@@ -38,14 +39,14 @@ func NewChangesHandler(svc service.QueryChanges) *ChangesHandler {
 func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 	in, msg := h.parseQuery(r)
 	if msg != "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, msg)
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, msg)
 		return
 	}
-	in.WithActor = CanSeeOperators(r)
-	in.WithAudit = CanReadAudit(r)
+	in.WithActor = handler.CanSeeOperators(r)
+	in.WithAudit = handler.CanReadAudit(r)
 	out, err := h.svc.ListChangeRows(r.Context(), in)
 	if err != nil {
-		WriteInternalError(w, "读取变更失败", err)
+		handler.WriteInternalError(w, "读取变更失败", err)
 		return
 	}
 	names := middleware.NamesForPages(r.Context())
@@ -55,7 +56,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 		nameActors(day.Routine, names)
 	}
 	out.Window = model.WindowBetween(in.From, in.To)
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 func nameActors(rows []model.ChangeRow, names func(string) string) {
@@ -68,7 +69,7 @@ func nameActors(rows []model.ChangeRow, names func(string) string) {
 
 func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, string) {
 	q := r.URL.Query()
-	in := model.ChangeListQuery{ClusterID: ClusterIDFromQuery(r), Limit: changesDefaultLimit}
+	in := model.ChangeListQuery{ClusterID: handler.ClusterIDFromQuery(r), Limit: changesDefaultLimit}
 	if in.ClusterID == "" {
 		return in, "缺少 cluster_id"
 	}
@@ -77,7 +78,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	if q.Get("entity") != "" {
 		window = record.Keep
 	}
-	from, to, err := ParseTimeWindow(r, window, h.now())
+	from, to, err := handler.ParseTimeWindow(r, window, h.now())
 	if err != nil {
 		return in, err.Error()
 	}
@@ -105,9 +106,9 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	in.Namespace = q.Get("namespace")
 	in.WithoutRoutine = q.Get("without_routine") == "true"
 	if q.Get("by_day") == "true" {
-		zone, ok := viewerZone(r)
+		zone, ok := handler.ViewerZone(r)
 		if !ok {
-			return in, ErrBadTimeZone.Error()
+			return in, handler.ErrBadTimeZone.Error()
 		}
 		in.Zone = zone
 	}

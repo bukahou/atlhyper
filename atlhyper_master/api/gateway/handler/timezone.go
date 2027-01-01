@@ -24,8 +24,8 @@ func ParseTimeZone(name string) (*time.Location, error) {
 	return loc, nil
 }
 
-// viewerZone 请求里 tz 参数给的看的人的时区；没给为 UTC，给了但不是 IANA 时区名时 ok = false
-func viewerZone(r *http.Request) (loc *time.Location, ok bool) {
+// ViewerZone 请求里 tz 参数给的看的人的时区；没给为 UTC，给了但不是 IANA 时区名时 ok = false
+func ViewerZone(r *http.Request) (loc *time.Location, ok bool) {
 	tz := r.URL.Query().Get("tz")
 	if tz == "" {
 		return time.UTC, true
