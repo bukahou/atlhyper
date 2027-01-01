@@ -1,8 +1,9 @@
 // ops_key_values.go 读 ConfigMap 与 Secret 的内容。
 
-package handler
+package k8s
 
 import (
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"encoding/json"
 	"fmt"
@@ -39,7 +40,7 @@ func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, actio
 		return
 	}
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -54,20 +55,20 @@ func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, actio
 		UserID:          operatorID(r),
 	}, 30*time.Second)
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 	if !result.Success {
-		WriteAgentFailure(w, result)
+		handler.WriteAgentFailure(w, result)
 		return
 	}
 
 	values, err := decodeKeyValues(result.Output)
 	if err != nil {
-		WriteInternalError(w, "Station 返回的内容无法解析", err)
+		handler.WriteInternalError(w, "Station 返回的内容无法解析", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, opsReadResponse[map[string]string]{Message: "获取成功", Data: values})
+	handler.WriteJSON(w, http.StatusOK, opsReadResponse[map[string]string]{Message: "获取成功", Data: values})
 }
 
 // decodeKeyValues Agent 把键值编成 JSON 放在 Output 里；空或 null 为没有键

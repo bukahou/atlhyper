@@ -1,4 +1,4 @@
-package handler
+package k8s
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/command"
@@ -60,9 +61,9 @@ func TestOpsWrites_ClusterOfflineMatchesSpec(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodPost, "/api/v2/ops/pods/restart", http.StatusServiceUnavailable, rec.Body.Bytes())
-	var got ViewError
+	var got handler.ViewError
 	_ = json.Unmarshal(rec.Body.Bytes(), &got)
-	if got.Code != CodeClusterOffline {
+	if got.Code != handler.CodeClusterOffline {
 		t.Errorf("code = %q", got.Code)
 	}
 }

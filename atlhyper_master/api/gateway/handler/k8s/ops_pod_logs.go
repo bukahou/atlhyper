@@ -1,8 +1,9 @@
 // ops_pod_logs.go 读 Pod 日志。
 
-package handler
+package k8s
 
 import (
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"context"
 	"fmt"
@@ -63,7 +64,7 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -71,19 +72,19 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 		req.TailLines = podLogsDefaultLines
 	}
 	if req.TailLines < 1 || req.TailLines > podLogsMaxLines {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, fmt.Sprintf("tailLines 要在 1 到 %d 之间", podLogsMaxLines))
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("tailLines 要在 1 到 %d 之间", podLogsMaxLines))
 		return
 	}
 	containers, err := h.podLogContainers(r.Context(), req.ClusterID, req.Namespace, req.Name)
 	if err != nil {
-		WriteInternalError(w, "读 Pod 失败", err)
+		handler.WriteInternalError(w, "读 Pod 失败", err)
 		return
 	}
 	if req.Container == "" && len(containers) > 0 {
 		req.Container = containers[0].Name
 	}
 	if req.Container != "" && len(containers) > 0 && !slices.ContainsFunc(containers, func(c PodLogContainer) bool { return c.Name == req.Container }) {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "这个 Pod 里没有这个容器")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "这个 Pod 里没有这个容器")
 		return
 	}
 
@@ -105,18 +106,18 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 		UserID:          operatorID(r),
 	}, 30*time.Second)
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	if !result.Success {
-		WriteAgentFailure(w, result)
+		handler.WriteAgentFailure(w, result)
 		return
 	}
 	if containers == nil {
 		containers = []PodLogContainer{}
 	}
-	writeJSON(w, http.StatusOK, opsReadResponse[PodLogsView]{Message: "获取成功", Data: PodLogsView{
+	handler.WriteJSON(w, http.StatusOK, opsReadResponse[PodLogsView]{Message: "获取成功", Data: PodLogsView{
 		Logs:       result.Output,
 		Container:  req.Container,
 		Previous:   req.Previous,

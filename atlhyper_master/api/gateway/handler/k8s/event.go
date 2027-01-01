@@ -1,7 +1,7 @@
 // Event 查询 API Handler
 // 实时 Events 通过 Query 层查询 DataHub
 // 历史 Events 通过 Query 层查询 Database
-package handler
+package k8s
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/convert"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -32,7 +33,7 @@ func NewEventHandler(svc service.Query) *EventHandler {
 func (h *EventHandler) List(w http.ResponseWriter, r *http.Request) {
 	// 解析查询参数
 	params := r.URL.Query()
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
@@ -85,23 +86,23 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 	// 实时事件就是快照里的这一类：还没上报过与资源列表一样 404 no_snapshot（不说成「没有事件」）
 	snap, err := h.svc.GetSnapshot(r.Context(), clusterID)
 	if err != nil {
-		WriteInternalError(w, "读快照失败", err)
+		handler.WriteInternalError(w, "读快照失败", err)
 		return
 	}
 	if snap == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有上报数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有上报数据")
 		return
 	}
 
 	events, total, err := h.svc.GetEvents(r.Context(), clusterID, opts)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
 		return
 	}
 
 	rows := convert.EventLogs(events, clusterID)
 	collection := convert.ListCollectionOf(snap, cluster.StaleKindEvents, time.Now())
-	writeJSON(w, http.StatusOK, model.EventListResponse{
+	handler.WriteJSON(w, http.StatusOK, model.EventListResponse{
 		Events:     rows,
 		Cards:      convert.EventCardsOf(rows),
 		Total:      total,
@@ -149,18 +150,18 @@ func (h *EventHandler) listFromDatabase(w http.ResponseWriter, r *http.Request, 
 
 	dbEvents, err := h.svc.ListEventHistory(ctx, clusterID, opts)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
 		return
 	}
 
 	total, err := h.svc.CountEventHistory(ctx, clusterID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to count events")
+		handler.WriteError(w, http.StatusInternalServerError, "failed to count events")
 		return
 	}
 
 	rows := convert.EventLogsFromDB(dbEvents, clusterID)
-	writeJSON(w, http.StatusOK, model.EventListResponse{
+	handler.WriteJSON(w, http.StatusOK, model.EventListResponse{
 		Events: rows,
 		Cards:  convert.EventCardsOf(rows),
 		Total:  int(total),
@@ -179,19 +180,19 @@ func (h *EventHandler) ListByResource(w http.ResponseWriter, r *http.Request) {
 	name := params.Get("name")
 
 	if clusterID == "" || kind == "" || name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id, kind, name required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id, kind, name required")
 		return
 	}
 
 	// 从 Query 层查询实时数据
 	events, err := h.svc.GetEventsByResource(r.Context(), clusterID, kind, namespace, name)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
 		return
 	}
 
 	rows := convert.EventLogs(events, clusterID)
-	writeJSON(w, http.StatusOK, model.EventListResponse{
+	handler.WriteJSON(w, http.StatusOK, model.EventListResponse{
 		Events: rows,
 		Cards:  convert.EventCardsOf(rows),
 		Total:  len(events),

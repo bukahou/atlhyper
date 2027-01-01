@@ -50,7 +50,7 @@ func (h *ConformanceHandler) Service(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
 	}
-	out, err := h.svc.GetServiceConformance(r.Context(), clusterID, ns, name, env, callerCan(r, middleware.PermTracesRead))
+	out, err := h.svc.GetServiceConformance(r.Context(), clusterID, ns, name, env, CallerCan(r, middleware.PermTracesRead))
 	if err != nil {
 		WriteInternalError(w, "读取接入体检失败", err)
 		return
@@ -113,7 +113,7 @@ func (h *ConformanceHandler) Recheck(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群的链路里没有这个服务")
 		return
 	}
-	out, err := h.recheck.Recheck(r.Context(), clusterID, ns, name, env, callerCan(r, middleware.PermTracesRead))
+	out, err := h.recheck.Recheck(r.Context(), clusterID, ns, name, env, CallerCan(r, middleware.PermTracesRead))
 	var tooSoon *conformance.RecheckTooSoonError
 	var agentErr *conformance.RecheckAgentError
 	switch {

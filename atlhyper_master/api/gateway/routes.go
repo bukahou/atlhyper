@@ -85,9 +85,9 @@ func (r *Router) registerRoutes() {
 	r.agentLimit = middleware.RateLimitByCaller(agentQueryRatePerMinute, config.GlobalConfig.Server.ClientIPHeader)
 
 	// 创建 Handlers — 顶层 (package handler)
-	clusterH := handler.NewClusterHandler(r.service)
-	eventH := handler.NewEventHandler(r.service)
-	opsH := handler.NewOpsHandler(r.service, r.service)
+	clusterH := k8sHandler.NewClusterHandler(r.service)
+	eventH := k8sHandler.NewEventHandler(r.service)
+	opsH := k8sHandler.NewOpsHandler(r.service, r.service)
 
 	// 创建 Handlers — K8s 资源 (package k8s)
 	podH := k8sHandler.NewPodHandler(r.service)
@@ -312,7 +312,7 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pPodLogsRead, "/api/v2/ops/pods/logs", "read", "pod", opsH.PodLogs)
 
-	r.route(mGet, pClusterOperate, "/api/v2/ops/preview", handler.NewOpsPreviewHandler(r.service).Get) // 只读：弹窗里的事实与提醒
+	r.route(mGet, pClusterOperate, "/api/v2/ops/preview", k8sHandler.NewOpsPreviewHandler(r.service).Get) // 只读：弹窗里的事实与提醒
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/pods/restart", "execute", "pod", opsH.PodRestart)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/scale", "execute", "deployment", opsH.DeploymentScale)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/restart", "execute", "deployment", opsH.DeploymentRestart)
@@ -326,7 +326,7 @@ func (r *Router) registerRoutes() {
 	// 关于页：组件的确切版本对攻击者有用，和审计同一档（2 级）
 	r.route(mGet, pAuditRead, "/api/v2/about", handler.NewAboutHandler(r.service).Get)
 	r.route(mGet, pClusterRead, "/api/v2/changes", handler.NewChangesHandler(r.service).List)
-	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
+	r.route(mGet, pClusterRead, "/api/v2/resources/counts", k8sHandler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
 	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups}), observeH)
@@ -337,7 +337,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/machines", homeH.MachineRows)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/middleware", handler.NewMiddlewareSystemsHandler(r.service).List)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/middleware/history", observeHandler.NewMiddlewareHistoryHandler(r.service, r.service).Get)
-	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
+	r.route(mGet, pClusterRead, "/api/v2/search", k8sHandler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
 		scope string
 		perm  perm

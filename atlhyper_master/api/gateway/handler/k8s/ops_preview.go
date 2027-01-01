@@ -1,4 +1,4 @@
-package handler
+package k8s
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/command"
 )
@@ -28,9 +29,9 @@ func NewOpsPreviewHandler(svc opsPreviewReader) *OpsPreviewHandler {
 // Get 写操作弹窗里的事实与提醒（只读，不下发任何指令）。node 不带 namespace，其余要带
 func (h *OpsPreviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	clusterID, kind, action, namespace, name := ClusterIDFromQuery(r), q.Get("kind"), q.Get("action"), q.Get("namespace"), q.Get("name")
+	clusterID, kind, action, namespace, name := handler.ClusterIDFromQuery(r), q.Get("kind"), q.Get("action"), q.Get("namespace"), q.Get("name")
 	if clusterID == "" || kind == "" || action == "" || name == "" || (kind != "node" && namespace == "") {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、kind、action、name；node 以外还要带 namespace")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要带 cluster_id、kind、action、name；node 以外还要带 namespace")
 		return
 	}
 	req := model.OpsPreviewRequest{Kind: kind, Action: action, Namespace: namespace, Name: name}
@@ -38,7 +39,7 @@ func (h *OpsPreviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 		n, err := strconv.ParseInt(raw, 10, 32)
 		replicas := int32(n)
 		if err != nil || action != "scale" || (command.ScaleParams{Replicas: &replicas}).Validate() != nil {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "replicas 只在调副本数时给，且要是允许范围内的整数")
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "replicas 只在调副本数时给，且要是允许范围内的整数")
 			return
 		}
 		req.Replicas = &replicas
@@ -46,14 +47,14 @@ func (h *OpsPreviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetOpsPreview(r.Context(), clusterID, req)
 	switch {
 	case errors.Is(err, model.ErrPreviewNotAllowed):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPreviewTargetNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		writeError(w, http.StatusInternalServerError, "读取操作预览失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取操作预览失败")
 	case out == nil:
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 	default:
-		writeJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }

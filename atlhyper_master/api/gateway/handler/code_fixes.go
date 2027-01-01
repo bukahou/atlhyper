@@ -40,7 +40,7 @@ func (h *CodeFixesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	fixes := inv.Findings.CodeFixes
 	out := model.CodeFixList{Items: make([]model.CodeFixView, 0, len(fixes))}
-	if h.code == nil || !callerCan(r, middleware.PermCodeRead) {
+	if h.code == nil || !CallerCan(r, middleware.PermCodeRead) {
 		for _, f := range fixes {
 			out.Items = append(out.Items, model.CodeFixView{InvestigationCodeFix: f, Lines: []model.CodeFixLine{}, NoDiff: model.CodeFixUnreadable})
 		}

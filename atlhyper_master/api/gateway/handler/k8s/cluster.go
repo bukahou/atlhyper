@@ -1,10 +1,11 @@
 // 集群相关 API Handler
 // 通过 Query 层访问数据，禁止直接访问 DataHub
-package handler
+package k8s
 
 import (
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 )
 
@@ -22,11 +23,11 @@ func NewClusterHandler(svc service.Query) *ClusterHandler {
 func (h *ClusterHandler) List(w http.ResponseWriter, r *http.Request) {
 	clusters, err := h.svc.ListClusters(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list clusters")
+		handler.WriteError(w, http.StatusInternalServerError, "failed to list clusters")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]interface{}{
+	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"clusters": clusters,
 		"total":    len(clusters),
 	})

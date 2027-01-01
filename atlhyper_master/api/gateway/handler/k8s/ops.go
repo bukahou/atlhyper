@@ -1,8 +1,9 @@
 // Operations API Handler
 // 便捷操作接口，封装 CommandService
-package handler
+package k8s
 
 import (
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"encoding/json"
 	"net/http"
@@ -37,7 +38,7 @@ func decodeOpsRequest(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, opsMaxBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求参数无效")
 		return false
 	}
 	return true

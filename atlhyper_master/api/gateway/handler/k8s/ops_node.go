@@ -1,8 +1,9 @@
 // ops_node.go 节点停止与恢复调度。
 
-package handler
+package k8s
 
 import (
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"net/http"
 
@@ -25,7 +26,7 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), "", req.Name)
@@ -39,12 +40,12 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 		UserID:     operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "Node 封锁指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "Node 封锁指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // NodeUncordon 解封 Node
@@ -56,7 +57,7 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), "", req.Name)
@@ -70,10 +71,10 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 		UserID:     operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "Node 解封指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "Node 解封指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }

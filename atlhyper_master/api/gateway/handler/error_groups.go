@@ -99,7 +99,7 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
 		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env, EnvGroup: group,
-		CanReadContent: callerCan(r, middleware.PermTracesRead), FreshFirst: true,
+		CanReadContent: CallerCan(r, middleware.PermTracesRead), FreshFirst: true,
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)
@@ -125,7 +125,7 @@ func (h *ErrorGroupsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := h.svc.Detail(r.Context(), errorgroups.DetailQuery{
 		ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
-		CanReadContent: callerCan(r, middleware.PermTracesRead), CanReadLogs: callerCan(r, middleware.PermLogsRead),
+		CanReadContent: CallerCan(r, middleware.PermTracesRead), CanReadLogs: CallerCan(r, middleware.PermLogsRead),
 		WithIncident: true, CanReadInvestigation: CanReadInvestigation(r),
 	})
 	if err != nil {

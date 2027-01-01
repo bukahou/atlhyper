@@ -1,8 +1,9 @@
 // ops_workload.go 重启 Pod 与工作负载，调副本数，改镜像。
 
-package handler
+package k8s
 
 import (
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"net/http"
 
@@ -50,7 +51,7 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -65,12 +66,12 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 		UserID:          operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "Pod 重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "Pod 重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentScale 扩缩容
@@ -82,14 +83,14 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.ScaleParams{Replicas: req.Replicas}
 	if err := params.Validate(); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 
@@ -104,12 +105,12 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 		UserID:          operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "扩缩容指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "扩缩容指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentRestart 滚动重启 Deployment
@@ -138,7 +139,7 @@ func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kin
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -153,12 +154,12 @@ func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kin
 		UserID:          operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentImage 更新 Deployment 镜像
@@ -170,14 +171,14 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.UpdateImageParams{Container: req.Container, Image: req.Image}
 	if err := params.Validate(); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 
@@ -192,10 +193,10 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 		UserID:          operatorID(r),
 	})
 	if err != nil {
-		WriteCommandError(w, err)
+		handler.WriteCommandError(w, err)
 		return
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, commandAccepted{Message: "镜像更新指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
+	handler.WriteJSON(w, http.StatusOK, commandAccepted{Message: "镜像更新指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }

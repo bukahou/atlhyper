@@ -1,4 +1,4 @@
-package handler
+package k8s
 
 import (
 	"context"
