@@ -175,52 +175,6 @@ type internalWords struct {
 	words []string
 }
 
-// internalWordsOf 从证据里取；toolName 是交结果的工具自己的名字
-func internalWordsOf(ev *incidentEvidence, toolName string) internalWords {
-	w := internalWords{words: []string{toolName, ev.incident.ID}}
-	for _, list := range [][]string{{ev.incident.Subject, ev.incident.RootCause}, entityKeysOf(ev)} {
-		for _, key := range list {
-			if key != "" && !slices.Contains(w.keys, key) {
-				w.keys = append(w.keys, key)
-			}
-		}
-	}
-	slices.SortFunc(w.keys, func(a, b string) int { return len(b) - len(a) }) // 长的先换：短的可能是它的一段
-	for _, list := range [][]string{fingerprintsOf(ev), incidentIDsOf(ev)} {
-		w.words = append(w.words, list...)
-	}
-	return w
-}
-
-func entityKeysOf(ev *incidentEvidence) []string {
-	keys := make([]string, 0, len(ev.entities))
-	for _, m := range ev.entities {
-		keys = append(keys, m.EntityKey)
-	}
-	return keys
-}
-
-func fingerprintsOf(ev *incidentEvidence) []string {
-	var out []string
-	if fp := conditionFingerprint(ev.conditionTarget); fp != "" {
-		out = append(out, fp)
-	}
-	if ev.code != nil {
-		for _, f := range ev.code.findings {
-			out = append(out, f.fingerprint)
-		}
-	}
-	return out
-}
-
-func incidentIDsOf(ev *incidentEvidence) []string {
-	var out []string
-	for _, inc := range slices.Concat(ev.historical, ev.concurrent, ev.coGroup) {
-		out = append(out, inc.ID)
-	}
-	return out
-}
-
 // named 实体键换成「类型 名字」
 func (w internalWords) named(f model.QuickLookFindings) model.QuickLookFindings {
 	pairs := make([]string, 0, len(w.keys)*2)
