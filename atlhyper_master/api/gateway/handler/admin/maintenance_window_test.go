@@ -12,7 +12,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/operations"
-	"AtlHyper/atlhyper_master/api/query"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/detect/maintenance"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -28,7 +28,7 @@ func maintenanceHandler(t *testing.T, now time.Time) (*MaintenanceWindowHandler,
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	return NewMaintenanceWindowHandler(
-		query.NewNotifyQuery(query.NotifyRepos{Windows: db.MaintenanceWindows}, func() time.Time { return now }),
+		settingsquery.NewNotifyQuery(settingsquery.NotifyRepos{Windows: db.MaintenanceWindows}, func() time.Time { return now }),
 		operations.NewNotifyService(operations.NotifyRepos{Windows: db.MaintenanceWindows}, operations.RecentIdentity{})), db
 }
 

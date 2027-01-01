@@ -8,6 +8,7 @@ import (
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 )
 
 var (
@@ -21,13 +22,13 @@ var (
 	_ QuerySLO             = (*query.SLOQuery)(nil)
 	_ QueryAIOps           = (*incidentsquery.AIOpsQuery)(nil)
 	_ QueryOverview        = (*query.OverviewQuery)(nil)
-	_ QueryAdmin           = (*query.AdminQuery)(nil)
-	_ QueryGitHub          = (*query.GitHubQuery)(nil)
-	_ QueryUser            = (*query.UserQuery)(nil)
-	_ QueryClusterRegistry = (*query.ClusterRegistryQuery)(nil)
-	_ QueryNotify          = (*query.NotifyQuery)(nil)
-	_ QueryServiceAccounts = (*query.ServiceAccountQuery)(nil)
-	_ QueryAbout           = (*query.AboutQuery)(nil)
+	_ QueryAdmin           = (*settingsquery.AdminQuery)(nil)
+	_ QueryGitHub          = (*settingsquery.GitHubQuery)(nil)
+	_ QueryUser            = (*settingsquery.UserQuery)(nil)
+	_ QueryClusterRegistry = (*settingsquery.ClusterRegistryQuery)(nil)
+	_ QueryNotify          = (*settingsquery.NotifyQuery)(nil)
+	_ QueryServiceAccounts = (*settingsquery.ServiceAccountQuery)(nil)
+	_ QueryAbout           = (*settingsquery.AboutQuery)(nil)
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
 	_ QueryServices        = (*servicesquery.ServicesQuery)(nil)
 	_ QuerySearch          = (*resourcesquery.SearchQuery)(nil)

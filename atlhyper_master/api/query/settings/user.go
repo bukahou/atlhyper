@@ -1,7 +1,7 @@
 // QueryUser 实现 — 用户读取
 //
 // admin 下用户接口（user*.go）的读取都经这里，Gateway 不直接访问数据库。
-package query
+package settings
 
 import (
 	"context"

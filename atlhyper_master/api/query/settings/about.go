@@ -1,5 +1,5 @@
 // QueryAbout 实现 — 设置 · 关于：版本与各部分状态
-package query
+package settings
 
 import (
 	"context"

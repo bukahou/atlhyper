@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/operations"
-	"AtlHyper/atlhyper_master/api/query"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -31,7 +31,7 @@ type restOfService struct{ service.Service }
 
 type aiModelsSvc struct {
 	restOfService
-	*query.AdminQuery
+	*settingsquery.AdminQuery
 	*operations.AdminService
 }
 
@@ -48,7 +48,7 @@ func newAIModels(t *testing.T) *aiModels {
 	t.Cleanup(func() { db.Conn.Close() })
 	repo.Init(db, dialect)
 	return &aiModels{t: t, db: db, h: NewAIProviderHandler(&aiModelsSvc{
-		AdminQuery:   query.NewAdminQuery(db.Event, db.Audit, db.AIKey, db.AIProvider, db.AIModel, db.AIRoleBudget),
+		AdminQuery:   settingsquery.NewAdminQuery(db.Event, db.Audit, db.AIKey, db.AIProvider, db.AIModel, db.AIRoleBudget),
 		AdminService: operations.NewAdminService(db.AIKey, db.AIProvider, db.AIRoleBudget),
 	})}
 }

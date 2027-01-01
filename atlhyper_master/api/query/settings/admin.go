@@ -1,5 +1,5 @@
 // QueryAdmin 实现 — 管理查询（审计日志、命令历史、事件历史、设置、AI Provider）
-package query
+package settings
 
 import (
 	"context"

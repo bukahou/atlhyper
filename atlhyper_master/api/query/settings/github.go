@@ -1,7 +1,7 @@
 // QueryGitHub 实现 — GitHub 集成的读取
 //
 // settings/github.go 的读取都经这里，Gateway 不直接访问数据库。
-package query
+package settings
 
 import (
 	"context"

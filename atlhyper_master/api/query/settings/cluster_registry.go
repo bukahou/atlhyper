@@ -1,5 +1,5 @@
 // QueryClusterRegistry 实现 — 集群管理页的列表：注册表 + 在线状态 + 认证状态
-package query
+package settings
 
 import (
 	"context"

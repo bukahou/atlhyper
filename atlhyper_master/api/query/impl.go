@@ -10,6 +10,7 @@ import (
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/store/database"
@@ -23,13 +24,13 @@ type QueryService struct {
 	*SLOQuery
 	*incidentsquery.AIOpsQuery
 	*OverviewQuery
-	*AdminQuery
-	*GitHubQuery
-	*UserQuery
-	*ClusterRegistryQuery
-	*NotifyQuery
-	*ServiceAccountQuery
-	*AboutQuery
+	*settingsquery.AdminQuery
+	*settingsquery.GitHubQuery
+	*settingsquery.UserQuery
+	*settingsquery.ClusterRegistryQuery
+	*settingsquery.NotifyQuery
+	*settingsquery.ServiceAccountQuery
+	*settingsquery.AboutQuery
 	*ChangeQuery
 	*servicesquery.ServicesQuery
 	*resourcesquery.SearchQuery
@@ -74,18 +75,18 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    incidentsquery.NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
-		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
+		AdminQuery: settingsquery.NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
 			deps.AdminRepos.AIKey, deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
-		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
-		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo, deps.LocalAccounts),
-		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
-		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
-		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
+		GitHubQuery:          settingsquery.NewGitHubQuery(deps.GitHubRepos),
+		UserQuery:            settingsquery.NewUserQuery(deps.UserRepo, deps.IdentityRepo, deps.LocalAccounts),
+		ClusterRegistryQuery: settingsquery.NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
+		NotifyQuery:          settingsquery.NewNotifyQuery(deps.NotifyRepos, nil),
+		ServiceAccountQuery:  settingsquery.NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
 	q.MachineQuery = infraquery.NewMachineQuery(deps.Store, deps.Machines)
 	q.MiddlewareQuery = infraquery.NewMiddlewareQuery(deps.Store, deps.AIOpsEngine)
 	q.HistoryQuery = NewHistoryQuery(deps.LongHistory)
-	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
+	q.AboutQuery = settingsquery.NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
 	if deps.Now != nil {

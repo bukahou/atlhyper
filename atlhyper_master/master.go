@@ -48,6 +48,7 @@ import (
 	"AtlHyper/atlhyper_master/api/query"
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -418,7 +419,7 @@ func NewMaster() (*Master, error) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		Machines:   infraquery.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
+		About:      settingsquery.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
 		ActionPlanRepo: db.ActionPlans, LongHistory: hourStats,
 
@@ -455,7 +456,7 @@ func NewMaster() (*Master, error) {
 			AIBudget: db.AIRoleBudget,
 			AIReport: db.AIReport,
 		},
-		GitHubRepos: query.GitHubRepos{
+		GitHubRepos: settingsquery.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
 		},
 		UserRepo:     db.User,
@@ -465,7 +466,7 @@ func NewMaster() (*Master, error) {
 		ClusterAuthStatus: agentAuthStatus,
 		ClusterProtocol:   agentProtocolStatus,
 
-		NotifyRepos: query.NotifyRepos{
+		NotifyRepos: settingsquery.NotifyRepos{
 			Policy: db.NotifyPolicy, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows, Clusters: db.Cluster,

@@ -1,5 +1,5 @@
 // 「现在会通知什么」里的接收人：现在收不收得到、差在哪里，最近一次发给了谁
-package query
+package settings
 
 import (
 	"errors"

@@ -10,6 +10,7 @@ import (
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
@@ -45,22 +46,22 @@ type QueryServiceDeps struct {
 	Clocks       infraquery.ClockReader          // 可选，nil = 不看集群的时钟差多少
 	Telemetry    infraquery.TelemetryGapReader   // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候
 	AdminRepos   AdminRepos                      // 必需（管理查询）
-	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
+	GitHubRepos  settingsquery.GitHubRepos       // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
 	IdentityRepo database.UserIdentityRepository // 必需（外部身份）
 	// LocalAccounts 成员页写「设没设密码、锁着没有」用
-	LocalAccounts LocalAccountReader
+	LocalAccounts settingsquery.LocalAccountReader
 
-	ClusterRepo       ClusterRegistryReader // 必需（集群管理页）
-	ClusterAuthStatus ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
-	ClusterProtocol   ClusterProtocolStatus // 可选，nil = 协议版本一律显示为不知道
+	ClusterRepo       settingsquery.ClusterRegistryReader // 必需（集群管理页）
+	ClusterAuthStatus settingsquery.ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
+	ClusterProtocol   settingsquery.ClusterProtocolStatus // 可选，nil = 协议版本一律显示为不知道
 
-	NotifyRepos NotifyRepos // 必需（通知设置页）
+	NotifyRepos settingsquery.NotifyRepos // 必需（通知设置页）
 
-	ServiceAccountRepo ServiceAccountReader // 必需（服务账号管理页）
-	APITokenRepo       APITokenReader       // 必需（服务账号管理页、访问令牌校验）
+	ServiceAccountRepo settingsquery.ServiceAccountReader // 必需（服务账号管理页）
+	APITokenRepo       settingsquery.APITokenReader       // 必需（服务账号管理页、访问令牌校验）
 
-	About AboutDeps // 关于页：表结构版本、启动时间
+	About settingsquery.AboutDeps // 关于页：表结构版本、启动时间
 
 	ChangeEventRepo database.ChangeEventRepository  // 必需（变更时间线）
 	WatchStart      incidentsquery.WatchStartReader // 可选：从什么时候开始看各个集群
