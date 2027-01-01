@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // 只在换版那几分钟慢一下、错几个，之后正常的：不算发布之后变差；换完之后还慢、还出错的照旧

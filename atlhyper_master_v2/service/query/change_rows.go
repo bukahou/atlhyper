@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // changeRowsSlack 取几行时先多取几条：同一次发布的几个组件合成一行后仍够数

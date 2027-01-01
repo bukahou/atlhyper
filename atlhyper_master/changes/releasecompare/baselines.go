@@ -3,10 +3,10 @@ package releasecompare
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/atlhyper_master_v2/changes"
 )
 
 // UsualRanges 服务每项指标平时的范围（service.Query 满足；与服务详情的 ranges 同一份）

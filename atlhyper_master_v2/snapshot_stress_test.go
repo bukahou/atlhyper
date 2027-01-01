@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/changes/changes"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/processor"
@@ -19,7 +20,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/changes"
 )
 
 // 四个集群同时各报 120 份快照（对象不断坏掉又恢复），同时几个协程翻事件列表与详情、另有一个不时关闭观察期满的，

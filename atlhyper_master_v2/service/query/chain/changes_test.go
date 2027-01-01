@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/changes"
 )
 
 func change(kind, ns, name string, at time.Time, detail string) model.ChangeItem {

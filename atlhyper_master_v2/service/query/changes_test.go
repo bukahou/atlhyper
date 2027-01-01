@@ -1,7 +1,7 @@
 package query
 
 import (
-	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master/changes/changes"
 	"context"
 	"slices"
 	"sort"

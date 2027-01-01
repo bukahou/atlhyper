@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // ServiceReleasesReader 服务的发布与前后对比（releasecompare.Comparer 满足）

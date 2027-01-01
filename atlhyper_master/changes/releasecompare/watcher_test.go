@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // 发布前先放 40 分钟（前面那一段有数可比）

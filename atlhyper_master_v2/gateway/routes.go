@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -26,7 +27,6 @@ import (
 	sloHandler "AtlHyper/atlhyper_master_v2/gateway/handler/slo"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/model_v3/cluster"
 )
 

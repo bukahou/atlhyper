@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // 发布后请求几乎没了：发布前够数、之后不到一成。大家一起少了、发布前就没了、每天这个时候本来就没人用的不算；回来了写回来了
