@@ -113,7 +113,7 @@ type QueryOverview interface {
 	ListClusters(ctx context.Context) ([]agent.ClusterInfo, error)
 	GetAgentStatus(ctx context.Context, clusterID string) (*agent.AgentStatus, error)
 	GetCommandStatus(ctx context.Context, commandID string) (*command.Status, error)
-	GetOverview(ctx context.Context, clusterID string) (*cluster.ClusterOverview, error)
+	GetOverview(ctx context.Context, clusterID string) (*model.ClusterOverview, error)
 	GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) (events []cluster.Event, total int, err error)
 	GetEventsByResource(ctx context.Context, clusterID, kind, namespace, name string) ([]cluster.Event, error)
 }

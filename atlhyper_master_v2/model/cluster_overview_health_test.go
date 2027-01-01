@@ -1,4 +1,4 @@
-package cluster
+package model
 
 import "testing"
 

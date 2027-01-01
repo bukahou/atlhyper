@@ -97,7 +97,7 @@ func overviewCollection(snap *cluster.ClusterSnapshot, now time.Time) map[string
 
 // overviewForModel 概览去掉节点用量（概览里的是 K8s 的资源用量，与基础设施页、总览的节点读数不是一个出处；节点读数只由 query_nodes 给）。
 // 去掉的项不留零值（零值会被当成「用量 0%」）
-func overviewForModel(o *cluster.ClusterOverview) map[string]any {
+func overviewForModel(o *model.ClusterOverview) map[string]any {
 	return map[string]any{
 		"clusterId": o.ClusterID,
 		"cards":     map[string]any{"clusterHealth": o.Cards.ClusterHealth, "nodeReady": o.Cards.NodeReady, "events24h": o.Cards.Events24h},

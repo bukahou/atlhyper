@@ -148,7 +148,7 @@ func (q *OverviewQuery) GetEventsByResource(ctx context.Context, clusterID, kind
 // ==================== 概览查询 ====================
 
 // GetOverview 获取集群概览
-func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*cluster.ClusterOverview, error) {
+func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*model.ClusterOverview, error) {
 	// 获取快照
 	snapshot, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
@@ -171,13 +171,13 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	podReadyPct := pods.readyPercent()
 
 	// 构建健康状态
-	healthStatus := cluster.CalculateHealthStatus(nodeReadyPct, podReadyPct)
-	healthReason := cluster.CalculateHealthReason(nodeReadyPct, podReadyPct)
+	healthStatus := model.CalculateHealthStatus(nodeReadyPct, podReadyPct)
+	healthReason := model.CalculateHealthReason(nodeReadyPct, podReadyPct)
 
 	// 计算集群 CPU/Memory 使用率
 	var totalCPUAllocatable, totalCPUUsage int64
 	var totalMemAllocatable, totalMemUsage int64
-	nodeUsages := make([]cluster.NodeUsage, 0, len(snapshot.Nodes))
+	nodeUsages := make([]model.OverviewNodeUsage, 0, len(snapshot.Nodes))
 	var peakCPU, peakMem float64
 	var peakCPUNode, peakMemNode string
 
@@ -207,7 +207,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 
 		// 只添加有 metrics 数据的节点
 		if cpuUsage > 0 || memUsage > 0 {
-			nodeUsages = append(nodeUsages, cluster.NodeUsage{
+			nodeUsages = append(nodeUsages, model.OverviewNodeUsage{
 				Node:     node.GetName(),
 				CPUUsage: nodeCPUPct,
 				MemUsage: nodeMemPct,
@@ -238,7 +238,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	hasMetrics := len(nodeUsages) > 0
 
 	// ==================== 告警数据（全部从数据库获取）====================
-	recentAlerts := make([]cluster.RecentAlert, 0)
+	recentAlerts := make([]model.RecentAlert, 0)
 	alertTotal := 0
 
 	// 1. 告警趋势（完整的 24 小时时间线，按资源类型统计）
@@ -248,11 +248,11 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	currentHour := now.Truncate(time.Hour)
 
 	// 初始化 24 个时间点，每个时间点的 Kinds 为空 map
-	alertTrend := make([]cluster.AlertTrendPoint, 24)
+	alertTrend := make([]model.AlertTrendPoint, 24)
 	hourToIndex := make(map[string]int)
 	for i := 0; i < 24; i++ {
 		t := currentHour.Add(time.Duration(i-23) * time.Hour)
-		alertTrend[i] = cluster.AlertTrendPoint{
+		alertTrend[i] = model.AlertTrendPoint{
 			At:    t,
 			Kinds: make(map[string]int),
 		}
@@ -282,7 +282,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 			return nil, fmt.Errorf("读取最近告警: %w", err)
 		}
 		for _, e := range dbEvents {
-			recentAlerts = append(recentAlerts, cluster.RecentAlert{
+			recentAlerts = append(recentAlerts, model.RecentAlert{
 				Timestamp: e.LastTimestamp.UTC().Format(time.RFC3339),
 				Severity:  "warning", // 数据库只存 Warning
 				Kind:      e.InvolvedKind,
@@ -356,34 +356,34 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	}
 
 	// 构建响应
-	overview := &cluster.ClusterOverview{
+	overview := &model.ClusterOverview{
 		ClusterID: clusterID,
-		Cards: cluster.OverviewCards{
-			ClusterHealth: cluster.ClusterHealth{
+		Cards: model.OverviewCards{
+			ClusterHealth: model.ClusterHealth{
 				Status:           healthStatus,
 				Reason:           healthReason,
 				NodeReadyPercent: nodeReadyPct,
 				PodReadyPercent:  podReadyPct,
-				NodeReadyStatus:  cluster.NodeReadyStatus(nodeReadyPct),
-				PodReadyStatus:   cluster.PodReadyStatus(podReadyPct),
+				NodeReadyStatus:  model.NodeReadyStatus(nodeReadyPct),
+				PodReadyStatus:   model.PodReadyStatus(podReadyPct),
 			},
-			NodeReady: cluster.ResourceReady{
+			NodeReady: model.ResourceReady{
 				Total:   summary.TotalNodes,
 				Ready:   summary.ReadyNodes,
 				Percent: nodeReadyPct,
 			},
-			CPUUsage:  cluster.ResourcePercent{Percent: clusterCPUPct},
-			MemUsage:  cluster.ResourcePercent{Percent: clusterMemPct},
+			CPUUsage:  model.ResourcePercent{Percent: clusterCPUPct},
+			MemUsage:  model.ResourcePercent{Percent: clusterMemPct},
 			Events24h: alertTotal,
 		},
-		Workloads: cluster.OverviewWorkloads{
-			Summary: cluster.WorkloadSummary{
-				Deployments:  cluster.WorkloadStatus{Total: deploymentTotal, Ready: deploymentReady},
-				DaemonSets:   cluster.WorkloadStatus{Total: daemonSetTotal, Ready: daemonSetReady},
-				StatefulSets: cluster.WorkloadStatus{Total: statefulSetTotal, Ready: statefulSetReady},
-				Jobs:         cluster.JobStatus{Total: jobTotal, Running: jobRunning, Succeeded: jobSucceeded, Failed: jobFailed},
+		Workloads: model.OverviewWorkloads{
+			Summary: model.WorkloadSummary{
+				Deployments:  model.WorkloadStatus{Total: deploymentTotal, Ready: deploymentReady},
+				DaemonSets:   model.WorkloadStatus{Total: daemonSetTotal, Ready: daemonSetReady},
+				StatefulSets: model.WorkloadStatus{Total: statefulSetTotal, Ready: statefulSetReady},
+				Jobs:         model.JobStatus{Total: jobTotal, Running: jobRunning, Succeeded: jobSucceeded, Failed: jobFailed},
 			},
-			PodStatus: cluster.PodStatusDistribution{
+			PodStatus: model.PodStatusDistribution{
 				Total:            podTotal,
 				Running:          pods.running,
 				Pending:          pods.pending,
@@ -395,7 +395,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 				FailedPercent:    failedPct,
 				SucceededPercent: succeededPct,
 			},
-			PeakStats: &cluster.PeakStats{
+			PeakStats: &model.PeakStats{
 				PeakCPU:     peakCPU,
 				PeakCPUNode: peakCPUNode,
 				PeakMem:     peakMem,
@@ -403,16 +403,16 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 				HasData:     hasMetrics,
 			},
 		},
-		Alerts: cluster.OverviewAlerts{
+		Alerts: model.OverviewAlerts{
 			Trend: alertTrend,
-			Totals: cluster.AlertTotals{
+			Totals: model.AlertTotals{
 				Critical: 0,          // 不再区分严重程度
 				Warning:  alertTotal, // 全部告警数
 				Info:     0,
 			},
 			Recent: recentAlerts,
 		},
-		Nodes: cluster.OverviewNodes{
+		Nodes: model.OverviewNodes{
 			Usage: nodeUsages,
 		},
 	}

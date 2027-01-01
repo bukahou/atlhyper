@@ -1,4 +1,4 @@
-package cluster
+package model
 
 import "time"
 
@@ -115,10 +115,10 @@ type RecentAlert struct {
 }
 
 type OverviewNodes struct {
-	Usage []NodeUsage `json:"usage"`
+	Usage []OverviewNodeUsage `json:"usage"`
 }
 
-type NodeUsage struct {
+type OverviewNodeUsage struct {
 	Node     string  `json:"node"`
 	CPUUsage float64 `json:"cpuUsage"`
 	MemUsage float64 `json:"memUsage"`
