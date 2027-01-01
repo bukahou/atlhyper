@@ -208,7 +208,12 @@ func (f *SummaryFacts) UsualFrom(c *wording.Copy) string {
 
 // saysMemoryKill 出的事是不是容器内存撑满被终止（与事件页同一个判断）
 func (f *SummaryFacts) saysMemoryKill() bool {
-	return aiops.SaysMemoryKill(f.MemoryKill, f.Problem, f.Code == SummaryMemoryKill || f.Code == SummarySeverityRaised)
+	return aiops.SaysMemoryKill(f.MemoryKill, f.Problem, f.saysRaised())
+}
+
+// saysRaised 说的是变重的那一刻
+func (f *SummaryFacts) saysRaised() bool {
+	return f.Code == SummaryMemoryKill || f.Code == SummarySeverityRaised
 }
 
 // raised 变重的那一句：现在怎样，与从哪一档变成哪一档

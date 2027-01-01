@@ -125,3 +125,13 @@ func TestSummaryFacts_RaisedByMemoryKill(t *testing.T) {
 		t.Errorf("没写内存到了上限：%s", text)
 	}
 }
+
+// 要 0 个副本的工作负载：不说「要的副本断了」，也不说它自己没有异常（页面那边说，见 aiops.WhatOf）
+func TestNow_WantsNoReplicas(t *testing.T) {
+	for _, p := range []*aiops.IncidentProblem{nil, {Signal: aiops.SignalWorkloadUnavailable, Reason: "100"}} {
+		f := &SummaryFacts{Problem: p, Serving: &aiops.WorkloadReplicas{}}
+		if got := f.now(wording.Of(wording.Chinese)); got != "" {
+			t.Errorf("问题 %+v：写了 %q", p, got)
+		}
+	}
+}
