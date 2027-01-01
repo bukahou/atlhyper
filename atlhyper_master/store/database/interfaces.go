@@ -183,6 +183,7 @@ type Dialect interface {
 	TracedServiceWorkload() TracedServiceWorkloadDialect
 	ServiceColor() ServiceColorDialect
 	NodeBoot() NodeBootDialect
+	WorkloadImages() WorkloadImagesDialect
 	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect

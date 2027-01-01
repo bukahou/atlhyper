@@ -4,27 +4,27 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-type workloadImagesRepo struct{ db *sql.DB }
+type workloadImagesRepo struct {
+	db      *sql.DB
+	dialect database.WorkloadImagesDialect
+}
+
+func newWorkloadImagesRepo(db *sql.DB, dialect database.WorkloadImagesDialect) *workloadImagesRepo {
+	return &workloadImagesRepo{db: db, dialect: dialect}
+}
 
 func (r *workloadImagesRepo) ListByCluster(ctx context.Context, clusterID string) ([]database.WorkloadImages, error) {
 	scan := func(rows *sql.Rows) (database.WorkloadImages, error) {
-		w := database.WorkloadImages{ClusterID: clusterID}
-		var seenAt string
-		err := rows.Scan(&w.EntityKey, &w.Images, &seenAt)
-		if err != nil {
-			return w, err
-		}
-		if w.SeenAt, err = time.Parse(time.RFC3339, seenAt); err != nil {
-			return w, fmt.Errorf("%s 上次见到的镜像的 seen_at %q: %w", w.EntityKey, seenAt, err)
-		}
-		return w, nil
+		w, err := r.dialect.ScanRow(rows)
+		w.ClusterID = clusterID
+		return w, err
 	}
-	return queryRows(ctx, r.db, scan, `SELECT entity_key, images, seen_at FROM workload_images WHERE cluster_id = ? ORDER BY entity_key`, clusterID)
+	query, args := r.dialect.ListByCluster(clusterID)
+	return queryRows(ctx, r.db, scan, query, args...)
 }
 
 func (r *workloadImagesRepo) Save(ctx context.Context, clusterID string, rows []database.WorkloadImages, gone []string) error {
@@ -37,14 +37,14 @@ func (r *workloadImagesRepo) Save(ctx context.Context, clusterID string, rows []
 	}
 	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
 	for _, w := range rows {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO workload_images (cluster_id, entity_key, images, seen_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT(cluster_id, entity_key) DO UPDATE SET images = excluded.images, seen_at = excluded.seen_at`,
-			clusterID, w.EntityKey, w.Images, database.Stamp(w.SeenAt)); err != nil {
+		query, args := r.dialect.Upsert(clusterID, w)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("记 %s 的镜像: %w", w.EntityKey, err)
 		}
 	}
 	for _, key := range gone {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM workload_images WHERE cluster_id = ? AND entity_key = ?`, clusterID, key); err != nil {
+		query, args := r.dialect.Delete(clusterID, key)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 			return fmt.Errorf("删 %s 的镜像: %w", key, err)
 		}
 	}
