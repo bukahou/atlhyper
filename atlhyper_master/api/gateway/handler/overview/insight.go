@@ -143,7 +143,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		}
 		ctx, done := telemetry.Step(r.Context(), "assemble insights."+scope)
 		out, err := h.builder.Build(ctx, req)
-		done(err)
+		done(handler.StepFailure(err, insight.ErrNotReady))
 		switch {
 		case errors.Is(err, insight.ErrInvalidParams):
 			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())

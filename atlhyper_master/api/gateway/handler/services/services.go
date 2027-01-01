@@ -78,7 +78,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.list")
 	out, err := h.svc.ListServiceRows(ctx, clusterID, win, apm.ServiceScope{Env: env, EnvGroup: group})
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取服务列表失败")
 		return
@@ -132,7 +132,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.detail")
 	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取服务详情失败")
 		return
@@ -156,7 +156,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.map")
 	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取依赖图失败")
 		return
