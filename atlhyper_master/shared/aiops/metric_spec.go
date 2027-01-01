@@ -27,6 +27,7 @@ type metricWeights map[string]MetricWeight
 
 // MetricWeight 一项指标在一种实体上算局部风险时的权重与通道
 type MetricWeight struct {
+	// Weight 在统计通道的加权和里占多少；只走确定性通道的取最高那条的分数、不看权重，不写
 	Weight  float64
 	Channel MetricChannel
 }

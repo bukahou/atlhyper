@@ -46,7 +46,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service 0.2 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+  算风险: service 0 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
 
 "apm_high_p99_latency"
   来自: "apm_services"
@@ -58,7 +58,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service 0.15 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+  算风险: service 0 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
 
 "sustained_error_rate"
   来自: "apm_services"
@@ -178,7 +178,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、pod、node、job、cronjob、ingress、endpoint 0.1 统计（0.1000 / 0.1000）；logs 0.4 确定性（0.7000 / 0.0100）
+  算风险: service、pod、node、job、cronjob、ingress、endpoint 0.1 统计（0.1000 / 0.1000）；logs 0 确定性（0.7000 / 0.0100）
 
 "restart_count"
   来自: "pods"
@@ -238,7 +238,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.25 确定性（0.7000 / 0.0100）
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0 确定性（0.7000 / 0.0100）
 
 "critical_event"
   来自: "events"
@@ -250,7 +250,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.15 确定性（0.7000 / 0.0100）
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0 确定性（0.7000 / 0.0100）
 
 "deployment_impact"
   来自: "pods"
@@ -262,7 +262,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.25 确定性（0.7000 / 0.0100）
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0 确定性（0.7000 / 0.0100）
 
 "no_pods"
   来自: "pods"
@@ -310,7 +310,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、pod、node、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；job、cronjob 0.3 确定性（0.7000 / 0.0100）
+  算风险: service、pod、node、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；job、cronjob 0 确定性（0.7000 / 0.0100）
 
 "cpu_usage"
   来自: "nodes"
@@ -394,7 +394,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.1 确定性（0.7000 / 0.0100）
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0 确定性（0.7000 / 0.0100）
 
 "disk_pressure"
   来自: "nodes"
@@ -406,7 +406,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.05 确定性（0.7000 / 0.0100）
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0 确定性（0.7000 / 0.0100）
 
 "pid_pressure"
   来自: "nodes"
@@ -418,7 +418,7 @@
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true
   固定的线: 没有
-  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.05 确定性（0.7000 / 0.0100）
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0 确定性（0.7000 / 0.0100）
 
 "node_down"
   来自: "nodes"
@@ -455,18 +455,6 @@
   只有高才算坏: true；平时 400、现在 0 算异常 false
   固定的线: 没有
   算风险: service、pod、node、job、cronjob、logs、endpoint 0.1 统计（0.1000 / 0.1000）；ingress 0.5 统计（0.5000 / 0.5000）
-
-"request_rate"
-  来自: ""
-  类别: other
-  叫法: 入口请求量
-  有原文的写法: request_rate: 原文
-  没有原文的写法: 入口请求量 当前 8.00，基线 2.00（偏离 3.5σ）
-  现在的数: 写不出
-  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
-  只有高才算坏: false；平时 400、现在 0 算异常 true
-  固定的线: 没有
-  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
 
 "platform_pod_network"
   来自: ""
@@ -548,6 +536,18 @@
   叫法: something_new
   有原文的写法: something_new: 原文
   没有原文的写法: something_new 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"request_rate"
+  来自: ""
+  类别: other
+  叫法: request_rate
+  有原文的写法: request_rate: 原文
+  没有原文的写法: request_rate 当前 8.00，基线 2.00（偏离 3.5σ）
   现在的数: 写不出
   σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
   只有高才算坏: false；平时 400、现在 0 算异常 true

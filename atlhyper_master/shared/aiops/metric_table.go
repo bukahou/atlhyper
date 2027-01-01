@@ -23,11 +23,11 @@ var metricSpecs = map[string]metricSpec{
 	},
 	MetricAPMHighErrorRate: {
 		source: SourceAPMServices, signal: SignalAPMErrors, category: "APM 高错误率", level: levelSpec{unit: UsualPercent, times: 100, fixed: true},
-		weights: metricWeights{"service": {0.20, ChannelDeterministic}},
+		weights: metricWeights{"service": {Channel: ChannelDeterministic}},
 	},
 	MetricAPMHighP99Latency: {
 		source: SourceAPMServices, signal: SignalAPMLatency, category: "APM 高延迟", level: levelSpec{unit: UsualP99Ms, times: 1, fixed: true},
-		weights: metricWeights{"service": {0.15, ChannelDeterministic}},
+		weights: metricWeights{"service": {Channel: ChannelDeterministic}},
 	},
 	MetricSustainedErrorRate:   {source: SourceAPMServices, signal: SignalAPMErrors, category: "错误率比平时高很多"},
 	MetricSustainedLatency:     {source: SourceAPMServices, signal: SignalAPMLatency, category: "比平时慢很多"},
@@ -63,7 +63,7 @@ var metricSpecs = map[string]metricSpec{
 	},
 	MetricLogErrorSpike: {
 		source: SourceLogs, signal: SignalLogErrors, category: "日志错误尖峰", level: levelSpec{unit: UsualPer5Min, times: 1, fixed: true},
-		weights: metricWeights{"logs": {0.40, ChannelDeterministic}},
+		weights: metricWeights{"logs": {Channel: ChannelDeterministic}},
 	},
 
 	// Pod 与工作负载
@@ -87,22 +87,22 @@ var metricSpecs = map[string]metricSpec{
 	},
 	"container_anomaly": {
 		source: cluster.StaleKindPods, signal: SignalContainerCrash, category: "容器异常",
-		weights: metricWeights{"pod": {0.25, ChannelDeterministic}},
+		weights: metricWeights{"pod": {Channel: ChannelDeterministic}},
 	},
 	"critical_event": {
 		source: cluster.StaleKindEvents, signal: SignalK8sEvent, category: "K8s 事件",
-		weights: metricWeights{"pod": {0.15, ChannelDeterministic}},
+		weights: metricWeights{"pod": {Channel: ChannelDeterministic}},
 	},
 	"deployment_impact": {
 		source: cluster.StaleKindPods, signal: SignalWorkloadUnavailable, category: "工作负载影响",
-		weights: metricWeights{"pod": {0.25, ChannelDeterministic}},
+		weights: metricWeights{"pod": {Channel: ChannelDeterministic}},
 	},
 	MetricNoPods:        {source: cluster.StaleKindPods, signal: SignalWorkloadUnavailable, category: "工作负载影响"},
 	MetricRolloutStuck:  {source: cluster.StaleKindDeployments, signal: SignalRolloutStuck, category: "发布卡住"},
 	MetricMemoryFilling: {source: cluster.StaleKindPods, signal: SignalMemoryFilling, category: "内存快到上限"},
 	"job_failed": {
 		source: cluster.StaleKindJobs, signal: SignalJobFailed, category: "Job 失败",
-		weights: metricWeights{"job": {0.30, ChannelDeterministic}, "cronjob": {0.30, ChannelDeterministic}}, // 失败的 Job 已被清理时落在定时任务上
+		weights: metricWeights{"job": {Channel: ChannelDeterministic}, "cronjob": {Channel: ChannelDeterministic}}, // 失败的 Job 已被清理时落在定时任务上
 	},
 
 	// 节点：用量与等待时间都是百分数
@@ -138,15 +138,15 @@ var metricSpecs = map[string]metricSpec{
 	},
 	"memory_pressure": {
 		source: cluster.StaleKindNodes, signal: SignalNodePressure, category: "节点压力",
-		weights: metricWeights{"node": {0.10, ChannelDeterministic}},
+		weights: metricWeights{"node": {Channel: ChannelDeterministic}},
 	},
 	"disk_pressure": {
 		source: cluster.StaleKindNodes, signal: SignalNodePressure, category: "节点压力",
-		weights: metricWeights{"node": {0.05, ChannelDeterministic}},
+		weights: metricWeights{"node": {Channel: ChannelDeterministic}},
 	},
 	"pid_pressure": {
 		source: cluster.StaleKindNodes, signal: SignalNodePressure, category: "节点压力",
-		weights: metricWeights{"node": {0.05, ChannelDeterministic}},
+		weights: metricWeights{"node": {Channel: ChannelDeterministic}},
 	},
 	MetricNodeDown: {source: cluster.StaleKindNodes, signal: SignalNodeDown},
 
@@ -161,7 +161,6 @@ var metricSpecs = map[string]metricSpec{
 		onlyHigherIsWorse: true,
 		weights:           metricWeights{"ingress": {0.50, ChannelStatistical}},
 	},
-	"request_rate": {signal: SignalOther, label: "入口请求量"},
 
 	// 集群底层
 	MetricPodNetwork: {signal: SignalPodNetwork},

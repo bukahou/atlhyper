@@ -113,3 +113,13 @@ func TestMetricSources_CoverProducedMetrics(t *testing.T) {
 		t.Errorf("产出了、但「指标 → 采集来源」表里没有的指标：%v", missing)
 	}
 }
+
+// 统计指标（写了叫法的）都有地方产出：没有人产出的不留在表里
+func TestMetricSpecs_StatisticalAllProduced(t *testing.T) {
+	names, _ := producedMetricNames(t)
+	for name, spec := range metricSpecs {
+		if spec.label != "" && len(names[name]) == 0 {
+			t.Errorf("%s（%s）登记了，没有代码产出它", name, spec.label)
+		}
+	}
+}

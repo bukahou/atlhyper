@@ -83,7 +83,7 @@ func TestDisplayNames(t *testing.T) {
 		}
 	}
 	// 每个打分用的指标都有说法（新加指标忘了配说法时这里会报）
-	for _, name := range []string{"cpu_usage", "memory_usage", "disk_usage", "psi_cpu", "psi_memory", "psi_io", "error_rate", "avg_latency", "request_rate",
+	for _, name := range []string{"cpu_usage", "memory_usage", "disk_usage", "psi_cpu", "psi_memory", "psi_io", "error_rate", "avg_latency",
 		"apm_error_rate", "apm_p99_latency", "apm_rps", "log_error_count", "log_warn_count", "restart_count", "is_running", "not_ready_containers", "max_container_restarts"} {
 		if MetricLabel(name) == name {
 			t.Errorf("指标 %s 没有说法", name)
