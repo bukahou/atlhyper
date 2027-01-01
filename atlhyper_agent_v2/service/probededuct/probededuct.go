@@ -1,10 +1,12 @@
-package query
+// Package probededuct 从入口的请求数与延迟里扣掉 AtlHyper 自己的外部探测。只算数，不查库：两边的数都由调用方查好了给进来
+package probededuct
 
 import (
 	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -142,7 +144,7 @@ func percentilesOf(buckets []slo.LatencyBucket, qs ...float64) []float64 {
 	counts = append(counts, overflow)
 	out := make([]float64, len(qs))
 	for i, q := range qs {
-		out[i] = roundTo(slo.HistogramPercentile(bounds, counts, q), 2)
+		out[i] = apm.RoundTo(slo.HistogramPercentile(bounds, counts, q), 2)
 	}
 	return out
 }
@@ -159,7 +161,7 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 	p := percentilesOf(it.LatencyBuckets, 0.95, 0.99)
 	it.P95Ms, it.P99Ms = p[0], p[1]
 	if left := before - d.Total(); left > 0 {
-		it.AvgMs = roundTo(max(0, it.AvgMs*float64(before)-d.Sum)/float64(left), 2)
+		it.AvgMs = apm.RoundTo(max(0, it.AvgMs*float64(before)-d.Sum)/float64(left), 2)
 	} else {
 		it.AvgMs = 0
 	}
@@ -202,11 +204,11 @@ func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, 
 		pt.ClientErrors = max(0, min(pt.ClientErrors-c.Class4, pt.TotalRequests-errs))
 		pt.Availability, pt.ErrorRate = 0, 0
 		if pt.TotalRequests > 0 {
-			pt.Availability = roundTo(float64(pt.TotalRequests-errs)/float64(pt.TotalRequests)*100, 2)
-			pt.ErrorRate = roundTo(float64(errs)/float64(pt.TotalRequests)*100, 2)
+			pt.Availability = apm.RoundTo(float64(pt.TotalRequests-errs)/float64(pt.TotalRequests)*100, 2)
+			pt.ErrorRate = apm.RoundTo(float64(errs)/float64(pt.TotalRequests)*100, 2)
 		}
 		if sec := bucket.Seconds(); sec > 0 {
-			pt.RPS = roundRPS(float64(pt.TotalRequests) / sec)
+			pt.RPS = apm.RoundRPS(float64(pt.TotalRequests) / sec)
 		}
 		if d, ok := durations[slot]; ok && subtractBuckets(pt.LatencyBuckets, d) {
 			p := percentilesOf(pt.LatencyBuckets, 0.95, 0.99)
@@ -233,10 +235,10 @@ func subtractOne(it *slo.IngressSLO, c repository.ProbeResponses, window time.Du
 	it.TotalErrors = max(0, min(it.TotalErrors-c.Class5, it.TotalRequests))
 	it.SuccessRate, it.ErrorRate = 0, 0
 	if it.TotalRequests > 0 {
-		it.SuccessRate = roundTo(float64(it.TotalRequests-it.TotalErrors)/float64(it.TotalRequests)*100, 2)
-		it.ErrorRate = roundTo(float64(it.TotalErrors)/float64(it.TotalRequests)*100, 2)
+		it.SuccessRate = apm.RoundTo(float64(it.TotalRequests-it.TotalErrors)/float64(it.TotalRequests)*100, 2)
+		it.ErrorRate = apm.RoundTo(float64(it.TotalErrors)/float64(it.TotalRequests)*100, 2)
 	}
 	if sec := window.Seconds(); sec > 0 {
-		it.RPS = roundRPS(float64(it.TotalRequests) / sec)
+		it.RPS = apm.RoundRPS(float64(it.TotalRequests) / sec)
 	}
 }

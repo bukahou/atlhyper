@@ -31,6 +31,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
 )
 
 // enumContract 描述一张表的一列及其预期取值。
@@ -108,7 +109,7 @@ type ContractObjects struct {
 // verifyContracts 全部自检各做一次
 func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects) {
 	VerifyEnumContracts(ctx, client)
-	VerifyMetricsCollected(ctx, client, NodeMetricsDue(objects.NodeAgentsSince, time.Now()))
+	VerifyMetricsCollected(ctx, client, metrics.NodeMetricsDue(objects.NodeAgentsSince, time.Now()))
 	VerifyKubeletStatsCollected(ctx, client, objects)
 	VerifyNodeHostIDs(ctx, client, objects.Nodes)
 	VerifyOptionalSignals(ctx, client)

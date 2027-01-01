@@ -1,4 +1,4 @@
-package query
+package probededuct
 
 import (
 	"testing"
