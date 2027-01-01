@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -222,15 +221,13 @@ func fillWindow(w *model.ReleaseWindow, services []apm.APMService, id serviceres
 			if s.Weight > 1 {
 				w.EstimatedRequests = s.EstimatedRequests()
 			}
-			w.ErrorPct, w.Failed = round2((1-s.SuccessRate)*100), s.ErrorCount
-			w.P50Ms = round2(s.P50Ms)
-			w.P95Ms = round2(s.P95Ms)
-			w.P99Ms = round2(s.P99Ms)
+			w.ErrorPct, w.Failed = apm.RoundTo((1-s.SuccessRate)*100, 2), s.ErrorCount
+			w.P50Ms = apm.RoundTo(s.P50Ms, 2)
+			w.P95Ms = apm.RoundTo(s.P95Ms, 2)
+			w.P99Ms = apm.RoundTo(s.P99Ms, 2)
 		}
 	}
 }
-
-func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 // usualAtRelease 发布详情里记下的这个服务当时平时的范围（按指标名）；recorded = 这次发布记过（没有这个服务时为空）。
 // 服务名先按页面给的、再按对应规则认成的链路名找
