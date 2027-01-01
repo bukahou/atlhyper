@@ -14457,6 +14457,14 @@ export interface components {
         ServiceMapView: {
             /** @description 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务 */
             boxes: components["schemas"]["ServiceMapBox"][];
+            /** @description 没点过时先看哪一块：出问题的第一块；都正常时是排最前的框里最忙的服务。每组环境各一条，envGroup 为空串的是不分环境时的；那一组里没有可选的服务时没有它那条 */
+            focus: {
+                envGroup: string;
+                /** @description boxes[].id */
+                box: string;
+                /** @description 那个框里 tiles[].key */
+                tile: string;
+            }[];
             /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */

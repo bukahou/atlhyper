@@ -1579,6 +1579,18 @@
   ],
   "edges": [],
   "entryWindowSeconds": 300,
+  "focus": [
+    {
+      "box": "shop@production",
+      "envGroup": "",
+      "tile": "id"
+    },
+    {
+      "box": "shop@production",
+      "envGroup": "production",
+      "tile": "id"
+    }
+  ],
   "hosts": [],
   "idleAfterSeconds": 3600,
   "nodes": [

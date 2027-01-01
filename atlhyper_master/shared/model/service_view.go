@@ -275,6 +275,8 @@ type ServiceMapView struct {
 	Edges []ServiceMapEdge `json:"edges"`
 	// Boxes 按应用与环境分的框：要紧的在前，其余忙的在前
 	Boxes []ServiceMapBox `json:"boxes"`
+	// Focus 没点过时先看哪一块，每组环境各一个
+	Focus []ServiceMapFocus `json:"focus"`
 	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
 	Hosts []ServiceMapHost `json:"hosts"`
 	// IdleAfterSeconds 服务之间的调用多久没见到算最近没调用（aiops.CallsIdleAfter），图例用

@@ -33,7 +33,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
-		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Boxes: []model.ServiceMapBox{}, Hosts: []model.ServiceMapHost{},
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Boxes: []model.ServiceMapBox{}, Focus: []model.ServiceMapFocus{}, Hosts: []model.ServiceMapHost{},
 			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds, Window: window}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}

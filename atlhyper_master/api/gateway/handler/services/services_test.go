@@ -182,6 +182,7 @@ func TestServiceMap_Responses(t *testing.T) {
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
 		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},
+		Focus: []model.ServiceMapFocus{{EnvGroup: "production", Box: "shop@production", Tile: "shop/web"}},
 		Boxes: []model.ServiceMapBox{{ID: "shop@production", Title: "shop", EnvGroup: "production", Environments: []string{"prod"}, Tone: model.ToneOK, RPS: 10, Columns: 2,
 			Tiles: []model.ServiceMapTile{{Key: "entry:shop.example.com", NodeID: "entry:shop.example.com"}, {Key: "shop/gateway", NodeID: "shop/gateway", Column: 1, RPS: &rps}},
 			Links: []model.ServiceMapBoxed{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: &rps}}}},

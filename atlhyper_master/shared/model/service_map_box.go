@@ -40,6 +40,13 @@ type ServiceMapBoxed struct {
 	RPS *float64 `json:"rps"`
 }
 
+// ServiceMapFocus 只看一组环境时先看哪一块：出问题的第一块，都正常时是排最前的框里最忙的服务
+type ServiceMapFocus struct {
+	EnvGroup string `json:"envGroup"` // 空串 = 不分环境
+	Box      string `json:"box"`
+	Tile     string `json:"tile"`
+}
+
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务
 type ServiceMapHost struct {
 	Node       string   `json:"node"`

@@ -128,12 +128,13 @@ const tile = (nodeId: string, column: number, rps: number | null = 40): Schemas[
 
 /** 一个框：入口 → web → checkout / catalog → 推荐与数据库 */
 const boxed = {
-    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
+    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], focus: [] as Schemas["ServiceMapView"]["focus"], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok", { middleware: [ordersRef] })],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
   };
 export const graph: Schemas["ServiceMapView"] = {
   ...boxed,
+  focus: ["", "production"].map((envGroup) => ({ envGroup, box: "shop@production", tile: "web" })),
   boxes: [{
     id: "shop@production", title: "shop", outside: false, envGroup: "production", environments: ["prod"], tone: "crit", rps: 40, columns: 4,
     tiles: [tile("shop.example.com", 0, null), tile("web", 1), tile("checkout", 2), tile("catalog", 2), tile("orders-db", 3), tile("recommendation-engine-worker", 3)],

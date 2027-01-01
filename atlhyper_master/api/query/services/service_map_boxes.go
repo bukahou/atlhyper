@@ -51,6 +51,7 @@ func boxServices(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors 
 		b.link(i, e)
 	}
 	m.Boxes = b.done()
+	m.Focus = focusOf(m)
 }
 
 // identifyNodes 每个服务方块的身份，返回它在哪个框里
