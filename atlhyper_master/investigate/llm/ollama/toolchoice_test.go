@@ -10,7 +10,7 @@ import (
 // Ollama 的接口没有 tool_choice：只能调某个工具时只发那一个；不许调时不发工具（这家不回放思考块，换清单不影响历史）
 func TestToolsFor_ToolChoice(t *testing.T) {
 	tools := []llm.ToolDefinition{{Name: "get_pods", Parameters: json.RawMessage(`{"type":"object"}`)}, {Name: "submit_report", Parameters: json.RawMessage(`{"type":"object"}`)}}
-	names := func(list []toolParam) []string {
+	names := func(list []llm.FunctionTool) []string {
 		out := []string{}
 		for _, p := range list {
 			out = append(out, p.Function.Name)
