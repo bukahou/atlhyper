@@ -478,10 +478,8 @@ func TestGetOverview_BasicCards(t *testing.T) {
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{
-					TotalNodes:  2,
-					ReadyNodes:  1,
-					TotalPods:   3,
-					RunningPods: 2,
+					TotalNodes: 2,
+					ReadyNodes: 1,
 				},
 				Nodes: []cluster.Node{
 					{
@@ -544,7 +542,7 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 5, RunningPods: 3},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}, Allocatable: cluster.NodeResources{CPU: "4", Memory: "8Gi"}}},
 				Deployments: []cluster.Deployment{
 					{Summary: cluster.DeploymentSummary{Name: "dep-1", Namespace: "default", Replicas: 3, Ready: 3}}, // healthy
@@ -647,7 +645,7 @@ func TestGetOverview_NodeUsageAndPeak(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 2, ReadyNodes: 2, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 2, ReadyNodes: 2},
 				Nodes: []cluster.Node{
 					{
 						Summary:     cluster.NodeSummary{Name: "node-1"},
@@ -723,7 +721,7 @@ func TestGetOverview_NoMetrics(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes: []cluster.Node{
 					{
 						Summary:     cluster.NodeSummary{Name: "node-1"},
@@ -793,7 +791,7 @@ func TestGetOverview_AlertsFromDB(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
 				Pods:    []cluster.Pod{{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}}},
 			},
@@ -844,7 +842,7 @@ func TestGetOverview_NilEventRepo(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
 				Pods:    []cluster.Pod{{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}}},
 			},

@@ -662,15 +662,6 @@ func TestCollect_SnapshotSummaryGenerated(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if snapshot.Summary.TotalPods != 2 {
-		t.Errorf("Summary.TotalPods = %d, want 2", snapshot.Summary.TotalPods)
-	}
-	if snapshot.Summary.RunningPods != 1 {
-		t.Errorf("Summary.RunningPods = %d, want 1", snapshot.Summary.RunningPods)
-	}
-	if snapshot.Summary.PendingPods != 1 {
-		t.Errorf("Summary.PendingPods = %d, want 1", snapshot.Summary.PendingPods)
-	}
 	if snapshot.Summary.TotalNodes != 2 {
 		t.Errorf("Summary.TotalNodes = %d, want 2", snapshot.Summary.TotalNodes)
 	}
