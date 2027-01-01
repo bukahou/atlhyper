@@ -134,15 +134,6 @@ describe("changeText", () => {
   });
 });
 
-describe("durationText", () => {
-  it("按大小换单位，没有值显示占位", () => {
-    expect(durationText(45, resourcesZh)).toBe("45 秒");
-    expect(durationText(600, resourcesZh)).toBe("10 分钟");
-    expect(durationText(7200, resourcesZh)).toBe("2 小时");
-    expect(durationText(null, resourcesZh)).toBe("—");
-  });
-});
-
 describe("changeLine：列表里的一行", () => {
   const images = [{ container: "app", from: "registry.example.com/app:dev-1111111", to: "registry.example.com/app:dev-2222222" }];
   const release = item("rollout", { images, envChanged: true, argoApp: "shop" }, { origin: "argocd", version: { from: "1111111", to: "2222222" } });
@@ -180,5 +171,13 @@ describe("changeLine：列表里的一行", () => {
   it("来源说不出时不写；AtlHyper 下发的写操作人", () => {
     expect(changeLine(singleRow(item("job_finished", { result: "succeeded" }, { origin: "none" })), resourcesZh).origin).toBe("");
     expect(changeLine(singleRow(item("command", { action: "restart", status: "success" }, { origin: "atlhyper", actor: "ops-a" })), resourcesZh).origin).toBe("ops-a 操作");
+  });
+});
+
+describe("durationText", () => {
+  it("与事件页同一种写法：不到一分钟写秒，之后按分、时分、天时；没有值显示占位", () => {
+    const zh = (sec: number | null) => durationText(sec, resourcesZh);
+    expect([45, 90, 600, 5400, 7200, 9600, 93600].map(zh)).toEqual(["45 秒", "2 分钟", "10 分钟", "1 小时 30 分钟", "2 小时", "2 小时 40 分钟", "1 天 2 小时"]);
+    expect(zh(null)).toBe("—");
   });
 });

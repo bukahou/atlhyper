@@ -1,6 +1,7 @@
 /**
  * K8s 资源清单（基础设施 · 20 类）的英文文案。形状与 ui-resources-zh.ts 相同；抽屉里各类自己的块在 ui-resource-detail-en.ts，变更在 ui-changes-en.ts。
  */
+import { incidentsEn } from "./ui-incidents-en";
 import type { resourcesZh } from "./ui-resources-zh";
 import { changeEn, changesPageEn } from "./ui-changes-en";
 import { resourceDetailEn } from "./ui-resource-detail-en";
@@ -142,8 +143,6 @@ export const resourcesEn: typeof resourcesZh = {
     contentNote: "The contents are shown only here and never stored. Closing this panel discards them.",
   },
   change: changeEn,
-  durationS: "{n} s",
-  durationM: "{n} min",
-  durationH: "{n}h",
+  duration: incidentsEn.duration,
   changesPage: changesPageEn,
 };

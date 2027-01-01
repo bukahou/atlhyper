@@ -15,7 +15,7 @@ import { useSessionReady } from "@/hooks/useSessionReady";
 import { apmTraceDetailQuery } from "@/queries/observe-apm";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
-import { shortDateTime } from "@/lib/format/time";
+import { rowTime, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { useIdentity } from "@/ui/identity/useIdentity";
@@ -78,7 +78,7 @@ export function TraceDetailPage() {
         desc={
           detail && root ? (
             <>
-              {fill(d.meta, { time: `${shortDateTime(root.timestamp, now)}${new Date(root.timestamp).toLocaleTimeString([], { hour12: false }).slice(-3)}`, duration: msText(detail.durationMs, units), services: detail.serviceCount, spans: detail.spanCount })} ·{" "}
+              {fill(d.meta, { time: `${shortDateTime(root.timestamp, now)}${rowTime(root.timestamp, false).slice(-3)}`, duration: msText(detail.durationMs, units), services: detail.serviceCount, spans: detail.spanCount })} ·{" "}
               <span className="mono">{traceId}</span>
             </>
           ) : (

@@ -1,6 +1,7 @@
 /**
  * K8s リソース一覧（インフラ · 18 種類）の日本語文言。形は ui-resources-zh.ts と同じ。
  */
+import { incidentsJa } from "./ui-incidents-ja";
 import { changesPageJa } from "./ui-changes-ja";
 import { planChangeKindsJa } from "./plan-change-kinds";
 import type { resourcesZh } from "./ui-resources-zh";
@@ -338,8 +339,6 @@ export const resourcesJa: typeof resourcesZh = {
     commandAction: { scale: "レプリカ数を変更", restart: "ローリング再起動", update_image: "イメージを変更", set_resources: "CPU / メモリを変更", delete: "削除", cordon: "ノードを封鎖", uncordon: "ノードの封鎖を解除" },
     planChange: planChangeKindsJa,
   },
-  durationS: "{n} 秒",
-  durationM: "{n} 分",
-  durationH: "{n} 時間",
+  duration: incidentsJa.duration,
   changesPage: changesPageJa,
 };

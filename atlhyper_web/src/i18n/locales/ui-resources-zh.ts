@@ -1,6 +1,7 @@
 /**
  * K8s 资源清单（基础设施 · 20 类）的中文文案。日文在 ui-resources-ja.ts。
  */
+import { incidentsZh } from "./ui-incidents-zh";
 import { changesPageZh } from "./ui-changes-zh";
 import { planChangeKindsZh } from "./plan-change-kinds";
 
@@ -349,9 +350,7 @@ export const resourcesZh = {
     // 方案的改动类型：与设置 · AI 的白名单同一份
     planChange: planChangeKindsZh as Record<string, string>,
   },
-  durationS: "{n} 秒",
-  durationM: "{n} 分钟",
-  durationH: "{n} 小时",
+  duration: incidentsZh.duration,
   // 全集群的变更时间线（/changes）
   changesPage: changesPageZh,
 };
