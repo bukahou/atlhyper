@@ -96,7 +96,7 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 
 	events, total, err := h.svc.GetEvents(r.Context(), clusterID, opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteInternalError(w, "failed to query events", err)
 		return
 	}
 
@@ -150,13 +150,13 @@ func (h *EventHandler) listFromDatabase(w http.ResponseWriter, r *http.Request, 
 
 	dbEvents, err := h.svc.ListEventHistory(ctx, clusterID, opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteInternalError(w, "failed to query events", err)
 		return
 	}
 
 	total, err := h.svc.CountEventHistory(ctx, clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to count events")
+		handler.WriteInternalError(w, "failed to count events", err)
 		return
 	}
 
@@ -187,7 +187,7 @@ func (h *EventHandler) ListByResource(w http.ResponseWriter, r *http.Request) {
 	// 从 Query 层查询实时数据
 	events, err := h.svc.GetEventsByResource(r.Context(), clusterID, kind, namespace, name)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to query events")
+		handler.WriteInternalError(w, "failed to query events", err)
 		return
 	}
 

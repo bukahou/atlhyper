@@ -76,17 +76,21 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 
 	providers, err := h.svc.ListAIProviders(ctx)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to list providers")
+		handler.WriteInternalErrorNoCause(w, "failed to list providers", err)
 		return
 	}
 
 	keys, err := h.svc.ListAIKeys(ctx)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to list keys")
+		handler.WriteInternalErrorNoCause(w, "failed to list keys", err)
 		return
 	}
 
-	models := h.loadModelsGrouped(ctx)
+	models, err := h.loadModelsGrouped(ctx)
+	if err != nil {
+		handler.WriteInternalErrorNoCause(w, "读取型号目录失败", err)
+		return
+	}
 	resp := ProviderListResponse{
 		Providers:       make([]ProviderResponse, 0, len(providers)),
 		Keys:            make([]AIKeyResponse, 0, len(keys)),
@@ -139,7 +143,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	useKey(provider, key)
 	if err := h.svc.CreateAIProvider(ctx, provider); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to create provider")
+		handler.WriteInternalErrorNoCause(w, "failed to create provider", err)
 		return
 	}
 	recordCreatedID(r.Context(), provider.ID)
@@ -160,7 +164,7 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 
 	provider, err := h.svc.GetAIProviderByID(ctx, id)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to get provider")
+		handler.WriteInternalErrorNoCause(w, "failed to get provider", err)
 		return
 	}
 	if provider == nil {
@@ -187,7 +191,7 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	provider.UpdatedAt = time.Now()
 
 	if err := h.svc.UpdateAIProvider(ctx, provider); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to update provider")
+		handler.WriteInternalErrorNoCause(w, "failed to update provider", err)
 		return
 	}
 
@@ -223,7 +227,7 @@ func (h *AIProviderHandler) deleteProvider(w http.ResponseWriter, r *http.Reques
 	defer cancel()
 
 	if err := h.svc.DeleteAIProvider(ctx, id); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to delete provider")
+		handler.WriteInternalErrorNoCause(w, "failed to delete provider", err)
 		return
 	}
 

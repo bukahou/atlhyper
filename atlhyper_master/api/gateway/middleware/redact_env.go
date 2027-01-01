@@ -12,6 +12,11 @@ import (
 	"strconv"
 )
 
+func writeRedactFailure(w http.ResponseWriter, r *http.Request, step string) {
+	log.ErrorContext(r.Context(), "去掉响应里环境变量的值时失败", "path", r.URL.Path, "step", step)
+	http.Error(w, `{"error": "响应处理失败"}`, http.StatusInternalServerError)
+}
+
 // RedactEnvValues 主体缺少 perm 时，剥掉响应中所有 env 字面值
 func RedactEnvValues(perm Permission, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -27,14 +32,14 @@ func RedactEnvValues(perm Permission, next http.HandlerFunc) http.HandlerFunc {
 		if buf.status == http.StatusOK {
 			var doc any
 			if err := json.Unmarshal(body, &doc); err != nil {
-				// 失败即关：无法确认内容时不吐出原文
-				http.Error(w, `{"error": "响应处理失败"}`, http.StatusInternalServerError)
+				// 失败即关：无法确认内容时不吐出原文，日志里也只写是哪一步
+				writeRedactFailure(w, r, "读不懂响应")
 				return
 			}
 			stripEnvValues(doc)
 			redacted, err := json.Marshal(doc)
 			if err != nil {
-				http.Error(w, `{"error": "响应处理失败"}`, http.StatusInternalServerError)
+				writeRedactFailure(w, r, "写不回响应")
 				return
 			}
 			body = redacted

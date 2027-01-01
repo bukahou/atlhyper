@@ -101,16 +101,16 @@ func (d *commandDialect) ScanRow(rows *sql.Rows) (*database.CommandHistory, erro
 	cmd.ErrorMessage = errorMessage.String
 	cmd.DurationMs = durationMs.Int64
 
-	cmd.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+	cmd.CreatedAt = ParseStamp(createdAt)
 	if startedAt.Valid {
-		t, _ := time.Parse(time.RFC3339, startedAt.String)
+		t := ParseStamp(startedAt.String)
 		cmd.StartedAt = &t
 	}
 	if finishedAt.Valid {
-		t, _ := time.Parse(time.RFC3339, finishedAt.String)
+		t := ParseStamp(finishedAt.String)
 		cmd.FinishedAt = &t
 	}
-	if t, err := time.Parse(time.RFC3339, conflictAt); err == nil {
+	if t, ok := database.ReadStamp(conflictAt); ok {
 		cmd.ConflictAt = &t
 	}
 	return cmd, nil

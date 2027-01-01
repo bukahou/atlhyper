@@ -79,10 +79,10 @@ func (d *EventDialect) ScanRow(rows *sql.Rows) (*database.ClusterEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	e.FirstTimestamp, _ = time.Parse(time.RFC3339, firstTS)
-	e.LastTimestamp, _ = time.Parse(time.RFC3339, lastTS)
-	e.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	e.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	e.FirstTimestamp = ParseStamp(firstTS)
+	e.LastTimestamp = ParseStamp(lastTS)
+	e.CreatedAt = ParseStamp(createdAt)
+	e.UpdatedAt = ParseStamp(updatedAt)
 	return &e, nil
 }
 

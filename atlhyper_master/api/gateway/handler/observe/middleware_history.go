@@ -38,7 +38,7 @@ func (h *MiddlewareHistoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "集群还没有上报数据")
 		return
 	case err != nil:
-		handler.WriteViewError(w, http.StatusInternalServerError, handler.CodeInternal, "读中间件的清单失败")
+		handler.WriteInternalError(w, "读中间件的清单失败", err)
 		return
 	}
 	at := slices.IndexFunc(list.Systems, func(s model.MiddlewareSystem) bool { return s.ID == id })

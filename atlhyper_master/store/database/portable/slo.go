@@ -4,7 +4,6 @@ package portable
 
 import (
 	"database/sql"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -29,8 +28,8 @@ func (d *SLODialect) ScanTarget(rows *sql.Rows) (*database.SLOTarget, error) {
 		return nil, err
 	}
 	t.TLS = tls == 1
-	t.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	t.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	t.CreatedAt = ParseStamp(createdAt)
+	t.UpdatedAt = ParseStamp(updatedAt)
 	return t, nil
 }
 
@@ -73,7 +72,7 @@ func (d *SLODialect) ScanRouteMapping(rows *sql.Rows) (*database.SLORouteMapping
 		return nil, err
 	}
 	m.TLS = tls == 1
-	m.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	m.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	m.CreatedAt = ParseStamp(createdAt)
+	m.UpdatedAt = ParseStamp(updatedAt)
 	return m, nil
 }

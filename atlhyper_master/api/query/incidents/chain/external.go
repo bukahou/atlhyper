@@ -38,7 +38,7 @@ func PreferHosts(c *model.IncidentChain, snap *cluster.ClusterSnapshot, hosts []
 	}
 }
 
-// WithExternal 链里带域名的入口，各在最上面加一行「外部」：画这个域名从外面打开的总耗时（S1 探测），
+// WithExternal 链里带域名的入口，各在最上面加一行「外部」：画这个域名从外面打开的总耗时（外部探测），
 // 第一格有失败的标起点（比源头晚多久按那一格的起点算）。probes 为 nil 时只排出这一行、不取曲线（取一环的证据时用）。一个域名只一行
 func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, probes ProbeSeriesReader, now time.Time) {
 	if len(c.Timestamps) == 0 {

@@ -14,7 +14,7 @@ import (
 
 const maxConditionBody = 8 << 10
 
-// ConditionsHandler 告警条件（A5）：列表（带「现在」一列）、新建、修改、删除
+// ConditionsHandler 告警条件：列表（带「现在」一列）、新建、修改、删除
 type ConditionsHandler struct {
 	svc alertcond.Conditions // nil = 没有接上（列表为空，写操作 404）
 }
@@ -36,7 +36,7 @@ func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.svc.List(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取告警条件失败")
+		handler.WriteInternalError(w, "读取告警条件失败", err)
 		return
 	}
 	content := handler.CanReadTraceContent(r)
@@ -135,7 +135,7 @@ func (h *ConditionsHandler) reply(w http.ResponseWriter, status int, c *model.Al
 	case errors.Is(err, model.ErrConditionNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这条告警条件")
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "保存告警条件失败")
+		handler.WriteInternalError(w, "保存告警条件失败", err)
 	default:
 		handler.WriteJSON(w, status, c)
 	}

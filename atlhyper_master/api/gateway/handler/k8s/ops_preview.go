@@ -51,7 +51,7 @@ func (h *OpsPreviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrPreviewTargetNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取操作预览失败")
+		handler.WriteInternalError(w, "读取操作预览失败", err)
 	case out == nil:
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 	default:

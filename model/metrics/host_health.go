@@ -86,7 +86,9 @@ type MemoryErrors struct {
 }
 
 // Syncing 正在重建、核对
-func (a *SoftArray) Syncing() bool { return a.State != ArrayActive && a.State != ArrayInactive && a.State != "" }
+func (a *SoftArray) Syncing() bool {
+	return a.State != ArrayActive && a.State != ArrayInactive && a.State != ""
+}
 
 // Note 送来的一条是这块盘的哪一样；不认得的不管
 func (d *DiskHealth) Note(name, state, attribute, unread string, value float64) {

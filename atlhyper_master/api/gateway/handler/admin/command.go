@@ -30,7 +30,7 @@ func (h *CommandHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	// 通过 Query 层查询状态
 	status, err := h.svc.GetCommandStatus(r.Context(), commandID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to get command status")
+		handler.WriteInternalError(w, "failed to get command status", err)
 		return
 	}
 	if status == nil {

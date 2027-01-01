@@ -11,7 +11,7 @@ import (
 	"AtlHyper/model/kube"
 )
 
-// A10：后台分析不能调工具，只看得到风险与时间线 → 只能写「原因未知」。
+// 后台分析不能调工具，只看得到风险与时间线 → 只能写「原因未知」。
 // 把快照里已有的容器状态（当前状态 / 重启次数 / 上次退出）带进上下文，零额外查询
 func TestBuildPodStateContext(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{

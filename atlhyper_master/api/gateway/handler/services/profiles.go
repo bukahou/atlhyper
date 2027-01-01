@@ -14,7 +14,7 @@ import (
 // 抓取请求只有几个短字段
 const maxProfileBody = 4 << 10
 
-// ProfilesHandler 服务详情「剖析」页签（S3）
+// ProfilesHandler 服务详情「剖析」页签
 type ProfilesHandler struct {
 	svc profiles.Profiles // nil = 没有接上（返回 404）
 }
@@ -58,7 +58,7 @@ func (h *ProfilesHandler) Targets(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := h.svc.Targets(r.Context(), clusterID, namespace, service, env)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取能抓的 Pod 失败")
+		handler.WriteInternalError(w, "读取能抓的 Pod 失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, t)
@@ -75,7 +75,7 @@ func (h *ProfilesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	l, err := h.svc.List(r.Context(), clusterID, namespace, service, env)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取剖析列表失败")
+		handler.WriteInternalError(w, "读取剖析列表失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, l)
@@ -96,7 +96,7 @@ func (h *ProfilesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrProfileNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取剖析失败")
+		handler.WriteInternalError(w, "读取剖析失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, p)
 	}
@@ -124,7 +124,7 @@ func (h *ProfilesHandler) Capture(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrProfileUnreached):
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "抓取剖析失败")
+		handler.WriteInternalError(w, "抓取剖析失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusCreated, p)
 	}

@@ -58,7 +58,7 @@ func buildResource(ctx context.Context, src ResourceSource, req Request) (*model
 	}
 	var active []*aiops.Incident
 	if k.kind == "job" {
-		// Job 要和进行中的事件对照时间（E20），计划内的中断不对照：它的原因已经知道；读不到就不对照，其余照常
+		// Job 要和进行中的事件对照时间，计划内的中断不对照：它的原因已经知道；读不到就不对照，其余照常
 		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Expected: aiops.ExpectedExclude, Limit: 50})
 		if err != nil {
 			resourceLog.Warn("读进行中的事件失败，Job 不对照事件", "cluster", req.ClusterID, "err", err)
@@ -154,7 +154,7 @@ func statusInsight(kind string, st model.ViewStatus) *model.Insight {
 	return &model.Insight{Tone: st.Tone, Headline: model.NewPhrase(phrases.CodeResourceStatus, map[string]any{"kind": kind, "state": st.Code})}
 }
 
-// jobInsightWith Job：结果；还在跑时比平时慢一倍以上要说；开始时间和进行中的事件只差几分钟要点名（E20）
+// jobInsightWith Job：结果；还在跑时比平时慢一倍以上要说；开始时间和进行中的事件只差几分钟要点名
 func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aiops.Incident, now time.Time) *model.Insight {
 	result := convert.JobResult(j)
 	out := jobInsight(result)

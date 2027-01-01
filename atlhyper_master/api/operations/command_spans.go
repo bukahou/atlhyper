@@ -79,13 +79,19 @@ func (s *CommandService) recordSpans(ctx context.Context, cmdID, action string, 
 	}
 }
 
+// endSpan failure 为空是成功；等的人走了（waitCanceled）只记原因，不算出错
 func endSpan(span trace.Span, at time.Time, failure string) {
 	if failure != "" {
 		span.SetAttributes(attribute.String(apm.AttrErrorType, failure))
+	}
+	if failure != "" && failure != waitCanceled {
 		span.SetStatus(codes.Error, failure)
 	}
 	span.End(trace.WithTimestamp(at))
 }
+
+// waitCanceled 等的人走了（请求被对方断开、停机）
+const waitCanceled = "canceled"
 
 // failureKind 等的结果算哪种失败；成功为空串
 func failureKind(res *command.Result, err error) string {
@@ -97,7 +103,7 @@ func failureKind(res *command.Result, err error) string {
 	case errors.Is(err, mq.ErrWithdrawn):
 		return command.StatusRevoked
 	case errors.Is(err, context.Canceled):
-		return "canceled"
+		return waitCanceled
 	case err != nil:
 		return command.CodeFailed
 	case res != nil && !res.Success:

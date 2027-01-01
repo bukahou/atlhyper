@@ -12445,6 +12445,7 @@ export interface components {
             /** @description 最近的曲线（旧 → 新）；没有曲线时为空数组 */
             points: number[];
         };
+        /** @description 回答里提到的对象的引用卡片，与回答下面「你还可以」的按钮；回答结束时取的值，回看时不重新取 */
         AIChatChatRefs: {
             refs: components["schemas"]["AIChatChatRef"][];
             actions: components["schemas"]["AIChatAction"][];
@@ -15947,23 +15948,11 @@ export interface components {
          * @enum {string}
          */
         LogLevel: "error" | "warn" | "info" | "other";
-        LogFacet: {
-            value: string;
-            count: number;
-        };
-        LogFacets: {
-            services: components["schemas"]["LogFacet"][];
-            severities: components["schemas"]["LogFacet"][];
-            scopes: components["schemas"]["LogFacet"][];
-        };
         /** @description 日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间； 页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows） */
         LogQueryResult: {
             logs: components["schemas"]["LogEntry"][];
             /** @description 这段时间里满足条件的总条数（可能多于能翻到的 maxRows） */
             total: number;
-            facets: components["schemas"]["LogFacets"];
-            /** @description 分布这一次没查到，facets 是空的，不能当成没有；查到了时不给 */
-            facetsFailed?: boolean;
             /** @description 这一页取的哪段时间；按链路查、不带时间窗时为 null */
             window: {
                 /** Format: date-time */

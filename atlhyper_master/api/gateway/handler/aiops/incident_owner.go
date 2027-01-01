@@ -15,7 +15,7 @@ import (
 // 转交留言的上限
 const maxHandoffNote = 500
 
-// IncidentOwnerHandler 事件的认领、转交、放手（A3）
+// IncidentOwnerHandler 事件的认领、转交、放手
 type IncidentOwnerHandler struct {
 	flow incidentflow.Owners // nil = 处理流程没有接上（写操作 404）
 }
@@ -105,7 +105,7 @@ func (h *IncidentOwnerHandler) Assignable(w http.ResponseWriter, r *http.Request
 		self, _ := middleware.GetUserID(r.Context())
 		users, err := h.flow.Assignable(r.Context(), self)
 		if err != nil {
-			handler.WriteError(w, http.StatusInternalServerError, "读取用户失败")
+			handler.WriteInternalError(w, "读取用户失败", err)
 			return
 		}
 		out.Users = users
@@ -156,7 +156,7 @@ func (h *IncidentOwnerHandler) reply(w http.ResponseWriter, owner any, err error
 	case errors.Is(err, incidentflow.ErrTargetNotAllowed):
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "处理失败")
+		handler.WriteInternalError(w, "处理失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, OwnerReply{Owner: owner})
 	}

@@ -220,7 +220,7 @@ func (ev *IncidentEvidence) PromptContext(level int) *prompts.IncidentPromptCont
 		from, _ := eventWindow(ev.Incident, ev.Timeline, time.Now())
 		pc.RecentErrorTraces = buildErrorTraces(ev.snapshot, withSubject(ev.Entities, ev.Incident.Subject), from, ev.Incident.StartedAt.Location())
 		pc.SLOContext = buildSLOContext(ev.snapshot.OTel, ev.Entities)
-		pc.PodStates = objectstate.BuildPodStateContext(ev.snapshot, ev.Entities, objectstate.RoundOf(ev.Incident, ev.Timeline)) // A10：容器状态作为证据
+		pc.PodStates = objectstate.BuildPodStateContext(ev.snapshot, ev.Entities, objectstate.RoundOf(ev.Incident, ev.Timeline)) // 容器状态作为证据
 		pc.PreviousRuns = objectstate.BuildPreviousRunHint(ev.snapshot, ev.Entities)
 		pc.JobStates = objectstate.BuildJobStateContext(ev.snapshot, ev.Entities, ev.Incident.StartedAt.Location())
 	}

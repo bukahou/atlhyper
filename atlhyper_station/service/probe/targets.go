@@ -17,7 +17,7 @@ type target struct {
 }
 
 // composeTargets 探测目标 = 路由资源里的域名（去掉通配与不合格的名字），配置取 Master 上的（没配的用默认值）。
-// 配置里有、路由里没有的域名一律不打：Master 的配置不能让 Agent 去连路由之外的地址（G9）
+// 配置里有、路由里没有的域名一律不打：Master 的配置不能让 Agent 去连路由之外的地址
 func composeTargets(hosts map[string]bool, configured []probe.Target) []target {
 	byHost := make(map[string]probe.Target, len(configured))
 	for _, t := range configured {

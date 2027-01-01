@@ -137,7 +137,7 @@ const (
 	ChainMetricServiceP95       = "service.p95"
 	ChainMetricServiceErrorRate = "service.error_rate" // 错误率异常的服务行：请求失败的比例（百分数）
 	ChainMetricIngressErrorRate = "ingress.error_rate" // 入口行：经这个入口到后端服务的请求错误率（百分数）
-	ChainMetricExternalTotal    = "external.total_ms"  // 外部行：从外面打开这个域名的总耗时（毫秒，S1 探测）
+	ChainMetricExternalTotal    = "external.total_ms"  // 外部行：从外面打开这个域名的总耗时（毫秒，外部探测）
 	ChainMetricNodeMemory       = "node.memory"
 	ChainMetricDependencyP95    = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
 	ChainMetricPodMemoryLimit   = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）

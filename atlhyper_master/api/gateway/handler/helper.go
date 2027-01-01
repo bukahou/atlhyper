@@ -3,7 +3,9 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -35,9 +37,17 @@ func WriteInternalError(w http.ResponseWriter, message string, err error) {
 	WriteViewError(w, http.StatusInternalServerError, CodeInternal, message)
 }
 
-// writeError 包内便捷别名
-func writeError(w http.ResponseWriter, status int, message string) {
-	WriteError(w, status, message)
+// errCauseWithheld 写在日志里原因那一格
+var errCauseWithheld = errors.New("原因里可能带凭据，没有写出来")
+
+// WriteInternalErrorNoCause 同 WriteInternalError，用在原因里可能带凭据的几块（模型服务商与它的密钥、GitHub、令牌、发件设置）：
+// 日志只写是哪一步，⛔ 不写错误原文
+func WriteInternalErrorNoCause(w http.ResponseWriter, message string, err error) {
+	shown := errCauseWithheld
+	if logger.Canceled(err) {
+		shown = context.Canceled
+	}
+	WriteInternalError(w, message, shown)
 }
 
 // ClusterIDFromQuery 提取集群 ID（查询参数 cluster_id；全部端点统一这一种写法）

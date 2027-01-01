@@ -363,7 +363,7 @@ const (
 	ActionViewAICall     = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
 )
 
-// 运行时页签（S2）、AI 应用（S5）、中间件：结论随各自的接口给（ServiceRuntime.insight、GenAIUses.insight、MiddlewareList.insight）
+// 运行时页签、AI 应用、中间件：结论随各自的接口给（ServiceRuntime.insight、GenAIUses.insight、MiddlewareList.insight）
 const (
 	ScopeRuntime    = "service.runtime"
 	ScopeAIApps     = "aiapps"

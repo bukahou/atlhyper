@@ -21,7 +21,7 @@ const (
 	errorsAlignTo       = 30 * time.Second
 )
 
-// ErrorGroupsHandler 错误合并（S4）的三个接口
+// ErrorGroupsHandler 错误合并的三个接口
 type ErrorGroupsHandler struct {
 	svc errorgroups.ErrorGroups // nil = 没有接上（404）
 	now func() time.Time
@@ -176,6 +176,6 @@ func writeErrorGroupsError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errorgroups.ErrAgentQuery), errors.Is(err, model.ErrEnqueueFailed):
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 查询失败")
 	default:
-		handler.WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
+		handler.WriteInternalError(w, "读取错误合并失败", err)
 	}
 }

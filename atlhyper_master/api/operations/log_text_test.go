@@ -151,3 +151,20 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		}
 	}
 }
+
+// 去掉容器日志时总数读不出来：说解析不了，⛔ 不当成 0 去减（会给出负数）
+func TestWithoutContainerLogs_TotalUnreadable(t *testing.T) {
+	ask := logCommand(command.QueryLogsParams{Kind: command.LogKindApp})
+	for name, c := range map[string]struct {
+		total, want string
+	}{
+		"读得出":  {`,"total":9`, `"total":8`},
+		"没有给":  {``, ""},
+		"不是个数": {`,"total":"许多"`, ""},
+	} {
+		res := withoutContainerLogs(ask, &command.Result{Success: true, Output: `{"logs":[{"serviceName":"checkout"},{"serviceName":""}]` + c.total + `}`})
+		if c.want == "" && (res.Success || !strings.Contains(res.Error, "总数")) || c.want != "" && !strings.Contains(res.Output, c.want) {
+			t.Errorf("%s：%+v", name, res)
+		}
+	}
+}

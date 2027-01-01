@@ -63,7 +63,7 @@ func (h *AIProviderHandler) ProviderRolesHandler(w http.ResponseWriter, r *http.
 
 	// 更新角色
 	if err := h.svc.UpdateAIProviderRoles(ctx, id, req.Roles); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to update roles")
+		handler.WriteInternalErrorNoCause(w, "failed to update roles", err)
 		return
 	}
 

@@ -62,8 +62,8 @@ func newInvestigating(cfg *config.AppConfig, opsLocation *time.Location, data st
 	// 后台写作语言：后台调查、复盘起草、后台摘要与通知、邮件都按它（设置 · AI；对话跟提问人的界面语言）
 	writingLanguage := writinglang.NewWritingLanguageSettings(data.db.Settings)
 	aiopsEnricher.SetWritingLanguage(writingLanguage)
-	// 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
-	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
+	// 方案：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
+	// 建不建方案、哪些不等批准由档位决定；「限制」卡片的几项从各自的出处取
 	autonomy := actions.NewAutonomyService(data.db.AIAutonomy, data.db.AIRoleBudget, model.AutonomyLimits{
 		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
 		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat), MaxAutoInvestigations: cfg.AI.MaxAutoInvestigations,

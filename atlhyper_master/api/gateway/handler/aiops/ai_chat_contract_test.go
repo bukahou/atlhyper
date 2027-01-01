@@ -65,7 +65,7 @@ func TestAIConversationsAndAnalyze_MatchSpec(t *testing.T) {
 	contract.AssertResponse(t, http.MethodPost, "/api/v2/ai/conversations", rec.Code, rec.Body.Bytes())
 
 	rec = serve(h.Conversations, http.MethodPost, `{"title":"排查"}`)
-	if rec.Code != http.StatusBadRequest {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "缺少 cluster_id") {
 		t.Fatalf("缺 clusterId：%d", rec.Code)
 	}
 	contract.AssertValid(t, http.MethodPost, "/api/v2/ai/conversations", rec.Code, rec.Body.Bytes())

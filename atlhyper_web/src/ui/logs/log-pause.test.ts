@@ -11,7 +11,6 @@ const win = { from: "2026-12-01T00:00:00Z", to: "2026-12-01T01:00:00Z" };
 const page = (body: string, window: LogQueryResult["window"] = win): LogQueryResult => ({
   logs: [{ body } as LogQueryResult["logs"][number]],
   total: 1,
-  facets: {} as LogQueryResult["facets"],
   window,
   nextOffset: null,
   maxRows: 10000,

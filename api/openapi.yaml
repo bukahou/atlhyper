@@ -24708,6 +24708,7 @@ components:
       type: object
       additionalProperties: false
       required: [refs, actions]
+      description: 回答里提到的对象的引用卡片，与回答下面「你还可以」的按钮；回答结束时取的值，回看时不重新取
       properties:
         refs:
           type: array
@@ -31418,36 +31419,10 @@ components:
       type: string
       enum: [error, warn, info, other]
       description: 日志的级别类别（ERROR / SEVERE / FATAL / CRITICAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other，大小写不论）；页面按它配色
-    LogFacet:
-      type: object
-      additionalProperties: false
-      required: [value, count]
-      properties:
-        value:
-          type: string
-        count:
-          type: integer
-    LogFacets:
-      type: object
-      additionalProperties: false
-      required: [services, severities, scopes]
-      properties:
-        services:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogFacet'
-        severities:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogFacet'
-        scopes:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogFacet'
     LogQueryResult:
       type: object
       additionalProperties: false
-      required: [logs, total, facets, window, nextOffset, maxRows]
+      required: [logs, total, window, nextOffset, maxRows]
       description: >-
         日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间；
         页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows）
@@ -31459,11 +31434,6 @@ components:
         total:
           type: integer
           description: 这段时间里满足条件的总条数（可能多于能翻到的 maxRows）
-        facets:
-          $ref: '#/components/schemas/LogFacets'
-        facetsFailed:
-          type: boolean
-          description: 分布这一次没查到，facets 是空的，不能当成没有；查到了时不给
         window:
           type: object
           nullable: true

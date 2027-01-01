@@ -100,15 +100,15 @@ func (d *AIRoleBudgetDialect) ScanRow(rows *sql.Rows) (*database.AIRoleBudget, e
 	b.ScheduleStartTime = schedStart.String
 	b.ScheduleEndTime = schedEnd.String
 	if dailyResetAt.Valid {
-		t, _ := time.Parse(time.RFC3339, dailyResetAt.String)
+		t := ParseStamp(dailyResetAt.String)
 		b.DailyResetAt = &t
 	}
 	if monthlyResetAt.Valid {
-		t, _ := time.Parse(time.RFC3339, monthlyResetAt.String)
+		t := ParseStamp(monthlyResetAt.String)
 		b.MonthlyResetAt = &t
 	}
 	if updatedAt.Valid {
-		b.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt.String)
+		b.UpdatedAt = ParseStamp(updatedAt.String)
 	}
 
 	return b, nil

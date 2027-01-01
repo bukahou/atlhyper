@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/common/logger/loggertest"
 )
 
 type fakeChangeEvents struct {
@@ -324,5 +325,23 @@ func TestListChanges_RolledBackOnce(t *testing.T) {
 	}
 	if len(got.Items) != 1 || got.Items[0].At != database.Stamp(tq.Add(5*time.Minute)) || got.Total != 1 {
 		t.Errorf("改回记在改回去完成那一刻、只一条：%d %+v", got.Total, got.Items)
+	}
+}
+
+// 方案存着的改动读不出来：这一行照给，日志里写明是哪一个方案
+func TestListChanges_PlanChangeUnreadable(t *testing.T) {
+	logs, _ := loggertest.CaptureExport(t)
+	events, commands, users := changeFixture()
+	q := NewChangeQuery(events, commands, users)
+	q.plans = &fakePlans{
+		plans: []*database.ActionPlan{{ID: "plan-1", ClusterID: "c1", Status: "watching", TargetKey: "shop/deployment/checkout", ChangeJSON: `{"kind":`, ApprovedBy: "alice"}},
+		steps: map[string][]database.ActionPlanStep{"plan-1": {{Status: "watching", At: tq.Add(5 * time.Minute), Actor: "atlhyper", CommandID: "plan-cmd"}}},
+	}
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{record.KindPlanExecuted}})
+	if err != nil || len(got.Items) != 1 {
+		t.Fatalf("这一行照给：%+v %v", got, err)
+	}
+	if said := logs.Records(); len(said) != 1 || said[0].Attrs["plan"] != "plan-1" {
+		t.Errorf("要留下是哪一个方案：%+v", said)
 	}
 }

@@ -86,7 +86,7 @@ func initLogger(cfg Config) {
 		handler = slog.NewMultiHandler(handler, &minLevelHandler{min: floor, next: localOnlyFilter{next: export}})
 	}
 
-	defaultLogger = slog.New(handler)
+	defaultLogger = slog.New(canceledHandler{next: handler})
 	slog.SetDefault(defaultLogger)
 }
 
@@ -181,7 +181,7 @@ func (m *ModuleLogger) Debug(msg string, args ...any) { m.l().Debug(msg, args...
 // Info 信息日志（关键业务事件、状态变化）
 func (m *ModuleLogger) Info(msg string, args ...any) { m.l().Info(msg, args...) }
 
-// Warn 警告日志（可恢复的异常）
+// Warn 警告日志（可恢复的异常）。带着的错误只是取消时记成 INFO（见 Canceled），Error 同
 func (m *ModuleLogger) Warn(msg string, args ...any) { m.l().Warn(msg, args...) }
 
 // Error 错误日志（需要关注的错误）

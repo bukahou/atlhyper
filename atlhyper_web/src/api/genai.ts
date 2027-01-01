@@ -1,5 +1,5 @@
 /**
- * AI 应用（S5）：集群里调用大模型的服务（含 AtlHyper 自己）。数来自链路里按大模型约定记的段。类型由 api/openapi.yaml 生成。
+ * AI 应用：集群里调用大模型的服务（含 AtlHyper 自己）。数来自链路里按大模型约定记的段。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { get } from "./request";

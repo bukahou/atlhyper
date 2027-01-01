@@ -77,7 +77,7 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.ClusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
 

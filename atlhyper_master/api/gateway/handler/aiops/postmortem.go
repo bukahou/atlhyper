@@ -13,7 +13,7 @@ import (
 
 const maxPostmortemBody = 64 << 10
 
-// PostmortemHandler 复盘（A4）：读、改正文与后续事项、（重新）起草、确认、标不需要
+// PostmortemHandler 复盘：读、改正文与后续事项、（重新）起草、确认、标不需要
 type PostmortemHandler struct {
 	svc postmortem.Postmortems // nil = 没有接上（一律 404）
 }
@@ -97,7 +97,7 @@ func (h *PostmortemHandler) do(w http.ResponseWriter, r *http.Request, fn func(i
 	case errors.Is(err, model.ErrPostmortemDrafting):
 		handler.WriteViewError(w, http.StatusConflict, handler.CodeDrafting, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "处理复盘失败")
+		handler.WriteInternalError(w, "处理复盘失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, p)
 	}

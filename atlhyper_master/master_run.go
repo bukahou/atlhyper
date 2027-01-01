@@ -183,14 +183,7 @@ func (m *Master) Stop() error {
 	}
 
 	// 关闭数据库（复发日志在引擎停止之后关：停机前最后一次补写还要删日志）
-	if m.recurJournal != nil {
-		if err := m.recurJournal.Close(); err != nil {
-			log.Error("关闭复发日志库失败", "err", err)
-		}
-	}
-	if err := m.database.Close(); err != nil {
-		log.Error("关闭数据库失败", "err", err)
-	}
+	closeStores(m.database, m.recurJournal)
 
 	// 最后关 OpenTelemetry：把停止前产生的链路发完（采集器连不上时最多等 telemetryShutdownTimeout：一起换版时采集器也正停着）
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), telemetryShutdownTimeout)

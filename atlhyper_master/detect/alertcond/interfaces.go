@@ -1,4 +1,4 @@
-// Package alertcond 告警条件（A5）：用户定的线。每 30 秒用快照里的当前值判一次，过线并持续够久就开立一起事件，
+// Package alertcond 告警条件：用户定的线。每 30 秒用快照里的当前值判一次，过线并持续够久就开立一起事件，
 // 之后经引擎与系统发现的事件走同一条路（落库、故障链、自动调查、通知、认领）。
 //
 // 一条条件同时只对应一起没关闭的事件：过线 → 开立并升级；回到线内持续 5 分钟 → 恢复观察；
@@ -48,13 +48,13 @@ type EntryVerdicts interface {
 	EntryFailuresByChance(clusterID, ingressKey string) int
 }
 
-// ProbeReader 从外面探测（S1）：各域名的最新状态（每轮判断）与分桶结果（回放）；probes.Service 满足，自带短缓存
+// ProbeReader 从外面探测：各域名的最新状态（每轮判断）与分桶结果（回放）；probes.Service 满足，自带短缓存
 type ProbeReader interface {
 	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)
 	ProbeSeriesSince(ctx context.Context, clusterID, host string, since, bucket time.Duration) (*model.ProbeSeries, error)
 }
 
-// ErrorCounter 一种错误（S4 的指纹）的次数：最近一段（每轮判断）与按格的历史（回放）；errorgroups.Service 满足
+// ErrorCounter 一种错误（错误合并的指纹）的次数：最近一段（每轮判断）与按格的历史（回放）；errorgroups.Service 满足
 type ErrorCounter interface {
 	// RecentErrorCount 数不了（刚启动、刷新停了、没有这一种）时 ok = false
 	RecentErrorCount(ctx context.Context, clusterID, fingerprint string, window time.Duration) (model.ErrorRecentCount, bool, error)

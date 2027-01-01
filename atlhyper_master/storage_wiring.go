@@ -73,7 +73,6 @@ func newAccess(cfg *config.AppConfig, data storageParts) (accessParts, error) {
 	accountMail := wiring.NewAccountMail(cfg, data.db)
 	localAccounts, err := wiring.NewLocalAccounts(context.Background(), cfg, data.db, sessions, programs, accountMail)
 	if err != nil {
-		data.db.Conn.Close()
 		return accessParts{}, err
 	}
 

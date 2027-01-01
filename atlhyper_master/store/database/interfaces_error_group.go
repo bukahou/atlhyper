@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ErrorGroup 一种错误（错误合并 S4）：同一个服务、同一种错误类型、同一个出错的操作、调的是同一个对端
+// ErrorGroup 一种错误（错误合并）：同一个服务、同一种错误类型、同一个出错的操作、调的是同一个对端
 type ErrorGroup struct {
 	ClusterID   string
 	Fingerprint string

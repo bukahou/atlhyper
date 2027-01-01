@@ -78,7 +78,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.list")
 	out, err := h.svc.ListServiceRows(ctx, clusterID, win, apm.ServiceScope{Env: env, EnvGroup: group})
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取服务列表失败")
 		return
@@ -123,7 +123,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// 曲线只查这一个服务的：按链路里的名字查（请求里给的可以是 K8s Service 名）
 	tracedNs, tracedName, tracedEnv, err := h.svc.TracedServiceNamed(r.Context(), clusterID, ns, name, env)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取服务详情失败")
+		handler.WriteInternalError(w, "读取服务详情失败", err)
 		return
 	}
 	win, ok := h.apmWindow(w, r, clusterID, handler.APMRequest{Parts: apmwindow.Parts{Topology: true, Operations: true}, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
@@ -132,7 +132,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.detail")
 	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取服务详情失败")
 		return
@@ -156,7 +156,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.map")
 	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
-	done(err)
+	done(handler.StepFailure(err, model.ErrSnapshotNotReady))
 	if err != nil {
 		handler.WriteServicesError(w, err, "读取依赖图失败")
 		return

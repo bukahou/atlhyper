@@ -3,8 +3,10 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master/api/service"
@@ -149,5 +151,20 @@ func assertNotCreatable(t *testing.T, rec *httptest.ResponseRecorder) {
 	if rec.Code != http.StatusBadRequest || json.Unmarshal(rec.Body.Bytes(), &body) != nil ||
 		body.Code != "invalid_params" || body.Field != "provider" || body.Problem != "not_creatable" {
 		t.Errorf("应 400 + invalid_params / provider / not_creatable，得到 %d %s", rec.Code, rec.Body)
+	}
+}
+
+// noCatalog 型号目录读不出来，别的照常
+type noCatalog struct{ catalogSvc }
+
+func (noCatalog) ListAIModels(context.Context) ([]*database.AIProviderModel, error) {
+	return nil, errors.New("database is locked")
+}
+
+// 型号目录读不出来：报错，⛔ 不给成空清单（页面会说成一个型号都没有）
+func TestListProviders_CatalogUnreadable(t *testing.T) {
+	rec := postJSON(t, NewAIProviderHandler(&noCatalog{}).ProvidersHandler, http.MethodGet, "/api/v2/ai/providers", "")
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"code":"internal"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

@@ -1,6 +1,6 @@
 package metrics
 
-// 容量（S6）：Agent 从 ClickHouse 取的两份原料，Master 据此预测「多久用完」、比较「申请的和实际用的」。
+// 容量：Agent 从 ClickHouse 取的两份原料，Master 据此预测「多久用完」、比较「申请的和实际用的」。
 // 日期一律是 UTC 的日历日（YYYY-MM-DD）。
 
 import "time"

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// IncidentPostmortem 复盘的存储（A4）
+// IncidentPostmortem 复盘的存储
 type IncidentPostmortem struct {
 	IncidentID   string
 	ClusterID    string

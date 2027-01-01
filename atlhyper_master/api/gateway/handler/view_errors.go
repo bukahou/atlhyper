@@ -174,11 +174,19 @@ func WriteViewError(w http.ResponseWriter, status int, code ViewErrorCode, messa
 	WriteJSON(w, status, ViewError{Error: message, Code: code})
 }
 
+// StepFailure 主控拼数据的这一步算不算没做成（交给 telemetry.Step 的 done）：集群还没上报、数据还没有（notYet）不算
+func StepFailure(err, notYet error) error {
+	if errors.Is(err, notYet) {
+		return nil
+	}
+	return err
+}
+
 // WriteServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
 func WriteServicesError(w http.ResponseWriter, err error, msg string) {
 	if errors.Is(err, model.ErrSnapshotNotReady) {
 		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
 		return
 	}
-	writeError(w, http.StatusInternalServerError, msg)
+	WriteInternalError(w, msg, err)
 }

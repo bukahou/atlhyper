@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -114,5 +115,22 @@ func TestExecuteCommandSync_SpansWhenNotDelivered(t *testing.T) {
 	q, ok := got["queue query_logs.histogram"]
 	if len(got) != 2 || !ok || q.Status().Description != "not_delivered" {
 		t.Errorf("应只有排队一段、标明没送到：%v", got)
+	}
+}
+
+// 等的人走了：那一段写明是取消，不标出错
+func TestExecuteCommandSync_SpansWhenCallerLeft(t *testing.T) {
+	spans := recordedSpans(t)
+	svc := NewCommandService(memory.NewMemoryBus(), newHistoryTable(), alwaysOnline{})
+	ctx, leave := context.WithCancel(context.Background())
+	ctx, request := tracer.Start(ctx, "request")
+	time.AfterFunc(10*time.Millisecond, leave)
+	if _, err := svc.ExecuteCommandSync(ctx, traceQuery(), 2*time.Second); err == nil {
+		t.Fatal("走了应返回取消")
+	}
+	request.End()
+	q, ok := spans()["queue query_logs.histogram"]
+	if !ok || q.Status().Code != codes.Unset || !strings.Contains(fmt.Sprint(q.Attributes()), waitCanceled) {
+		t.Errorf("不算出错，写明是取消：%+v", q)
 	}
 }

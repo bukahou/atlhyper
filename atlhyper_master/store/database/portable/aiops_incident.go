@@ -136,8 +136,8 @@ func (d *AIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncide
 	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason, &s.ModelDetail, &s.UsualJSON, &s.MemoryJSON); err != nil {
 		return nil, err
 	}
-	s.FirstSeen, _ = time.Parse(time.RFC3339, firstSeen)
-	s.LastSeen, _ = time.Parse(time.RFC3339, lastSeen)
+	s.FirstSeen = ParseStamp(firstSeen)
+	s.LastSeen = ParseStamp(lastSeen)
 	return s, nil
 }
 
@@ -170,9 +170,9 @@ func (d *AIOpsIncidentDialect) ScanLink(rows *sql.Rows) (*database.AIOpsIncident
 	if err := rows.Scan(&link.IncidentID, &link.ClusterID, &link.RootIncidentID, &link.Path, &linkedAt, &unlinkedAt); err != nil {
 		return nil, err
 	}
-	link.LinkedAt, _ = time.Parse(time.RFC3339, linkedAt)
+	link.LinkedAt = ParseStamp(linkedAt)
 	if unlinkedAt.Valid {
-		t, _ := time.Parse(time.RFC3339, unlinkedAt.String)
+		t := ParseStamp(unlinkedAt.String)
 		link.UnlinkedAt = &t
 	}
 	return link, nil
@@ -190,14 +190,14 @@ func (d *AIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 		return nil, err
 	}
 	inc.RootCause, inc.Summary = rootCause.String, summary.String
-	inc.StartedAt, _ = time.Parse(time.RFC3339, startedAt)
-	inc.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+	inc.StartedAt = ParseStamp(startedAt)
+	inc.CreatedAt = ParseStamp(createdAt)
 	if escalatedAt.Valid {
-		t, _ := time.Parse(time.RFC3339, escalatedAt.String)
+		t := ParseStamp(escalatedAt.String)
 		inc.EscalatedAt = &t
 	}
 	if resolvedAt.Valid {
-		t, _ := time.Parse(time.RFC3339, resolvedAt.String)
+		t := ParseStamp(resolvedAt.String)
 		inc.ResolvedAt = &t
 	}
 	if expectedUntil.Valid {
@@ -232,7 +232,7 @@ func (d *AIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsInci
 	if err != nil {
 		return nil, err
 	}
-	t.Timestamp, _ = time.Parse(time.RFC3339, timestamp)
+	t.Timestamp = ParseStamp(timestamp)
 	return t, nil
 }
 

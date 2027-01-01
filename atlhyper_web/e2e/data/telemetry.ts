@@ -31,8 +31,6 @@ export const containerLog: Schemas["LogEntry"] = {
 };
 export const containerLogs = 1204;
 
-const facet = (value: string, count: number) => ({ value, count });
-
 const span = (spanId: string, parentSpanId: string, serviceName: string, operation: string, offsetMs: number, durationMs: number, depth: number, over: Partial<Schemas["APMSpan"]> = {}): Schemas["APMSpan"] => ({
   timestamp: ago(8), traceId: TRACE_ID, spanId, parentSpanId, spanName: operation, operation, spanKind: "SPAN_KIND_SERVER", serviceName, duration: durationMs * 1e6, durationMs, statusCode: "STATUS_CODE_UNSET", statusMessage: "", resource: { serviceVersion: "3.5.6-abc1234", podName: `${serviceName}-7d9f8b6c5-x2k4j`, nodeName: "node-2", namespaceName: "shop" }, events: [], depth, offsetMs, ...over,
 });
@@ -84,7 +82,7 @@ export const telemetryData = {
     message: "ok",
     data: { window: lastHour, sources: { app: total - containerLogs, container: containerLogs }, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
   },
-  "POST /api/v2/observe/logs/query": { message: "ok", data: { logs: [...logs, containerLog], total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
+  "POST /api/v2/observe/logs/query": { message: "ok", data: { logs: [...logs, containerLog], total, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
   "GET /api/v2/observe/traces/operations": operations as Schemas["TraceOperations"],
   "GET /api/v2/observe/traces/operations/latency": latency as Schemas["OperationLatency"],
   "GET /api/v2/observe/traces/operations/requests": ({ query }) => (query.has("min_ms") ? { slowest: requests.slowest.slice(0, 2), failed: [] } : requests) as Schemas["OperationRequests"],

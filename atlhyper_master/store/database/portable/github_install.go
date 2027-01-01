@@ -2,7 +2,6 @@ package portable
 
 import (
 	"database/sql"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -24,6 +23,6 @@ func (d *GitHubInstallDialect) ScanRow(rows *sql.Rows) (*database.GitHubInstalla
 	if err != nil {
 		return nil, err
 	}
-	inst.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+	inst.CreatedAt = ParseStamp(createdAt)
 	return inst, nil
 }

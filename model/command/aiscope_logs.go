@@ -17,11 +17,8 @@ type AILogEntry struct {
 
 // AILogResult 交给 AI 的一次日志搜索结果（与 logmodel.QueryResult 同形，每条多一个去掉的个数）
 type AILogResult struct {
-	Logs   []AILogEntry    `json:"logs"`
-	Total  int64           `json:"total"`
-	Facets logmodel.Facets `json:"facets"`
-	// FacetsFailed 分布这一次没查到（logmodel.QueryResult 的同名字段）
-	FacetsFailed bool `json:"facetsFailed,omitempty"`
+	Logs  []AILogEntry `json:"logs"`
+	Total int64        `json:"total"`
 	// ContainerLogs 只要应用日志时另有几条容器日志没给（logmodel.QueryResult 的同名字段）
 	ContainerLogs *int64 `json:"containerLogs,omitempty"`
 }
@@ -34,7 +31,7 @@ func NarrowLogEntryForAI(e *logmodel.Entry) int {
 
 // NarrowLogsForAI 一次日志搜索的结果逐条收窄（执行方用）；返回交给 AI 的结果与一共去掉的属性个数
 func NarrowLogsForAI(res *logmodel.QueryResult) (*AILogResult, int) {
-	out := &AILogResult{Logs: make([]AILogEntry, len(res.Logs)), Total: res.Total, Facets: res.Facets, FacetsFailed: res.FacetsFailed, ContainerLogs: res.ContainerLogs}
+	out := &AILogResult{Logs: make([]AILogEntry, len(res.Logs)), Total: res.Total, ContainerLogs: res.ContainerLogs}
 	total := 0
 	for i := range res.Logs {
 		e := AILogEntry{Entry: res.Logs[i]}

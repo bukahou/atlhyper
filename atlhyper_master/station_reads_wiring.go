@@ -37,7 +37,7 @@ func newStationReads(data storageParts, engine aiops.Engine) stationReadParts {
 	// 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
 	entryPaths := wiring.NewEntryPaths(data.db, data.store, engine)
 
-	// Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
+	// Pod 的资源曲线：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	// 长时间范围的链路统计与日志条数由按整点存下的小时合出来，存着的不够用时照旧整段现查
 	hourStats := wiring.NewHourStats(data.db, cmdOps, data.store, engine)
 	agentQueries := agentquery.NewAgentQueryRunner(hourStats)

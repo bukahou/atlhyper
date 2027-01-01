@@ -71,7 +71,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.ClusterID == "" {
-		writeInvalidQuery(w, "cluster_id is required")
+		writeInvalidQuery(w, "缺少 cluster_id")
 		return
 	}
 	params := body.params()

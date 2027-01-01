@@ -22,7 +22,7 @@ func NewAboutHandler(svc service.QueryAbout) *AboutHandler {
 func (h *AboutHandler) Get(w http.ResponseWriter, r *http.Request) {
 	about, err := h.svc.GetAbout(r.Context())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取组件状态失败")
+		handler.WriteInternalError(w, "读取组件状态失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, about)

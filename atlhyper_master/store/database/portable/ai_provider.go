@@ -88,12 +88,8 @@ func (d *aiProviderDialect) ScanRow(rows *sql.Rows) (*database.AIProvider, error
 		return nil, err
 	}
 
-	if t, err := time.Parse(time.RFC3339, createdAt); err == nil {
-		p.CreatedAt = t
-	}
-	if t, err := time.Parse(time.RFC3339, updatedAt); err == nil {
-		p.UpdatedAt = t
-	}
+	p.CreatedAt = ParseStamp(createdAt)
+	p.UpdatedAt = ParseStamp(updatedAt)
 	if rolesJSON.Valid && rolesJSON.String != "" {
 		p.Roles, _ = listColumn[string](jsonColumn{"ai_providers", p.ID, "roles"}, rolesJSON.String)
 	}
@@ -101,32 +97,16 @@ func (d *aiProviderDialect) ScanRow(rows *sql.Rows) (*database.AIProvider, error
 		p.Roles = []string{}
 	}
 
-	if lastUsedAt.Valid {
-		if t, err := time.Parse(time.RFC3339, lastUsedAt.String); err == nil {
-			p.LastUsedAt = &t
-		}
-	}
+	p.LastUsedAt = ParseNullableStamp(lastUsedAt)
 	if lastError.Valid {
 		p.LastError = lastError.String
 	}
-	if lastErrorAt.Valid {
-		if t, err := time.Parse(time.RFC3339, lastErrorAt.String); err == nil {
-			p.LastErrorAt = &t
-		}
-	}
+	p.LastErrorAt = ParseNullableStamp(lastErrorAt)
 	if status.Valid {
 		p.Status = status.String
 	}
-	if statusCheckedAt.Valid {
-		if t, err := time.Parse(time.RFC3339, statusCheckedAt.String); err == nil {
-			p.StatusCheckedAt = &t
-		}
-	}
-	if deletedAt.Valid {
-		if t, err := time.Parse(time.RFC3339, deletedAt.String); err == nil {
-			p.DeletedAt = &t
-		}
-	}
+	p.StatusCheckedAt = ParseNullableStamp(statusCheckedAt)
+	p.DeletedAt = ParseNullableStamp(deletedAt)
 
 	return p, nil
 }

@@ -17,7 +17,9 @@ type dbRecords struct {
 }
 
 // NewOwnRecords AtlHyper 自己不在链路里的记录，从库里读
-func NewOwnRecords(repo database.AIToolStatsRepository) genai.OwnRecords { return dbRecords{repo: repo} }
+func NewOwnRecords(repo database.AIToolStatsRepository) genai.OwnRecords {
+	return dbRecords{repo: repo}
+}
 
 // MCPToolCalls 审计里经 MCP 的工具调用（MCP 每次调用都记审计）
 func (r dbRecords) MCPToolCalls(ctx context.Context, q model.GenAIOwnQuery) ([]model.GenAIMCPCall, error) {

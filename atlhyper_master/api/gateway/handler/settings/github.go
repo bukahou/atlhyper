@@ -87,6 +87,7 @@ var (
 	errAppOwnerUnavailable = errors.New("无法从 GitHub 确认 App 所有者")
 	errInstallationUnknown = errors.New("GitHub 上找不到这个安装")
 	errInstallationForeign = errors.New("该安装不属于本 GitHub App 的所有者账号")
+	errNoGitHubApp         = errors.New("部署配置里没有给 GitHub App 的身份")
 )
 
 // verifyOwnerInstallation 确认安装属于 App 所有者账号，返回账号名。
@@ -114,7 +115,7 @@ func (h *GitHubHandler) verifyOwnerInstallation(ctx context.Context, installatio
 func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取连接状态失败")
+		handler.WriteInternalErrorNoCause(w, "获取连接状态失败", err)
 		return
 	}
 
@@ -138,7 +139,7 @@ func GitHubNotConfigured(w http.ResponseWriter, r *http.Request) {
 // 优先自动检测已有安装，无需用户手动操作；无安装时才跳转 GitHub
 func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	if h.installs == nil {
-		handler.WriteError(w, http.StatusInternalServerError, "GitHub App 未配置")
+		handler.WriteInternalError(w, "GitHub App 未配置", errNoGitHubApp)
 		return
 	}
 
@@ -148,7 +149,7 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 			InstallationID: inst.InstallationID,
 			AccountLogin:   inst.AccountLogin,
 		}); err != nil {
-			handler.WriteError(w, http.StatusInternalServerError, "保存安装记录失败")
+			handler.WriteInternalErrorNoCause(w, "保存安装记录失败", err)
 			return
 		}
 		// 设置 Installation ID 供后续 API 调用使用
@@ -176,7 +177,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.installs == nil {
-		handler.WriteError(w, http.StatusInternalServerError, "GitHub App 未配置")
+		handler.WriteInternalError(w, "GitHub App 未配置", errNoGitHubApp)
 		return
 	}
 
@@ -199,7 +200,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		AccountLogin:   accountLogin,
 	}
 	if err := h.opsSvc.UpsertGitHubInstallation(r.Context(), inst); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "保存安装记录失败")
+		handler.WriteInternalErrorNoCause(w, "保存安装记录失败", err)
 		return
 	}
 	h.installs.SetInstallationID(req.InstallationID)
@@ -230,7 +231,7 @@ func (h *GitHubHandler) findOwnerInstallation(ctx context.Context) (github.Insta
 // Disconnect DELETE /api/github/disconnect — 断开连接
 func (h *GitHubHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	if err := h.opsSvc.DeleteGitHubInstallation(r.Context()); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "断开连接失败")
+		handler.WriteInternalErrorNoCause(w, "断开连接失败", err)
 		return
 	}
 
@@ -244,7 +245,7 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	// 获取安装记录
 	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取安装记录失败")
+		handler.WriteInternalErrorNoCause(w, "获取安装记录失败", err)
 		return
 	}
 	if inst == nil {

@@ -1,5 +1,5 @@
 /**
- * 「数据旧了」（U3）要接到每一块：下面这些块的数据各来自一个信号，必须声明它（QueryBlock / StaleMark 的 signal，或 useSignalStale）。
+ * 「数据旧了」要接到每一块：下面这些块的数据各来自一个信号，必须声明它（QueryBlock / StaleMark 的 signal，或 useSignalStale）。
  * 新加的块漏接时这里会报。
  */
 import { readFileSync } from "node:fs";

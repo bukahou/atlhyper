@@ -17,7 +17,7 @@ func openAt(t *testing.T, path string) *database.DB {
 	return db
 }
 
-// 模型目录种子逐行幂等（用户裁定 D2）：已有库重启后补齐缺失的内置模型，已有行不动
+// 模型目录种子逐行幂等：已有库重启后补齐缺失的内置模型，已有行不动
 func TestModelCatalogSeed_IdempotentAndBackfills(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "seed.db")
 

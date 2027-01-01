@@ -151,7 +151,7 @@ type ChangeEntity struct {
 	Name      string `json:"name"`
 }
 
-// 代码改动（S4 错误详情「最近的代码改动」、变更时间线里发布带进来的提交）
+// 代码改动（错误详情「最近的代码改动」、变更时间线里发布带进来的提交）
 const (
 	CodeByRelease    = "release"     // 按发布前后镜像标签里的提交号比较
 	CodeByTimeWindow = "time_window" // 按两版的提交号比不出来（原因见 Reason）：按时间列出仓库的提交

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
@@ -183,5 +184,17 @@ func TestLogTextIsReadOnlyHere(t *testing.T) {
 		if !seen[f] {
 			t.Errorf("%s 已经不读日志正文了，从名单里去掉", f)
 		}
+	}
+}
+
+// 翻一页日志只查正文与总数：没人读的不查
+func TestQueryLogs_OnlyWhatIsRead(t *testing.T) {
+	c := &kindClient{db: querytest.SqliteDB(t)}
+	res, err := NewLogQueryRepository(c).QueryLogs(context.Background(), repository.LogQueryOptions{Since: time.Hour})
+	if err != nil || res.Total != 7 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if len(c.sent) != 2 {
+		t.Errorf("发了 %d 条查询：%+v", len(c.sent), c.sent)
 	}
 }

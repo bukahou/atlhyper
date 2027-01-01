@@ -232,7 +232,7 @@ func ownerOfService(owners map[string]string, namespace, service, env string) st
 	return best
 }
 
-// cleanup 删掉过了保留期的；有调用方（Start）、有启动日志、有测试（G7）
+// cleanup 删掉过了保留期的；有调用方（Start）、有启动日志、有测试
 func (s *Service) cleanup() {
 	ctx, cancel := context.WithTimeout(s.ctx, refreshTimeout)
 	defer cancel()

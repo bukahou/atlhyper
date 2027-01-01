@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// AlertCondition 告警条件的存储（A5）
+// AlertCondition 告警条件的存储
 type AlertCondition struct {
 	ID         string
 	ClusterID  string

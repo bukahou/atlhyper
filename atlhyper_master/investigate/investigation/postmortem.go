@@ -1,4 +1,4 @@
-// 复盘起草（A4）：与深度分析同一份证据、同一个模型档，模型调用 submit_postmortem 交稿
+// 复盘起草：与深度分析同一份证据、同一个模型档，模型调用 submit_postmortem 交稿
 package investigation
 
 import (

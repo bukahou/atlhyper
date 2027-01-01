@@ -266,7 +266,7 @@ type QueryChanges interface {
 	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 }
 
-// QuerySearch ⌘K 搜索（C7）
+// QuerySearch ⌘K 搜索
 type QuerySearch interface {
 	// Search 在集群快照与最近的事件里找对象（model.ErrSearchQuery：搜索词为空或太长）。
 	// canReadContent = 调用者有 traces.read：调用别人出的错按被调的路径也能搜到、结果里写出路径（model.ErrorCallView）

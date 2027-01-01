@@ -150,6 +150,6 @@ func writeProbeError(w http.ResponseWriter, err error) {
 			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时查不到探测结果")
 		}
 	default:
-		handler.WriteError(w, http.StatusInternalServerError, "读取外部探测失败")
+		handler.WriteInternalError(w, "读取外部探测失败", err)
 	}
 }

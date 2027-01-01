@@ -64,7 +64,7 @@ func (r *linearRepo) CompareCommits(_ context.Context, _, base, head string) (*c
 	return out, nil
 }
 
-// D5：自己代码的前 3 帧，各取出错那一行前后 3 行；取最新的改动（按提交时间），写清是哪一帧哪几行
+// 自己代码的前 3 帧，各取出错那一行前后 3 行；取最新的改动（按提交时间），写清是哪一帧哪几行
 func TestWindowsAndLatestChange(t *testing.T) {
 	ws := Windows([]Located{{FrameIndex: 0, RepoPath: "internal/a.go", Line: 2}, {FrameIndex: 2, RepoPath: "internal/b.go", Line: 40},
 		{FrameIndex: 3, RepoPath: "internal/a.go", Line: 90}, {FrameIndex: 5, RepoPath: "internal/c.go", Line: 7}})

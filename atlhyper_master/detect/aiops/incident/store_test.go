@@ -77,7 +77,7 @@ func apply(s *Store, kind aiops.TransitionKind, risk *aiops.SubjectRisk) {
 	}, risk)
 }
 
-// A8：时间线文字的风险值与界面同一刻度（0-100），曾写成「R_final=0.882」
+// 时间线文字的风险值与界面同一刻度（0-100），曾写成「R_final=0.882」
 func TestTimelineRiskUsesDisplayScale(t *testing.T) {
 	repo := newFakeRepo()
 	s := NewStore(repo)

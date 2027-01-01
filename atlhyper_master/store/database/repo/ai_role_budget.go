@@ -25,21 +25,7 @@ func (r *aiRoleBudgetRepo) Get(ctx context.Context, role string) (*database.AIRo
 
 func (r *aiRoleBudgetRepo) ListAll(ctx context.Context) ([]*database.AIRoleBudget, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var budgets []*database.AIRoleBudget
-	for rows.Next() {
-		b, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		budgets = append(budgets, b)
-	}
-	return budgets, nil
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *aiRoleBudgetRepo) Upsert(ctx context.Context, budget *database.AIRoleBudget) error {

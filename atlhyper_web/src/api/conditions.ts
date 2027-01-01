@@ -1,5 +1,5 @@
 /**
- * 告警条件（A5）：用户定的线，过线并持续够久就开立事件。类型由 api/openapi.yaml 生成。
+ * 告警条件：用户定的线，过线并持续够久就开立事件。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { del, get, post, put } from "./request";

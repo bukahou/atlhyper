@@ -55,16 +55,7 @@ func (r *sloRepo) UpsertRouteMapping(ctx context.Context, m *database.SLORouteMa
 
 func (r *sloRepo) GetRouteMappingByServiceKey(ctx context.Context, clusterID, serviceKey string) (*database.SLORouteMapping, error) {
 	query, args := r.dialect.SelectRouteMappingByServiceKey(clusterID, serviceKey)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if rows.Next() {
-		return r.dialect.ScanRouteMapping(rows)
-	}
-	return nil, nil
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRouteMapping, query, args...)
 }
 
 func (r *sloRepo) GetRouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*database.SLORouteMapping, error) {

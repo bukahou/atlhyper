@@ -15,8 +15,11 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/common/logger"
 	"AtlHyper/model/command"
 )
+
+var changeLog = logger.Module("Changes")
 
 // userNameReader 按编号取用户（只用来显示操作人）
 type userNameReader interface {
@@ -228,7 +231,9 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		var change struct {
 			Kind string `json:"kind"`
 		}
-		_ = json.Unmarshal([]byte(st.ChangeJSON), &change)
+		if err := json.Unmarshal([]byte(st.ChangeJSON), &change); err != nil { // 这一行照给，只是说不出改了什么
+			changeLog.Error("方案存着的改动读不出来，变更记录里这一行没有改动名", "plan", st.PlanID, "err", err)
+		}
 		detail, _ := json.Marshal(map[string]string{"planId": st.PlanID, "change": change.Kind})
 		if ns, _, _ := aiops.SplitEntityKey(st.TargetKey); in.Namespace != "" && ns != in.Namespace {
 			total--

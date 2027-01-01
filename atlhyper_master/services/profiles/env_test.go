@@ -76,7 +76,7 @@ func TestCapture_EnvDerived(t *testing.T) {
 		want *string
 		ns   string
 	}{
-		"一个环境": {one, "checkout-1", strp("dev"), "shop"},
+		"一个环境":   {one, "checkout-1", strp("dev"), "shop"},
 		"没有服务清单": {shopSnapshot(), "checkout-1", nil, "shop"},
 	} {
 		cmds := &fakeCommands{res: &command.Result{Success: true, Output: base64.StdEncoding.EncodeToString(raw)}}

@@ -89,7 +89,7 @@ func TestGetOTelSnapshot_EmptyListsStillYieldSummaries(t *testing.T) {
 	}
 }
 
-// D3：dashboardTTL 从硬编码 30s 改为 AGENT_OTEL_DASHBOARD_TTL 可配（dev 可放宽到分钟级）。
+// dashboardTTL 从硬编码 30s 改为 AGENT_OTEL_DASHBOARD_TTL 可配（dev 可放宽到分钟级）。
 func TestGetOTelSnapshot_DashboardTTLFromConfig(t *testing.T) {
 	saved := config.GlobalConfig.Scheduler.OTelDashboardTTL
 	defer func() { config.GlobalConfig.Scheduler.OTelDashboardTTL = saved }()

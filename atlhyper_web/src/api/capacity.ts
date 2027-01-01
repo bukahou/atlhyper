@@ -1,5 +1,5 @@
 /**
- * 容量（S6）：多久会用完、申请的和实际用的、按建议生成方案。类型由 api/openapi.yaml 生成。
+ * 容量：多久会用完、申请的和实际用的、按建议生成方案。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import type { ActionPlan } from "./plans";

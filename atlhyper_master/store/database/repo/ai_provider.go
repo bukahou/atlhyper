@@ -49,41 +49,20 @@ func (r *aiProviderRepo) Delete(ctx context.Context, id int64) error {
 
 func (r *aiProviderRepo) GetByID(ctx context.Context, id int64) (*database.AIProvider, error) {
 	query, args := r.dialect.SelectByID(id)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if rows.Next() {
-		p, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		decryptAPIKey(p)
-		return p, nil
-	}
-	return nil, nil
+	return queryRowOrNil(ctx, r.db, r.scanDecrypted, query, args...)
 }
 
 func (r *aiProviderRepo) List(ctx context.Context) ([]*database.AIProvider, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	return queryRowsOrNil(ctx, r.db, r.scanDecrypted, query, args...)
+}
 
-	var providers []*database.AIProvider
-	for rows.Next() {
-		p, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
+func (r *aiProviderRepo) scanDecrypted(rows *sql.Rows) (*database.AIProvider, error) {
+	p, err := r.dialect.ScanRow(rows)
+	if err == nil {
 		decryptAPIKey(p)
-		providers = append(providers, p)
 	}
-	return providers, nil
+	return p, err
 }
 
 func (r *aiProviderRepo) UpdateRoles(ctx context.Context, id int64, roles []string) error {

@@ -192,7 +192,7 @@ type TraceQueryRepository interface {
 	GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
 	// GetRequestBreakdown 一个服务（或它的一个接口）收到的请求从哪来：按接口、来源、状态码、Pod 数个数，加上一段是哪个服务
 	GetRequestBreakdown(ctx context.Context, q RequestBreakdownQuery) (*apm.RequestBreakdown, error)
-	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
+	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数
 	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
 }
 

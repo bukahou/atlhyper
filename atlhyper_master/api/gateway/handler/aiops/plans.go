@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// PlansHandler 方案（A1）：列表、详情、批准并执行、只要方案
+// PlansHandler 方案：列表、详情、批准并执行、只要方案
 type PlansHandler struct {
 	planner actions.Planner // nil = 方案功能没有接上（列表为空，写操作 404）
 }
@@ -52,7 +52,7 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.planner != nil && toVerify {
 		plans, err := h.planner.ListUnverified(r.Context(), clusterID)
 		if err != nil {
-			handler.WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			handler.WriteInternalError(w, "读取方案失败", err)
 			return
 		}
 		for _, p := range plans {
@@ -64,7 +64,7 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.planner != nil {
 		listing, err := h.planner.ListPlans(r.Context(), clusterID, q.Get("incident_id"), maxFinishedPlans)
 		if err != nil {
-			handler.WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			handler.WriteInternalError(w, "读取方案失败", err)
 			return
 		}
 		out.FinishedOmitted = listing.FinishedOmitted
@@ -232,7 +232,7 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 	case errors.Is(err, model.ErrPlanResultPending):
 		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodePlanResultPending, model.ErrPlanResultPending.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "处理方案失败")
+		handler.WriteInternalError(w, "处理方案失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, handler.RedactPlan(r, plan))
 	}

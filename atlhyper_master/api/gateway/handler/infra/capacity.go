@@ -12,7 +12,7 @@ import (
 	"AtlHyper/model/command"
 )
 
-// CapacityHandler 基础设施 · 容量（S6）
+// CapacityHandler 基础设施 · 容量
 type CapacityHandler struct {
 	svc capacity.Capacity // nil = 没有接上（返回 404）
 }
@@ -45,7 +45,7 @@ func (h *CapacityHandler) Forecasts(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.Forecasts(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读容量预测失败")
+		handler.WriteInternalError(w, "读容量预测失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, out)
@@ -62,7 +62,7 @@ func (h *CapacityHandler) ForecastDetail(w http.ResponseWriter, r *http.Request)
 	case errors.Is(err, model.ErrCapacityNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读容量预测失败")
+		handler.WriteInternalError(w, "读容量预测失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
@@ -88,7 +88,7 @@ func (h *CapacityHandler) RefreshForecast(w http.ResponseWriter, r *http.Request
 	case errors.As(err, &agentErr):
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时取不到每天的最大用量")
 	default:
-		handler.WriteError(w, http.StatusInternalServerError, "重算容量预测失败")
+		handler.WriteInternalError(w, "重算容量预测失败", err)
 	}
 }
 
@@ -100,7 +100,7 @@ func (h *CapacityHandler) Rightsizing(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.Rightsizing(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读申请与实际失败")
+		handler.WriteInternalError(w, "读申请与实际失败", err)
 		return
 	}
 	// 这张表 0 级可看；表里附带的方案与 /plans 同一条权限
@@ -150,7 +150,7 @@ func (h *CapacityHandler) ProposePlan(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrCapacityLowerUnproven):
 		handler.WriteViewError(w, http.StatusConflict, handler.CodeLowerUnproven, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "生成方案失败")
+		handler.WriteInternalError(w, "生成方案失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusCreated, plan)
 	}

@@ -2,7 +2,7 @@
 //
 // 指标名对齐采集器自带的拨测接收器（httpcheck）与证书检查接收器（tlscheck）的叫法，
 // 将来换成采集器探测时查询不用改；属性名取 OpenTelemetry 的语义约定（server.address、url.path、error.type）。
-// 与 httpcheck 接收器的差别：失败原因放 error.type（类别代码），不放给人看的错误文字（G1）；
+// 与 httpcheck 接收器的差别：失败原因放 error.type（类别代码），不放给人看的错误文字；
 // 每次探测在 httpcheck.status 上只记一条（收到的那个状态码类别），查询按它数次数。
 
 package metricnames

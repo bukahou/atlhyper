@@ -31,7 +31,7 @@ func (h *ResourceCountsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.GetResourceCounts(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取资源个数失败")
+		handler.WriteInternalError(w, "读取资源个数失败", err)
 		return
 	}
 	if out == nil {
