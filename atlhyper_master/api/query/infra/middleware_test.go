@@ -22,7 +22,7 @@ func reported(t *testing.T, body string) *MiddlewareQuery {
 	if err := json.Unmarshal([]byte(body), &snap); err != nil {
 		t.Fatal(err)
 	}
-	return &MiddlewareQuery{store: &querytest.SnapStore{Snap: &snap}}
+	return &MiddlewareQuery{store: &querytest.MockStore{Snap: &snap}}
 }
 
 // 规格里写的每一个属性都给得出来
@@ -112,7 +112,7 @@ func TestListMiddleware_TroubledFirst(t *testing.T) {
 
 // 还没有收到过这个集群的快照：不说「没有」
 func TestListMiddleware_BeforeTheFirstSnapshot(t *testing.T) {
-	if got, err := (&MiddlewareQuery{store: &querytest.SnapStore{}}).ListMiddleware(t.Context(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
+	if got, err := (&MiddlewareQuery{store: &querytest.MockStore{}}).ListMiddleware(t.Context(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
 		t.Errorf("得到 %+v %v", got, err)
 	}
 }

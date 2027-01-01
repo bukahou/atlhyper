@@ -19,7 +19,7 @@ func TestNodePods_MatchesSpec(t *testing.T) {
 		nodePod("limited", "Running", "40m", "100Mi", "1000m", "200Mi"),
 		nodePod("done", "Succeeded", "", "", "", ""),
 	}}
-	out, err := NewK8sQuery(&querytest.SnapStore{Snap: snap}).GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortCPUPct)
+	out, err := NewK8sQuery(&querytest.MockStore{Snap: snap}).GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortCPUPct)
 	if err != nil {
 		t.Fatal(err)
 	}

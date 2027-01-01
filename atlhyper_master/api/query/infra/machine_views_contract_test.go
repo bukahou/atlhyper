@@ -19,7 +19,7 @@ var sparseNodes = []metrics.NodeMetrics{
 }
 
 func TestMachineViews_SparseDataMatchesSpec(t *testing.T) {
-	q := &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: sparseNodes}}}}}
+	q := &OTelQuery{store: &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: sparseNodes}}}}}
 	rows, err := (&HomeQuery{Nodes: q, Outside: homeStub{outside: []model.MachineView{{Name: "vm-1", State: model.MachineWaiting, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown}, Docker: model.MachineDockerWaiting}}}}).ListMachineRows(t.Context(), "c1")
 	if err != nil || len(rows.Rows) != 3 {
 		t.Fatalf("%+v %v", rows, err)

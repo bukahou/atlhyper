@@ -145,7 +145,7 @@ func fixtureGauges() map[string]model.NodeGauges {
 func graphOfShops(t *testing.T, trouble bool) *model.ServiceMapView {
 	t.Helper()
 	snap, engine, colors := querytest.Shops(t, trouble)
-	q := servicesquery.NewServicesQuery(&querytest.SnapStore{Snap: snap}, engine)
+	q := servicesquery.NewServicesQuery(&querytest.MockStore{Snap: snap}, engine)
 	q.Colors = colors
 	graph, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil {

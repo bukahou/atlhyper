@@ -13,7 +13,7 @@ func TestGetPods_SortByMemory(t *testing.T) {
 	pod := func(name, mem string) cluster.Pod {
 		return cluster.Pod{Summary: cluster.PodSummary{Name: name, NodeName: "node-a"}, Status: cluster.PodStatus{MemoryUsage: mem}}
 	}
-	q := NewK8sQuery(&querytest.SnapStore{Snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod("small", "102400Ki"), pod("big", "2097152Ki"), pod("none", ""), pod("mid", "524288Ki")}}})
+	q := NewK8sQuery(&querytest.MockStore{Snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod("small", "102400Ki"), pod("big", "2097152Ki"), pod("none", ""), pod("mid", "524288Ki")}}})
 	got, err := q.GetPods(context.Background(), "c1", model.PodQueryOpts{NodeName: "node-a", SortBy: model.PodSortMemory})
 	if err != nil {
 		t.Fatal(err)

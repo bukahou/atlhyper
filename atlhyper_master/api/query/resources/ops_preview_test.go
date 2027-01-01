@@ -121,7 +121,7 @@ func TestOpsPreview_Errors(t *testing.T) {
 	if _, err := opsPreview(snap, preq("deployment", "restart", "shop", "nope")); !errors.Is(err, model.ErrPreviewTargetNotFound) {
 		t.Errorf("找不到对象：%v", err)
 	}
-	q := &K8sQuery{store: &querytest.MockStoreForOverview{}}
+	q := &K8sQuery{store: &querytest.MockStore{}}
 	if _, err := q.GetOpsPreview(t.Context(), "c1", preq("statefulset", "scale", "data", "db")); !errors.Is(err, model.ErrPreviewNotAllowed) {
 		t.Errorf("不在允许名单里：%v", err)
 	}

@@ -28,8 +28,8 @@ func storeNotReady() *cluster.ClusterSnapshot {
 // 存储还没就绪：服务、依赖图、节点读数是没查到，不是一个都没有（空列表会让页面说「没有服务」，把有链路的说成没接链路）
 func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	snap := storeNotReady()
-	services := servicesquery.NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
-	otel := infraquery.NewOTelQuery(&querytest.SnapStore{Snap: snap}, nil)
+	services := servicesquery.NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	otel := infraquery.NewOTelQuery(&querytest.MockStore{Snap: snap}, nil)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
 		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, apm.ServiceScope{}); return err },
@@ -55,7 +55,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 
 // K8s 自己知道的照常：基础设施页有几台节点、几个 Pod、申请了多少；用量是不知道
 func TestStoreNotReady_InfraSummaryKeepsK8s(t *testing.T) {
-	sum, err := infraquery.NewOTelQuery(&querytest.SnapStore{Snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
+	sum, err := infraquery.NewOTelQuery(&querytest.MockStore{Snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -66,7 +66,7 @@ func boxText(m *model.ServiceMapView, b model.ServiceMapBox) string {
 }
 
 func TestServiceMapBoxes_PerAppAndEnvironment(t *testing.T) {
-	q := NewServicesQuery(&querytest.SnapStore{Snap: twoEnvsSnap()}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snap: twoEnvsSnap()}, nil)
 	q.Colors = fixedColors{{App: "shop", Service: "shop-gateway"}: 1, {App: "shop", Service: "shop-media"}: 2}
 	m, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestServiceMapBoxes_TroubleFirst(t *testing.T) {
 }
 
 func TestServiceMapWithin(t *testing.T) {
-	q := NewServicesQuery(&querytest.SnapStore{Snap: twoEnvsSnap()}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snap: twoEnvsSnap()}, nil)
 	m, _ := q.GetServiceMap(t.Context(), "c1", nil)
 	dev := m.Within("dev")
 	if len(dev.Nodes) != 3 || len(dev.Edges) != 2 || len(dev.Boxes) != 1 {

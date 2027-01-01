@@ -18,7 +18,7 @@ type fixture struct {
 func fixtureViews(t *testing.T, trouble bool) fixture {
 	t.Helper()
 	snap, eng, c := querytest.Shops(t, trouble)
-	q := NewServicesQuery(&querytest.SnapStore{Snap: snap}, eng)
+	q := NewServicesQuery(&querytest.MockStore{Snap: snap}, eng)
 	q.Colors = c
 	var out fixture
 	var err error

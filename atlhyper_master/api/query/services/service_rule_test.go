@@ -150,7 +150,7 @@ func (f fakeSLOTargets) GetSLOTargets(context.Context, string) ([]model.SLOTarge
 
 // 延迟图的目标线：路由后端写的是 K8s Service 名，链路名那个服务照样取到所在域名的目标
 func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
-	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": querytest.RenamedSnap()}}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": querytest.RenamedSnap()}}, nil)
 	q.SLOTargets = fakeSLOTargets{{Host: "api.example.com", P95LatencyTarget: 300}}
 	d, err := q.GetServiceDetail(context.Background(), "c1", "shop", "gateway-dev", nil, nil)
 	if err != nil || d == nil {

@@ -32,7 +32,7 @@ func TestGetSignalFreshness_StoreCannotBeQueried(t *testing.T) {
 		"存储还没就绪，不知道以前有没有过": {querytest.Unread(time.Time{}, true), telemetrygap.State{LastDataAt: just, NeverRead: true}, model.FreshnessStale, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			q := &OTelQuery{Telemetry: gapState{tc.gap}, store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{
+			q := &OTelQuery{Telemetry: gapState{tc.gap}, store: &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{
 				"c1": {FetchedAt: now, Telemetry: cluster.TelemetryClickHouse, OTel: tc.otel}}}}
 			resp, err := q.GetSignalFreshness(context.Background(), "c1")
 			if err != nil {

@@ -43,7 +43,7 @@ func TestGetNodePods_SplitFinishedAndSort(t *testing.T) {
 		nodePod("done-2", "Failed", "", "", "", ""),
 		{Summary: cluster.PodSummary{Name: "other-node", NodeName: "node-b"}, Status: cluster.PodStatus{Phase: "Running"}},
 	}}
-	q := NewK8sQuery(&querytest.SnapStore{Snap: snap})
+	q := NewK8sQuery(&querytest.MockStore{Snap: snap})
 	cases := []struct {
 		sort string
 		want []string
@@ -78,7 +78,7 @@ func TestGetNodePods_SplitFinishedAndSort(t *testing.T) {
 }
 
 func TestGetNodePods_NoSnapshot(t *testing.T) {
-	q := NewK8sQuery(&querytest.SnapStore{})
+	q := NewK8sQuery(&querytest.MockStore{})
 	got, err := q.GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortMemory)
 	if err != nil || got != nil {
 		t.Errorf("没有快照：(nil, nil)，得到 %v %v", got, err)
@@ -86,7 +86,7 @@ func TestGetNodePods_NoSnapshot(t *testing.T) {
 }
 
 func TestGetNodePods_EmptyListsNotNil(t *testing.T) {
-	q := NewK8sQuery(&querytest.SnapStore{Snap: &cluster.ClusterSnapshot{}})
+	q := NewK8sQuery(&querytest.MockStore{Snap: &cluster.ClusterSnapshot{}})
 	got, _ := q.GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortMemory)
 	if got == nil || got.Pods == nil || got.Finished == nil {
 		t.Errorf("没有 Pod 时两组都是空数组：%+v", got)

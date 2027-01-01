@@ -30,7 +30,7 @@ func TestGetOverview_FinishedPodsAreNotUnready(t *testing.T) {
 		}
 		snap.Summary = snap.GenerateSummary()
 		snap.Summary.ReadyNodes = 1
-		o, err := (&OverviewQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c": snap}}}).GetOverview(context.Background(), "c")
+		o, err := (&OverviewQuery{store: &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c": snap}}}).GetOverview(context.Background(), "c")
 		if err != nil {
 			t.Fatal(err)
 		}
