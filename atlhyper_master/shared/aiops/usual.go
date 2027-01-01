@@ -21,7 +21,7 @@ const MinServiceRequests = 30
 const MinFailures = 3
 
 // σ 的下限（平时的范围与异常检测的统计判断共用）：基线从没波动过（σ≈0）时范围会收成一条线，
-// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常。日志条数按平方根，累计重启次数不设下限（见 usualSigmaFloor）
+// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常。日志条数按平方根，累计重启次数不设下限（各项指标用哪一种见 metric_table.go）
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例
 	UsualSigmaFloorRatio = 0.05
@@ -50,13 +50,7 @@ func UsualSigma(metric string, ema, variance float64) float64 {
 // OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志、协程数与堆）：比平时低是在好转，不算异常。
 // 协程数与堆是各 Pod 合起来的，副本少了、刚重启过都会低。
 // 坏得久了，坏的那段会被学成平时，修好之后回到正常就是「比平时低」
-func OnlyHigherIsWorse(metric string) bool {
-	switch metric {
-	case "error_rate", "avg_latency", "apm_error_rate", MetricAPMP99Latency, "log_error_count", "log_warn_count", MetricRuntimeGoroutines, MetricRuntimeHeapBytes:
-		return true
-	}
-	return false
-}
+func OnlyHigherIsWorse(metric string) bool { return metricSpecs[metric].onlyHigherIsWorse }
 
 // UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）；
 // 异常检测对 OnlyHigherIsWorse 的几项只看高的那一端
@@ -68,20 +62,24 @@ func UsualRangeOf(st *BaselineState) UsualRange {
 	}
 }
 
-// usualSigmaFloor 错误率按固定值（平时常是 0）；日志条数按平方根；累计重启次数不设下限；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
+// usualSigmaFloor 这项指标的 σ 至少多少：表里写了的按它写的，没写的按平时值的比例
 func usualSigmaFloor(metric string, ema float64) float64 {
-	switch metric {
-	case "apm_error_rate":
-		return UsualErrorRateSigmaFloor
-	case "error_rate":
-		return UsualIngressErrorRateSigmaFloor
-	case "log_error_count", "log_warn_count":
-		// 数出来的条数，天然的起伏是平均数的平方根：平时 5 分钟六条，碰巧来十一二条是常事
-		return math.Max(math.Sqrt(math.Max(ema, 0)), UsualSigmaFloorRatio*ema)
-	case "restart_count", "max_container_restarts":
-		// 只增不减的累计数：平时值是历史上重启过多少次，与这一次重启的分量无关；按比例给下限，
-		// 重启过 7 次以上的 Pod 再重启 1 次就落在 3σ 以内
-		return 0
+	if floor := metricSpecs[metric].sigmaFloor; floor != nil {
+		return floor(ema)
 	}
 	return UsualSigmaFloorRatio * math.Abs(ema)
 }
+
+// fixedSigmaFloor 平时常是 0 的错误率：下限是一个固定的数
+func fixedSigmaFloor(sigma float64) func(float64) float64 {
+	return func(float64) float64 { return sigma }
+}
+
+// countSigmaFloor 数出来的条数，天然的起伏是平均数的平方根：平时 5 分钟六条，碰巧来十一二条是常事
+func countSigmaFloor(ema float64) float64 {
+	return math.Max(math.Sqrt(math.Max(ema, 0)), UsualSigmaFloorRatio*ema)
+}
+
+// noSigmaFloor 只增不减的累计数：平时值是历史上重启过多少次，与这一次重启的分量无关；按比例给下限，
+// 重启过 7 次以上的 Pod 再重启 1 次就落在 3σ 以内
+func noSigmaFloor(float64) float64 { return 0 }

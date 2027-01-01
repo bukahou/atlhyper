@@ -48,7 +48,7 @@ func ComputeLocalRisks(anomalies []*aiops.AnomalyResult, config *RiskConfig) map
 			mc, ok := metricConfigs[r.MetricName]
 			if !ok {
 				// 未配置的指标: 默认 statistical, weight=0.1
-				mc = MetricConfig{Weight: 0.1, Channel: ChannelStatistical}
+				mc = aiops.MetricWeight{Weight: 0.1, Channel: aiops.ChannelStatistical}
 			}
 
 			// 绝对阈值越界一律走确定性通道，不论该指标平时属于哪个通道。
@@ -69,12 +69,12 @@ func ComputeLocalRisks(anomalies []*aiops.AnomalyResult, config *RiskConfig) map
 			}
 
 			// 通道 1: statistical + both 参与
-			if mc.Channel == ChannelStatistical || mc.Channel == ChannelBoth {
+			if mc.Channel == aiops.ChannelStatistical || mc.Channel == aiops.ChannelBoth {
 				channel1 += mc.Weight * r.Score
 			}
 
 			// 通道 2: deterministic + both 参与
-			if mc.Channel == ChannelDeterministic || mc.Channel == ChannelBoth {
+			if mc.Channel == aiops.ChannelDeterministic || mc.Channel == aiops.ChannelBoth {
 				detCount++
 				if r.Score > maxScore {
 					maxScore = r.Score

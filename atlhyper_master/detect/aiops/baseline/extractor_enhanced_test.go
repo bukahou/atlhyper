@@ -496,7 +496,7 @@ func TestExtractRuntimeMetrics(t *testing.T) {
 	if len(got) != 3 || got["runtime_goroutines"] != 120 || got["runtime_heap_bytes"] != 5e8 || got["db_pool_saturated"] != 1 {
 		t.Errorf("%v", got)
 	}
-	if aiops.AbsoluteThresholds["db_pool_saturated"] != 1 {
+	if limit, _ := aiops.AbsoluteThreshold("db_pool_saturated"); limit != 1 {
 		t.Error("有一个池占满就触线")
 	}
 }

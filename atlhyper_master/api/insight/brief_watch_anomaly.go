@@ -69,7 +69,7 @@ func signalNote(s *aiops.RiskSignal) (model.Phrase, bool) {
 func nodeUsageNote(s *aiops.RiskSignal) (model.Phrase, bool) {
 	now, usual := roundTenth(s.Value), roundTenth(s.Normal)
 	params := map[string]any{"nodeMetric": s.Metric, "nowPct": now}
-	if limit, fixed := aiops.AbsoluteThresholds[s.Metric]; fixed && s.Normal == limit {
+	if limit, fixed := aiops.AbsoluteThreshold(s.Metric); fixed && s.Normal == limit {
 		return model.NewPhrase(phrases.CodeWatchNodeUsageHigh, params), true
 	}
 	params["usualPct"] = usual

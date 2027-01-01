@@ -17,27 +17,10 @@ type SignalLevel struct {
 	Usual *float64  `json:"usual,omitempty"`
 }
 
-// levelUnits 哪些指标写得出现在的数：单位，与读数换成这个单位要乘的倍数；fixed 是按固定的线判的（那时的「基线」是那条线，不是平时）
-var levelUnits = map[string]struct {
-	unit  UsualUnit
-	times float64
-	fixed bool
-}{
-	MetricAPMErrorRate:      {UsualPercent, 100, false},
-	MetricAPMHighErrorRate:  {UsualPercent, 100, true},
-	"error_rate":            {UsualPercent, 1, false}, // 入口的错误率本来就是百分数
-	MetricAPMP99Latency:     {UsualP99Ms, 1, false},
-	MetricAPMHighP99Latency: {UsualP99Ms, 1, true},
-	"avg_latency":           {UsualAverageMs, 1, false},
-	MetricAPMRequests:       {UsualPerSecond, 1, false},
-	"log_error_count":       {UsualPer5Min, 1, false},
-	MetricLogErrorSpike:     {UsualPer5Min, 1, true},
-}
-
 // LevelOf 一条异常现在的数；写不出数的指标为 nil
 func LevelOf(a *AnomalyResult) *SignalLevel {
-	how, ok := levelUnits[a.MetricName]
-	if !ok {
+	how := metricSpecs[a.MetricName].level
+	if how.unit == "" {
 		return nil
 	}
 	level := &SignalLevel{Unit: how.unit, Now: a.CurrentValue * how.times}

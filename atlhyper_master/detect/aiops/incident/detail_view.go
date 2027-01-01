@@ -19,43 +19,17 @@ func SignalOf(metric string) string {
 	if _, ok := model.ConditionMetricOf(metric); ok {
 		return aiops.SignalAlertCondition // 告警条件的指标键（允许名单只在 model 里有一份）
 	}
+	if signal, ok := aiops.SignalOfMetric(metric); ok {
+		return signal
+	}
+	return guessSignal(metric)
+}
+
+// guessSignal 没登记的指标名（如库里旧记录的）按名字的开头结尾猜属于哪种信号
+func guessSignal(metric string) string {
 	switch {
 	case strings.HasPrefix(metric, "runtime_") || strings.HasPrefix(metric, "db_pool_"):
 		return aiops.SignalRuntime
-	case metric == "container_anomaly":
-		return aiops.SignalContainerCrash
-	case metric == "job_failed":
-		return aiops.SignalJobFailed
-	case metric == aiops.MetricRolloutStuck:
-		return aiops.SignalRolloutStuck
-	case metric == aiops.MetricMemoryFilling:
-		return aiops.SignalMemoryFilling
-	case metric == aiops.MetricSustainedRequestDrop:
-		return aiops.SignalRequestDrop
-	case metric == aiops.MetricSustainedErrorLogs:
-		return aiops.SignalLogErrors
-	case metric == aiops.MetricNodeDown:
-		return aiops.SignalNodeDown
-	case metric == aiops.MetricPodNetwork:
-		return aiops.SignalPodNetwork
-	case metric == aiops.MetricDiskWrite:
-		return aiops.SignalDiskSlow
-	case metric == aiops.MetricEtcd:
-		return aiops.SignalEtcd
-	case metric == aiops.MetricDatastore:
-		return aiops.SignalDatastore
-	case metric == aiops.MetricClusterDNS:
-		return aiops.SignalClusterDNS
-	case metric == "deployment_impact" || metric == aiops.MetricNoPods:
-		return aiops.SignalWorkloadUnavailable
-	case metric == "critical_event":
-		return aiops.SignalK8sEvent
-	case metric == aiops.MetricAPMRequests:
-		return aiops.SignalRequestVolume
-	case metric == "restart_count" || metric == "max_container_restarts":
-		return aiops.SignalRestarts
-	case metric == "not_ready_containers" || metric == "is_running":
-		return aiops.SignalNotReady
 	case strings.HasSuffix(metric, "_pressure"):
 		return aiops.SignalNodePressure
 	case strings.HasPrefix(metric, "log_error"):
@@ -66,9 +40,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalAPMErrors
 	case strings.HasSuffix(metric, "_usage") || strings.HasPrefix(metric, "psi_"):
 		return aiops.SignalResource
-	default:
-		return aiops.SignalOther
 	}
+	return aiops.SignalOther
 }
 
 // podUIDPattern K8s 事件原文里「pod 名_命名空间(UID)」中的 (UID) 部分：对读的人没有意义

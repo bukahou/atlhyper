@@ -129,51 +129,6 @@ type EvidenceGap struct {
 	LastSuccessAt *time.Time `json:"lastSuccessAt"`
 }
 
-// metricSources 指标来自哪一路（没列的指标不归任何一路：按新证据算；aiops 下产出的指标名都要列，见 metric_sources_test.go）
-var metricSources = map[string]EvidenceSource{
-	"restart_count":            cluster.StaleKindPods,
-	"max_container_restarts":   cluster.StaleKindPods,
-	"is_running":               cluster.StaleKindPods,
-	"not_ready_containers":     cluster.StaleKindPods,
-	"container_anomaly":        cluster.StaleKindPods,
-	"deployment_impact":        cluster.StaleKindPods,
-	"critical_event":           cluster.StaleKindEvents,
-	"job_failed":               cluster.StaleKindJobs,
-	MetricRolloutStuck:         cluster.StaleKindDeployments,
-	MetricNoPods:               cluster.StaleKindPods,
-	MetricMemoryFilling:        cluster.StaleKindPods,
-	"cpu_usage":                cluster.StaleKindNodes,
-	"memory_usage":             cluster.StaleKindNodes,
-	"memory_pressure":          cluster.StaleKindNodes,
-	"disk_pressure":            cluster.StaleKindNodes,
-	"pid_pressure":             cluster.StaleKindNodes,
-	MetricNodeDown:             cluster.StaleKindNodes,
-	"apm_rps":                  SourceAPMServices,
-	MetricAPMErrorRate:         SourceAPMServices,
-	MetricAPMP99Latency:        SourceAPMServices,
-	MetricAPMHighErrorRate:     SourceAPMServices,
-	MetricAPMHighP99Latency:    SourceAPMServices,
-	MetricRuntimeGoroutines:    SourceRuntime,
-	MetricRuntimeHeapBytes:     SourceRuntime,
-	MetricDBPoolSaturated:      SourceRuntime,
-	"log_error_count":          SourceLogs,
-	"log_warn_count":           SourceLogs,
-	"log_error_spike":          SourceLogs,
-	"disk_usage":               SourceNodeMetrics,
-	"psi_cpu":                  SourceNodeMetrics,
-	"psi_memory":               SourceNodeMetrics,
-	"psi_io":                   SourceNodeMetrics,
-	"error_rate":               SourceIngressSLO,
-	MetricSustainedErrorRate:   SourceAPMServices,
-	MetricSustainedLatency:     SourceAPMServices,
-	MetricSustainedRequestDrop: SourceAPMServices,
-	MetricSustainedErrorLogs:   SourceLogs,
-	"avg_latency":              SourceIngressSLO,
-}
-
-// SourceOfMetric 指标来自哪一路；不认得的为空串
-func SourceOfMetric(metric string) EvidenceSource { return metricSources[metric] }
-
 // subjectSources 主体类型（主体键的中间一段）→ 判断它好没好要看的几路：自己的异常来自的几路，
 // 加上风险沿依赖传过来的上游（节点 → Pod → 服务 → 入口）：上游没采到时传过来的那一份跟着没了，不能据此认回落
 var subjectSources = map[string][]EvidenceSource{

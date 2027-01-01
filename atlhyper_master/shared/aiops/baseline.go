@@ -39,7 +39,7 @@ type AnomalyResult struct {
 	IsAnomaly    bool    `json:"isAnomaly"`
 	DetectedAt   int64   `json:"detectedAt"`
 
-	// AbsoluteBreach 表示该值触碰了绝对阈值（见 AbsoluteThresholds），
+	// AbsoluteBreach 表示该值触碰了绝对阈值（见 AbsoluteThreshold），
 	// 与统计偏离无关。上层可据此区分「相对常态异常」与「无论常态如何都不可接受」。
 	AbsoluteBreach bool `json:"absoluteBreach,omitempty"`
 
@@ -127,9 +127,9 @@ const (
 	ColdStartBreachMaxGap = 90 * time.Second
 )
 
-// AbsoluteThresholds 绝对阈值兜底：超过即判异常，不看基线。
+// AbsoluteThreshold 一项指标的绝对阈值兜底：达到即判异常，不看基线；没设线的 ok 为 false。各项的取值见 metric_table.go 的 limit。
 //
-// 为什么需要（2026-08-29 压测实证）：EMA 窗口约 60 个采样点（≈40 分钟），
+// 为什么需要（压测实证）：EMA 窗口约 60 个采样点（≈40 分钟），
 // 负载在数小时内渐进爬升时，每一步都落在 3σ 内，而每一步又同时抬高 EMA 与
 // 方差 —— 温水煮青蛙。实测一个节点 CPU 达 98%、gateway p99 达 2094ms，
 // AIOps 全程判 healthy，压测期零 incident。
@@ -144,14 +144,7 @@ const (
 //
 // ⚠️ 阈值的单位必须与提取出的指标值一致（提取在 baseline/extractor*.go）：
 // 资源与压力类按百分数（0-100），APM 错误率按比率（0-1）。串联测试见 baseline/unit_chain_test.go
-var AbsoluteThresholds = map[string]float64{
-	"cpu_usage":      90,   // 百分数：持续 90% 以上调度延迟已显著
-	"memory_usage":   90,   // 百分数：逼近 OOM
-	"disk_usage":     90,   // 百分数：留给运维的反应窗口
-	"psi_cpu":        50,   // 百分数：一半时间在等 CPU
-	"psi_memory":     30,   // 百分数：内存失速比 CPU 更早致命
-	"psi_io":         50,   // 百分数
-	"apm_error_rate": 0.05, // 比率：5% 请求失败对用户已明显可感
-	// 个数：有一个连接池占满（在用到上限且有请求排队）就是异常，不看平时
-	MetricDBPoolSaturated: 1,
+func AbsoluteThreshold(metric string) (limit float64, ok bool) {
+	limit = metricSpecs[metric].limit
+	return limit, limit > 0
 }
