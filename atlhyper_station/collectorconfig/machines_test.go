@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/service/machineintake"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
@@ -16,7 +15,7 @@ import (
 // 一台机器自称是集群里的节点、Pod，还夹带别的指标：入库的只有它自己的节点指标，写着主控按令牌认的名字
 func TestMachines_ClaimsAreIgnored(t *testing.T) {
 	c := sampleParams().layout()
-	headers := map[string]string{machineintake.HeaderHost: machine.HostID("backup-01"), machineintake.HeaderName: "backup-01", machineintake.HeaderID: "m1"}
+	headers := map[string]string{machine.HeaderHost: machine.HostID("backup-01"), machine.HeaderName: "backup-01", machine.HeaderID: "m1"}
 	claims := map[string]string{
 		"net.host.name": "node-1", "host.name": "node-1", "service.name": nodeExporterJob, "server.address": "node-1", "service.instance.id": "node-1",
 		"k8s.node.name": "node-1", "k8s.pod.name": "checkout-0", "k8s.pod.uid": "00000000-0000-0000-0000-0000000000c0", "k8s.namespace.name": "shop", "cluster.name": "other",
@@ -46,7 +45,7 @@ func TestMachines_ClaimsAreIgnored(t *testing.T) {
 
 // 脚本的几样收得进来；名字、标签写得再长再多，进库的都有上限
 func TestMachines_ScriptMetrics(t *testing.T) {
-	headers := map[string]string{machineintake.HeaderHost: machine.HostID("backup-01"), machineintake.HeaderName: "backup-01", machineintake.HeaderID: "m1"}
+	headers := map[string]string{machine.HeaderHost: machine.HostID("backup-01"), machine.HeaderName: "backup-01", machine.HeaderID: "m1"}
 	many := map[string]string{"script": strings.Repeat("x", 5000)}
 	for i := range 40 {
 		many[fmt.Sprintf("y%02d", i)] = "1"
@@ -68,7 +67,7 @@ func TestMachines_ScriptMetrics(t *testing.T) {
 
 // Docker 的容器：是哪一个从资源上挪到数据点上留着，别的资源属性照样不要
 func TestMachines_Containers(t *testing.T) {
-	headers := map[string]string{machineintake.HeaderHost: machine.HostID("shop-docker"), machineintake.HeaderName: "shop-docker", machineintake.HeaderID: "m1"}
+	headers := map[string]string{machine.HeaderHost: machine.HostID("shop-docker"), machine.HeaderName: "shop-docker", machine.HeaderID: "m1"}
 	resource := map[string]string{"container.id": "abc", "container.name": "shop-web", "container.image.name": "shop/web:2.4.1", "container.hostname": "node-1", "service.name": "checkout"}
 	got := runPipelineFrom(t, sampleParams().layout(), "metrics/machines", headers, []flowPoint{{name: metrics.MetricContainerCPU, resource: resource, attrs: map[string]string{metrics.LabelComposeProject: "shop"}}, {name: "container.cpu.usage", resource: resource}})
 	want := map[string]string{"container.id": "abc", "container.name": "shop-web", "container.image.name": "shop/web:2.4.1", metrics.LabelComposeProject: "shop"}
@@ -91,7 +90,7 @@ func TestMachines_LogsApart(t *testing.T) {
 		}
 	}
 	stamp := c.Processors[processorMachineLogStamp].(resourceProcessor).Attributes
-	if stamp[0].Key != "service.name" || stamp[0].FromContext != "metadata."+machineintake.HeaderHost || slices.Index(p.Processors, processorDropClaims) > slices.Index(p.Processors, processorMachineLogStamp) {
+	if stamp[0].Key != "service.name" || stamp[0].FromContext != "metadata."+machine.HeaderHost || slices.Index(p.Processors, processorDropClaims) > slices.Index(p.Processors, processorMachineLogStamp) {
 		t.Errorf("先去掉自称的、再写主控认的：%v %v", p.Processors, stamp)
 	}
 	if logs := c.Processors[processorDropClaims].(transform).Logs; len(logs) != 1 || logs[0].Statements[0] != `keep_keys(attributes, [])` {

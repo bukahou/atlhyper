@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/service/machineintake"
+	"AtlHyper/model_v3/machine"
 )
 
 // 外面的应用：自己的口、自己的队，写进与集群同一批表；不认 Pod，也不与机器自己的混
@@ -14,7 +14,7 @@ func TestMachineApps_OwnReceiverAndQueue(t *testing.T) {
 	c := sampleParams().layout()
 	receiver := c.Receivers[receiverMachineApps].(machineReceiver).Protocols.HTTP
 	host, _, err := net.SplitHostPort(receiver.Endpoint)
-	if err != nil || !net.ParseIP(host).IsLoopback() || receiver.Endpoint == machineintake.CollectorAddress {
+	if err != nil || !net.ParseIP(host).IsLoopback() || receiver.Endpoint == machine.CollectorAddress {
 		t.Errorf("口 %q", receiver.Endpoint)
 	}
 	exporters := map[string]string{"traces/machine_apps": exporterMachineApps, "logs/machine_apps": exporterMachineApps, "metrics/machine_apps": exporterMachineAppMetrics}

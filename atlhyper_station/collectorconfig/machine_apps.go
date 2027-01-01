@@ -1,7 +1,7 @@
 package collectorconfig
 
 import (
-	"AtlHyper/atlhyper_agent_v2/service/machineintake"
+	"AtlHyper/model_v3/machine"
 )
 
 // 外面的机器上的应用送来的链路、指标、日志：壳整理过（appshape）才交到这个只听本机的口，服务归在 K8s 里不可能有的命名空间下面，
@@ -22,7 +22,7 @@ const (
 
 func addMachineApps(c *config, p StationParams) {
 	receiver := machineReceiver{}
-	receiver.Protocols.HTTP = machineListen{Endpoint: machineintake.AppsAddress}
+	receiver.Protocols.HTTP = machineListen{Endpoint: machine.CollectorAppsAddress}
 	c.Receivers[receiverMachineApps] = receiver
 	queue := QueueParams{Size: machineAppBatches, Consumers: machineAppConsumers}
 	c.Exporters[exporterMachineApps] = storeEvents(p, queue)

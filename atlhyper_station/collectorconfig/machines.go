@@ -3,7 +3,6 @@ package collectorconfig
 import (
 	"strings"
 
-	"AtlHyper/atlhyper_agent_v2/service/machineintake"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
@@ -38,7 +37,7 @@ type machineListen struct {
 
 func addMachines(c *config, p StationParams) {
 	receiver := machineReceiver{}
-	receiver.Protocols.HTTP = machineListen{Endpoint: machineintake.CollectorAddress, IncludeMetadata: true}
+	receiver.Protocols.HTTP = machineListen{Endpoint: machine.CollectorAddress, IncludeMetadata: true}
 	c.Receivers[receiverMachines] = receiver
 	c.Processors[processorMachineOnly] = metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
 		`not IsMatch(metric.name, "^(` + strings.Join(metrics.MachineMetrics(), "|") + `)$")`,
@@ -62,9 +61,9 @@ func addMachines(c *config, p StationParams) {
 	}}
 	c.Processors[processorMachineStamp] = resourceProcessor{Attributes: []attributeAction{
 		{Key: "service.name", Value: machine.ServiceName, Action: "upsert"},
-		{Key: "net.host.name", FromContext: fromHeader(machineintake.HeaderHost), Action: "upsert"}, // 查询按它认是哪台，与节点同一列
-		{Key: "host.name", FromContext: fromHeader(machineintake.HeaderName), Action: "upsert"},
-		{Key: "host.id", FromContext: fromHeader(machineintake.HeaderID), Action: "upsert"},
+		{Key: "net.host.name", FromContext: fromHeader(machine.HeaderHost), Action: "upsert"}, // 查询按它认是哪台，与节点同一列
+		{Key: "host.name", FromContext: fromHeader(machine.HeaderName), Action: "upsert"},
+		{Key: "host.id", FromContext: fromHeader(machine.HeaderID), Action: "upsert"},
 	}}
 	c.Service.Pipelines["metrics/machines"] = pipeline{
 		Receivers:  []string{receiverMachines},
@@ -86,9 +85,9 @@ const (
 // addMachineLogs 每一条已经由壳整理过（logshape）：来源、哪一个、正文。这里写上是哪台机器，认出级别
 func addMachineLogs(c *config, p StationParams) {
 	c.Processors[processorMachineLogStamp] = resourceProcessor{Attributes: []attributeAction{
-		{Key: "service.name", FromContext: fromHeader(machineintake.HeaderHost), Action: "upsert"}, // 表按它排，查一台机器的就只读它的
-		{Key: "host.name", FromContext: fromHeader(machineintake.HeaderName), Action: "upsert"},
-		{Key: "host.id", FromContext: fromHeader(machineintake.HeaderID), Action: "upsert"},
+		{Key: "service.name", FromContext: fromHeader(machine.HeaderHost), Action: "upsert"}, // 表按它排，查一台机器的就只读它的
+		{Key: "host.name", FromContext: fromHeader(machine.HeaderName), Action: "upsert"},
+		{Key: "host.id", FromContext: fromHeader(machine.HeaderID), Action: "upsert"},
 	}}
 	c.Processors[processorMachineLogLevel] = transform{ErrorMode: silentErrors, Logs: []statementsGroup{{Context: "log", Statements: recognizeLogLevel()}}}
 	exporter := storeInClickHouse(p, QueueParams{Consumers: machineLogConsumers}, machineLogBatches*eventBatch, writingBatch{FlushTimeout: shortDuration(eventFlush), MinSize: eventBatch})

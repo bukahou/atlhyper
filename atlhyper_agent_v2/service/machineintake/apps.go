@@ -9,9 +9,6 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-// AppsAddress 采集器收外面的机器上的应用数据的口，只听本机。与机器自己的分开：同一个口进来的指标，采集器分不出是谁的
-const AppsAddress = "127.0.0.1:4320"
-
 // appKind 应用的一种数据：怎么整理、在采集器那边是哪条路径、每分钟最多收多少
 type appKind struct {
 	name  string // machine.App*

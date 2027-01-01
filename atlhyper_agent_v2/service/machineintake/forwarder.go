@@ -1,6 +1,6 @@
 // Package machineintake 把不在 K8s 里的机器送来的数据交给同一个 Pod 里的采集器。
 //
-// 采集器为它单独开两个只听本机的接收口（配置见 atlhyper_station/collectorconfig 的 machines.go、machine_apps.go）：机器自己的一个，
+// 采集器为它单独开两个只听本机的接收口（配置见 common/collectorconfig 的 machines.go、machine_apps.go）：机器自己的一个，
 // 机器上的应用的一个。是哪台机器写在请求头里，由采集器写进每条数据。机器的指标原样转交，不解析；日志（logshape）与应用的（appshape）先整理过。
 package machineintake
 
@@ -19,16 +19,6 @@ import (
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"
-)
-
-// CollectorAddress 采集器收机器数据的口：只听本机，Pod 外面连不到
-const CollectorAddress = "127.0.0.1:4319"
-
-// 是哪台机器：采集器从这几个请求头里取
-const (
-	HeaderHost = "X-AtlHyper-Machine-Host" // 库里的主机标识（machine.HostID）
-	HeaderName = "X-AtlHyper-Machine-Name"
-	HeaderID   = "X-AtlHyper-Machine-Id"
 )
 
 const (
@@ -138,9 +128,9 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 	if b.ContentEncoding != "" {
 		req.Header.Set("Content-Encoding", b.ContentEncoding)
 	}
-	req.Header.Set(HeaderHost, machine.HostID(b.MachineName))
-	req.Header.Set(HeaderName, b.MachineName)
-	req.Header.Set(HeaderID, b.MachineID)
+	req.Header.Set(machine.HeaderHost, machine.HostID(b.MachineName))
+	req.Header.Set(machine.HeaderName, b.MachineName)
+	req.Header.Set(machine.HeaderID, b.MachineID)
 	resp, err := f.client.Do(req)
 	if err != nil {
 		log.Debug("采集器没收下机器的数据，稍后再送", "machine", b.MachineName, "err", err)
