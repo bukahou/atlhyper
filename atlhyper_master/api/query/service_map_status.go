@@ -5,8 +5,8 @@ package query
 import (
 	"AtlHyper/atlhyper_master/services/callgraph"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 )
 
 // entryStatus 入口按 SLO 目标判出的状态（sloview.EntryJudge）→ 界面状态

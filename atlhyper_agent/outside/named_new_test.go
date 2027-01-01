@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 func (m *fakeMaster) logsArrive(t *testing.T, wanted ...string) {

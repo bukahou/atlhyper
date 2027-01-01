@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // ColorKey 一种颜色记在谁名下：哪个应用里、去掉环境结尾叫什么的服务

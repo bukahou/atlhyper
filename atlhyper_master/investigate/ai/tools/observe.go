@@ -12,8 +12,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 观测查询返回给模型的上限（工具说明从这里渲染，⛔ 不在提示词里另写一份）

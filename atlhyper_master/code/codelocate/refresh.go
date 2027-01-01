@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master/code/codelocate/live"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 var log = logger.Module("CodeLocate")

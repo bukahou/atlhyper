@@ -14,9 +14,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // detectionPlay 一个情形正在放：重放工具（真的库与各服务）+ 一个小集群

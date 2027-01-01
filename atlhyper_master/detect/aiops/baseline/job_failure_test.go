@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 func failedJob(name string, failedAt time.Time, reason string) cluster.Job {

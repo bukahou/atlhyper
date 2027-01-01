@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 func batchOf(id, machine string, size int) agentproto.MachineBatch {

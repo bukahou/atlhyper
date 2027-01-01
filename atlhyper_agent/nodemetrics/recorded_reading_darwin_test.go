@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/machine/macreading"
+	"AtlHyper/model/machine/macreading"
 )
 
 // 各层测试用的那一份（macreading）与现在读出来的一样：名字、标签都还在。读法改了，那一份要跟着换

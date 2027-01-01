@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 变更的来源：谁做的（与规格里的 ChangeOrigin 一致）。按结构化的依据判，判不准时为 OriginUnknown。

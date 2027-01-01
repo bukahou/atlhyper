@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // ListNodeMetricsViews 节点指标附上派生值与等级（阈值见 metrics_thresholds.go）。

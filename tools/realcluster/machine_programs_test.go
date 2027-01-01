@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // programSecret 真的命令行里会有的那种参数：到哪里都不该看得到

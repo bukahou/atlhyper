@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 var log = logger.Module("AITools")

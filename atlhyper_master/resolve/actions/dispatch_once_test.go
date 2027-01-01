@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // interleaveRepo 在批准把方案写成「执行中」（事务已提交）之后插一段动作：

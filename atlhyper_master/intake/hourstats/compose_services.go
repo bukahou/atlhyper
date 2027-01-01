@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // totals 一组请求加起来的统计

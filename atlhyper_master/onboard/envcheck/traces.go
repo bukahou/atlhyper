@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // traces 应用的链路：有没有应用把数据发过来

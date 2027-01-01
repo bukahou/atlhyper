@@ -8,10 +8,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/probe"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/probe"
+	"AtlHyper/model/slo"
 )
 
 func secCodes(sec model.EvidenceSection) []string {
@@ -255,7 +255,7 @@ func TestDependencySections(t *testing.T) {
 	}
 }
 
-// 日志的配色与 Agent 的错误计数、筛选同一张级别类别表（model_v3/log）：错误类的每个级别都标红、警告类的都标黄，大小写不论
+// 日志的配色与 Agent 的错误计数、筛选同一张级别类别表（model/log）：错误类的每个级别都标红、警告类的都标黄，大小写不论
 func TestLogsSection_ToneFollowsLevelClasses(t *testing.T) {
 	for level, want := range map[string]model.Tone{logmodel.LevelError: model.ToneCrit, logmodel.LevelWarn: model.ToneWarn, logmodel.LevelInfo: model.ToneOK} {
 		for _, sev := range logmodel.SeveritiesOf(level) {

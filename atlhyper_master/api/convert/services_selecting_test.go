@@ -3,7 +3,7 @@ package convert
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 工作负载抽屉里「选中它的 Service」：选择器要求的键 Pod 模板上没有时不算选中，即使要求的值是空串

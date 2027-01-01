@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 同一 Pod 多条 critical event → 取最近一条，Detail 含 reason 与 message

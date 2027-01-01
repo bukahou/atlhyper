@@ -4,7 +4,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // containerAnomalyMetric 确定性路径里「容器出问题」那一类的指标名

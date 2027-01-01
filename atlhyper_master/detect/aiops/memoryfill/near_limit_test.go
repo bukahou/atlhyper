@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // nearAfter 放 lasts 这么久之后，还有哪些一直贴着上限

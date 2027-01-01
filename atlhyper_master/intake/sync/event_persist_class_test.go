@@ -13,8 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 func pullFailedEvent(name string, count int32, last time.Time, message string) cluster.Event {

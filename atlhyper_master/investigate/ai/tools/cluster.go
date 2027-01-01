@@ -14,8 +14,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/command"
+	"AtlHyper/model/testtools"
 )
 
 // queryClusterViewAt 被拦下时人在资源页上去哪儿看：读 ConfigMap 内容 → 那个 ConfigMap

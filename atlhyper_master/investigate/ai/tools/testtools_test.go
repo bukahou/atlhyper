@@ -15,11 +15,11 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/slo"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/slo"
+	"AtlHyper/model/testtools"
 )
 
 // 名单命名空间的名字只用这一个占位：结果里出现它就是漏了

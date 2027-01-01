@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // nicCoverSlack 数据比时间轴起点晚这么久以内算盖住了

@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // judgeDNS 集群 DNS：全不答是严重，有的 Pod 不答是中；不答的那个在出事的节点上时只作那台节点的证据。

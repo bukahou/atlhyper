@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 
 	"golang.org/x/sync/errgroup"
 )

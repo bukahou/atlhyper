@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // withBars 给每个入口填上最近 7 天的状态条（每 6 小时一格，取快照的 7d 窗口历史）。

@@ -9,7 +9,7 @@ import (
 	"io"
 	"net/http"
 
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 // 心跳的请求体只有版本号，给一个很小的上限

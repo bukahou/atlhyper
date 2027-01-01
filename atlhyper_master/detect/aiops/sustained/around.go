@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Call 一条「谁来调用谁」：服务之间的调用，或入口转发到服务

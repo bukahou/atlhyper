@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // SetProbes 接上探测的最新状态与分桶结果；没接上时探测条件没有读数、回放不了

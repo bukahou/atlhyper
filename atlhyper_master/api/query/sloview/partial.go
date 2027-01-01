@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 数据还不满目标窗口（刚装好，或保留期比目标窗口短）：照判，但写明只有多久的数据；太少时不下结论。

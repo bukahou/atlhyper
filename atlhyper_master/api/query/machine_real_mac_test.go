@@ -10,11 +10,11 @@ import (
 
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/machine/macreading"
-	"AtlHyper/model_v3/metrics"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/machine/macreading"
+	"AtlHyper/model/metrics"
 )
 
 // macPage 真的 Mac 报过的一次，从 Station 送来的那一份走到它那一页

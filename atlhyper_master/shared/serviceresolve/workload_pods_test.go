@@ -3,10 +3,10 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func TestPodsOwnedBy(t *testing.T) {

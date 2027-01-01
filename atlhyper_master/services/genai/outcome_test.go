@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 「按用途」：出错率按最终是否完成；工具退回给模型的次数与工具真的出错的次数各自合计，不算进出错原因

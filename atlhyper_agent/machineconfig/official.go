@@ -5,8 +5,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // 给官方程序的那几份：以前装着的机器上，一块一个服务，官方采集器去抓官方的 node_exporter。安装脚本带着令牌来要，写成文件。

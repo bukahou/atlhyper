@@ -4,8 +4,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // serviceEntity 拿来与「出错的服务」比的一个对象（事件的主体、成员，或故障链的一环）

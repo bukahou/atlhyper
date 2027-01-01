@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // repeatedSnap 错误率 8% 的服务统计；repeated = 主控收快照时把这一行标成了同一批请求，stale = Agent 标了服务列表这一路沿用

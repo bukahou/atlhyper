@@ -6,7 +6,7 @@ import (
 	"math"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // cfsPeriodMinutes K8s 给 CPU 的一段有多长（100 毫秒，换成分钟）

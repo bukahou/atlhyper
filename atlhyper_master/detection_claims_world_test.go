@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 小集群里另外几样：链路晚到、写不进库之后补写、一台节点的 Agent 没了、一台节点的时钟不对、

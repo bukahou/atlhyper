@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 // changeScope 一次按对象查变更要查什么、怎么说

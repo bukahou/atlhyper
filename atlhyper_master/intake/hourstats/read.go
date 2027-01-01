@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // ServicesHour 一个集群的这个整点小时里各服务的统计；服务的那一份还没备好时为 nil

@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/middleware/middlewareusers"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/middleware"
 )
 
 type fakeMiddleware struct {

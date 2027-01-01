@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func TestWriteCommandError(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 var tracer = otel.Tracer("AtlHyper/agentquery")

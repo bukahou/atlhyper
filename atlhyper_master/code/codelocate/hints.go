@@ -6,7 +6,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master/code/codelocate/source"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // hintsOf 「按标准怎么补」与「为什么认不出」的提示码（按固定顺序、去重）

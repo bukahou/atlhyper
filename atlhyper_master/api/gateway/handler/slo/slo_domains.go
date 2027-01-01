@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	slomodel "AtlHyper/model/slo"
 )
 
 // sloWindowParam 统计窗口：time_range 直接指定一档（不在 slomodel.ViewWindows 里的返回错误，⛔ 不悄悄换成实时数据）；

@@ -1,7 +1,7 @@
 /**
  * 节点硬件指标 API
  *
- * 类型对齐 model_v3/metrics/node_metrics.go
+ * 类型对齐 model/metrics/node_metrics.go
  */
 
 import { get } from "./request";

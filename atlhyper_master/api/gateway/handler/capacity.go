@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // CapacityHandler 基础设施 · 容量（S6）

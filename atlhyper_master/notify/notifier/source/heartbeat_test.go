@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/notify/notifier/alert"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 type fakeAgents struct {

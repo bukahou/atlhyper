@@ -19,8 +19,8 @@ import (
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 type fakeMachinesAPI struct {

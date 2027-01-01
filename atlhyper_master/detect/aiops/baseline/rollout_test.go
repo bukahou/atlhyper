@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // rolloutSnapshot Deployment shop/api 滚动中：旧 ReplicaSet（版本 1，已缩到 0）的 Pod 正在终止，新 ReplicaSet（版本 2）的 Pod 刚起来；

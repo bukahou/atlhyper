@@ -8,7 +8,7 @@ import (
 	"time"
 
 	mq "AtlHyper/atlhyper_master/intake/mq/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func enqueued(t *testing.T, bus *MemoryBus, clusterID, cmdID string) {

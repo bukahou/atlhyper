@@ -14,8 +14,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 var log = logger.Module("EventPersist")

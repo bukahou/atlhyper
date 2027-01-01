@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // ProbeSource 从集群外面打开各个网址的结果（probes.Service 满足）

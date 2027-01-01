@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func allowAll(string) bool { return true }

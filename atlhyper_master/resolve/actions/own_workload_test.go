@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ownSnap 同 targetSnap，只是 data/db 是 AtlHyper 自己的（它的容器读 AtlHyper 的凭据），并有上一次的镜像可回

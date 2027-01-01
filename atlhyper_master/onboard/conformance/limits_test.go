@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 页面说法里的几个数（多久自查一次、每组名字最多几个、不认识的名字最多列几个）随体检给，取自后端的常量；

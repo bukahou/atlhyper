@@ -25,7 +25,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // EngineConfig AIOps 引擎配置

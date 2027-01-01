@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // Place 一处数据库、外部地址；几样都相同才是同一处。库名相同、地址不同的是两处（预发与正式各一套，各用各的 Redis）

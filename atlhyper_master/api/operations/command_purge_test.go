@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 过了保留期的指令历史照清，没结束的方案（待批准、执行、观察、改回去中）下发过的留着：接手时要按它核对上一条指令，

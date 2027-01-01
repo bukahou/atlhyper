@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // conformanceReader 只用这几个方法（service.Query 满足）

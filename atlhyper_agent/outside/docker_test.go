@@ -16,7 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/common/norace"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // fakeDocker 假的 Docker：一个在跑的容器 web-1，它的日志写成文件

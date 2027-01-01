@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Pod 镜像就地改动 / 与模板不一致（一处规则：变更记录与故障链的证据共用）。

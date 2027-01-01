@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
 )
 
 // storedDays 备齐三天、过一段时间之后 ClickHouse 少了 before 之前的；返回过期前存着的各份

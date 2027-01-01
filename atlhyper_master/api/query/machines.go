@@ -12,10 +12,10 @@ import (
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // shownSilences 详情里列最近几次没有声音

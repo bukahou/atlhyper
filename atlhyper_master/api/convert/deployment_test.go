@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func TestDeploymentItem_FieldMapping(t *testing.T) {

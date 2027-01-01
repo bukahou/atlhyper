@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func searchLogs(t *testing.T, allow toolkit.PermissionCheck) (out string, inv *toolkit.Invocation, station *logstation.Station) {

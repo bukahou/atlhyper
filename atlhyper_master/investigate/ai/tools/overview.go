@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // ErrNoClusterData 这个集群还没有上报过数据（或已离线、快照过期）

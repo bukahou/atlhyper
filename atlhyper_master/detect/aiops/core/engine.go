@@ -26,7 +26,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 var log = logger.Module("AIOps")

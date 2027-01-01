@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // AtlHyper 自己调大模型时按 OpenTelemetry 大模型约定记链路：

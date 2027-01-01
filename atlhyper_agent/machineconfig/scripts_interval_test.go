@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // readings 从起来后的 phase 起每隔 every 读一次，读上一小时：每隔 period 触发一次、一次跑 lasts 的定时器，

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 服务错误率在请求少的窗口里怎么判：统计通道（EMA + 3σ）与 5% 的硬线都要请求够 aiops.MinServiceRequests 个，

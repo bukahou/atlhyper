@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/diskhealth"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 const diskScope = "AtlHyper/atlhyper_agent/diskhealth"

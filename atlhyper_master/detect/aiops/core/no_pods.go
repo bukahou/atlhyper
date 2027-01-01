@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // no_pods.go 工作负载要几个副本、却一个 Pod 都没有（命名空间配额用完、准入拒绝、控制器停了）。

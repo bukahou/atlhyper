@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	slomodel "AtlHyper/model/slo"
 )
 
 // Source 组装用到的数据（*query.QueryService 满足）

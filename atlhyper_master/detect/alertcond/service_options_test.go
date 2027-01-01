@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 新建条件「看哪个服务」的选项：链路里的服务名（条件按它读数），带它背后的工作负载；最近一小时曲线里还有、

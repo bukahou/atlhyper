@@ -5,7 +5,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/api/query/chain"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"context"
 	"encoding/json"
 	"maps"

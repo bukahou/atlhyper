@@ -3,8 +3,8 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 func infraPod(ns, phase, reqCPU, reqMem, cpu, mem string) cluster.Pod {

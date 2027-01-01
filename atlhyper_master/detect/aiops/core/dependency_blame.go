@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/onecause"
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // dependency_blame.go 开着的事件多出来的时间、失败，是不是都花在同一个数据库、集群外面的地址上（detect/aiops/blame）。

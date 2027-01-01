@@ -24,7 +24,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var thisMachine = collectorconfig.NodeFiles{Proc: "/proc", Sys: "/sys", Root: "/"}

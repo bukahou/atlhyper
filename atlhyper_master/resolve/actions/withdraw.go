@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 批准之后、指令被 Agent 取走之前还能撤：有人点了撤回；挂的事件恢复或关闭了；自己执行的方案，自动执行被关掉、白名单不再包括它、

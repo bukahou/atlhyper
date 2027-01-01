@@ -4,7 +4,7 @@ import (
 	"net"
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // peer.go 调用一侧的段调的是哪个服务。

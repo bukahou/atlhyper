@@ -3,7 +3,7 @@ package charttest
 import (
 	"testing"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // 中间件的账号：没有建 Secret 照样起；只有 Station 与生成配置的那一步看得到 Secret，采集器读抄出来的那一份，别的容器都没有

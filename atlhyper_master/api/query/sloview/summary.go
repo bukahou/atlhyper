@@ -2,7 +2,7 @@ package sloview
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // summarize 汇总：判得出的入口（目标窗口里有请求）才进平均、预算最紧、最慢；没有请求、没采到、数据还太少的分开数

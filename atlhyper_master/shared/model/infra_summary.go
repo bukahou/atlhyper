@@ -2,7 +2,7 @@
 // 基础设施页顶上四个数与「按命名空间」（GET /api/v2/observe/metrics/summary）
 package model
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 // InfraSummary 节点读数的概要，与从 K8s 快照算的
 type InfraSummary struct {

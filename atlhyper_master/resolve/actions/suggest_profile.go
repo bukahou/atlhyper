@@ -16,9 +16,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 // 服务慢而 CPU 不高 → 建议抓一次协程剖析（只由规则提，2 档以上；方案由 PlanService.ProposeProfile 建）。

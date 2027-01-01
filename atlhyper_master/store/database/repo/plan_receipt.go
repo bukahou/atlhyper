@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // planReceipts 把晚到的回执补记进方案与事件时间线。两处会用到，都在各自的事务里、先写再读：

@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // fakeReleases 每个工作负载的发布（时刻与哪次发布）

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func hourStatsOf(t *testing.T, count, errors int64, estimated float64) apm.RequestStats {

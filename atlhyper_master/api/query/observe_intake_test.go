@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func intakeJSON(t *testing.T, intake *cluster.TelemetryIntake, shift time.Duration) string {

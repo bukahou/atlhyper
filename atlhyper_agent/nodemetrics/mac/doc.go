@@ -1,6 +1,6 @@
 // Package mac Mac 上官方的 node_exporter 库读出来的，换成与 Linux 一样的名字与意思：Station 的查询、页面、检测认的是 Linux 的那一套。
 //
-// 换不出来的不送（PSI、等待时间、换页、systemd……），主控按「这台是 Mac」说明没有这一项（model_v3/metrics 的 NodeMetrics）。
+// 换不出来的不送（PSI、等待时间、换页、systemd……），主控按「这台是 Mac」说明没有这一项（model/metrics 的 NodeMetrics）。
 //
 //	linux.go    入口：一份读数进来，换好了出去
 //	memory.go   可用内存照「活动监视器」的算法

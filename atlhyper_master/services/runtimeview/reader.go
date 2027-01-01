@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // readerTTL 同一段时间的运行时曲线缓存多久（故障链按慢档刷新）

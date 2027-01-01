@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 「刚崩溃过」（运行中、上一次结束在 10 分钟内）：重新就绪后一直就绪满 RecentCrashStableReady、其间没有再结束的，提前结束；

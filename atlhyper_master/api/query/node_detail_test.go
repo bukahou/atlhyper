@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func TestNodeSystem(t *testing.T) {

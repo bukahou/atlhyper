@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 源头事件标到哪个服务上：源头服务与这一行的服务落在不同 K8s 命名空间、工作负载同名时不标（按完整的对象身份比）；

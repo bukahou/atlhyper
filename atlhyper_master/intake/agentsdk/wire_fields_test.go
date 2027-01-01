@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_master/shared/goldenfile"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/probe"
 )
 
 var updateWireFields = flag.Bool("update-wire-fields", false, "按现在的代码重写 testdata 里的 snapshot_fields.golden、command_fields.golden")

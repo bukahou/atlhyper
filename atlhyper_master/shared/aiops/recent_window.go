@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // recent_window.go 用户写的条件看的服务错误率、P95：与检测一样只看最近几分钟的（请求够多的），好了的不再挂着前面坏的

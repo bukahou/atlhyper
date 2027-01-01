@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // HostHealth 一台机器上会坏的东西：每块盘自己记着的健康（SMART），软 RAID、ZFS 的池、内存纠错有的才有。

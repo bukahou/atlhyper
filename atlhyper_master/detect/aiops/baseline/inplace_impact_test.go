@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // StatefulSet 与 DaemonSet 不可用到一半时同样有「不可用」信号；正常滚动更新、缩到 0、刚建出来的没有

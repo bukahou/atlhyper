@@ -4,10 +4,10 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 被调方主机按 K8s Service 的 DNS 形态给出候选：短名在调用方的命名空间里，其余从名字里读命名空间

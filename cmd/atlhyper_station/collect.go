@@ -10,15 +10,15 @@ import (
 
 	"go.opentelemetry.io/collector/otelcol"
 
-	"AtlHyper/atlhyper_agent_v2/config"
-	"AtlHyper/atlhyper_station/embedded"
-	"AtlHyper/atlhyper_station/separate"
+	"AtlHyper/atlhyper_station/collector/embedded"
+	"AtlHyper/atlhyper_station/collector/separate"
+	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/secretdir"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // stopSeparateWithin 主要那一份停好之后，再等只管中间件的那一份多久

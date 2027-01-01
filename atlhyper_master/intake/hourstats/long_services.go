@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
 )
 
 // serviceQuery 看哪个集群的哪个服务

@@ -3,7 +3,7 @@ package correlator
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ServiceTargets 这一轮建图时认定的「服务键 → 评分目标」：链路里的一个服务（服务清单的行、调用边的端点）自己不在图上，

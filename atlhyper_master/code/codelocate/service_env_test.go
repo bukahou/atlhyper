@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func envPtr(s string) *string { return &s }

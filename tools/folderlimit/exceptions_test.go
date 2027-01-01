@@ -9,9 +9,9 @@ var crowded = map[string]string{
 	"atlhyper_master/store/database/repo":   "一张表一个文件",
 	"atlhyper_master/store/database/sqlite": "一张表一个文件",
 	"atlhyper_master/investigate/ai/tools":  "AI 可调用的工具，一个工具一两个文件",
-	"atlhyper_agent_v2/repository/k8s":      "一种 K8s 对象一个文件",
-	"model_v3/cluster":                      "一种 K8s 对象一个文件",
-	"model_v3/apm":                          "一种数据一个文件",
+	"atlhyper_station/repository/k8s":       "一种 K8s 对象一个文件",
+	"model/cluster":                         "一种 K8s 对象一个文件",
+	"model/apm":                             "一种数据一个文件",
 
 	// 拆不开的：里面的文件都围着同一样东西
 	"atlhyper_master/shared/aiops":           "大半是一种类型一个文件，检测、调查、方案、通知、页面都在用",
@@ -20,10 +20,10 @@ var crowded = map[string]string{
 	"atlhyper_master/resolve/actions":        "一个方案从提出到收尾，都挂在同一个状态推进上",
 
 	// 几件事混在一起的
-	"atlhyper_master/api/query":             "待拆：几个领域的查询混着",
-	"atlhyper_master/api/gateway/handler":   "待拆：事件、方案、代码、机器的接口混着",
-	"atlhyper_master/investigate/enricher":  "待拆：跑调查的、给模型写材料的、各种不查的判断混着",
-	"atlhyper_agent_v2/repository/ch/query": "待拆：日志、机器、指标、AI 调用、容量的查询混着",
+	"atlhyper_master/api/query":            "待拆：几个领域的查询混着",
+	"atlhyper_master/api/gateway/handler":  "待拆：事件、方案、代码、机器的接口混着",
+	"atlhyper_master/investigate/enricher": "待拆：跑调查的、给模型写材料的、各种不查的判断混着",
+	"atlhyper_station/repository/ch/query": "待拆：日志、机器、指标、AI 调用、容量的查询混着",
 }
 
 // deep 从程序的文件夹往下超过 4 层的文件夹与理由

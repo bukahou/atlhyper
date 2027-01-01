@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 资源页「调整副本数」：对象归 HPA 管时提醒手动调的数会被改回（只提醒、不拦）；别的动作、不归 HPA 管的不提醒

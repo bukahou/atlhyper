@@ -3,7 +3,7 @@ package model
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func TestSamplingOf(t *testing.T) {

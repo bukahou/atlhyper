@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // get_incident 带拓扑归并的 root / impacted：与事件详情同一份字段（同一个类型、同样的 JSON）

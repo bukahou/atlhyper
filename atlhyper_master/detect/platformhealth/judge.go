@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // checksStaleAfter 检查结果比快照旧这么多就不当依据（循环卡住了）：约四轮

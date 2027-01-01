@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // refuseOwn 下发之前核对这条指令碰不碰 AtlHyper 自己的：凭据不给看，镜像与副本数不给改

@@ -10,8 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 「查得下去」的几种情形：Agent 按指令的动作与子动作给真实形状的结果，工具由测试按固定的步骤调（不经模型）

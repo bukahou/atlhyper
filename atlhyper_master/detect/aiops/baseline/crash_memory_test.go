@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var crashMemT0 = time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)

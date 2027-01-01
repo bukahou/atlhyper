@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 旧的都好着、个数够，坏的都不在接请求的那一版里；其中说得出是起不来的才写「新版本起不来」

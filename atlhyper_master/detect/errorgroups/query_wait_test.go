@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // slowAgent 放行前一直不回结果

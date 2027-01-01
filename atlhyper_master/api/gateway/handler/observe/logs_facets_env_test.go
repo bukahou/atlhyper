@@ -10,8 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // envHistogramOps 按下发的环境回不同的柱图：prod 10 条（错误 3），不分环境 100 条（错误 5）

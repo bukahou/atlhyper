@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 一个域名现在的状态（后端判，前端只上色）

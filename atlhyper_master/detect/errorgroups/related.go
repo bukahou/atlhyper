@@ -4,7 +4,7 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // relatedOf 同一次失败在上下游各算一种：调用一侧（有对端）的「调 X 的 操作」与另一个服务自己收请求时的同名操作、同一类别对上，

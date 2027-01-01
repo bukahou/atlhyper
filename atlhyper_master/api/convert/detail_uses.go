@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 「谁在用」：哪些工作负载的 Pod 模板引用着一个 ConfigMap / Secret

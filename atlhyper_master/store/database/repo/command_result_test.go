@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 一份结果记进历史：没有结论的写上（结果未知的也补上）；同样的再来不改；相反的另外留下、只留第一份；

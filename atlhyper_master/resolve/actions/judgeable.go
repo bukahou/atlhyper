@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 观察、改回去、重启后接手只认这一轮真采到的数据。要哪些数据只在这里定：

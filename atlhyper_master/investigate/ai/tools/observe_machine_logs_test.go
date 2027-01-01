@@ -10,8 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
 )
 
 const machineLogBody = "cannot connect to db-replica"

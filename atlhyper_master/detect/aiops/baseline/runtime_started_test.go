@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // runtimeSnapshot shop/auth 一个 Pod，建出来 age 这么久、上一次在 crashed 之前结束过（0 = 没有）

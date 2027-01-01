@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 func boolPtr(b bool) *bool { return &b }
@@ -290,7 +290,7 @@ func TestGetHardwareHealth_ResourceColumns(t *testing.T) {
 	}
 }
 
-// 磁盘格看主磁盘（规则在 model_v3/metrics.PrimaryDiskIndex），不是所有分区里最满的那个。
+// 磁盘格看主磁盘（规则在 model/metrics.PrimaryDiskIndex），不是所有分区里最满的那个。
 // 实测三台 raspi5 都显示 37.24%，那是 512MB 的 /boot/firmware —— 掩盖了真正的根分区。
 func TestHardwareRow_DiskUsageUsesPrimaryDisk(t *testing.T) {
 	cases := []struct {

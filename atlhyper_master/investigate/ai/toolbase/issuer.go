@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // ViaConversation 经由页面上的一次对话

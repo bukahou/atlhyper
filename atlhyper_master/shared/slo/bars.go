@@ -3,7 +3,7 @@ package slo
 import (
 	"time"
 
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 状态条一格的状态（按目标判，前端只按它上色）

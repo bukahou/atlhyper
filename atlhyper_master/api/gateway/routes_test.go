@@ -20,7 +20,7 @@ import (
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 只实现主体解析需要的方法；受限路由在权限检查处就被拦下，不会走到 handler。

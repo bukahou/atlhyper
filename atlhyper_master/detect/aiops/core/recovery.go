@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // recordRecovery 进入恢复观察（不是因为主体被删）：探测开的事件记下失败之后第一次打得开的那次探测；其余按这时的快照，

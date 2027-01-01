@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 机械盘与 NVMe 的健康线相差 30°C 以上：更热的那块不一定更危险。

@@ -2,13 +2,6 @@ package filelimit
 
 // oversized 已经超过 300 行的源文件与它们的行数。只删不加、数只改小；要加或改大的，见 violations 里的说法。
 var oversized = map[string]int{
-	"atlhyper_agent_v2/concentrator/concentrator.go":             349,
-	"atlhyper_agent_v2/gateway/master_gateway.go":                305,
-	"atlhyper_agent_v2/repository/ch/query/conformance.go":       361,
-	"atlhyper_agent_v2/repository/ch/query/genai.go":             413,
-	"atlhyper_agent_v2/repository/ch/query/runtime.go":           444,
-	"atlhyper_agent_v2/repository/interfaces.go":                 431,
-	"atlhyper_agent_v2/repository/k8s/policy.go":                 394,
 	"atlhyper_master/api/gateway/handler/settings/github.go":     315,
 	"atlhyper_master/api/gateway/routes.go":                      508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master/api/insight/rules_resource.go":              343,
@@ -62,4 +55,11 @@ var oversized = map[string]int{
 	"atlhyper_master/store/database/repo/action_plan.go":         390,
 	"atlhyper_master/store/database/sqlite/action_plan.go":       307,
 	"atlhyper_master/store/database/sqlite/aiops_incident.go":    392,
+	"atlhyper_station/concentrator/concentrator.go":              349,
+	"atlhyper_station/gateway/master_gateway.go":                 305,
+	"atlhyper_station/repository/ch/query/conformance.go":        361,
+	"atlhyper_station/repository/ch/query/genai.go":              413,
+	"atlhyper_station/repository/ch/query/runtime.go":            444,
+	"atlhyper_station/repository/interfaces.go":                  431,
+	"atlhyper_station/repository/k8s/policy.go":                  394,
 }

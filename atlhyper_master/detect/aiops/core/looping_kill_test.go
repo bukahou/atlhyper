@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 反复重启的容器，最近一次是内存到了上限被终止的：说清为什么，不当成又一次新的事；别的原因退出的、很久以前被终止过的不说

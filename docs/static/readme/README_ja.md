@@ -1014,7 +1014,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 
 ### 設定リファレンス
 
-ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master/self/config/types.go` と `atlhyper_agent_v2/config/types.go` にあります。
+ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master/self/config/types.go` と `atlhyper_station/config/types.go` にあります。
 
 #### Master
 
@@ -1255,14 +1255,14 @@ atlhyper/
 │   ├── commands/           #   コマンドライン（アカウント、バックアップ）
 │   └── shared/             #   どのグループからも使える型、コード、関数
 │
-├── atlhyper_station/       # Station：その Collector と、各 Agent の Collector の設定
-├── atlhyper_agent_v2/      # Station：Kubernetes を読み、クエリとコマンドを実行するプログラム
+├── atlhyper_station/       # Station：Kubernetes を読み、クエリとコマンドを実行する。Collector も内蔵
 │   ├── sdk/                #   Kubernetes と ClickHouse のクライアント
 │   ├── repository/         #   Kubernetes リソースと ClickHouse クエリ
 │   ├── service/            #   スナップショット、コマンド、外形監視
 │   ├── concentrator/       #   時系列の集約
 │   ├── scheduler/          #   スナップショット・コマンド・ハートビートのループ
-│   └── gateway/            #   Master との通信
+│   ├── gateway/            #   Master との通信
+│   └── collector/          #   内蔵の OpenTelemetry Collector
 │
 ├── atlhyper_web/           # Web 画面（Next.js）
 │   └── src/
@@ -1273,7 +1273,7 @@ atlhyper/
 │       └── i18n/           #   中国語、日本語、英語
 │
 ├── api/                    # OpenAPI 仕様（openapi.yaml）。フロントエンドの型はここから生成
-├── model_v3/               # Master と Station が共有するデータモデル
+├── model/                  # Master と Station が共有するデータモデル
 ├── common/                 # 共通パッケージ（logger、crypto、gzip など）
 ├── cmd/                    # エントリーポイント
 ├── deploy/docker/          # Dockerfile

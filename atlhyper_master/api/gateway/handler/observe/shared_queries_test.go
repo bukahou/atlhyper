@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var mapParts = apmwindow.Parts{Topology: true}

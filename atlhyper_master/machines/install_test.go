@@ -12,7 +12,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 下载的都核对校验和；脚本整个包在函数里，传到一半断掉的不会执行半截

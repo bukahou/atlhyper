@@ -16,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 // 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。

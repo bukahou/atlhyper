@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // rowWords 每个说法代码写成话（给模型读；页面的中文是同一份，见 ui-platform-zh.ts，测试核对）

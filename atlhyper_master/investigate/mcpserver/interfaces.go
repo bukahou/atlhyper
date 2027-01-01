@@ -17,7 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 // TokenAuthenticator 校验访问令牌（由 auth/apitoken.Authenticator 满足）。

@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 const metricCertDaysLeft = "probe.cert_days_left"

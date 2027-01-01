@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // Checker 网关用

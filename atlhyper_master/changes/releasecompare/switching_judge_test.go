@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // settledFrom 换完之后那一段：发布后第几分钟起，到 to 为止

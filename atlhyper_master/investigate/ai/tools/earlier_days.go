@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // earlier_days.go 「从什么时候变慢的」：前几天同一时刻怎么样，与查到的这一段并排给，连同读法。

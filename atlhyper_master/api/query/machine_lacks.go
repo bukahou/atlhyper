@@ -3,7 +3,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // lacksOf 那台机器的系统上没有哪几样；还没有报过是什么系统的当成都有

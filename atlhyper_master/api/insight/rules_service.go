@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // vsUsualMin P99 到平时的这么多倍以上才说「是平时的几倍」（引擎判出异常是前提）

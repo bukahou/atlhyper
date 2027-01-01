@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // 错误日志正在回落时，这一路有一份查询失败、沿用上一份：之前记的留着，照样看得出在好转

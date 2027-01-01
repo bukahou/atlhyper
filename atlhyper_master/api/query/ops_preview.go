@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // GetOpsPreview 某个对象做某个动作之前要知道的事。还没有快照时返回 (nil, nil)

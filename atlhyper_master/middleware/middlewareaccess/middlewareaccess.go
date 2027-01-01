@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // username 语句里建的那个只读账号叫什么

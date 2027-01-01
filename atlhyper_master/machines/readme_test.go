@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 说明书里说内存最多多少、要多少空闲、多久算没有声音、几条命令怎么写，与脚本、与这里的一样

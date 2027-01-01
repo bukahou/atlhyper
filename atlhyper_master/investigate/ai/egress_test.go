@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // leakyURL 一条一眼即假的带账号密码的地址

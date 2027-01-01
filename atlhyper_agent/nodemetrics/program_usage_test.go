@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/nodemetrics/programs"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 名字、类型照约定；资源属性与机器的指标一样，Station 才认得出是同一台

@@ -14,10 +14,10 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/slo"
 )
 
 const mergeCluster = "c1"

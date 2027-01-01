@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // machineLogsBody 查一台机器的日志。条件放请求体：关键词不进访问日志

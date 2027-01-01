@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // enrichIncidentDetail 用快照补成员的当前状态（是否还在、状态、重启、就绪）与影响数字。

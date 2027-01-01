@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // 外面的服务跑在哪几台上：两台上的是一个服务；挪走了的一小时后不再算；机器一停就算在它头上，回来了就不算

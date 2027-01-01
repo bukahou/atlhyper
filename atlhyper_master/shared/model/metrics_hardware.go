@@ -1,11 +1,11 @@
 // metrics_hardware.go 硬件健康的判定结果
 //
-// 与 model_v3/metrics 的上报模型分开：这里是「判定完的结果」，每格自带 status，
+// 与 model/metrics 的上报模型分开：这里是「判定完的结果」，每格自带 status，
 // 前端只渲染 chip 颜色，不再做任何阈值比较（大后端小前端）。
 // 指针字段为 nil → JSON null → 前端显示「无数据」；绝不用零值冒充正常。
 package model
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 // HardwareStatus 单格 / 节点的健康状态
 type HardwareStatus string
@@ -219,7 +219,7 @@ type NodeLevels struct {
 // 内嵌上报的原始结构，原有字段在 JSON 里保持不变。
 type NodeMetricsView struct {
 	metrics.NodeMetrics
-	// PrimaryDiskIndex 主磁盘在 disks 里的下标（规则在 model_v3/metrics），没有为 null
+	// PrimaryDiskIndex 主磁盘在 disks 里的下标（规则在 model/metrics），没有为 null
 	PrimaryDiskIndex *int `json:"primaryDiskIndex"`
 	// Volumes 各块盘：同一个分区挂在几处只算一块，网络盘不算；系统盘在前
 	Volumes []NodeVolume `json:"volumes"`

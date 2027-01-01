@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // agentParams 与 testdata/agent.yaml 对应的参数

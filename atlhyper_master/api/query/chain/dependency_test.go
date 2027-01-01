@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 服务成员调用的下游各一行（成员自己不算、同一下游取调用最多的调用方），画调用的 P95；排在服务之后、Pod 之前

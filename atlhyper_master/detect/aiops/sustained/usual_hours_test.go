@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // dayHours 一个服务每个小时的中位耗时由 median 给；两个接口：一个平时就慢，用得少

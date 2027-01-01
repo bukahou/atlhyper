@@ -5,7 +5,7 @@ package aiops
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ==================== 基线类型 ====================

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/mq/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 撤回的指令不再交出去，等结果的一方立刻得到「被撤回」，不等到超时；先撤后等也一样。已有结果的不动

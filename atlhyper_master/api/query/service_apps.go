@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/services/callgraph"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // serviceApps 清单按应用与环境分块，分法与依赖图的框一样；rows 已按影响排好，块里照这个先后。

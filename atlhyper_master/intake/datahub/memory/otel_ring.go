@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // otelEntry 带时间戳的 OTel 快照（Ring Buffer 内部使用）

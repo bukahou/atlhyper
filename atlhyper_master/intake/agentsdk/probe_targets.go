@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // handleProbeTargets GET /agent/probe-targets：这个集群配置过的域名（其余 Agent 用默认值）

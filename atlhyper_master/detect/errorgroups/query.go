@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // pageCacheTTL 页面查询的缓存期

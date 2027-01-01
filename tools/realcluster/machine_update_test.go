@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 	"AtlHyper/tools/scriptswap"
 )
 

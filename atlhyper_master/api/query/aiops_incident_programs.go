@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/api/query/chain"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 const (

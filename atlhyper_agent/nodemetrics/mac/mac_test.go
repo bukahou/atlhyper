@@ -12,7 +12,7 @@ import (
 
 	dto "github.com/prometheus/client_model/go"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 一台装着 Xcode 的 Mac mini：系统盘、两块映像（iOS 模拟器的运行环境、一个打开着的安装包）、一块外接盘、本地快照、NAS

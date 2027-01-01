@@ -5,8 +5,8 @@ import (
 	"sync"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 var log = logger.Module("Conformance")

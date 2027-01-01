@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // logsPageOps 记下发给 Agent 的参数，回给定条数的日志与总数

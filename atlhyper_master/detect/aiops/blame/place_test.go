@@ -3,7 +3,7 @@ package blame
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func placeOf(ns, service, env, system, db string, addresses ...string) Place {

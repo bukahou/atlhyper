@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 改的是 AtlHyper 自己的工作负载：换镜像、回到上一次的镜像、改副本数的报告退回，说明里写去哪改；重启照收

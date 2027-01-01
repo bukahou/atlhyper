@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // baseName 去掉环境结尾的名字：同一个服务在几个环境里是同一个，颜色按它记

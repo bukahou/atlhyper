@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // RecheckInterval 同一个集群的同一个服务名多久只能现查一次（Agent 那边按服务名查，命名空间、环境不同的同名服务一起查）

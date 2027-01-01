@@ -5,7 +5,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // CronJobNextRun 定时任务下一次在什么时候跑（RFC 3339，UTC）。

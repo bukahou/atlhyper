@@ -3,8 +3,8 @@ package sloview
 import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 读数纳入了哪几个后端：计算规则不变（某个后端这一档没有请求时按出现的后端合起来算，见 windowCounts），

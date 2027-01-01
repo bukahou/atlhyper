@@ -13,9 +13,9 @@ import (
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 const contentPlaceholder = "placeholder-value"

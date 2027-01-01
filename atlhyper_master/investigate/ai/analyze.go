@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 const (

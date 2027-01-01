@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // manyServices n 个服务，各有一个 Deployment、一个 K8s Service（名字与链路名不同）与两个 Pod

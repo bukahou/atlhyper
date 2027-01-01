@@ -1,9 +1,9 @@
 package serviceresolve
 
 import (
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // ServiceTarget 一个服务按对应规则认到的 Pod 与工作负载

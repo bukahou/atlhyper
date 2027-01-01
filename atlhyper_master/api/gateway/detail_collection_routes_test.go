@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // detailStub 快照里每一类都没采到（每类最后一次采到的时刻各不相同），各类详情都找不到对象

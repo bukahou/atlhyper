@@ -8,8 +8,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 
-	k8srepo "AtlHyper/atlhyper_agent_v2/repository/k8s"
-	"AtlHyper/model_v3/cluster"
+	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
+	"AtlHyper/model/cluster"
 	"AtlHyper/tools/bigcluster/world"
 )
 

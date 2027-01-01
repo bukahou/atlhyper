@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // rebootKeep 最近的重启在内存里留多久（给 AIOps 引擎判「节点刚重启过」用；更早的看变更记录）

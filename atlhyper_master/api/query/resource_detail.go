@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // latestChanges 每个对象最近一次某种变更的时间（Deployment 抽屉的「上次更新」）

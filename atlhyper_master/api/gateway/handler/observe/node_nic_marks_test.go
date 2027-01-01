@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 type nicChanges struct {

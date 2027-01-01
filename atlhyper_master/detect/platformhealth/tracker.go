@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // holdUnknown 出事之后查不到了（Agent 刚重启、目标都换了、节点指标断了），上一次的判断最多接着用多久：

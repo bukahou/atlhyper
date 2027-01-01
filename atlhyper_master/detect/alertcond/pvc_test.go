@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 func pvcSnap() *cluster.ClusterSnapshot {

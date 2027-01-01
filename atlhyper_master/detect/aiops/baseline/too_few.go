@@ -2,7 +2,7 @@ package baseline
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 个数太少的不判（aiops.MinFailures）：比例与偏离都很大，背后却只有一两个

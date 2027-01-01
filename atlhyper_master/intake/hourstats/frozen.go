@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
 )
 
 // longParts 留得比 ClickHouse 久的几份。其余的（接口、调用、日志）跟着 ClickHouse 走：接口与调用多得多，久了占地方

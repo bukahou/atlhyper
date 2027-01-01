@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // rightsizingVersion 「申请的和实际用的」的算法版本，随结果存库；改了算建议的规则就加一，旧版本的记录在下一次计算前不给建议

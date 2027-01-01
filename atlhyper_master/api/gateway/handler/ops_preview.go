@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // opsPreviewReader 只用这一个方法（service.Query 满足）

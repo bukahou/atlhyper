@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // 曲线所选的这段时间里有一次没打开、最近 10 次都打开了：说明仍给出那一次（与曲线同一段），是谁回的按正常时的媒体类型比

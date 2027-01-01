@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // OwnDurations 每一段自己花的时间（减去里面各段盖住的），毫秒，与 spans 同序

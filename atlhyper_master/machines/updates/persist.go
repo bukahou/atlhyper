@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Load 主控起来时读回来：换到一半的接着等，在等的接着排

@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/machines/updates/updatestest"
 	"AtlHyper/common/agentrelease"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const carriedBuilt = 1767088800

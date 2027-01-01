@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // nodes 机器的指标：每台 Linux 的机器都该有

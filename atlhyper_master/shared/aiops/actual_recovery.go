@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 主体类型 → 快照里 Pod 的所有者类型（经它找名下的 Pod）

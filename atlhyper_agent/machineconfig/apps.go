@@ -1,6 +1,6 @@
 package machineconfig
 
-import "AtlHyper/model_v3/machine"
+import "AtlHyper/model/machine"
 
 // 收这台机器上的应用送来的那一个采集器。另起一个：应用送得再多，占的是它的内存、它的磁盘，机器自己的指标与日志不等它；
 // 要听在 Docker 的网桥上，而那个地址开机时可能还没有，也不能连累机器自己的。

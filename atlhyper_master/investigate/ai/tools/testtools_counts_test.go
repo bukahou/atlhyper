@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // hiddenNamedCalls 点名查名单命名空间（按命名空间筛）的调用：在没有名单对象的集群里，它们就是「查一个不存在的命名空间」

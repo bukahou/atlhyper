@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/memorytables"
+	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 )
 
 const stationPods = "app.kubernetes.io/component=station"

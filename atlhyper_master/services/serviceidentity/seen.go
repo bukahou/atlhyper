@@ -5,8 +5,8 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // maxSeen 一个集群最多认多少个服务：外面的机器上的应用名字随便写，不能让它把这一份撑得没有边

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // one_cause_memory.go 判断一起坏的几处要记着的几样，只在内存里

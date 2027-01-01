@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/spell"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // watch.go 判成了异常的，按每分钟的数看：真的从哪一分钟坏起，现在还坏不坏，好了的从哪一分钟起好的

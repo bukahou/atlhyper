@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 节点这一段是怎么出事的（证据的原因码）

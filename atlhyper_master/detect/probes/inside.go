@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // inside.go 探测是从集群里面打自己的域名。很多路由器不支持从里面绕回来：里面连不上，外面访问一切正常，从这里分不出来。

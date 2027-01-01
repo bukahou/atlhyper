@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // troubledEntities 实体所属的主体此刻有没有进行中的事件、这一轮从什么时候坏起：坏着的时候学到的不当平时（baseline 的 keeper）

@@ -3,7 +3,7 @@ package memoryfill
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // sayAgain 一个工作负载一天最多说一次：漏满了被终止、重启、又漏满的，一天里会来好几轮

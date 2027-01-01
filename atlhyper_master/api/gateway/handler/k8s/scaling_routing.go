@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // HPAHandler HPA 列表

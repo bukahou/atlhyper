@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // span 一段采样：Pod 的容器从 first 到 last 有读数

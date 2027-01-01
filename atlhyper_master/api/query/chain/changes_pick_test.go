@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // pickedDeploy「先看这次发布」点名的对象名；没有这一句为空串

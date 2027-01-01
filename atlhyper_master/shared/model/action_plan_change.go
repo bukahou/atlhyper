@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 改动的类型
@@ -87,7 +87,7 @@ func (c PlanChange) ProfileService() (namespace string, env *string) {
 	return c.Target.Namespace, c.Environment
 }
 
-// Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model_v3/command）
+// Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model/command）
 func (c PlanChange) Validate() error {
 	if problems := c.Problems(); len(problems) > 0 {
 		return problems[0].Err

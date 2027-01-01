@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 发布前后的镜像按摘要钉住（标签@摘要，OTel Operator 一类工具与按摘要部署的清单都这样写）：标签里的提交号照样认出、按两版比较

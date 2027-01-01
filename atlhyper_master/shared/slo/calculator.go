@@ -3,7 +3,7 @@
 package slo
 
 import (
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/kube"
 )
 
 // CalculateAvailability 计算可用性

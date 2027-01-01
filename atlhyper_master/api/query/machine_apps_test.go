@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/machines"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // 机器页：这台上跑着的服务（闲着的不写成 0），往哪里送（没有选、还没装上的不写），丢了多少

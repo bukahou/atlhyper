@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // HomeQuery 总览上「应用」「机器」两张表与节点页那张表（满足 service.QueryHome）：数与依赖图、节点页、机器页是同一份

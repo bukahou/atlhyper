@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // StatefulSet、DaemonSet 换 Pod、扩容时，新的还在起：有别的副本在接请求就不算没就绪；一个能接请求的都没有、起来就退、

@@ -3,8 +3,8 @@ package envcheck
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 const (

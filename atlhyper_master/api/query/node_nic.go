@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // nicUrgency 一台节点几块网卡时取最要紧的一种：断着 > 断过 > 不知道 > 没断过；没连上的（没在用）最后

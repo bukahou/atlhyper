@@ -3,9 +3,9 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // splitPlacementSnap 服务命名空间 shop 里的两个服务 checkout、gateway，各落在不同的 K8s 命名空间（team-a / team-b），

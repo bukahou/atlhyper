@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // logs 日志：从容器的输出收来的（要写上收哪几个命名空间），与应用自己用 OpenTelemetry 发来的，有一样到了就不算缺

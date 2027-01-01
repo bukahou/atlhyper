@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func logsItem(t *testing.T, usual loggap.Baseline) model.SignalFreshnessItem {

@@ -16,7 +16,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // IncidentRecords 一起事件里后端自己记下的对象（database.AIOpsIncidentRepository 满足）

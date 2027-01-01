@@ -7,7 +7,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 
-	names "AtlHyper/model_v3/metrics"
+	names "AtlHyper/model/metrics"
 )
 
 // ownMemory 这个程序自己用着多少内存：Go 的运行时向系统要了、还没有还的。读一次不停程序，哪种系统上都是同一个意思。

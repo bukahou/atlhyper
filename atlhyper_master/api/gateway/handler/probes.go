@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // 请求体只有几个短字段

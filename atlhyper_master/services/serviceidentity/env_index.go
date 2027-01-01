@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // EnvIndex 一个对象属于哪一组环境：服务按它自己的，别的 K8s 对象按同一个命名空间里的服务写的，都说不出来时看命名空间的结尾

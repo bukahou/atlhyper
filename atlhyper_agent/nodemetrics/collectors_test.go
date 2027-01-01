@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // givenBy 哪一项给出哪些指标（node_exporter v1.13.1 的 collector/*_linux.go）。前缀长的排在前面

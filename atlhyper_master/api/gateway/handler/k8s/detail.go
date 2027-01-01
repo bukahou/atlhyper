@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // detailFunc 读一个对象的详情；不在快照里时返回 (nil, nil)

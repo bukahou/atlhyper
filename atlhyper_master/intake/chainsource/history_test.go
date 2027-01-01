@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/slo"
 )
 
 // 历史曲线按故障链的起止与格宽发给 Agent，参数能过校验；已经过去的一段缓存 10 分钟，还在进行的 30 秒

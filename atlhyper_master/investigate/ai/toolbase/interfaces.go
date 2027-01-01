@@ -17,7 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // Channel 工具结果交给谁。上限、留存、审计按它查通道表（policy.go），⛔ 不在调用方另写

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 被节点赶走、对象还留着的 Pod：接替它的好好的，一直算在那台节点上（毛病是它留下的）；过了一刻钟接替的自己又没就绪，

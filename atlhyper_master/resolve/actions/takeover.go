@@ -2,7 +2,7 @@ package actions
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 下发前核对对象是不是已被会把改动改走的控制器接管：HPA（只影响调副本）、开了自动同步或自动纠偏的 Argo CD。

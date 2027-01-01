@@ -15,9 +15,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 方案的指令走完整的一条链：方案服务 → 指令服务 → 内存队列 → Agent 入口 → 指令历史（同一个库）。Agent 由测试扮：按线上的请求取指令、回报结果

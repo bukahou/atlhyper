@@ -11,10 +11,10 @@ import (
 	"AtlHyper/atlhyper_master/services/callgraph"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/slo"
 )
 
 // HistoryReader 按事件自己的时间轴经 Agent 取历史曲线（chainsource.AgentEvidenceReader 满足）

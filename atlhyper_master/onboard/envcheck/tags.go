@@ -8,7 +8,7 @@ import (
 	k8sversion "k8s.io/apimachinery/pkg/util/version"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // tags 认出了什么：版本、几台机器、入口、网格、网络插件、接了几个服务、Argo CD。没读到的不写，不写成「没有」

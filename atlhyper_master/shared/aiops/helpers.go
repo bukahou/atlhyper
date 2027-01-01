@@ -6,8 +6,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/slo"
 )
 
 // EntityRef 指向某个集群里的某个实体。
@@ -62,7 +62,7 @@ const NoNamespace = "_none"
 // legacyNoNamespace 没有命名空间的服务以前记成的命名空间
 const legacyNoNamespace = "default"
 
-// IngressEntityKey 入口（SLO）实体的键：按入口指标的服务标识（model_v3/slo.ServiceKey，"namespace/service"）
+// IngressEntityKey 入口（SLO）实体的键：按入口指标的服务标识（model/slo.ServiceKey，"namespace/service"）
 // 落在该服务的命名空间里，名称取服务名，与依赖图里 routes_to 的那一端对得上。
 // ⛔ 不把整个服务标识塞进名称位置：标识里本身带斜杠，拆键时会拆错。
 func IngressEntityKey(serviceKey string) string {

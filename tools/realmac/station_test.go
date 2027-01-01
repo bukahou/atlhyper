@@ -17,9 +17,9 @@ import (
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/pmetric/pmetricotlp"
 
-	"AtlHyper/atlhyper_agent_v2/gateway"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/atlhyper_station/gateway"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
 )
 
 const clusterID = "real-mac"

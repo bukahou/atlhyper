@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // last_images.go StatefulSet / DaemonSet 停机期间的更新：它们没有 ReplicaSet 可以回头看，所以上次见到的镜像落库，

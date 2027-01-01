@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // runPart 把安装脚本里的函数都读进来，最后不跑 main，跑 rest

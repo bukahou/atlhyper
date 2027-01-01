@@ -9,10 +9,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/machine"
 )
 
 // detailBudget 一次详情最多等多久（可能连查三次 Agent；要短于页面请求的超时）：到期先返回，

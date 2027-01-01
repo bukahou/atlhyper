@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // DescribePodDeletion 正在被删除的写法（检测原文的附注、后台分析上下文、AI 的 Pod 要点共用）：

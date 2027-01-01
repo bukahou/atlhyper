@@ -2,7 +2,7 @@ package convert
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // failingWaitReasons 容器卡在等待、且不会自己好起来的原因（K8s 的原因代码）

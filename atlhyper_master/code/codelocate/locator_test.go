@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 type memRegs struct{ rows []database.CodeRegistration }

@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 func readyPod(ns, name, ownerKind, owner string, ready bool, at time.Time) cluster.Pod {

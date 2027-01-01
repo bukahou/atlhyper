@@ -16,8 +16,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 func logCommand(p command.QueryLogsParams) *model.CreateCommandRequest {

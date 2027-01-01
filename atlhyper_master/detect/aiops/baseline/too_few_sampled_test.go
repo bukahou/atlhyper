@@ -3,7 +3,7 @@ package baseline
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 只送一成链路的服务收到一个失败：估计一共 10 个，可真正看见的只有一个，不能当成 10 个来判

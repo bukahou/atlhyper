@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 从外面打不开的入口：背后谁一个就绪的都没有。路由直接指着的先看，再顺着调用往下；还有副本能用的、人缩到 0 的不算

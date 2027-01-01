@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 应用发给本节点的 Agent 时，没有 Agent 在跑、上面又有应用的节点要点名；直接发给 Station 的不说

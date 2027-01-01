@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // Agent 执行失败按结果的类型码归类（⛔ 不比对错误文字）：查不到对象、参数不合规是退回给模型的一步，超时按超时，

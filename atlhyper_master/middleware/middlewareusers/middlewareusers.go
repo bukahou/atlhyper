@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 // 对不上认出来的任何一套，是为什么

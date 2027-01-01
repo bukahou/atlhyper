@@ -4,8 +4,8 @@ import (
 	"maps"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // beforeOf 从快照记下改动前的值（同一形状的改动，执行它就改回去）；对象不在、或某项原来没有值（改回去没法「删掉」它）时为 nil

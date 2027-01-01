@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // nodeGroupRows 节点那一起 + 组员（规则都是这台节点的）

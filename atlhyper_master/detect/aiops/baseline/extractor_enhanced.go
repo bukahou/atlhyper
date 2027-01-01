@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // ==================== 确定性异常阈值 ====================

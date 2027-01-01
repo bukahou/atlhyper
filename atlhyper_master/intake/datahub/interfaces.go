@@ -6,8 +6,8 @@ package datahub
 import (
 	"time"
 
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // Store 数据存储接口

@@ -3,7 +3,7 @@ package query
 import (
 	"sort"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // maxAppDepth 业务层最多分几列，更深的归到最后一列（列太多时图会被压得看不清）

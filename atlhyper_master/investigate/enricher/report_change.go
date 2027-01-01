@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // maxSubmittedChange 调查步骤里交上去的一条改动最多几个字符

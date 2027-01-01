@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 资源抽屉：工作负载与 Pod 的详情。snap 用来找它名下的 Pod、选中它的 Service、同一个 CronJob 的其它 Job；

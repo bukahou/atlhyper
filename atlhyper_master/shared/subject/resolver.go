@@ -6,7 +6,7 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 主体类型（主体键 "<ns>/<类型>/<名字>" 的中间一段）；其余实体的主体是自身，类型即实体类型

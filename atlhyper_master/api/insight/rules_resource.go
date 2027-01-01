@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ResourceSource 资源抽屉的数据：最新快照与进行中的事件（service.Query 满足）

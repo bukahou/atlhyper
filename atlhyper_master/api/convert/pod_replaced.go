@@ -2,7 +2,7 @@ package convert
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 被节点赶走的 Pod 原因代码：缺的是哪样（页面按代码翻译）；认不出时就是 K8s 的 Evicted

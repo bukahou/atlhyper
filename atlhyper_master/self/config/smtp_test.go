@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/owncred"
+	"AtlHyper/model/owncred"
 )
 
 // mailServer 五项都写全的发件设置（占位值）

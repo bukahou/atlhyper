@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // WorkloadReplicas 工作负载在快照里的副本数：期望几个、可用几个、已更新到当前版本几个

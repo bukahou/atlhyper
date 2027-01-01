@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // reasonOfErrorType error.type → 出错原因。error.type 是低基数的枚举值：AtlHyper 自己记的是 llm.ErrorKind，

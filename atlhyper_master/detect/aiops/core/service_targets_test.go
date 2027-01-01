@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // targetSnap 一个 K8s 命名空间里的工作负载 gateway（一个正常的 Pod、K8s Service gateway 选中它），链路里两行：

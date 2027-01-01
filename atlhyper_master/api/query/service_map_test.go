@@ -7,10 +7,10 @@ import (
 	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	slomodel "AtlHyper/model/slo"
 )
 
 func TestServiceMap(t *testing.T) {

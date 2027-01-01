@@ -3,8 +3,8 @@ package codelocate
 import (
 	"sort"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // ServiceID 一个服务的身份：（服务命名空间，服务名，环境）。环境空串 = 没报环境

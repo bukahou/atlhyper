@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 服务的命名空间与工作负载所在的 K8s 命名空间不是一回事：服务 shop/gateway 跑在 K8s 命名空间 shop-run，

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/common"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"AtlHyper/tools/bigcluster/kubeapi"
 	"AtlHyper/tools/bigcluster/world"
 )

@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // sampleParams 与 testdata/station.yaml 对应的参数

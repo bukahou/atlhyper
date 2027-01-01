@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
+	logmodel "AtlHyper/model/log"
 )
 
 // countsOf 每个整点一共多少行

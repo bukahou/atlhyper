@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // CodeChanges 对外入口（网关只认它）

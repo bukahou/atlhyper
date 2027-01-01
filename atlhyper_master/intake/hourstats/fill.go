@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 const (

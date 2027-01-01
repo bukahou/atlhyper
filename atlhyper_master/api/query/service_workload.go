@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // serviceWorkload 服务的工作负载（按 serviceresolve.Resolver.ResolveService 认，链路名与 K8s 名不同也对得上），

@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // LongHistoryReader 主控自己存着的历史（hourstats.Service 满足）

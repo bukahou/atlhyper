@@ -1,6 +1,6 @@
 package baseline
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // replacedPods 滚动更新中正在被换掉的 Pod（键「命名空间/名字」）：它们「没就绪」「没在运行」是滚动本身造成的，不算异常。
 // 新旧都按控制器写下的版本认（⛔ 不看名字、不看文字）：

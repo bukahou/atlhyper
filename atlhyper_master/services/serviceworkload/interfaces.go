@@ -8,7 +8,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Memory 链路服务名与 Deployment 的对应（满足 processor.SnapshotEnricher）

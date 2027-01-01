@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // beyondLive 要的这一段 ClickHouse 里已经没有（或不全）：由主控存着的回答。写法不对的留给原来的路报

@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 var routeLog = logger.Module("SLORoute")
@@ -165,7 +165,7 @@ func desiredMappings(clusterID string, snapshot *cluster.ClusterSnapshot, now ti
 
 // ingressMappings 从 K8s Ingress 资源构建路由映射（Host + Path → Backend Service (name + port)），
 // 同一域名同一路径只留最后一条；另交回 Ingress 规则里出现过的域名（有没有后端都算）。
-// ServiceKey 与 Agent 上报的 SLO 数据同一格式（model_v3/slo.ServiceKey）
+// ServiceKey 与 Agent 上报的 SLO 数据同一格式（model/slo.ServiceKey）
 func ingressMappings(clusterID string, ingresses []cluster.Ingress, now time.Time) ([]*database.SLORouteMapping, map[string]bool) {
 	hosts := map[string]bool{}
 	index := map[[2]string]int{}

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/mq/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // Topic 常量（定义在 contract 包，这里转出供上层使用）

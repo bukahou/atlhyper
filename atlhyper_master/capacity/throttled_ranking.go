@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // throttled_ranking.go 整个集群里谁的 CPU 被限流得最厉害。用的是算「申请的和实际用的」时取回来的同一份数，不另查

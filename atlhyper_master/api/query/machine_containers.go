@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // dockerView 一台机器上的容器：算出了事的在前，再是在跑的，再是别的停着的；一次都没有看到过时 counts 为 nil

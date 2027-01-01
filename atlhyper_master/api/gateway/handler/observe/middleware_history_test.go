@@ -11,9 +11,9 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/middleware"
 )
 
 type listedMiddleware struct{ err error }

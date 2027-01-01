@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // recordingOps 只实现 CreateCommand，记录被创建的指令；其余方法不该被调到

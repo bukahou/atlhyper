@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // TraceSource 一条链路的详情（与链路详情页同一个查询、同一份缓存；网关的观测处理器满足）

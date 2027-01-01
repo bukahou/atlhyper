@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/machines/items"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

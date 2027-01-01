@@ -13,9 +13,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 var log = logger.Module("MiddlewareTroubles")

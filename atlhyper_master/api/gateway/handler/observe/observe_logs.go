@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // logsQueryBody 日志查询的请求体

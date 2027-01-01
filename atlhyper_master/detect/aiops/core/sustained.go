@@ -15,8 +15,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/subject"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // sustainedOpensAt 「持续变差」已经连着看了十分钟：当场开；升级（通知人）照旧再看 5 分钟是不是还没好

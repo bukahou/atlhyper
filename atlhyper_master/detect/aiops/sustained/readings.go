@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 快照里一个服务只有「最近 15 分钟」的合计。坏一分钟，这个合计要坏满十五分钟，直接拿它判会把已经好了的当成一直没好。

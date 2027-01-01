@@ -5,7 +5,7 @@ package observe
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // filterNodePointsByMinutes 按时间范围裁剪节点时序数据点

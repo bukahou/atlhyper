@@ -3,8 +3,8 @@ package model
 import (
 	"math"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // TraceSampling 应用只送来一部分链路时的说明

@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // containerLogCallers 四个通道（含没人在场的自动深度分析与自动复盘），都有读 Pod 日志的权限

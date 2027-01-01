@@ -2,7 +2,7 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // fillNodeRows 给节点视图补上基础设施节点表要的：角色、Pod 数（没结束的；已结束的另计）、状态标签。

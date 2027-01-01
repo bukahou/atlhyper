@@ -10,10 +10,10 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/yaml"
 
-	stationconfig "AtlHyper/atlhyper_agent_v2/config"
+	stationconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 type component = map[string]any

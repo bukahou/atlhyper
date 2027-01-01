@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func pathSpan(id, parent, op string, offset, ms float64) apm.Span {

@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // releaseWorld 一次发布从头到尾：真的引擎（真实 SQLite）、真的发布判断、自带的「从外面打不开」；快照与探测由测试给。

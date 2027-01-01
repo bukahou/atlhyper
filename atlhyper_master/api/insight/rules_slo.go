@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // SLOSource SLO 页的数据：就是 SLO 页自己显示的那张表（service.Query 满足）

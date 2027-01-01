@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 按时间窗查到的覆盖快照里的那份（曲线整份换掉：按窗口查的只有这个窗口的）；没查的项沿用快照；快照本身不动

@@ -3,10 +3,10 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 对应规则同时认出工作负载：链路标的 Deployment、Service 选中的 Pod 同属的工作负载、同名工作负载；

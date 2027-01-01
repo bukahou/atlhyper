@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // memory_filling.go 「内存快到上限」（detect/aiops/memoryfill）在引擎里的一环：每份快照给它各容器的内存，快到上限的接到工作负载上，

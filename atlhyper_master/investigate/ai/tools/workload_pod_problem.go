@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // podHasProblem 没就绪（正常结束的不算）、近 24 小时重启过、正在被删除、或有容器停在某个原因上。

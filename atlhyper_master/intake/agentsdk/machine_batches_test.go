@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // fakeHandover 每个集群有一批等着；记下回执

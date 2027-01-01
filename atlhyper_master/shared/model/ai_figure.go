@@ -2,7 +2,7 @@
 // 调查回答里的图（AI 工具 show_figure 取好数据，对话以 figure 分段推给前端，并随消息存下）
 package model
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // 图的种类
 const (

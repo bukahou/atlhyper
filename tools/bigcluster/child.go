@@ -15,11 +15,11 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"k8s.io/client-go/tools/clientcmd"
 
-	agent "AtlHyper/atlhyper_agent_v2"
-	agentconfig "AtlHyper/atlhyper_agent_v2/config"
 	master "AtlHyper/atlhyper_master"
 	"AtlHyper/atlhyper_master/intake/processor"
 	masterconfig "AtlHyper/atlhyper_master/self/config"
+	agent "AtlHyper/atlhyper_station"
+	agentconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/logger"
 )
 
@@ -35,7 +35,7 @@ func serveDebug() error {
 	return nil
 }
 
-// runAgent 起站点的那个壳（atlhyper_agent_v2），另开剖析端口；K8s 接口与主控不在本机就不起
+// runAgent 起站点的那个壳（atlhyper_station），另开剖析端口；K8s 接口与主控不在本机就不起
 func runAgent() error {
 	agentconfig.LoadConfig()
 	cfg := agentconfig.GlobalConfig

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/model_v3/owncred/owncredtest"
+	"AtlHyper/model/owncred/owncredtest"
 )
 
 // 凭据名单与配置对得上：名字像凭据的变量都在名单里（见 owncred）

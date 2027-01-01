@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // ProbeTargetReader 一个域名打开哪个地址、怎样算没打开（probes.Service 满足）

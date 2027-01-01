@@ -12,8 +12,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // 步长按窗口选：3 小时以内每分钟一格（快照只有每分钟的点，更细的取不到），更长的 5 分钟一格，点数不至于上千

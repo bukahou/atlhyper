@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 func TestOverviewSignals_SiteSeries(t *testing.T) {

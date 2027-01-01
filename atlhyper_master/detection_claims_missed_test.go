@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/datagap/whileblind"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/notify/notifier/source"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 监控数据断着的那一段：回来之后回头看的那一条查询（各服务按格的曲线）

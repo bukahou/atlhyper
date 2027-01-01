@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 采集器停了：查询成功、没有新数据，窗口走空之后服务从列表里消失。这不是好了，事件停在原样、服务的基线留着；

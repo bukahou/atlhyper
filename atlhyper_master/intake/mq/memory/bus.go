@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/mq/contract"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var log = logger.Module("MemoryBus")

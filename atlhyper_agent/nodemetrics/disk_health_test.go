@@ -14,7 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/diskhealth"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 外面的机器送来的，主控只收名单里的：漏了一个，那一样就没有了

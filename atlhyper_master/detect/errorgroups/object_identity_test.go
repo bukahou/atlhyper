@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // splitPlacement 服务命名空间 shop 里 checkout、gateway 两个服务，各落在 team-a / gatewayNs 的同名工作负载 api 上

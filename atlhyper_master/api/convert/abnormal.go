@@ -3,7 +3,7 @@ package convert
 import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // AbnormalCounts 每类不正常的个数（与清单各行的状态同一套规则）。资源个数与命名空间抽屉共用。

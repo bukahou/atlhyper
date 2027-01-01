@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 func coverageOf(t *testing.T, list []model.SLOBackendCoverage, window string) *model.SLOBackendCoverage {

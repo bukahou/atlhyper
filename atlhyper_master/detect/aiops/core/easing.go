@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // easing.go 坏的停了以后，按窗口统计的几项（服务最近 15 分钟，入口与日志最近 5 分钟）还要过一阵才回得来。

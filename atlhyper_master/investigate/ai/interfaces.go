@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // MaxToolCallsPerRound 对话与深度分析每轮最多执行的工具调用数（提示词从这里渲染）
@@ -208,7 +208,7 @@ func (r *AnalyzeRequest) System(offered func(name string) bool) string {
 type AnalyzeRequest struct {
 	ClusterID string // 目标集群
 	Role      string // 角色名（用于预算扣减，如 "analysis"）
-	// Agent 链路里的用途（gen_ai.agent.name，见 model_v3/apm 的 GenAIAgent*）；空 = 事件分析
+	// Agent 链路里的用途（gen_ai.agent.name，见 model/apm 的 GenAIAgent*）；空 = 事件分析
 	Agent string
 	// IncidentID 为哪个事件（事件分析、复盘起草）；记在这次调用的段上，AI 应用页据此「查看事件」
 	IncidentID   string

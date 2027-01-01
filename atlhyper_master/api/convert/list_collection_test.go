@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 资源列表的采集情况：三种状态各自的形状（时间是 UTC RFC 3339、秒；不知道的是 null）

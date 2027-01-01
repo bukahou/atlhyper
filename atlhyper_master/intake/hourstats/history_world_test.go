@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
 )
 
 // fakeReading 一台机器的一份读数；fakeVisit 网址收到的一批请求

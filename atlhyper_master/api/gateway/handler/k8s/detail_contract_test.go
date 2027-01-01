@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // shapeOnlyKind 契约测试只核响应形状，采集类别取哪一类都一样

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 节点系统盘：按 diskFullPct（kubelet 默认的驱逐线 90%）算满；其余种类仍按 100%

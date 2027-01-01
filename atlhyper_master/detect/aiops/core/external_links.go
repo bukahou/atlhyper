@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // externalIncident 一起引擎外开的、还在进行（警告 / 事件中）的事件

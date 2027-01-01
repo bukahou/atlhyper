@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 没弄清那条指令到底执行没执行就结束的方案标待核实：没达标也不自动改回去（可能根本没改成，现在的值是别人设的），

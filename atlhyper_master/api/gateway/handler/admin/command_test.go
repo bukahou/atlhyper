@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // stubCommandSvc 只实现指令查询用到的三个方法。

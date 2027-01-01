@@ -4,7 +4,7 @@ import (
 	"os/user"
 	"slices"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // needsRerun 要不要在这台机器上再跑一次安装的命令：读不了的，再跑一次多半给得了；装的时候没有点名的文件，再跑一次才准许读；给过的权限现在用不着了，再跑一次收回去；

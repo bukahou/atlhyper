@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 时间窗按请求的起止写整：Agent 把起点对齐到桶（从 30 秒处起的一小时，结果从整分起），这时起止相差 60.5 分钟，

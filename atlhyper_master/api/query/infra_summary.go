@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // GetInfraSummary 基础设施页顶上四个数与「按命名空间」；集群还没上报时返回 ErrSnapshotNotReady，只是没有节点读数时那几项为空

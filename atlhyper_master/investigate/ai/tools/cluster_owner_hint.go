@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/changes/changes"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 // withActualKindHint 按某个类型查不到时，在退回的话里说清这个名字是谁：是一个 Pod 的说归谁管、按实际的类型再查

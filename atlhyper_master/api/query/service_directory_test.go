@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/services/serviceidentity"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 type incidentsEngine struct {

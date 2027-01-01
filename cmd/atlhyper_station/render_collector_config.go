@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 
 	"AtlHyper/common/secretdir"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 
-	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/collectorconfig"
 )
 

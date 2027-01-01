@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // twoDeploys 两个对象（db、cache）各可用 available 个副本、内存上限 1Gi（方案设的值）

@@ -7,7 +7,7 @@
 
 package metricnames
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // ProbeServiceName 探测指标的 service.name（ClickHouse 的 ServiceName 列是主键的第一列，查询都带上它）
 const ProbeServiceName = "atlhyper-probe"
@@ -28,7 +28,7 @@ const (
 	ProbeAttrPhase       = "phase"             // httpcheck.duration 的段
 	ProbeAttrStatusCode  = "http.status_code"  // 如 "200"；没收到回应为空
 	ProbeAttrStatusClass = "http.status_class" // 如 "2xx"；没收到回应为空
-	ProbeAttrErrorType   = "error.type"        // 没收到回应的类别（model_v3/probe 的 Error* 常量）；收到回应为空
+	ProbeAttrErrorType   = "error.type"        // 没收到回应的类别（model/probe 的 Error* 常量）；收到回应为空
 	ProbeAttrCertTarget  = "tlscheck.target"   // 证书属于哪个域名
 	// 回应头（OpenTelemetry 语义约定 http.response.header.<名字>）：收到回应的那次才带这两项（回应里没有这个头时为空串），
 	// 没收到回应、或改版前的 Agent 发的不带 —— 读时据此分清「回应里没有」与「没记下」

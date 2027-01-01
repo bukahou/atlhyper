@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 改动这一层的不合格类别（参数这一层的见 command.Problem*）

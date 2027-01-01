@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 从外面打不开的、没达标的在最前（预算剩得少的在前），达标的里预算快用完的在前；数据还太少的不混在没达标的里；没有数据的在最后，其中没采到的在没有请求的前面

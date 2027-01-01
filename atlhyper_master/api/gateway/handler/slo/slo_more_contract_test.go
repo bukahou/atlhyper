@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/agent"
+	slomodel "AtlHyper/model/slo"
 )
 
 type sloMoreQuery struct {

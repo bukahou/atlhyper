@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // moreStub 其余十类列表用到的查询（7 类的见 listStub）

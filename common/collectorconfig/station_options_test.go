@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // remove 从配置里去掉一处；没有这一处时测试失败，免得写错路径还照样通过

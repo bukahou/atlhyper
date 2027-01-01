@@ -3,7 +3,7 @@ package insight
 import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // OfMiddleware 中间件页顶上那句：最要紧的那一套怎样了；都好说几套都好，没有数的另说有几套。list 已经按要紧的在前排好

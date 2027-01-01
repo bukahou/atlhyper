@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // historyOps 记下问 Station 的参数；给回去的是从起点往后每分钟一个点，一直到很后面（旧的 Station 不认得起止）

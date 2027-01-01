@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/spell"
-	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	logmodel "AtlHyper/model/log"
 )
 
 // minutes.go 新的 Agent 在合计之外多带每一分钟自己的数：主控一份份接起来，留最近两小时。

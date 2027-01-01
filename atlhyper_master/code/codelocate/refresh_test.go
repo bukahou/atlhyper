@@ -9,10 +9,10 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master/code/codelocate/live"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 const (

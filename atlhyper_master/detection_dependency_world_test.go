@@ -6,7 +6,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // sceneDependency 集群外面的一处：数据库（记的是种类与库名）或一个地址。它自己不上报，只有调用它的一侧记着

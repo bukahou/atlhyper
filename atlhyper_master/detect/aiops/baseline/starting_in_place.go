@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // startingInPlace StatefulSet 与 DaemonSet 里还在起的 Pod（键「命名空间/名字」）：有别的副本在接请求，它建出来还没到期限

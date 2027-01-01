@@ -10,7 +10,7 @@ import (
 	"time"
 
 	mq "AtlHyper/atlhyper_master/intake/mq/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func statusOutput(t *testing.T, bus *MemoryBus, cmdID string) string {

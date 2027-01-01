@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // MCP 入口写进审计的那一行（同一个构造函数）读得回来：工具名、失败类别换成与链路同一套、耗时、结果大小；对话通道记的不算

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func hpaFor(target string, lastScale *time.Time) cluster.HorizontalPodAutoscaler {

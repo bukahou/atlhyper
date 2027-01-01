@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // IngressItems 展开多个 Ingress 为行列表（1 Ingress → N 行）；services 用来判每行指向的 Service 在不在、有没有就绪的 Pod

@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/notify/notifier/alert"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 var log = logger.Module("NotifySource")

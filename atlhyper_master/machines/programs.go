@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 主控带着外面的机器用的程序（atlhyper-agent），机器从主控下载，不用连外网。每种机器一份（系统与架构），gzip 压缩着。Linux 的与主控同一次发布、同一个版本；

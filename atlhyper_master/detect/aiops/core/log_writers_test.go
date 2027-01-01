@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/detect/aiops/grouping"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // errorsBy 这一轮全集群 total 条错误日志，checkout 写了其中 n 条

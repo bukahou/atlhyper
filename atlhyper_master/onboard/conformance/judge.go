@@ -1,5 +1,5 @@
 // Package conformance 接入体检的判定：Agent 自查带来的名字（属性键、指标名与类型）→ 每个检查项的状态、
-// 缺了会失效的功能、收到了但不认识的名字。规则只在这个包里；约定名只经 model_v3/apm 的对照表取，⛔ 不另写名单。
+// 缺了会失效的功能、收到了但不认识的名字。规则只在这个包里；约定名只经 model/apm 的对照表取，⛔ 不另写名单。
 //
 // 每一项只给代码与参数（检查项 key、状态 state、受影响功能 affects、说明 notes），说法由页面按代码取。
 package conformance
@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // Result 一个服务的判定：检查项、收到了但不认识的名字（全部，未按权限裁剪）与汇总

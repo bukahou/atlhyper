@@ -3,7 +3,7 @@ package sloview
 import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // EntryJudge 入口（域名）现在的状态：快照里最近 5 分钟的入口数据（SLOIngress），按这个域名的 SLO 目标判。

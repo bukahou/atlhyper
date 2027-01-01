@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 type listedMachine struct{ detail *model.MachineDetail }

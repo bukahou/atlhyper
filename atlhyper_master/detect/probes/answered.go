@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // answered.go 每个对外域名从里面有没有过回应（哪怕是 4xx、5xx）：有过就说明到得了它，之后连不上是真的坏了。

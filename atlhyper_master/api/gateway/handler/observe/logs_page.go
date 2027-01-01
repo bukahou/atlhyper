@@ -3,8 +3,8 @@ package observe
 import (
 	"time"
 
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // logsPage 日志列表的一页：Agent 的结果，加上这一页取的哪段时间、下一页从第几条起

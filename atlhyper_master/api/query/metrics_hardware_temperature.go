@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // tempCell 取某一类传感器里最需要关注的一个成格：先按状态取最差，同档再取最热。

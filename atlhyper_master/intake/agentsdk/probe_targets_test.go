@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 type fakeProbeTargets struct{ asked string }

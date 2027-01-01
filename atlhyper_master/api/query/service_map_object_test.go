@@ -4,8 +4,8 @@ import (
 	"sort"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 入口连到依赖图上的哪个服务：路由的后端（K8s Service）与图上的服务按完整的对象身份（落点的 K8s 命名空间 / 类型 / 名字）对上。

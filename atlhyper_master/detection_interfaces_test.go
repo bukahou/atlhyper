@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // sceneOp 服务的一个接口：各有各的份量、快慢、失败率。平时各接口的份量加起来是 1

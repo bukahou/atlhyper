@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/log"
+	"AtlHyper/model/slo"
 )
 
 // 一个（命名空间，服务名）有两个环境（K8s 落点不同）、一个只有一个环境、一个没报环境

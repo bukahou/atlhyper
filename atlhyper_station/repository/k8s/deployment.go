@@ -1,0 +1,38 @@
+package k8s
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/sdk"
+	"AtlHyper/model/cluster"
+)
+
+// deploymentRepository Deployment 仓库实现
+type deploymentRepository struct {
+	client sdk.K8sClient
+}
+
+// NewDeploymentRepository 创建 Deployment 仓库
+func NewDeploymentRepository(client sdk.K8sClient) repository.DeploymentRepository {
+	return &deploymentRepository{client: client}
+}
+
+// List 列出 Deployment
+func (r *deploymentRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Deployment, error) {
+	k8sDeployments, err := r.client.ListDeployments(ctx, namespace, sdk.ListOptions{
+		LabelSelector: opts.LabelSelector,
+		FieldSelector: opts.FieldSelector,
+		Limit:         opts.Limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	deployments := make([]cluster.Deployment, 0, len(k8sDeployments))
+	for i := range k8sDeployments {
+		deployments = append(deployments, ConvertDeployment(&k8sDeployments[i]))
+	}
+	return deployments, nil
+}

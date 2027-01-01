@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 // IngestPrefix 机器送数据与要配置的地址都在它下面；机器上的采集器自己在后面接 /v1/metrics（OTLP/HTTP 的标准路径）。

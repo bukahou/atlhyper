@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // tracesContext 一起 shop/service/api 的事件（12-14 03:00 开始，200 分钟后又开始新的一轮），快照里有这些请求

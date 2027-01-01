@@ -1,0 +1,50 @@
+// Package k8s K8sClient 接口的具体实现
+//
+// networking.go - networkingv1 资源操作
+//
+// 本文件实现 networkingv1 API 组的资源操作：
+//   - Ingress: List, Get
+package k8s
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_station/sdk"
+
+	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// =============================================================================
+// Ingress 操作
+// =============================================================================
+
+func (c *Client) ListIngresses(ctx context.Context, namespace string, opts sdk.ListOptions) ([]networkingv1.Ingress, error) {
+	listOpts := metav1.ListOptions{
+		LabelSelector: opts.LabelSelector,
+		FieldSelector: opts.FieldSelector,
+		Limit:         opts.Limit,
+	}
+	list, err := c.clientset.NetworkingV1().Ingresses(namespace).List(ctx, listOpts)
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+// =============================================================================
+// NetworkPolicy 操作
+// =============================================================================
+
+func (c *Client) ListNetworkPolicies(ctx context.Context, namespace string, opts sdk.ListOptions) ([]networkingv1.NetworkPolicy, error) {
+	listOpts := metav1.ListOptions{
+		LabelSelector: opts.LabelSelector,
+		FieldSelector: opts.FieldSelector,
+		Limit:         opts.Limit,
+	}
+	list, err := c.clientset.NetworkingV1().NetworkPolicies(namespace).List(ctx, listOpts)
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}

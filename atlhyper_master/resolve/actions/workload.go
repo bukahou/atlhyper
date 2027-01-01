@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 回到上一次的镜像定不出镜像的两种原因（建方案与交报告时的核对按 errors.Is 认）

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 节点指标原来由放在 ClickHouse 旁边的那一个采集器直接去抓，现在由每台机器上的采集器抓了推过来。

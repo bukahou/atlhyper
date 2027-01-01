@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // repeatMin 连着重复几段才合成一行

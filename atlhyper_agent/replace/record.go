@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Record 一次更换怎样了。写在 Trying、Outcome 里，平时跑着的那个服务来看

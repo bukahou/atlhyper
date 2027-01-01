@@ -21,7 +21,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // PostmortemToolName 交复盘稿的工具

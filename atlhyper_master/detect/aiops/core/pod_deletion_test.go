@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 一轮检测里正在被删除的 Pod：「没就绪」的原因写成正在被删除、附上删除的情况（异常照报）

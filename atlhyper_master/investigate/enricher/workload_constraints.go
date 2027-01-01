@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // accessModeNotes 卷的访问模式：同一时刻能挂到几个节点 / Pod 上（K8s 的定义）

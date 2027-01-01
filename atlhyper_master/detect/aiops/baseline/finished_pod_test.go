@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 正常跑完（Succeeded）的 Pod 不计「在不在运行」「没就绪的容器数」：跑完的容器本来就不在运行、不就绪；

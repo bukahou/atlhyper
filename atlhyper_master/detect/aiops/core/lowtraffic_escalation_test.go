@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // windowReading 第 i 轮（10 秒一轮，从 1 起）读到的服务统计：窗口里的请求数、失败数与最新 span 时间

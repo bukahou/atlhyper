@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-// programs 各个程序自己的文件夹，互相不引用。站点的在两处（atlhyper_agent_v2 与 atlhyper_station），它们之间也一样
-var programs = []string{masterDir, "atlhyper_agent_v2", "atlhyper_station", "atlhyper_agent"}
+// programs 各个程序自己的文件夹，互相不引用
+var programs = []string{masterDir, "atlhyper_station", "atlhyper_agent"}
 
 // sharedByPrograms 几个程序共用的放在这里；它们也不引用任何一个程序，不然等于绕一圈又用上了
-var sharedByPrograms = []string{"common", "model_v3"}
+var sharedByPrograms = []string{"common", "model"}
 
 // programExceptions 允许的例外：哪个程序可以用别的程序的哪一个包，与为什么
 var programExceptions = map[packageUse]string{
@@ -45,7 +45,7 @@ func crossings(sources []sourceFile, exceptions map[packageUse]string) []string 
 				needed[use] = true
 				continue
 			}
-			out = append(out, fmt.Sprintf("%s 用了 %s：几个程序互不引用，不然改一个、另一个也要重新构建。把两边都要的那几个类型、常量或函数挪到 common 或 model_v3", source.path, to))
+			out = append(out, fmt.Sprintf("%s 用了 %s：几个程序互不引用，不然改一个、另一个也要重新构建。把两边都要的那几个类型、常量或函数挪到 common 或 model", source.path, to))
 		}
 	}
 	for use := range exceptions {
@@ -88,13 +88,13 @@ func TestCrossings(t *testing.T) {
 		want []string // 报的那一条里要有的字；空 = 不该报
 	}{
 		{"用自己的", "atlhyper_agent/agent.go", "atlhyper_agent/config", nil},
-		{"用共用的", "atlhyper_agent_v2/agent.go", "common/logger", nil},
-		{"用别的程序的", "atlhyper_agent/agent.go", "atlhyper_station/embedded", []string{"atlhyper_agent/agent.go 用了 atlhyper_station/embedded", "挪到 common 或 model_v3"}},
-		{"名字开头一样的是两个程序", "atlhyper_agent/podintake/gate.go", "atlhyper_agent_v2/repository", []string{"用了 atlhyper_agent_v2/repository"}},
-		{"用别的程序最外面的包", "atlhyper_station/separate/collector.go", "atlhyper_agent_v2", []string{"用了 atlhyper_agent_v2"}},
+		{"用共用的", "atlhyper_station/agent.go", "common/logger", nil},
+		{"用别的程序的", "atlhyper_agent/agent.go", "atlhyper_station/collector/embedded", []string{"atlhyper_agent/agent.go 用了 atlhyper_station/collector/embedded", "挪到 common 或 model"}},
+		{"名字开头一样的不是同一个程序", "atlhyper_agent_tools/gate.go", "atlhyper_agent/config", []string{"用了 atlhyper_agent/config"}},
+		{"用别的程序最外面的包", "atlhyper_station/collector/separate/collector.go", "atlhyper_agent", []string{"用了 atlhyper_agent"}},
 		{"共用的用了程序的", "common/logger/logger.go", "atlhyper_master/self/config", []string{"common/logger/logger.go 用了 atlhyper_master/self/config"}},
 		{"例外只放行那一个包", masterDir + "/machines/service.go", "atlhyper_agent/replace", []string{"用了 atlhyper_agent/replace"}},
-		{"例外只放行那一个程序", "atlhyper_station/separate/collector.go", allowed.to, []string{"用了 atlhyper_agent/machineconfig"}},
+		{"例外只放行那一个程序", "atlhyper_station/collector/separate/collector.go", allowed.to, []string{"用了 atlhyper_agent/machineconfig"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

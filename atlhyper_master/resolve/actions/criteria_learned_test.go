@@ -6,8 +6,8 @@ import (
 	aiopsbaseline "AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // stateBaselines 用引擎的基线状态管理器当 BaselineReader（与装配时同一个读法）

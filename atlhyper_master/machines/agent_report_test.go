@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 机器上的程序报上来的（machine.Report），这边一样不少地认得；写得不成样子的不收

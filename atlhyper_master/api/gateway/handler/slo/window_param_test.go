@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 func TestSLOWindowParam(t *testing.T) {

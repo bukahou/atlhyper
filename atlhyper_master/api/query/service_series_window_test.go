@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 列表的迷你曲线与详情的三张图跟页面的时间窗：用按窗口查到的分桶曲线（每点是那一桶），不用快照里最近 1 小时的滚动采样；桶长随数据给出

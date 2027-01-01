@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/services/serviceidentity"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // ProbeListReader 从外面打开各个网址的结果（probes.Service 满足）

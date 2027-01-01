@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // usual_hours.go 这里的「平时」给别处用（发布之后有没有变差）：前几天这个时候坏过多久、各接口平时的样子，

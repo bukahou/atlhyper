@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 调低申请要证明首末之间一直有读数（漏掉的那几段里可能有峰值）：按整点小时数，CPU 与内存各算各的。

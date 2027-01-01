@@ -2,7 +2,7 @@
 // 指令相关请求/响应模型
 package model
 
-import "AtlHyper/model_v3/command"
+import "AtlHyper/model/command"
 
 // CreateCommandRequest 创建指令请求
 type CreateCommandRequest struct {

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 失败类别以 OpenAPI 规格为准（前端类型由规格生成）：Go 常量与规格里的枚举逐个对上

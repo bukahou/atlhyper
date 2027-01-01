@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // 停下来之后的几分钟里 Station 照样列着它，只是各项一样样查不到了：⛔ 不能拿残缺的盖掉最后一次完整的

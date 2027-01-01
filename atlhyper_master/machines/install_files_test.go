@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 准许读哪些文件：照主控这时说的，由程序写成名单，打出来给跑的人看，再放进只有 root 写得了的设置里；写不成就什么都不装

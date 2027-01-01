@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // runtimeSettles 刚起来的这么久里，协程数、堆和平时不一样是常事：从零涨上来，启动时又一下子读进很多；

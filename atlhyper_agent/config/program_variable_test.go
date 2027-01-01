@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/owncred"
+	"AtlHyper/model/owncred"
 )
 
 // 每台节点上的 Agent 不带凭据，靠它的变量认出来（owncred.IsProgramVariable）：认的那个要是必填的，改了名字这里会红

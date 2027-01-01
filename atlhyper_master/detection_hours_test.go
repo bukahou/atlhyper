@@ -12,9 +12,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // 主控存着的按整点小时的统计（hourstats）：放过的那几个小时从造的流量里一格格加出来；开场之前的（集群已经跑了三十天）

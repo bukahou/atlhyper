@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 调查给的每条改动要指得到一条依据：那份报告「证实了的」判断里，有一条的实体就是改动的对象、或对得到它（它名下的 Pod、它背后的服务）。

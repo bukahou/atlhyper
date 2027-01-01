@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // twoBackendSLO 一个域名按路径转到两个后端的 SLO 页数据源（目标用默认的 99% / 7 天）

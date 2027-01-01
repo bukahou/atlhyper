@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // KeyValuesRequest 读 ConfigMap / Secret 键值的请求

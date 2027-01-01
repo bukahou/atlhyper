@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 证书的三种问题各写清是哪一种，但照旧算没打开：没人配置过、从来没打开成功过的也报

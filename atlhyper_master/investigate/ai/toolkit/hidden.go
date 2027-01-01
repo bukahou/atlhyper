@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/command"
+	"AtlHyper/model/testtools"
 )
 
 // 测试工具名单在交给 AtlHyper 自己的 AI 的结构化数据上的规则（只在这一处；工具结果与调查上下文的快照共用）：

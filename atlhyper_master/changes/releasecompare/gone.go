@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // gone.go 发布后请求几乎没了：新版接不到请求（端口、路由、就绪检查不对），错误率与延迟都无从谈起，只看它们会写成「请求太少，看不出」。

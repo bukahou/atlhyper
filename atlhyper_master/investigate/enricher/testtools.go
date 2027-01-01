@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // 测试工具名单在调查上下文上的规则：上下文里名单命名空间的对象一律去掉（成员、时间线里写成员的条目、K8s 事件、同时段事件、同一组的事件、快照）；

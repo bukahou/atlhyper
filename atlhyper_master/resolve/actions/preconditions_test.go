@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // goodFindings 有证实了的判断（db、web 各一条，对得到改的对象）、把握 0.9 的结构化结论：自动执行的依据够

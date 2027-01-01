@@ -3,7 +3,7 @@ package machineconfig
 import (
 	"cmp"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 攒着没送的、日志读到哪了放在哪（systemd 的 StateDirectory），一块一个目录。

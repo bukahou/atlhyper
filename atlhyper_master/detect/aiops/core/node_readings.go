@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // readingOfNode 节点上的一项指标出自哪一种读数；不是靠读数的（就绪没有、压力标记、集群底层的检查）为空

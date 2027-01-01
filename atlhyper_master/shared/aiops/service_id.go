@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // ServiceID 一个服务实体是谁：（命名空间，服务名，环境）。环境为空 = 没报环境（或旧版 Agent），

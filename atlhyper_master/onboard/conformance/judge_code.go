@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 代码来源一项：应用自己按标准说清了仓库与线上提交（镜像的 OCI 标注，或 OTel 的 vcs.* 资源属性）才算有。

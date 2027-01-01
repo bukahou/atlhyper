@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 一个服务的延迟目标：转到它的各个域名里最紧的 P95 目标（没配过的用默认 300 毫秒）；没有域名转到它时没有目标

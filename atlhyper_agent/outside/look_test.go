@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 要不要人再跑一次命令：再跑一次给得了的才说；脚本已经照这一份给过、还是读不了的，不叫人白跑

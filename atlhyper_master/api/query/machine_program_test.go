@@ -9,9 +9,9 @@ import (
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // 各台装的是哪一版、更新到哪一步了；列表上数得出能换几台、在换几台、停在哪几台

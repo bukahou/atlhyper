@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // laneErrorsTimeout 点开服务一环时等「挂着哪几种错误」最久多久：到点先画失败的请求并写明没读到。

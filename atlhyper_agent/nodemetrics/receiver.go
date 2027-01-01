@@ -20,7 +20,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // receiverType 与 collectorconfig 生成的配置里写的一样

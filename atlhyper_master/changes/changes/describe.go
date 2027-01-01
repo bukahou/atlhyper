@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 一条变更写成话（给模型读）。说法与变更列表（前端 ui-resources-zh.ts 的 change 一节）一字不差、拼法相同，

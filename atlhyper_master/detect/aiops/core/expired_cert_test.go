@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 证书过期打不开了：「证书快到期」那一起归到打不开的那一起下面；因为别的打不开的、别的域名的不归

@@ -3,8 +3,8 @@ package collectorconfig
 import (
 	"strings"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // 不在 K8s 里的机器送来的指标与日志：经主控、由壳交到这个只听本机的口（machineintake），自成一条管道，不与集群里的混。

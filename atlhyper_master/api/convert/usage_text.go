@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/kube"
 )
 
 // byteUnits 字节按 1024 进位的单位（与页面上 formatBytes 同一套写法；K8s 的 Mi / Gi 就是 MiB / GiB）

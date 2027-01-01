@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // 应用送来的再多，机器自己的指标与日志照样收得下，也先被取走；一台机器的应用占不满别的机器的

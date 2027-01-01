@@ -5,8 +5,8 @@ package serviceidentity
 import (
 	"strings"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // Seen 见过的一个服务

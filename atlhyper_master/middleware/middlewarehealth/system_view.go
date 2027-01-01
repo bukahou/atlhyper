@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // systemView 一套中间件：比例、谁是主都算好；没有的读数是 null，不写成 0。好坏与各种角色几个由 Judge 判

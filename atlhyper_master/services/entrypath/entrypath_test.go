@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // testSnapshot 两个网关：main 由网关实现自己管端点（Service 没有选择器），inner 背后是一个 Deployment；

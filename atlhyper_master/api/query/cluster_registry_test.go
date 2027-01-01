@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/agentproto"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/agentproto"
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"

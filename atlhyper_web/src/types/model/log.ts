@@ -1,5 +1,5 @@
 /**
- * Log 数据模型 — 对齐 model_v3/log/log.go
+ * Log 数据模型 — 对齐 model/log/log.go
  *
  * 数据源: ClickHouse otel_logs 表
  * JSON tag 统一 camelCase，前端直接使用后端字段名。

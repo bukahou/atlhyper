@@ -2,7 +2,7 @@ package sloview
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // ingressToSLOMetrics 将 IngressSLO 转换为 SLOMetrics

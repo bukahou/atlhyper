@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // saveSeenEvery 多久把各台最近一次收到的时刻写一次库

@@ -6,9 +6,9 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/testtools"
 )
 
 // 测试工具写在目标对象上的注解：键命中名单前缀的那个不交给 AtlHyper 自己的 AI，不命中的照留

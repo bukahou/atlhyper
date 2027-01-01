@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 // locator 一个地址是哪一套

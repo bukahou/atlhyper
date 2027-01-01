@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 同一次失败在上下游各算一种：调用一侧「调 media 的 POST /x」与 media 自己收请求的「POST /x」按操作名（与类别）对上，

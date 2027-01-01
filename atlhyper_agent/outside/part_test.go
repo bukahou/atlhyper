@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 一块起不来（口让人占了）：说得出来，隔一会儿自己再起，口空出来就好了；停下来时停得干净

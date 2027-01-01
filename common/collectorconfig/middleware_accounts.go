@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"strings"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareAccounts 要账号的那几套。

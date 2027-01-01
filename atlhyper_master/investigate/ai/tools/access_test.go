@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 每个工具的每种用法都标了数据档（Define 不标就失败，这里再按目录核一遍），稳定键都在登记的键里

@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // placedSnapshot 服务 shop/checkout 两个环境：dev 跑在 K8s 命名空间 shop-dev、prod 跑在 shop-prod（服务的命名空间与 K8s 命名空间不同）

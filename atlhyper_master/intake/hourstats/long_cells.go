@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/history"
 )
 
 const dayStep = 24 * time.Hour

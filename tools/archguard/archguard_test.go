@@ -1,7 +1,7 @@
 // Package archguard 只有测试，守着谁能用谁。只看不带测试的代码，测试里可以反着用。
 //
 //   - 主控的包分成几组，上面的组可以用下面的，反过来不行，同一层的几组互相不用：分组与上下次序在 groups_test.go
-//   - 几个程序之间互不引用，共用的放在 common 与 model_v3：programs_test.go
+//   - 几个程序之间互不引用，共用的放在 common 与 model：programs_test.go
 package archguard
 
 import (

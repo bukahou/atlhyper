@@ -11,8 +11,8 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // genaiOps 按子动作给 Agent 的结果

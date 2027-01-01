@@ -10,11 +10,11 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/testtools"
 )
 
 // kubeletStats podmetrics 经 Agent 取到的原始曲线：每分钟一点，CPU 在 40–50 分之间贴着上限

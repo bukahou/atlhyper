@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // critical 事件只在它说的那件事现在还在时算：Pod 排上了、起来了，事件还留在 K8s 里一小时，不该再挂 5 分钟

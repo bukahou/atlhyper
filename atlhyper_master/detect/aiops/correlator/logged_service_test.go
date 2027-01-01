@@ -5,10 +5,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	logmodel "AtlHyper/model/log"
 )
 
 // logsOTel 只有日志概要（与 Agent 报上来的同形：按服务的 ERROR 条数，命名空间与 APM 服务同一取法）

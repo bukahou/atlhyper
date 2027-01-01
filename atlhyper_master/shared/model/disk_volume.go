@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 一台机器（K8s 节点、不在 K8s 里的机器）的各块盘现在怎样：标题、结论、详情里每块盘的颜色、检测与容量预测都用这一个判断。

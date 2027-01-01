@@ -22,7 +22,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/replace"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 安装脚本在 Mac 上走的那一段。这里没有 Mac：换掉只有它有的几条命令，别的照原样跑；真的装一遍在 tools/realmac

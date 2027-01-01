@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 应用把链路、日志、指标发到这两个端口；K8s 的 Service 与各应用的环境变量都写着它们

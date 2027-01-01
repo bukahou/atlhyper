@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // podFace 一个 Pod 的容器此刻的样子

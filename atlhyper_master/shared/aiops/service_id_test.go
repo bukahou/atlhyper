@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 func TestServiceKey_NoEnvSameAsBefore(t *testing.T) {

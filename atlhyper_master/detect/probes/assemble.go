@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // renewTolerance 到期时间往后推超过这么多才算续过期（到期时间由「记录时刻 + 剩余秒数」算出，有几秒的抖动）

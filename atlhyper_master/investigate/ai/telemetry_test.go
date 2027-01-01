@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 包级的 tracer 在测试开始前就拿到了：全局的 tracer 在设置提供者之后会转给它（只在第一次设置时）

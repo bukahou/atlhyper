@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 哪种读数撑着事件就看哪种：磁盘的看这台的 Agent，CPU 的看 metrics-server；不是靠读数的（没就绪）、断之前好着的不拦恢复；

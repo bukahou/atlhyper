@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 func below(host, status string, availability, left float64) model.DomainSLOResponseV2 {

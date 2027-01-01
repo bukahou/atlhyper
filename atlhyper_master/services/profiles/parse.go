@@ -11,7 +11,7 @@ import (
 	"github.com/google/pprof/profile"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // Classifier 一帧算自己的代码还是库、哪些函数是等待函数（与错误合并的堆栈同一份规则，由装配方注入）

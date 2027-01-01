@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // mix.go 一个服务的请求分在几个接口上。平时就慢、平时就失败多的接口突然多来一些，整个服务的 P95、错误率跟着高，

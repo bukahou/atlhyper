@@ -4,7 +4,7 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ServiceOptionsOf 选一个服务时的选项（告警条件「看哪个服务」）：链路里现在的服务，加最近一小时曲线里

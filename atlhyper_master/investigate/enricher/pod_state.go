@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 const maxPodStateEntries = 5 // 最多带几个 Pod

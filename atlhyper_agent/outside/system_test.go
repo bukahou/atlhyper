@@ -14,7 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/sight"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // ownOnlySystem 在 Mac 上就是这台，在别处照着它的样子

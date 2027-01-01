@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // WriteCommandError 把创建 / 等待指令的错误映射成状态码（按错误类别，⛔ 不比对文案）

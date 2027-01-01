@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 const (

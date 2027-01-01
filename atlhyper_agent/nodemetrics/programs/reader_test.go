@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // machine 照着内核的样子造的 /proc 与 /sys

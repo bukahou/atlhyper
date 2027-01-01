@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // n1 可分配 2 核 4Gi，已用 1 核 2Gi（两个 web Pod）→ 空 1 核 2Gi；n2 可分配 1 核 2Gi，空着；n3 封锁了不算 —— 每个 Pod 申请 500m 1Gi，共还能放 4 个

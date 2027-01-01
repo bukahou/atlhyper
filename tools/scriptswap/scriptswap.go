@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"testing"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

@@ -230,7 +230,7 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 		}
 	}
 	for component, paths := range map[string][]string{
-		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"},
+		"station":    {"atlhyper_station/**", "cmd/atlhyper_station/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"},
 		"controller": {"atlhyper_master/**", "cmd/atlhyper_master/**", "atlhyper_web/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"}, // 页面编在主控里，外面的机器用的程序也装在它的镜像里
 	} {
 		for _, path := range paths {
@@ -246,10 +246,8 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"atlhyper_station/**", "atlhyper_agent_v2/**"} {
-		if slices.Contains(filters["controller"], any(path)) {
-			t.Errorf("主控的镜像里没有站点的代码，改了 %s 不用重新构建它", path)
-		}
+	if slices.Contains(filters["controller"], any("atlhyper_station/**")) {
+		t.Error("主控的镜像里没有站点的代码，改了 atlhyper_station/** 不用重新构建它")
 	}
 	if slices.Contains(filters["station"], any("atlhyper_web/**")) {
 		t.Error("只改页面不用重新构建 Station")

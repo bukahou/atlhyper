@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/onecause"
 	"AtlHyper/atlhyper_master/services/callgraph"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // shared_object.go 同一分钟一起坏的几处有什么共同的：只说看得见的事实，不当成源头

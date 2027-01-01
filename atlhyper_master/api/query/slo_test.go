@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // ==================== Mock: database.SLORepository ====================

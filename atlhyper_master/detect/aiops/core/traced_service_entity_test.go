@@ -3,9 +3,9 @@ package core
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // tracedOnlySnap 同名快照再加一个只在链路里出现的服务 worker：有链路数据、是拓扑里的节点，

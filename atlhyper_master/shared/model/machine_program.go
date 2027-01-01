@@ -11,7 +11,7 @@ type MachineProgramWhy string
 // MachineUpdatePhase 一次更新到哪一步了
 type MachineUpdatePhase string
 
-// MachineUpdateReason 为什么没有换成，取值见 model_v3/machine 的 UpdateReason
+// MachineUpdateReason 为什么没有换成，取值见 model/machine 的 UpdateReason
 type MachineUpdateReason string
 
 // MachineProgram 一台机器上的程序

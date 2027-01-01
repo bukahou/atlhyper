@@ -7,9 +7,9 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/testtools"
 )
 
 // fakeEventRepo 只记录 UpsertBatch 收到的批次；其余方法未实现（调用即 panic，测试不应触及）

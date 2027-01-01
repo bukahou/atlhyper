@@ -3,7 +3,7 @@
 package k8s
 
 import (
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"net/http"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"

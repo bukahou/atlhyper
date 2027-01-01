@@ -4,7 +4,7 @@ import (
 	"maps"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // cordonLag 看到它封锁着的那份快照可以比不就绪的时刻早这么多：真断了之后控制器过几十秒才标出来，快照也有间隔

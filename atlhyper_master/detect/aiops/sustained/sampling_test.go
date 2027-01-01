@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // 四个服务的请求同一刻只剩两成：入口数到的没少才是采样改了；入口也少了、入口多失败了的，照旧一个个报；没有入口可对的照旧一个个判，另外标出分不清（通知合成一条）

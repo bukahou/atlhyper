@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // begin 开始读刚点名的，回来的是交给接收器说「算读过了」的那几个：路径 → 开头与一共多长

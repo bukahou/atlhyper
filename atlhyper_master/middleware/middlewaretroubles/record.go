@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/middleware/middlewarehealth"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // record 一套记着什么。键是「代号/轻重」：内存、连接先黄后红，红的那一档另外算连着多久

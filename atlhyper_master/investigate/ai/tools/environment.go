@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // EnvironmentReader 环境体检页那一份判断（envcheck.Service 满足；GET /api/v2/environment 走的同一个函数）；

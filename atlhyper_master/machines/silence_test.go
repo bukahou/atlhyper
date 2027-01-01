@@ -11,9 +11,9 @@ import (
 	"AtlHyper/atlhyper_master/machines/items/itemstest"
 	"AtlHyper/atlhyper_master/machines/updates/updatestest"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // silenceRig 时间由测试推：每一步先让说得出话的机器说一句、Station 来取一次，再判一遍

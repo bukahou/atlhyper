@@ -44,7 +44,7 @@ type ClusterRegistryItem struct {
 
 // AgentProtocolRejection 一次因协议版本被拒
 type AgentProtocolRejection struct {
-	Code          string `json:"code"`         // model_v3/agentproto 的 Code*：missing / too_old / too_new
+	Code          string `json:"code"`         // model/agentproto 的 Code*：missing / too_old / too_new
 	AgentVersion  int    `json:"agentVersion"` // 代理带的版本；没带或读不懂为 0
 	MinVersion    int    `json:"minVersion"`   // 主控接受的下限
 	MasterVersion int    `json:"masterVersion"`

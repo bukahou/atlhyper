@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/items"
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 func scriptWith(kind machine.ScriptKind, name string, results ...machine.RunResult) scripts.Script {

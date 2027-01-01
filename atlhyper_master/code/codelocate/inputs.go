@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/code/codelocate/source"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // inputs 一次查询要用的：快照、登记、要列的服务

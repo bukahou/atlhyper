@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 非重启的改动下结论时（达标、没达标要改回）记下改动生效是靠什么确认的：有 Agent 的执行回执（当场、或迟到写进指令历史）为 receipt；

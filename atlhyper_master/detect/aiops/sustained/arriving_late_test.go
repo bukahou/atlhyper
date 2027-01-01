@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // lateLine 每半分钟一份「最近 15 分钟」放 passed 这么久：每分钟 full 个请求，其中 share 这一部分晚 behind 才查得到（钟慢这么多的节点上的）；

@@ -13,9 +13,9 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // MaxWindowMinutes 观测查询的时间窗上限，与前端最长的预设（30d）一致。

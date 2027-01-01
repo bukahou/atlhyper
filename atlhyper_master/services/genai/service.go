@@ -11,8 +11,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // Source 经 Agent 的只读查询（带缓存与合并；网关的观测查询满足）

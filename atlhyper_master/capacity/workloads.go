@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // workloadSpec 一个工作负载：期望的 Pod 模板（申请与上限取这里）与现在的 Pod 数

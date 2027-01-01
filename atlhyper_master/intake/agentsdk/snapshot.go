@@ -10,7 +10,7 @@ import (
 	"net/http"
 
 	"AtlHyper/common"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 使用 server.go 中定义的 log 变量

@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // WideSide 看一个接口在发布前后时，一边的请求不够 VerdictMinRequests 个就把两边都放宽到这么长（每小时只有几个请求的接口，30 分钟里只有几个）

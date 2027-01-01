@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // RepeatCrashWindow 容器这一次结束之前这么久里还结束过（这次是近期的第二次起），「刚崩溃过」不提前结束、照旧挂满 RecentCrashWindow。
