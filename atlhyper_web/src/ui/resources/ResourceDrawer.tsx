@@ -15,7 +15,6 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { resourceEventsQuery } from "@/queries/cluster";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import type { Tone } from "@/types/tone";
 import { Dot } from "@/ui/primitives/basic";
 import { Drawer } from "@/ui/overlays/Drawer";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -24,14 +23,13 @@ import { RecentChanges } from "./RecentChanges";
 import { ResourceActions } from "./ops/ResourceActions";
 import { hasDetail } from "@/queries/resource-detail";
 import { KindDetail } from "./detail/KindDetail";
+import { EVENT_SEVERITY_TONE } from "./tones";
 
 export interface DrawerTarget {
   kind: string;
   namespace: string;
   name: string;
 }
-
-const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", error: "crit", warning: "warn", info: "" };
 
 export function ResourceDrawer({ target, status, basics, onCommand, onClose }: { target: DrawerTarget; status?: ReactNode; basics: [string, ReactNode][] | null; onCommand: (commandId: string) => void; onClose: () => void }) {
   const { t } = useI18n();
@@ -98,7 +96,7 @@ function ObjectEvents({ target }: { target: DrawerTarget }) {
             {d.map((e, i) => (
               <li key={`${e.reason}-${e.eventTime}-${i}`}>
                 <time>{shortDateTime(e.eventTime, now)}</time>
-                <Dot tone={SEVERITY_TONE[e.severity] ?? ""} />
+                <Dot tone={EVENT_SEVERITY_TONE[e.severity] ?? ""} />
                 <span>
                   {/* 原因写成话（与 K8s 事件页签同一份），没列到的显示原值；悬停看原值 */}
                   <b className={s.eventReason[e.reason] ? undefined : "mono"} title={e.reason}>{s.eventReason[e.reason] ?? e.reason}</b> {e.message}

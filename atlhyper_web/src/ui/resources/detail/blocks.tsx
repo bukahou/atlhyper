@@ -16,6 +16,7 @@ import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/lib/paths";
 import { ownerHref } from "../owner-href";
 import { Related } from "./Related";
+import { STATUS_LEVEL_TONE } from "../tones";
 
 export type DetailTexts = ReturnType<typeof useI18n>["t"]["ui"]["resources"]["detail"];
 
@@ -88,8 +89,6 @@ export function ContainerCard({ c, tone = "", extra }: { c: DetailContainer; ton
   );
 }
 
-const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
-
 /** 工作负载下面的 Pod：点了打开那个 Pod 的抽屉；collection 是 Pod 那一节这一轮采没采到 */
 export function PodRows({ pods, collection }: { pods: DetailPod[]; collection: ListCollection }) {
   const { t } = useI18n();
@@ -101,7 +100,7 @@ export function PodRows({ pods, collection }: { pods: DetailPod[]; collection: L
       <div>
         {pods.map((p) => (
           <UiLink key={p.name} className="inc" href={paths.resources("pod", { namespace: p.namespace, name: p.name })}>
-            <Dot tone={LEVEL_TONE[p.statusLevel] ?? ""} />
+            <Dot tone={STATUS_LEVEL_TONE[p.statusLevel] ?? ""} />
             <b className="mono">{p.name}</b>
             <span>
               {[p.node, p.statusReason ? (reasons[p.statusReason] ?? p.statusReason) : null, ago(p.createdAt, now, t.ui.time.ago), p.restarts > 0 ? `${d.restarts} ${fill(d.restartsN, { n: p.restarts })}` : d.noRestart]
