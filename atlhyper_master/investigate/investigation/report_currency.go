@@ -34,10 +34,10 @@ func (e *Enricher) createReport(ctx context.Context, report *database.AIReport, 
 		mark, outdated, err := e.standingOf(ctx, ev)
 		if err != nil {
 			log.Warn("存报告时没读到事件现在的样子，报告照存，不据此动方案", "incident", report.IncidentID, "err", err)
-			return false, e.reportRepo.Create(ctx, report)
+			return false, e.sources.reportRepo.Create(ctx, report)
 		}
 		report.Outdated = outdated
-		saved, err := e.reportRepo.CreateIfIncident(ctx, report, mark)
+		saved, err := e.sources.reportRepo.CreateIfIncident(ctx, report, mark)
 		if err != nil {
 			return false, err
 		}
@@ -51,19 +51,19 @@ func (e *Enricher) createReport(ctx context.Context, report *database.AIReport, 
 	if report.Outdated == "" { // 每次重判完又变：说不上是哪一种，按又复发记
 		report.Outdated = model.ReportOutdatedRecurred
 	}
-	return false, e.reportRepo.Create(ctx, report)
+	return false, e.sources.reportRepo.Create(ctx, report)
 }
 
 // currentRound 事件现在这一轮的起点
 func (e *Enricher) currentRound(ctx context.Context, incidentID string) (time.Time, error) {
-	now, err := e.incidentRepo.GetByID(ctx, incidentID)
+	now, err := e.sources.incidentRepo.GetByID(ctx, incidentID)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("读事件 %s: %w", incidentID, err)
 	}
 	if now == nil {
 		return time.Time{}, fmt.Errorf("事件不存在: %s", incidentID)
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("读事件 %s 的时间线: %w", incidentID, err)
 	}
@@ -72,14 +72,14 @@ func (e *Enricher) currentRound(ctx context.Context, incidentID string) (time.Ti
 
 // standingOf 事件现在的样子（写入时要求没变），与取证据时比对不对得上
 func (e *Enricher) standingOf(ctx context.Context, ev *incidentEvidence) (database.IncidentMark, string, error) {
-	now, err := e.incidentRepo.GetByID(ctx, ev.incident.ID)
+	now, err := e.sources.incidentRepo.GetByID(ctx, ev.incident.ID)
 	if err != nil {
 		return database.IncidentMark{}, "", fmt.Errorf("读事件: %w", err)
 	}
 	if now == nil {
 		return database.IncidentMark{}, "", fmt.Errorf("事件 %s 已不在", ev.incident.ID)
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, now.ID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, now.ID)
 	if err != nil {
 		return database.IncidentMark{}, "", fmt.Errorf("读时间线: %w", err)
 	}

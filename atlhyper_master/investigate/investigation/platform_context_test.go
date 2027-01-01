@@ -28,7 +28,7 @@ func TestContextHasPlatform(t *testing.T) {
 	build := func(repo *mockIncidentRepo) (*prompts.IncidentPromptContext, *fakePlatform) {
 		e, f := NewEnricher(repo, &historyReportRepo{}, newMockAIService("")), &fakePlatform{}
 		e.SetPlatformHealth(f)
-		ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+		ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 		if err != nil {
 			t.Fatal(err)
 		}

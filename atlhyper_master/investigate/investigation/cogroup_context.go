@@ -18,11 +18,11 @@ import (
 var oneCauseKinds = map[string]bool{model.CoGroupKindTogether: true, model.CoGroupKindEntry: true, model.CoGroupKindDependency: true}
 
 // readCoGroup 这一起所在的组（含它自己，按开立先后）；不在组里或读不到为 nil
-func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) (rows []*database.AIOpsIncident, failed bool) {
+func (src *sources) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) (rows []*database.AIOpsIncident, failed bool) {
 	if inc.CoGroupID == "" {
 		return nil, false
 	}
-	rows, err := e.incidentRepo.ListCoGroup(ctx, inc.CoGroupID)
+	rows, err := src.incidentRepo.ListCoGroup(ctx, inc.CoGroupID)
 	if err != nil {
 		log.Warn("读同时发生的一组失败，上下文写明没读到", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
 		return nil, true

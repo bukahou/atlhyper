@@ -32,7 +32,7 @@ func entryPathContext(t *testing.T, repo *mockIncidentRepo, paths entrypath.Inci
 	t.Helper()
 	e := NewEnricher(repo, &historyReportRepo{}, newMockAIService(""))
 	e.SetEntryPaths(paths)
-	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

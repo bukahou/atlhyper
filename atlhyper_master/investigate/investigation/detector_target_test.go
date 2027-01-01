@@ -42,7 +42,7 @@ func detectorContext(t *testing.T, repo *mockIncidentRepo, targets ProbeTargetRe
 	if targets != nil {
 		e.SetProbeTargets(targets)
 	}
-	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

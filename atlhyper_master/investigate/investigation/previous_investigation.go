@@ -55,8 +55,8 @@ func matterOf(inc *database.AIOpsIncident) string {
 
 // readPreviousInvestigation 同一对象（历史按主体查到的 historical）在这一起开始之前已结束的事件，从近到远最多看 maxPreviousLookups 起：
 // 有同一种事的调查取最近的那次；没有时取最近一次留下「还不确定」的调查。都没有、读不到报告时为 nil
-func (e *Enricher) readPreviousInvestigation(ctx context.Context, current *database.AIOpsIncident, historical []*database.AIOpsIncident) *previousInvestigation {
-	if e.reportRepo == nil {
+func (src *sources) readPreviousInvestigation(ctx context.Context, current *database.AIOpsIncident, historical []*database.AIOpsIncident) *previousInvestigation {
+	if src.reportRepo == nil {
 		return nil
 	}
 	var ended []*database.AIOpsIncident
@@ -74,7 +74,7 @@ func (e *Enricher) readPreviousInvestigation(ctx context.Context, current *datab
 		if latest != nil && !sameKind {
 			continue // 不是同一种事的只要最近那一次
 		}
-		p, err := e.investigationOf(ctx, h)
+		p, err := src.investigationOf(ctx, h)
 		if err != nil {
 			log.Warn("读上一起事件的调查失败，上下文里不带上一次查到哪了", "incident", current.ID, "previous", h.ID, "err", err)
 			return nil
@@ -111,12 +111,12 @@ func (e *Enricher) readPreviousInvestigation(ctx context.Context, current *datab
 }
 
 // investigationOf 一起事件的那次调查；它归在一组里、自己没查过时用代表那一起的。没有结构化报告为 nil
-func (e *Enricher) investigationOf(ctx context.Context, inc *database.AIOpsIncident) (*previousInvestigation, error) {
+func (src *sources) investigationOf(ctx context.Context, inc *database.AIOpsIncident) (*previousInvestigation, error) {
 	for _, id := range []string{inc.ID, inc.CoGroupID} {
 		if id == "" {
 			continue
 		}
-		reports, err := e.reportRepo.ListByIncident(ctx, id)
+		reports, err := src.reportRepo.ListByIncident(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -135,9 +135,9 @@ func (e *Enricher) investigationOf(ctx context.Context, inc *database.AIOpsIncid
 
 // analysisContext 深度分析的上下文：这起事件自己早先查过的，带那一次查到哪了（比以前别的几起更近）；
 // 带着处理人说明（note）的重新调查另有一节写上一次的结论，不重复
-func (e *Enricher) analysisContext(ctx context.Context, ev *incidentEvidence, note string) *prompts.IncidentPromptContext {
-	if note == "" && e.reportRepo != nil {
-		reports, err := e.reportRepo.ListByIncident(ctx, ev.incident.ID)
+func (src *sources) analysisContext(ctx context.Context, ev *incidentEvidence, note string) *prompts.IncidentPromptContext {
+	if note == "" && src.reportRepo != nil {
+		reports, err := src.reportRepo.ListByIncident(ctx, ev.incident.ID)
 		if err != nil {
 			log.Warn("读这起事件早先的调查失败，上下文里不带", "incident", ev.incident.ID, "err", err)
 		}

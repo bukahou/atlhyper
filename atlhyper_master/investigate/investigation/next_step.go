@@ -21,9 +21,9 @@ type nextStepEvidence struct {
 	partial     bool
 }
 
-func (e *Enricher) readNextStep(ctx context.Context, inc *database.AIOpsIncident) nextStepEvidence {
-	if e.details != nil {
-		detail, err := e.details.GetIncidentDetail(ctx, inc.ID)
+func (src *sources) readNextStep(ctx context.Context, inc *database.AIOpsIncident) nextStepEvidence {
+	if src.details != nil {
+		detail, err := src.details.GetIncidentDetail(ctx, inc.ID)
 		if err == nil && detail != nil {
 			return nextStepEvidence{incident: &detail.Incident, observation: detail.Observation}
 		}

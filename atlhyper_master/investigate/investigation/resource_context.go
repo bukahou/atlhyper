@@ -34,9 +34,6 @@ type PodSeriesReader interface {
 	PodSeries(ctx context.Context, clusterID, namespace, pod, metric string, w podmetrics.Window) (*model.PodSeriesView, error)
 }
 
-// SetPodMetrics 接上 Pod 的资源曲线：调查上下文写事件 Pod 的内存走势，没采到时写明
-func (e *Enricher) SetPodMetrics(r PodSeriesReader) { e.podSeries = r }
-
 // resourceInput 收集资源证据要的东西
 type resourceInput struct {
 	clusterID string
@@ -238,13 +235,13 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 }
 
 // collectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
-func (e *Enricher) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
+func (src *sources) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
 	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *resourceEvidence {
 	r, now := roundOf(inc, timeline), time.Now()
 	round := r.start
-	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, recurred: r.recurred, now: now, snap: snap, podSeries: e.podSeries, nodeHistory: e.nodeHistory}
+	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, recurred: r.recurred, now: now, snap: snap, podSeries: src.podSeries, nodeHistory: src.nodeHistory}
 	if len(incidentPods(entities)) > 0 {
-		list, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
+		list, err := src.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
 		if err != nil {
 			log.Warn("读这段时间的事件失败，同类 Pod 有没有开事件写不知道", "incident", inc.ID, "err", err)
 			in.incidentsUnknown = true

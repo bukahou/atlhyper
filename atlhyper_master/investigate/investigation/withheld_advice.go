@@ -15,10 +15,10 @@ import (
 // restoreWithheldAdvice 这起事件最近一份深度分析是因恢复而没给方案的、事件又在出问题且还是同一轮：补建方案。
 // 又开始了新的一轮的不动：那是上一轮的结论
 func (e *Enricher) restoreWithheldAdvice(ctx context.Context, incidentID string) {
-	if e.reportRepo == nil {
+	if e.sources.reportRepo == nil {
 		return
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	reports, err := e.sources.reportRepo.ListByIncident(ctx, incidentID)
 	if err != nil {
 		log.Warn("读调查报告失败，因恢复没给的方案这次不补", "incident", incidentID, "err", err)
 		return
@@ -27,12 +27,12 @@ func (e *Enricher) restoreWithheldAdvice(ctx context.Context, incidentID string)
 	if rep == nil || rep.Outdated != model.ReportOutdatedRecovered {
 		return
 	}
-	inc, err := e.incidentRepo.GetByID(ctx, incidentID)
+	inc, err := e.sources.incidentRepo.GetByID(ctx, incidentID)
 	if err != nil || inc == nil {
 		log.Warn("读事件失败，因恢复没给的方案这次不补", "incident", incidentID, "err", err)
 		return
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		log.Warn("读事件的时间线失败，因恢复没给的方案这次不补", "incident", incidentID, "err", err)
 		return
@@ -41,7 +41,7 @@ func (e *Enricher) restoreWithheldAdvice(ctx context.Context, incidentID string)
 		return
 	}
 	// 先去掉标记（只有一次能去掉）再建：重启后再看一次时不会建两份
-	if cleared, err := e.reportRepo.ClearOutdated(ctx, rep.ID, model.ReportOutdatedRecovered); err != nil || !cleared {
+	if cleared, err := e.sources.reportRepo.ClearOutdated(ctx, rep.ID, model.ReportOutdatedRecovered); err != nil || !cleared {
 		if err != nil {
 			log.Warn("去掉报告的恢复标记失败，因恢复没给的方案这次不补", "incident", incidentID, "report", rep.ID, "err", err)
 		}
@@ -66,7 +66,7 @@ func (e *Enricher) restoreWithheldAdvice(ctx context.Context, incidentID string)
 
 // restoreWithheldOnStart 启动时把还在出问题的事件各看一次：又出问题那一刻的处理在内存的队列里，重启就没了
 func (e *Enricher) restoreWithheldOnStart(ctx context.Context) {
-	open, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{Open: true})
+	open, err := e.sources.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{Open: true})
 	if err != nil {
 		log.Warn("读没关闭的事件失败，因恢复没给的方案启动时不补", "err", err)
 		return

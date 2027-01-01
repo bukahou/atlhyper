@@ -53,10 +53,10 @@ func (bt *backgroundTrigger) joinedElsewhere(evt triggerEvent, grouped string, n
 
 // linkedRoot 这一起现在归在哪个源头下（不接归并关系时为空串）
 func (e *Enricher) linkedRoot(incidentID string) string {
-	if e.links == nil {
+	if e.sources.links == nil {
 		return ""
 	}
-	return e.links.LinkedRoot(incidentID)
+	return e.sources.links.LinkedRoot(incidentID)
 }
 
 // skipLinked 归到源头下的这一起不自动调查：时间线记一条（调查与复盘见源头）
@@ -78,10 +78,10 @@ func (e *Enricher) skipTestTool(ctx context.Context, incidentID string) bool {
 
 // testToolSubject 主体在测试工具名单命名空间里的事件不自动调查（只判断，不记时间线）。读不到事件时照常（只留日志）
 func (e *Enricher) testToolSubject(ctx context.Context, incidentID string) bool {
-	if len(e.testTools.Namespaces) == 0 {
+	if len(e.sources.testTools.Namespaces) == 0 {
 		return false
 	}
-	inc, err := e.incidentRepo.GetByID(ctx, incidentID)
+	inc, err := e.sources.incidentRepo.GetByID(ctx, incidentID)
 	if err != nil || inc == nil {
 		log.Warn("读事件失败，按名单判断要不要自动调查时照常", "incident", incidentID, "err", err)
 		return false
@@ -90,7 +90,7 @@ func (e *Enricher) testToolSubject(ctx context.Context, incidentID string) bool 
 	if ns == "" {
 		ns = namespaceOf(inc.RootCause)
 	}
-	if !e.testTools.HasNamespace(ns) {
+	if !e.sources.testTools.HasNamespace(ns) {
 		return false
 	}
 	log.Info("主体在测试工具名单里，不自动调查", "incident", incidentID)

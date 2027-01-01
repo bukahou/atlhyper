@@ -167,35 +167,35 @@ func (bt *backgroundTrigger) reuse(evt triggerEvent, applies func(conclusionStat
 // conclusionStateOf 从库里读这起事件最近一份深度分析与现在的样子
 func (e *Enricher) conclusionStateOf(ctx context.Context, evt triggerEvent) (conclusionState, *database.AIOpsIncident, error) {
 	s := conclusionState{severity: evt.Severity}
-	if e.reportRepo == nil || e.changes == nil {
+	if e.sources.reportRepo == nil || e.changes == nil {
 		return s, nil, nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, evt.IncidentID)
+	reports, err := e.sources.reportRepo.ListByIncident(ctx, evt.IncidentID)
 	if err != nil {
 		return s, nil, fmt.Errorf("读调查报告: %w", err)
 	}
 	if s.report = database.LatestReport(reports, aiops.InvestigationRoleAnalysis, nil); s.report == nil {
 		return s, nil, nil
 	}
-	inc, err := e.incidentRepo.GetByID(ctx, evt.IncidentID)
+	inc, err := e.sources.incidentRepo.GetByID(ctx, evt.IncidentID)
 	if err != nil || inc == nil {
 		return conclusionState{}, nil, fmt.Errorf("读事件: %w", err)
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, inc.ID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, inc.ID)
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读时间线: %w", err)
 	}
 	segments := segmentsOf(inc, timeline)
 	s.roundStart, s.segmentStart = segments[incident.RoundStart(segments)].StartedAt, segments[len(segments)-1].StartedAt
-	entities, err := e.incidentRepo.GetEntities(ctx, inc.ID)
+	entities, err := e.sources.incidentRepo.GetEntities(ctx, inc.ID)
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读成员: %w", err)
 	}
 	s.members, s.blamed = len(entities), aiops.ParseBlame(inc.BlamedJSON)
-	if s.signals, err = e.incidentRepo.GetSignals(ctx, inc.ID); err != nil {
+	if s.signals, err = e.sources.incidentRepo.GetSignals(ctx, inc.ID); err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读信号: %w", err)
 	}
-	if s.impacts, err = e.incidentRepo.ListImpacts(ctx, inc.ID); err != nil {
+	if s.impacts, err = e.sources.incidentRepo.ListImpacts(ctx, inc.ID); err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读被连带的对象: %w", err)
 	}
 	return s, inc, nil

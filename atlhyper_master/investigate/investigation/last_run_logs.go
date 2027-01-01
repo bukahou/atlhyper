@@ -25,9 +25,6 @@ type ToolInvoker interface {
 	Invoke(ctx context.Context, caller toolbase.Caller, call toolbase.Call) (*toolbase.Result, error)
 }
 
-// SetTools 接上 AI 工具：初步看法的材料带上容器上一次运行的日志（不接时没有这一节）
-func (e *Enricher) SetTools(t ToolInvoker) { e.tools = t }
-
 // lastRun 一个容器要读哪一次运行的日志；text 是读到的末尾，failed 为没读到
 type lastRun struct {
 	namespace, pod, container string
@@ -60,8 +57,8 @@ func brokenRuns(pods []*cluster.Pod) []lastRun {
 }
 
 // readLastRuns 读好这几个容器的日志；到了 lastRunLogsTimeout 还没读完的当作没读到，不等
-func (e *Enricher) readLastRuns(ctx context.Context, ev *incidentEvidence) []lastRun {
-	if e.tools == nil || e.analysisAllow == nil {
+func (src *sources) readLastRuns(ctx context.Context, ev *incidentEvidence) []lastRun {
+	if src.tools == nil || src.analysisAllow == nil {
 		return nil
 	}
 	runs := brokenRuns(snapshotIncidentPods(ev.snapshot, ev.entities))
@@ -78,7 +75,7 @@ func (e *Enricher) readLastRuns(ctx context.Context, ev *incidentEvidence) []las
 	answers := make(chan answer, len(runs))
 	for i, run := range runs {
 		go func() {
-			text, err := e.readRunLog(ctx, ev.incident.ClusterID, ev.incident.ID, run)
+			text, err := src.readRunLog(ctx, ev.incident.ClusterID, ev.incident.ID, run)
 			answers <- answer{i, text, err}
 		}()
 		runs[i].failed = true
@@ -99,13 +96,13 @@ func (e *Enricher) readLastRuns(ctx context.Context, ev *incidentEvidence) []las
 	return runs
 }
 
-func (e *Enricher) readRunLog(ctx context.Context, clusterID, incidentID string, run lastRun) (string, error) {
+func (src *sources) readRunLog(ctx context.Context, clusterID, incidentID string, run lastRun) (string, error) {
 	params, err := json.Marshal(map[string]any{"action": "get_logs", "kind": "Pod", "namespace": run.namespace, "name": run.pod, "container": run.container, "tail_lines": lastRunLines, "previous": run.previous})
 	if err != nil {
 		return "", err
 	}
-	res, err := e.tools.Invoke(ctx, toolbase.Caller{Actor: toolbase.SystemActor(e.analysisLevel), Channel: toolbase.ChannelAnalysis, Allow: e.analysisAllow,
-		Via: toolbase.ViaIncident(incidentID), TimeZone: e.displayZone()}, toolbase.Call{ClusterID: clusterID, Name: "query_cluster", Params: string(params)})
+	res, err := src.tools.Invoke(ctx, toolbase.Caller{Actor: toolbase.SystemActor(src.analysisLevel), Channel: toolbase.ChannelAnalysis, Allow: src.analysisAllow,
+		Via: toolbase.ViaIncident(incidentID), TimeZone: src.displayZone()}, toolbase.Call{ClusterID: clusterID, Name: "query_cluster", Params: string(params)})
 	if err != nil {
 		return "", err
 	}

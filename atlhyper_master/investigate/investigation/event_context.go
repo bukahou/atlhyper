@@ -31,11 +31,6 @@ const (
 	maxEventMessageRunes = 200
 )
 
-// SetEventSource 注入持久化 event 读取（可选；未注入时上下文不出现该节）
-func (e *Enricher) SetEventSource(reader EventHistoryReader) {
-	e.events = reader
-}
-
 // eventWindow 开始前一段 → 异常结束后一段（仍在异常中则到 now，见 aiops.EvidenceWindow）；复发过的按这一轮的起点算
 func eventWindow(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) (from, to time.Time) {
 	end, _ := incident.ActiveWindow(timeline) // 仍在异常中为零值

@@ -96,7 +96,7 @@ func (bt *backgroundTrigger) recheckQueued(evt triggerEvent, req AnalysisRequest
 	ctx, cancel := context.WithTimeout(bt.lifetime(), recordTimeout)
 	defer cancel()
 	refused := ""
-	if inc, err := bt.enricher.incidentRepo.GetByID(ctx, evt.IncidentID); err != nil {
+	if inc, err := bt.enricher.sources.incidentRepo.GetByID(ctx, evt.IncidentID); err != nil {
 		log.Warn("排队的自动调查轮到时没读到事件，照别的规则判", "incident", evt.IncidentID, "err", err)
 	} else if inc != nil && inc.ResolvedAt != nil {
 		refused = aiops.InvestigationSkipQueueClosed

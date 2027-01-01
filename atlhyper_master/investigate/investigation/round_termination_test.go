@@ -40,7 +40,7 @@ func roundContext(t *testing.T, inc *database.AIOpsIncident, timeline []*databas
 		entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "shop/pod/cache-0", Role: "root_cause"}}}
 	e := NewEnricher(repo, nil, newMockAIService("{}"))
 	e.SetStore(&snapshotStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod("cache-0"), pod("cache-1")}}})
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

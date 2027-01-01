@@ -20,7 +20,7 @@ func nextStepContext(t *testing.T, details fakeDetails) *prompts.IncidentPromptC
 		e.SetIncidentDetails(details)
 	}
 	e.SetTimeZone(time.FixedZone("", 9*3600))
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

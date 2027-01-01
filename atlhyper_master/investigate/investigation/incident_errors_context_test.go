@@ -58,16 +58,16 @@ func errorRateIncident(t *testing.T, agent *errorsAgent, loc *codeLocatorFake) (
 		timeline: []*database.AIOpsIncidentTimeline{{IncidentID: inc.ID, Timestamp: codeT0.Add(30 * time.Minute), EventType: aiops.TimelineRecoveryStarted}},
 	}
 	e := NewEnricher(incidents, nil, nil)
-	e.analysisAllow = allowAll
+	e.sources.analysisAllow = allowAll
 	e.SetCodeLocations(loc, errorgroups.NewErrorGroupService(db.ErrorGroups, agent, nil, nil, nil), nil)
 	at := codeT0.Add(time.Minute)
-	e.code.now = func() time.Time { return at }
+	e.sources.code.now = func() time.Time { return at }
 	return e, &at
 }
 
 func assembledCode(t *testing.T, e *Enricher) *codeEvidence {
 	t.Helper()
-	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil || ev.code == nil {
 		t.Fatalf("组装上下文：%v", err)
 	}
@@ -97,7 +97,7 @@ func TestIncidentErrors_EmptyIsNotReused(t *testing.T) {
 	}
 	agent.groups = []apm.ErrorGroupStat{checkoutTimeouts(codeT0.Add(-2 * time.Minute))}
 	*at = at.Add(2 * time.Minute)
-	e.code.errs = freshErrors(t, agent) // 换一个没有查询缓存的错误合并：只看上下文自己留不留旧的
+	e.sources.code.errs = freshErrors(t, agent) // 换一个没有查询缓存的错误合并：只看上下文自己留不留旧的
 	first := assembledCode(t, e)
 	if got := first.render(time.UTC); !strings.Contains(got, "服务 shop/checkout 的一种错误") {
 		t.Fatalf("2 分钟后重新取：\n%s", got)

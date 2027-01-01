@@ -23,8 +23,8 @@ func (p listedPlans) ListPlans(context.Context, string, string, int) (*model.Pla
 // 方案一节：没读到、没有、只列了一部分、上一起留下的，各写各的
 func TestPlanEvidence_SaysWhatWasRead(t *testing.T) {
 	render := func(src PlanLister) string {
-		e := &Enricher{planSource: src}
-		return e.readPlans(context.Background(), &database.AIOpsIncident{ID: "inc-2", ClusterID: "c1"}).render(time.UTC)
+		e := &Enricher{sources: sources{planSource: src}}
+		return e.sources.readPlans(context.Background(), &database.AIOpsIncident{ID: "inc-2", ClusterID: "c1"}).render(time.UTC)
 	}
 	unread := render(listedPlans{err: errors.New("库忙")})
 	if !strings.Contains(unread, "没读到") || strings.Contains(unread, "没有：") {

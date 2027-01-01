@@ -70,7 +70,7 @@ func TestExpected_InEvidence(t *testing.T) {
 	}
 	repo := &mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(), byEntity: list}
 	e := NewEnricher(repo, &reportsByIncident{}, newMockAIService("{}"))
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

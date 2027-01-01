@@ -203,11 +203,11 @@ type PlanLister interface {
 }
 
 // readPlans 这起事件的方案，连同同一对象上一起事件留下、没有改回的
-func (e *Enricher) readPlans(ctx context.Context, incident *database.AIOpsIncident) planEvidence {
-	if e.planSource == nil {
+func (src *sources) readPlans(ctx context.Context, incident *database.AIOpsIncident) planEvidence {
+	if src.planSource == nil {
 		return planEvidence{}
 	}
-	listing, err := e.planSource.ListPlans(ctx, incident.ClusterID, incident.ID, maxFinishedPlans)
+	listing, err := src.planSource.ListPlans(ctx, incident.ClusterID, incident.ID, maxFinishedPlans)
 	if err != nil {
 		log.Warn("读事件的方案失败，上下文写明没读到", "incident", incident.ID, "err", err)
 		return planEvidence{failed: true}

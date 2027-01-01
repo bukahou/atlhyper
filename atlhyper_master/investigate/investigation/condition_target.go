@@ -13,9 +13,6 @@ type ConditionTargetDescriber interface {
 	DescribeTarget(ctx context.Context, conditionID string) (*model.ConditionTargetView, error)
 }
 
-// SetConditionTargets 接上告警条件：条件开的事件，调查与复盘的上下文写出条件盯的对象（一种错误时是哪一种）
-func (e *Enricher) SetConditionTargets(d ConditionTargetDescriber) { e.targets = d }
-
 // describeConditionTarget 上下文里「条件盯的是什么」一节。⛔ 不写工具名（这一节也进后台摘要，后台没有工具）
 func describeConditionTarget(v *model.ConditionTargetView) string {
 	switch {

@@ -47,7 +47,7 @@ func TestPrompt_KeepsNewestAndFitsLimit(t *testing.T) {
 				ev.entities = append(ev.entities, &database.AIOpsIncidentEntity{EntityKey: fmt.Sprintf("shop/pod/checkout-%d", i), RFinal: 0.5})
 				ev.historical = append(ev.historical, &database.AIOpsIncident{ID: fmt.Sprintf("inc-old-%d", i), StartedAt: start, RootCause: "shop/pod/checkout-1"})
 			}
-			p := (&Enricher{}).buildPromptWithTruncation(ev)
+			p := (&Enricher{}).sources.buildPromptWithTruncation(ev)
 			if n := len(p.System) + len(p.User); n > MaxPromptChars {
 				t.Errorf("缩完仍超上限：%d > %d", n, MaxPromptChars)
 			}
@@ -95,7 +95,7 @@ func TestAssemble_ConcurrentReadFailure(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-1")
 	e := NewEnricher(failingReads{db.AIOpsIncident}, db.AIReport, newMockAIService(""))
-	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

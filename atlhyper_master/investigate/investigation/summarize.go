@@ -32,8 +32,8 @@ type SummarizeResponse struct {
 
 // Summarize 生成事件 AI 摘要（用户手动触发）：这一轮里已有摘要时直接给那一份，还没有、或已有的是上一轮的才调 LLM
 func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*SummarizeResponse, error) {
-	if e.reportRepo != nil {
-		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	if e.sources.reportRepo != nil {
+		reports, err := e.sources.reportRepo.ListByIncident(ctx, incidentID)
 		if err != nil {
 			return nil, fmt.Errorf("读事件 %s 已有的摘要: %w", incidentID, err)
 		}
@@ -102,14 +102,14 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 	}
 
 	// 3. 查齐证据 + 构建 Prompt（超限逐档截断）
-	ev, err := e.assembleIncidentContext(ctx, incidentID)
+	ev, err := e.sources.assembleIncidentContext(ctx, incidentID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	incident, historical := ev.incident, ev.historical
-	ev.lastRuns = e.readLastRuns(ctx, ev)
-	prompt := e.buildPromptWithTruncation(ev)
-	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
+	ev.lastRuns = e.sources.readLastRuns(ctx, ev)
+	prompt := e.sources.buildPromptWithTruncation(ev)
+	prompt.User = e.forModel(prompt.User + e.sources.writingLanguageLine(ctx))
 
 	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）：用交初步看法的工具交，只写文字没交的按没做成
 	box := &report.QuickLookBox{}
@@ -173,7 +173,7 @@ func reportToSummarizeResponse(r *database.AIReport) (*SummarizeResponse, error)
 
 // saveBackgroundReport 持久化 background 分析报告
 func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidence, result *SummarizeResponse, trigger string, cr *ai.CompleteResult) {
-	if e.reportRepo == nil || ev == nil || ev.incident == nil {
+	if e.sources.reportRepo == nil || ev == nil || ev.incident == nil {
 		return
 	}
 	incident := ev.incident

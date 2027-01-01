@@ -21,9 +21,6 @@ type PlatformHealthReader interface {
 	PlatformHealth(ctx context.Context, clusterID string) model.PlatformHealth
 }
 
-// SetPlatformHealth 接上集群底层的判断：节点与入口的事件，上下文里带上那四行
-func (e *Enricher) SetPlatformHealth(r PlatformHealthReader) { e.platform = r }
-
 // platformEvidence 集群底层进上下文的两处
 type platformEvidence struct {
 	// view 节点、入口的事件：最近一次判断；其余事件为 nil
@@ -32,16 +29,16 @@ type platformEvidence struct {
 	groupCause string
 }
 
-func (e *Enricher) collectPlatform(ctx context.Context, inc *database.AIOpsIncident, group []*database.AIOpsIncident) platformEvidence {
+func (src *sources) collectPlatform(ctx context.Context, inc *database.AIOpsIncident, group []*database.AIOpsIncident) platformEvidence {
 	var out platformEvidence
-	if e.platform != nil && aboutPlatform(inc) {
-		view := e.platform.PlatformHealth(ctx, inc.ClusterID)
+	if src.platform != nil && aboutPlatform(inc) {
+		view := src.platform.PlatformHealth(ctx, inc.ClusterID)
 		out.view = &view
 	}
 	if inc.CoGroupID == "" || !cogroup.IsNodeRule(inc.CoGroupRule) || len(group) < 2 {
 		return out
 	}
-	signals, err := e.incidentRepo.GetSignals(ctx, inc.CoGroupID)
+	signals, err := src.incidentRepo.GetSignals(ctx, inc.CoGroupID)
 	if err != nil {
 		log.Warn("读节点那一起的证据失败，组的说明按节点不就绪写", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
 		return out

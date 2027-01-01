@@ -36,9 +36,6 @@ type AgentQuerySource interface {
 	RunInto(ctx context.Context, clusterID, action string, q command.QueryParams, ttl time.Duration, out any) error
 }
 
-// SetNodeHistory 接上经 Agent 的节点历史：调查上下文的节点走势在快照盖不住时查
-func (e *Enricher) SetNodeHistory(src AgentQuerySource) { e.nodeHistory = src }
-
 // fillNodeTrend 快照里这台节点每分钟一点的序列，取时间段内的；起点没盖住时记下缺的那一段（之后由节点历史补）
 func fillNodeTrend(r *nodeResource, snap *cluster.ClusterSnapshot, from, to time.Time) {
 	r.gapUntil = to

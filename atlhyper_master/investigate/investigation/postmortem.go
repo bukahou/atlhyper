@@ -24,7 +24,7 @@ const postmortemMaxRounds = 4
 
 // DraftPostmortem 起草一份复盘（postmortem.Drafter）：证据（含方案的批准、执行与结果）+ 四个时间 + 最近一次深度分析的结论
 func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes, by *toolbase.Actor) (*model.DraftedPostmortem, error) {
-	ev, err := e.assembleIncidentContext(ctx, incidentID)
+	ev, err := e.sources.assembleIncidentContext(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}
@@ -42,13 +42,13 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 			return prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, report.PostmortemToolName, codeReading(false), offered)
 		},
 		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), e.postmortemTimes(times, ev.incident.State), findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
-			e.writingLanguageLine(ctx)),
+			e.sources.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,
-		Allow:     e.analysisAllow,
+		Allow:     e.sources.analysisAllow,
 		Channel:   toolbase.ChannelPostmortem,
 		Actor:     e.requester(by),
 		Via:       toolbase.ViaIncident(incidentID),
-		TimeZone:  e.displayZone(),
+		TimeZone:  e.sources.displayZone(),
 		Finish:    report.NewPostmortemTool(box, e.aiService.Tools().Names()...),
 	})
 	if err != nil {
@@ -74,7 +74,7 @@ func (e *Enricher) postmortemTimes(times model.PostmortemTimes, state string) pr
 		Observing: state == string(aiops.StateRecovery)}
 	if times.LostClosedAt != nil {
 		if at, err := time.Parse(time.RFC3339, *times.LostClosedAt); err == nil {
-			out.LostClosedAt = modeltime.Stamp(at, e.displayZone())
+			out.LostClosedAt = modeltime.Stamp(at, e.sources.displayZone())
 		} else {
 			out.LostClosedAt = *times.LostClosedAt
 		}
@@ -98,10 +98,10 @@ func (e *Enricher) notifyPolicyLines(ctx context.Context, clusterID, severity st
 // latestFindings 最近一次深度分析的结论，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文），第一行是按几点的情况查的；
 // 旧的文字报告给根因那段。没有为空串、报告为 nil
 func (e *Enricher) latestFindings(ctx context.Context, ev *incidentEvidence) (string, *database.AIReport, error) {
-	if e.reportRepo == nil {
+	if e.sources.reportRepo == nil {
 		return "", nil, nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, ev.incident.ID)
+	reports, err := e.sources.reportRepo.ListByIncident(ctx, ev.incident.ID)
 	if err != nil {
 		return "", nil, fmt.Errorf("读分析报告: %w", err)
 	}
@@ -109,7 +109,7 @@ func (e *Enricher) latestFindings(ctx context.Context, ev *incidentEvidence) (st
 	if r == nil {
 		return "", nil, nil
 	}
-	head := "- " + asOfNote(r, ev.incident, ev.timeline, e.location) + "\n"
+	head := "- " + asOfNote(r, ev.incident, ev.timeline, e.sources.location) + "\n"
 	if r.Findings == "" {
 		return head + "- 根因：" + r.RootCauseAnalysis + "\n", r, nil
 	}

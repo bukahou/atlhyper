@@ -77,9 +77,9 @@ type incidentEvidence struct {
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
-func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID string) (*incidentEvidence, error) {
+func (src *sources) assembleIncidentContext(ctx context.Context, incidentID string) (*incidentEvidence, error) {
 	readAt := time.Now()
-	incident, err := e.incidentRepo.GetByID(ctx, incidentID)
+	incident, err := src.incidentRepo.GetByID(ctx, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("查询事件失败: %w", err)
 	}
@@ -87,22 +87,22 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		return nil, fmt.Errorf("事件不存在: %s", incidentID)
 	}
 
-	entities, err := e.incidentRepo.GetEntities(ctx, incidentID)
+	entities, err := src.incidentRepo.GetEntities(ctx, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("查询受影响实体失败: %w", err)
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	timeline, err := src.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("查询时间线失败: %w", err)
 	}
-	signals, signalsErr := e.incidentRepo.GetSignals(ctx, incidentID)
+	signals, signalsErr := src.incidentRepo.GetSignals(ctx, incidentID)
 	if signalsErr != nil {
 		log.Warn("读事件证据失败，根因实体按库里记的写", "incident", incidentID, "err", signalsErr)
 	} else {
 		entities = withSourceRole(entities, incident.RootCause, signals)
 	}
 
-	ev := &incidentEvidence{readAt: readAt, incident: incident, entities: entities, timeline: timeline, location: e.location}
+	ev := &incidentEvidence{readAt: readAt, incident: incident, entities: entities, timeline: timeline, location: src.location}
 
 	// 历史按主体查：Pod 重建会换名字，按领头 Pod 查会漏掉同一个工作负载的旧事件
 	historyKey := incident.Subject
@@ -110,7 +110,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		historyKey = incident.RootCause
 	}
 	if historyKey != "" {
-		historical, err := e.incidentRepo.ListByEntity(ctx, incident.ClusterID, aiops.ServiceKeyAliases(historyKey), time.Now().Add(-historyLookback))
+		historical, err := src.incidentRepo.ListByEntity(ctx, incident.ClusterID, aiops.ServiceKeyAliases(historyKey), time.Now().Add(-historyLookback))
 		if err != nil {
 			log.Warn("读历史事件失败，上下文写明历史没读到", "incident", incidentID, "err", err)
 			ev.historyFailed = true
@@ -118,27 +118,27 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.historical = withoutExpected(excludeIncident(historical, incident.ID))
 	}
 
-	if e.events != nil {
+	if src.events != nil {
 		from, to := eventWindow(incident, timeline, time.Now())
 		ev.eventsQueried = true
-		ev.events, ev.eventsFailed = collectWindowEvents(ctx, e.events, incident.ClusterID, entities, from, to)
-		ev.recordedEvents, ev.recordedFailed = e.collectRecordedEvents(ctx, incidentID, ev.events, from, to)
+		ev.events, ev.eventsFailed = collectWindowEvents(ctx, src.events, incident.ClusterID, entities, from, to)
+		ev.recordedEvents, ev.recordedFailed = src.collectRecordedEvents(ctx, incidentID, ev.events, from, to)
 	}
-	ev.collectConcurrent(ctx, e.incidentRepo, roundStart(incident, timeline))
-	ev.plans = e.readPlans(ctx, incident)
-	ev.nextStep = e.readNextStep(ctx, incident)
+	ev.collectConcurrent(ctx, src.incidentRepo, roundStart(incident, timeline))
+	ev.plans = src.readPlans(ctx, incident)
+	ev.nextStep = src.readNextStep(ctx, incident)
 
-	if e.targets != nil {
-		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
-		ev.conditionTarget = alertcond.DescribeIncidentTarget(ctx, e.targets, incident.Source, incident.ConditionID).ForReader(content)
+	if src.targets != nil {
+		content := src.analysisAllow != nil && src.analysisAllow(toolkit.PermTracesRead)
+		ev.conditionTarget = alertcond.DescribeIncidentTarget(ctx, src.targets, incident.Source, incident.ConditionID).ForReader(content)
 	}
 
-	ev.detector = e.readDetectorTarget(ctx, incident)
-	ev.coGroup, ev.coGroupFailed = e.readCoGroup(ctx, incident)
-	ev.links, ev.platform = e.readLinks(ctx, incident), e.collectPlatform(ctx, incident, ev.coGroup)
+	ev.detector = src.readDetectorTarget(ctx, incident)
+	ev.coGroup, ev.coGroupFailed = src.readCoGroup(ctx, incident)
+	ev.links, ev.platform = src.readLinks(ctx, incident), src.collectPlatform(ctx, incident, ev.coGroup)
 
-	if e.store != nil && incident.ClusterID != "" {
-		snap, err := e.store.GetSnapshot(incident.ClusterID)
+	if src.store != nil && incident.ClusterID != "" {
+		snap, err := src.store.GetSnapshot(incident.ClusterID)
 		if err != nil {
 			log.Warn("读集群快照失败，上下文写明没读到", "incident", incidentID, "err", err)
 		} else {
@@ -147,13 +147,13 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.snapshotFailed = ev.snapshot == nil
 	}
 	// 测试工具名单：成员、事件、同时段 / 同组 / 历史、快照里名单命名空间的对象去掉（之后的入口路径与资源都按去掉后的算）
-	ev.hideTestTools(e.contextHidden(incident))
-	ev.previous = e.readPreviousInvestigation(ctx, incident, ev.historical)
-	if e.entryPaths != nil {
-		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
+	ev.hideTestTools(src.contextHidden(incident))
+	ev.previous = src.readPreviousInvestigation(ctx, incident, ev.historical)
+	if src.entryPaths != nil {
+		ev.entryPath = src.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
-	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
-	ev.code = e.collectCode(ctx, e.incidentErrorsQuery(ev, signals, time.Now()))
+	ev.resources = src.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
+	ev.code = src.collectCode(ctx, src.incidentErrorsQuery(ev, signals, time.Now()))
 	if signalsErr != nil {
 		ev.code.signalsUnread() // 不知道哪些服务的错误率异常：一种都没认出来时不说成没有
 	}

@@ -139,7 +139,7 @@ func linkContext(t *testing.T, self string, withLinks bool, reports *perIncident
 	if withLinks {
 		e.SetLinks(links)
 	}
-	ev, err := e.assembleIncidentContext(context.Background(), self)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), self)
 	if err != nil {
 		t.Fatal(err)
 	}

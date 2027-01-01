@@ -165,7 +165,7 @@ func TestAssembleIncidentContext_EventsAndConcurrent(t *testing.T) {
 	e := NewEnricher(repo, nil, newMockAIService("{}"))
 	e.SetEventSource(reader)
 
-	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAssembleIncidentContext_EventsAndConcurrent(t *testing.T) {
 
 	// 未注入 event 源：不出现该节（而不是写「无事件」误导）
 	e2 := NewEnricher(repo, nil, newMockAIService("{}"))
-	ev2, _ := e2.assembleIncidentContext(context.Background(), "inc-1")
+	ev2, _ := e2.sources.assembleIncidentContext(context.Background(), "inc-1")
 	if pc2 := ev2.promptContext(0); pc2.K8sEvents != "" {
 		t.Errorf("无 event 源时应为空：%q", pc2.K8sEvents)
 	}

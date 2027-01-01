@@ -37,10 +37,6 @@ type LinkReader interface {
 	IncidentImpacts(ctx context.Context, incidentID string) []aiops.IncidentAffected
 }
 
-// SetLinks 接上归并关系：调查与复盘的上下文写明这起事件归到哪个源头下、或哪些事件归到它下面；
-// 现在归在源头下的一起不另外自动调查（不接时都没有）
-func (e *Enricher) SetLinks(r LinkReader) { e.links = r }
-
 // linkedIncident 归并关系里的另一起：它的记录、从受影响的一起走到源头的路径、主证据那一句（给模型的写法；没有证据为空）
 type linkedIncident struct {
 	row      *database.AIOpsIncident
@@ -73,26 +69,26 @@ func (l *incidentLinks) empty() bool {
 }
 
 // readLinks 读这起事件的归并关系；没接上、没有关联时为 nil。另一端的事件读不到的跳过
-func (e *Enricher) readLinks(ctx context.Context, inc *database.AIOpsIncident) *incidentLinks {
-	if e.links == nil {
+func (src *sources) readLinks(ctx context.Context, inc *database.AIOpsIncident) *incidentLinks {
+	if src.links == nil {
 		return nil
 	}
-	root, impacted := e.links.IncidentLinks(ctx, inc.ClusterID, inc.ID)
-	affected := e.links.IncidentImpacts(ctx, inc.ID)
+	root, impacted := src.links.IncidentLinks(ctx, inc.ClusterID, inc.ID)
+	affected := src.links.IncidentImpacts(ctx, inc.ID)
 	if root == nil && len(impacted) == 0 && len(affected) == 0 {
 		return nil
 	}
 	out := &incidentLinks{total: len(impacted), affected: affected}
 	if root != nil {
-		out.root = e.linkedOf(ctx, *root)
+		out.root = src.linkedOf(ctx, *root)
 		if out.root != nil {
-			out.finding = e.rootFindingOf(ctx, out.root.row)
+			out.finding = src.rootFindingOf(ctx, out.root.row)
 		} else {
 			out.rootUnread = root.IncidentID
 		}
 	}
 	for _, ref := range impacted[:min(len(impacted), MaxLinkedEntries)] {
-		if li := e.linkedOf(ctx, ref); li != nil {
+		if li := src.linkedOf(ctx, ref); li != nil {
 			out.impacted = append(out.impacted, *li)
 		}
 	}
@@ -100,14 +96,14 @@ func (e *Enricher) readLinks(ctx context.Context, inc *database.AIOpsIncident) *
 }
 
 // linkedOf 关联另一端的那一起：库里的记录与主证据（与事件页的主证据同一个判断）；读不到为 nil
-func (e *Enricher) linkedOf(ctx context.Context, ref aiops.IncidentLinkRef) *linkedIncident {
-	row, err := e.incidentRepo.GetByID(ctx, ref.IncidentID)
+func (src *sources) linkedOf(ctx context.Context, ref aiops.IncidentLinkRef) *linkedIncident {
+	row, err := src.incidentRepo.GetByID(ctx, ref.IncidentID)
 	if err != nil || row == nil {
 		log.Warn("读归并关系里的事件失败，上下文里不列这一起", "incident", ref.IncidentID, "err", err)
 		return nil
 	}
 	li := &linkedIncident{row: row, path: ref.Path}
-	if signals, err := e.incidentRepo.GetSignals(ctx, ref.IncidentID); err == nil {
+	if signals, err := src.incidentRepo.GetSignals(ctx, ref.IncidentID); err == nil {
 		li.headline = headlineForModel(incident.BuildEvidence(signals))
 	}
 	return li
@@ -135,11 +131,11 @@ func headlineForModel(evidence []aiops.IncidentEvidence) string {
 }
 
 // rootFindingOf 源头最近一次带结构化结论的调查；还没有为 nil
-func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncident) *rootFinding {
-	if e.reportRepo == nil {
+func (src *sources) rootFindingOf(ctx context.Context, root *database.AIOpsIncident) *rootFinding {
+	if src.reportRepo == nil {
 		return nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, root.ID)
+	reports, err := src.reportRepo.ListByIncident(ctx, root.ID)
 	if err != nil {
 		log.Warn("读源头的调查失败，上下文写明没读到", "root", root.ID, "err", err)
 		return &rootFinding{unread: true}
@@ -148,7 +144,7 @@ func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncide
 	if r == nil {
 		return nil
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, root.ID)
+	timeline, err := src.incidentRepo.GetTimeline(ctx, root.ID)
 	if err != nil {
 		log.Warn("读源头的时间线失败，上下文写明没读到", "root", root.ID, "err", err)
 		return &rootFinding{unread: true}
@@ -157,7 +153,7 @@ func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncide
 	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
 		return nil
 	}
-	return &rootFinding{cause: report.CauseForModel(f), asOf: asOfNote(r, root, timeline, e.location)}
+	return &rootFinding{cause: report.CauseForModel(f), asOf: asOfNote(r, root, timeline, src.location)}
 }
 
 // structured 交了结构化结论的报告（旧的文字报告没有）

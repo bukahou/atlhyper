@@ -74,15 +74,15 @@ func recentRuns(now time.Time, runs []autoRun) int {
 // skipRecurrence 复发后的这次自动调查要不要跳过；跳过时在事件时间线记一条（为什么、上次在几点）。
 // 读不到报告或成员时照常查（只留日志）：漏查一起事件比多花一次调查更糟
 func (e *Enricher) skipRecurrence(ctx context.Context, evt triggerEvent) bool {
-	if e.reportRepo == nil {
+	if e.sources.reportRepo == nil {
 		return false
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, evt.IncidentID)
+	reports, err := e.sources.reportRepo.ListByIncident(ctx, evt.IncidentID)
 	if err != nil {
 		log.Warn("读这起事件的调查记录失败，复发照常自动调查", "incident", evt.IncidentID, "err", err)
 		return false
 	}
-	entities, err := e.incidentRepo.GetEntities(ctx, evt.IncidentID)
+	entities, err := e.sources.incidentRepo.GetEntities(ctx, evt.IncidentID)
 	if err != nil {
 		log.Warn("读这起事件的成员失败，复发照常自动调查", "incident", evt.IncidentID, "err", err)
 		return false
@@ -108,7 +108,7 @@ func (e *Enricher) recordSkip(ctx context.Context, incidentID string, now time.T
 		return
 	}
 	entry := &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: now.UTC(), EventType: aiops.TimelineInvestigationSkipped, Detail: string(detail)}
-	if err := e.incidentRepo.AddTimeline(ctx, entry); err != nil {
+	if err := e.sources.incidentRepo.AddTimeline(ctx, entry); err != nil {
 		log.Warn("没有自动调查的记录没写进时间线", "incident", incidentID, "err", err)
 	}
 }
@@ -125,10 +125,10 @@ func sameDetection(a, b *database.AIOpsIncident) bool {
 // skipSubjectCap 新开的一起要不要跳过自动调查：同一个对象、同一条检测（跨事件，含这一起）24 小时内已自动调查
 // AutoInvestigationsPerDay 次就跳过，时间线记一条（按对象算的每天上限）。次数从库里的调查记录算；读不到时照常查（只留日志）
 func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
-	if e.reportRepo == nil {
+	if e.sources.reportRepo == nil {
 		return false
 	}
-	inc, err := e.incidentRepo.GetByID(ctx, evt.IncidentID)
+	inc, err := e.sources.incidentRepo.GetByID(ctx, evt.IncidentID)
 	if err != nil || inc == nil || inc.Subject == "" {
 		if err != nil {
 			log.Warn("读这起事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
@@ -136,7 +136,7 @@ func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
 		return false
 	}
 	now := time.Now()
-	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, aiops.ServiceKeyAliases(inc.Subject), now.Add(-subjectLookback))
+	siblings, err := e.sources.incidentRepo.ListByEntity(ctx, inc.ClusterID, aiops.ServiceKeyAliases(inc.Subject), now.Add(-subjectLookback))
 	if err != nil {
 		log.Warn("读同一对象的事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
 		return false
@@ -148,7 +148,7 @@ func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
 			continue
 		}
 		seen[other.ID] = true
-		reports, err := e.reportRepo.ListByIncident(ctx, other.ID)
+		reports, err := e.sources.reportRepo.ListByIncident(ctx, other.ID)
 		if err != nil {
 			log.Warn("读同一对象的调查记录失败，照常自动调查", "incident", evt.IncidentID, "other", other.ID, "err", err)
 			return false

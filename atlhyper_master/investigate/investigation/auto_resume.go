@@ -36,7 +36,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 	}
 	e.restoreWithheldOnStart(ctx)
 	now := time.Now()
-	rows, err := e.incidentRepo.ListForCoGroups(ctx, now.Add(-resumeQueuedLookback))
+	rows, err := e.sources.incidentRepo.ListForCoGroups(ctx, now.Add(-resumeQueuedLookback))
 	if err != nil {
 		log.Warn("读重启前开立的事件失败，重启前没定下来的自动调查不接着定", "err", err)
 		return
@@ -80,8 +80,8 @@ func holdsForCoGroup(inc *database.AIOpsIncident) bool {
 // autoDecided 这起事件的自动调查定下来了没有：有自动调查的报告，或时间线记过「没有自动调查」或「自动调查没有完成」。
 // 重启前被打断、没来得及记失败的不算已定（再试一次）
 func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, error) {
-	if e.reportRepo != nil {
-		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	if e.sources.reportRepo != nil {
+		reports, err := e.sources.reportRepo.ListByIncident(ctx, incidentID)
 		if err != nil {
 			return false, err
 		}
@@ -89,7 +89,7 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 			return true, nil
 		}
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return false, err
 	}
@@ -111,7 +111,7 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 // 不是组员、上面没有接着定的；这次自动调查有摘要却没有自动的深度分析，时间线也没记过「没有自动调查」「自动调查没有完成」的，
 // 重新排到点（按开立时刻算，已过点的马上判；到点照常判断很快自己恢复）。宁可多判一次，不漏掉还在出问题的事件
 func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOpsIncident, now time.Time, handled map[string]bool) {
-	if e.bgTrigger == nil || e.reportRepo == nil || e.details == nil || e.bgTrigger.analysisHold <= 0 {
+	if e.bgTrigger == nil || e.sources.reportRepo == nil || e.sources.details == nil || e.bgTrigger.analysisHold <= 0 {
 		return
 	}
 	n := 0
@@ -152,7 +152,7 @@ func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOps
 // dueAnalysisLost 这起事件的自动调查有摘要、却没有自动的深度分析（报告或没查完的记录），时间线也没记过「没有自动调查」：
 // 重启前排着的深度分析多半跟着重启没了
 func (e *Enricher) dueAnalysisLost(ctx context.Context, incidentID string) (bool, error) {
-	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	reports, err := e.sources.reportRepo.ListByIncident(ctx, incidentID)
 	if err != nil {
 		return false, err
 	}
@@ -169,7 +169,7 @@ func (e *Enricher) dueAnalysisLost(ctx context.Context, incidentID string) (bool
 	if !summarized {
 		return false, nil
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	timeline, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return false, err
 	}

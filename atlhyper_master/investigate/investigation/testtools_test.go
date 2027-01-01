@@ -63,11 +63,11 @@ func TestIncidentContextHiddenMatchesClusterWithoutThem(t *testing.T) {
 
 func renderedContext(t *testing.T, e *Enricher, id string) string {
 	t.Helper()
-	ev, err := e.assembleIncidentContext(context.Background(), id)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := e.buildPromptWithTruncation(ev)
+	p := e.sources.buildPromptWithTruncation(ev)
 	return p.System + "\n" + p.User
 }
 
@@ -164,14 +164,14 @@ func TestIncidentContextDropsTestToolAnnotations(t *testing.T) {
 	const toolKey, keepKey = "testing.example.com/exp-1-pod-failure-app-normal-image", "example.com/keep"
 	annotate := func(l testtools.List) *incidentEvidence {
 		e, id := evidenceEnricher(l, false)
-		store := e.store.(*snapshotStore)
+		store := e.sources.store.(*snapshotStore)
 		store.snap.Pods[0].Annotations = map[string]string{toolKey: "registry.example.com/app:1.0", keepKey: "k"}
 		store.snap.Pods[0].Containers[0].Image = "registry.example.com/pause:3"
-		ev, err := e.assembleIncidentContext(context.Background(), id)
+		ev, err := e.sources.assembleIncidentContext(context.Background(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p := e.buildPromptWithTruncation(ev); strings.Contains(p.System+p.User, toolKey) {
+		if p := e.sources.buildPromptWithTruncation(ev); strings.Contains(p.System+p.User, toolKey) {
 			t.Errorf("上下文里有测试工具的注解")
 		}
 		return ev

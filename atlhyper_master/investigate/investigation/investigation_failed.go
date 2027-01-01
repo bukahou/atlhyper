@@ -57,7 +57,7 @@ func (e *Enricher) recordFailure(incidentID string, f aiops.InvestigationFailedD
 		return
 	}
 	entry := &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: time.Now().UTC(), EventType: aiops.TimelineInvestigationFailed, Detail: string(detail)}
-	if aErr := e.incidentRepo.AddTimeline(ctx, entry); aErr != nil {
+	if aErr := e.sources.incidentRepo.AddTimeline(ctx, entry); aErr != nil {
 		log.Error("没查完的调查没写进时间线", "incident", incidentID, "code", f.ErrorCode, "err", aErr)
 	}
 }
@@ -80,7 +80,7 @@ func (e *Enricher) LatestAnalysisFailure(ctx context.Context, incidentID string)
 
 // failuresOf 时间线里记下的各次没查完（读不出来的那一条跳过：它在时间线上按原文显示）
 func (e *Enricher) failuresOf(ctx context.Context, incidentID string) ([]aiops.InvestigationFailedDetail, error) {
-	rows, err := e.incidentRepo.GetTimeline(ctx, incidentID)
+	rows, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}

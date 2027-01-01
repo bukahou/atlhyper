@@ -39,11 +39,6 @@ type IncidentErrorReader interface {
 	ErrorsOfIncident(ctx context.Context, q errorgroups.IncidentErrorsQuery) (*errorgroups.IncidentErrors, error)
 }
 
-// SetCodeLocations 接上定位到代码：调查与复盘的上下文多「代码位置」一节，交报告时核对代码位置（host 为 nil = 不核对路径与行）
-func (e *Enricher) SetCodeLocations(locator CodeLocator, errs IncidentErrorReader, host codehost.CodeHost) {
-	e.code = &codeContext{locator: locator, errs: errs, host: host, cache: map[string]codeCacheEntry{}, now: time.Now}
-}
-
 // codeFinding 一种错误对到代码的结果
 type codeFinding struct {
 	fingerprint, namespace, service, environment string
@@ -77,13 +72,18 @@ type codeContext struct {
 	now     func() time.Time
 }
 
+// newCodeContext 接上按错误定位到代码的那几样（host 为 nil = 不核对路径与行）
+func newCodeContext(locator CodeLocator, errs IncidentErrorReader, host codehost.CodeHost) *codeContext {
+	return &codeContext{locator: locator, errs: errs, host: host, cache: map[string]codeCacheEntry{}, now: time.Now}
+}
+
 // collectCode 挂在这起事件上的错误（errorgroups.ErrorsOfIncident，最主要的在前）取前 codeErrorGroups 种，各对到代码
-func (e *Enricher) collectCode(ctx context.Context, q errorgroups.IncidentErrorsQuery) *codeEvidence {
-	c := e.code
+func (src *sources) collectCode(ctx context.Context, q errorgroups.IncidentErrorsQuery) *codeEvidence {
+	c := src.code
 	if c == nil {
 		return nil
 	}
-	allow := e.analysisAllow
+	allow := src.analysisAllow
 	if allow == nil || !allow(toolkit.PermCodeRead) || !allow(toolkit.PermTracesRead) {
 		return &codeEvidence{denied: true}
 	}
@@ -121,9 +121,9 @@ func (e *Enricher) collectCode(ctx context.Context, q errorgroups.IncidentErrors
 }
 
 // incidentErrorsQuery 按事件的主体、成员、信号与时间段（复发过的取这一轮）找挂在它上面的错误
-func (e *Enricher) incidentErrorsQuery(ev *incidentEvidence, signals []*database.AIOpsIncidentSignal, now time.Time) errorgroups.IncidentErrorsQuery {
+func (src *sources) incidentErrorsQuery(ev *incidentEvidence, signals []*database.AIOpsIncidentSignal, now time.Time) errorgroups.IncidentErrorsQuery {
 	q := errorgroups.IncidentErrorsQuery{ClusterID: ev.incident.ClusterID, IncidentID: ev.incident.ID, Subject: ev.incident.Subject,
-		Watched: conditionFingerprint(ev.conditionTarget), Hidden: e.contextHidden(ev.incident)}
+		Watched: conditionFingerprint(ev.conditionTarget), Hidden: src.contextHidden(ev.incident)}
 	q.From, q.To = eventWindow(ev.incident, ev.timeline, now)
 	for _, m := range ev.entities {
 		q.Members = append(q.Members, m.EntityKey)
@@ -242,15 +242,15 @@ func hiddenRepo(v *model.ErrorCodeView) bool {
 }
 
 // reportCodeFor 一次深度分析：建这一次的 Run（读代码的工具与交报告共用），先记下上下文里后端定位用的仓库与提交
-func (e *Enricher) reportCodeFor(ev *incidentEvidence) (*toolkit.Run, report.ReportCode) {
+func (src *sources) reportCodeFor(ev *incidentEvidence) (*toolkit.Run, report.ReportCode) {
 	run := toolkit.NewRun()
 	seen := aitools.SeenCodeIn(run)
 	for _, ref := range ev.code.seen() {
 		seen.Add(ref[0], ref[1])
 	}
 	c := report.ReportCode{Seen: seen, Origin: ev.code.primaryOrigin()}
-	if e.code != nil {
-		c.Host = e.code.host
+	if src.code != nil {
+		c.Host = src.code.host
 	}
 	return run, c
 }

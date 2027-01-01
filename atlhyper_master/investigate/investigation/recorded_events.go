@@ -17,8 +17,8 @@ import (
 
 // collectRecordedEvents 记下的里与窗口有交集、上面的持久化 Warning 没有的（同一对象同一原因算同一条），按最近一次倒序，最多 MaxEventEntries 行。
 // failed 没读到
-func (e *Enricher) collectRecordedEvents(ctx context.Context, incidentID string, persisted []*database.ClusterEvent, from, to time.Time) (out []*database.AIOpsIncidentK8sEvent, failed bool) {
-	rows, err := e.incidentRepo.ListK8sEvents(ctx, incidentID)
+func (src *sources) collectRecordedEvents(ctx context.Context, incidentID string, persisted []*database.ClusterEvent, from, to time.Time) (out []*database.AIOpsIncidentK8sEvent, failed bool) {
+	rows, err := src.incidentRepo.ListK8sEvents(ctx, incidentID)
 	if err != nil {
 		log.Warn("读事件进行期间记下的 K8s 事件失败", "incident", incidentID, "err", err)
 		return nil, true

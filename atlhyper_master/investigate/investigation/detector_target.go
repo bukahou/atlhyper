@@ -16,9 +16,6 @@ type ProbeTargetReader interface {
 	ProbeCriteria(ctx context.Context, clusterID, host string) (model.ProbeCriteria, error)
 }
 
-// SetProbeTargets 接上探测配置：自带检测开的事件，调查与复盘的上下文写出检测目标的路径、期望与门槛
-func (e *Enricher) SetProbeTargets(r ProbeTargetReader) { e.probeTargets = r }
-
 // detectorTargetView 开立事件的自带检测：哪一项、检测目标（域名）与这个域名生效的探测配置
 type detectorTargetView struct {
 	key    model.DetectorKey
@@ -27,15 +24,15 @@ type detectorTargetView struct {
 }
 
 // readDetectorTarget 不是自带检测开的事件为 nil；读探测配置失败只记日志（上下文写「这一次没读到」）
-func (e *Enricher) readDetectorTarget(ctx context.Context, inc *database.AIOpsIncident) *detectorTargetView {
+func (src *sources) readDetectorTarget(ctx context.Context, inc *database.AIOpsIncident) *detectorTargetView {
 	if inc.Source != database.IncidentSourceDetector || inc.DetectorTarget == "" {
 		return nil
 	}
 	v := &detectorTargetView{key: model.DetectorKey(inc.DetectorKey), host: inc.DetectorTarget}
-	if v.key != model.DetectorProbeUnreachable || e.probeTargets == nil {
+	if v.key != model.DetectorProbeUnreachable || src.probeTargets == nil {
 		return v
 	}
-	t, err := e.probeTargets.ProbeCriteria(ctx, inc.ClusterID, inc.DetectorTarget)
+	t, err := src.probeTargets.ProbeCriteria(ctx, inc.ClusterID, inc.DetectorTarget)
 	if err != nil {
 		log.Warn("读检测目标的探测配置失败，上下文写没读到", "incident", inc.ID, "host", inc.DetectorTarget, "err", err)
 		return v

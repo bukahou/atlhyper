@@ -24,7 +24,7 @@ func TestContext_HistoryReadFailedIsNotNone(t *testing.T) {
 	historical := func(repo database.AIOpsIncidentRepository) string {
 		t.Helper()
 		e := NewEnricher(repo, &historyReportRepo{}, newMockAIService(""))
-		ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
+		ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
 		if err != nil {
 			t.Fatal(err)
 		}

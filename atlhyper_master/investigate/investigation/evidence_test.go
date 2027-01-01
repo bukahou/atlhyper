@@ -94,7 +94,7 @@ func TestAssembleIncidentContext_BothPathsShareEvidence(t *testing.T) {
 		podWith("default", "api-abc", cluster.PodContainerDetail{Name: "app", State: "running", RestartCount: 2}),
 	}}})
 
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestPromptContext_DisplayTimeZone(t *testing.T) {
 	}}
 	e := NewEnricher(repo, nil, newMockAIService("{}"))
 	e.SetTimeZone(tokyo)
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

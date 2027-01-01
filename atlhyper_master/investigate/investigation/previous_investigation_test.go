@@ -56,7 +56,7 @@ func previousContextOf(t *testing.T, happened string, history []*database.AIOpsI
 		entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: inc.Subject, Role: "root_cause"}}}
 	rr := &previousReports{byIncident: reports}
 	e := NewEnricher(repo, rr, newMockAIService("{}"))
-	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

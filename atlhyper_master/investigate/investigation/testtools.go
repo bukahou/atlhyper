@@ -13,16 +13,16 @@ import (
 // 这一起事件自己的主体所在的命名空间除外（只有人手动调查主体在名单里的事件时才会碰到）。工具结果另由工具底座按同一份名单去掉。
 
 // contextHidden 这一起事件的上下文要藏的名单：去掉主体自己的命名空间（注解前缀照留：主体自己身上测试工具写的注解同样去掉）
-func (e *Enricher) contextHidden(inc *database.AIOpsIncident) testtools.List {
-	if e.testTools.IsEmpty() {
-		return e.testTools
+func (src *sources) contextHidden(inc *database.AIOpsIncident) testtools.List {
+	if src.testTools.IsEmpty() {
+		return src.testTools
 	}
 	own := namespaceOf(inc.Subject)
 	if own == "" {
 		own = namespaceOf(inc.RootCause)
 	}
-	l := testtools.List{EventAPIPrefixes: e.testTools.EventAPIPrefixes, AnnotationPrefixes: e.testTools.AnnotationPrefixes}
-	for _, ns := range e.testTools.Namespaces {
+	l := testtools.List{EventAPIPrefixes: src.testTools.EventAPIPrefixes, AnnotationPrefixes: src.testTools.AnnotationPrefixes}
+	for _, ns := range src.testTools.Namespaces {
 		if ns != own {
 			l.Namespaces = append(l.Namespaces, ns)
 		}

@@ -55,7 +55,7 @@ func locatedView() *model.ErrorCodeView {
 
 func codeEnricher(loc *codeLocatorFake, items errorListFake, allow func(string) bool) *Enricher {
 	e := NewEnricher(nil, nil, nil)
-	e.analysisAllow = allow
+	e.sources.analysisAllow = allow
 	e.SetCodeLocations(loc, items, nil)
 	return e
 }
@@ -81,7 +81,7 @@ func TestCodeContext_Render(t *testing.T) {
 		Origin: model.CodeOrigin{Verdict: "unknown", Reasons: []string{"location_not_precise"}}}
 	loc := &codeLocatorFake{views: map[string]*model.ErrorCodeView{"aaaaaaaaaaaaaaaa": locatedView(), "bbbbbbbbbbbbbbbb": cand}}
 	e := codeEnricher(loc, items, allowAll)
-	ev := e.collectCode(context.Background(), codeQuery(""))
+	ev := e.sources.collectCode(context.Background(), codeQuery(""))
 	got := ev.render(time.UTC)
 	for _, want := range []string{"服务 shop/gateway 的一种错误（指纹 bbbbbbbbbbbbbbbb）", "只有候选：internal/gateway/routes.go",
 		"服务 shop/checkout", "主位置 internal/checkout/api.go:188（checkout.Pay）", "旧问题", "example-org/example-repo @ 3333333"} {
@@ -95,7 +95,7 @@ func TestCodeContext_Render(t *testing.T) {
 	if strings.Contains(got, "func ") || strings.Contains(got, "return") {
 		t.Errorf("不含代码：\n%s", got)
 	}
-	again := e.collectCode(context.Background(), codeQuery("")).render(time.UTC)
+	again := e.sources.collectCode(context.Background(), codeQuery("")).render(time.UTC)
 	if again != got || loc.calls != 2 {
 		t.Errorf("再组装一次：调了 %d 次定位，文字一样 %v", loc.calls, again == got)
 	}
@@ -104,23 +104,23 @@ func TestCodeContext_Render(t *testing.T) {
 	failed := &model.ErrorCodeView{Source: model.CodeSourceRef{}, Method: model.CodeMethodNone, Reasons: []string{model.CodeLocNoCodeSource},
 		Origin: model.CodeOrigin{Verdict: "unknown", Reasons: []string{model.CodeLocNoCodeSource}}}
 	e = codeEnricher(&codeLocatorFake{views: map[string]*model.ErrorCodeView{"aaaaaaaaaaaaaaaa": failed}}, items[1:2], allowAll)
-	if got := e.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "定位不到出错的代码：不知道这个服务的仓库") {
+	if got := e.sources.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "定位不到出错的代码：不知道这个服务的仓库") {
 		t.Errorf("定位不到：\n%s", got)
 	}
 	// 没有挂在事件上的错误
 	e = codeEnricher(&codeLocatorFake{}, nil, allowAll)
-	if got := e.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "没有挂在它上面的错误") {
+	if got := e.sources.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "没有挂在它上面的错误") {
 		t.Errorf("没有错误：\n%s", got)
 	}
 	// 读这一节的权限不够：不调定位
 	none := &codeLocatorFake{}
 	e = codeEnricher(none, items, func(p string) bool { return p != "code.read" })
-	if got := e.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "这一节不给") || none.calls != 0 {
+	if got := e.sources.collectCode(context.Background(), codeQuery("")).render(time.UTC); !strings.Contains(got, "这一节不给") || none.calls != 0 {
 		t.Errorf("没有权限：%s（调了 %d 次）", got, none.calls)
 	}
 	// 条件盯的那一种排在最前
 	e = codeEnricher(&codeLocatorFake{views: map[string]*model.ErrorCodeView{}}, items, allowAll)
-	if got := e.collectCode(context.Background(), codeQuery("cccccccccccccccc")).render(time.UTC); !strings.HasPrefix(got, "- 服务 shop/cart") {
+	if got := e.sources.collectCode(context.Background(), codeQuery("cccccccccccccccc")).render(time.UTC); !strings.HasPrefix(got, "- 服务 shop/cart") {
 		t.Errorf("条件盯的那一种：\n%s", got)
 	}
 }

@@ -17,7 +17,7 @@ const (
 
 // buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence_truncate.go truncLevels）；各档都用完仍超的，逐节按行缩短（fitSections），
 // 返回的总在上限以内
-func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
+func (src *sources) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
 	size := func(p *prompts.PromptPair) int { return len(p.System) + len(p.User) }
 	prompt := prompts.BuildBackgroundPrompt(ev.promptContext(0))
 	full := size(prompt)
