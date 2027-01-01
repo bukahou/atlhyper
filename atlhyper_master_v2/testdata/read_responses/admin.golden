@@ -1,0 +1,114 @@
+=== GET /api/v2/admin/clusters → 200 ===
+{
+  "data": [
+    {
+      "agentProtocolRejection": null,
+      "agentProtocolVersion": null,
+      "agentVersion": "v1.0.0",
+      "authenticated": false,
+      "clusterId": "c1",
+      "description": "description",
+      "lastSeen": "2000-01-01T00:02:50Z",
+      "name": "checkout",
+      "nodeCount": 1,
+      "podCount": 1,
+      "registered": true,
+      "status": "online",
+      "tokenIssued": false,
+      "tokenIssuedAt": "",
+      "tokenPrefix": ""
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/admin/clusters/{clusterId}/entry-path → 200 ===
+{
+  "data": {
+    "candidates": [
+      {
+        "kind": "DaemonSet",
+        "name": "checkout",
+        "namespace": "shop"
+      },
+      {
+        "kind": "Deployment",
+        "name": "checkout",
+        "namespace": "shop"
+      },
+      {
+        "kind": "StatefulSet",
+        "name": "checkout",
+        "namespace": "shop"
+      }
+    ],
+    "clusterId": "c1",
+    "declared": [
+      {
+        "createdAt": "1999-12-31T23:50:00Z",
+        "createdBy": "alice",
+        "id": 1,
+        "kind": "kind",
+        "name": "checkout",
+        "namespace": "shop",
+        "note": "note"
+      }
+    ],
+    "derived": {
+      "gateways": [],
+      "gatewaysNotCollected": true,
+      "hasSnapshot": true,
+      "ingresses": [
+        {
+          "className": "ingress class name",
+          "hosts": [
+            "shop.example.com"
+          ],
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      ]
+    },
+    "options": {
+      "kinds": [
+        "Deployment",
+        "DaemonSet",
+        "StatefulSet"
+      ],
+      "maxItems": 20,
+      "noteMaxLength": 200
+    }
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/admin/service-accounts → 200 ===
+{
+  "data": [
+    {
+      "canIssueToken": true,
+      "createdAt": "2000-01-01T00:00:00Z",
+      "displayName": "display name",
+      "enabled": true,
+      "id": 3,
+      "lastUsedAt": "",
+      "name": "svc-report",
+      "role": 2,
+      "tokens": []
+    }
+  ],
+  "limits": {
+    "assignableRoles": [
+      0,
+      1,
+      2
+    ],
+    "defaultExpiresInDays": 90,
+    "maxActiveTokens": 10,
+    "maxExpiresInDays": 3650
+  },
+  "message": "获取成功",
+  "total": 1
+}
+

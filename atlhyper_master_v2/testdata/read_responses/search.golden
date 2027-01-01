@@ -1,0 +1,191 @@
+=== GET /api/v2/search → 200 ===
+{
+  "hits": [
+    {
+      "entity": {
+        "id": "id",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": ""
+      },
+      "kind": "middleware",
+      "label": "checkout",
+      "subtitle": {
+        "code": "middleware",
+        "params": {
+          "kind": "kind",
+          "namespace": "shop"
+        }
+      },
+      "tone": "crit"
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": "daemonset"
+      },
+      "kind": "workload",
+      "label": "checkout",
+      "subtitle": {
+        "code": "workload",
+        "params": {
+          "kind": "daemonset",
+          "namespace": "shop"
+        }
+      },
+      "tone": "warn"
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": "deployment"
+      },
+      "kind": "workload",
+      "label": "checkout",
+      "subtitle": {
+        "code": "workload",
+        "params": {
+          "kind": "deployment",
+          "namespace": "shop"
+        }
+      },
+      "tone": "warn"
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": "statefulset"
+      },
+      "kind": "workload",
+      "label": "checkout",
+      "subtitle": {
+        "code": "workload",
+        "params": {
+          "kind": "statefulset",
+          "namespace": "shop"
+        }
+      },
+      "tone": "warn"
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": ""
+      },
+      "kind": "service",
+      "label": "checkout",
+      "subtitle": {
+        "code": "service",
+        "params": {
+          "namespace": "shop"
+        }
+      },
+      "tone": ""
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": "cronjob"
+      },
+      "kind": "workload",
+      "label": "checkout",
+      "subtitle": {
+        "code": "workload",
+        "params": {
+          "kind": "cronjob",
+          "namespace": "shop"
+        }
+      },
+      "tone": ""
+    },
+    {
+      "entity": {
+        "id": "616502f2becd33af",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": ""
+      },
+      "kind": "error",
+      "label": "error type",
+      "subtitle": {
+        "code": "error",
+        "params": {
+          "operation": "POST /orders",
+          "service": "checkout"
+        }
+      },
+      "tone": ""
+    },
+    {
+      "entity": {
+        "id": "fingerprint",
+        "name": "checkout",
+        "namespace": "shop",
+        "resourceKind": ""
+      },
+      "kind": "error",
+      "label": "error type",
+      "subtitle": {
+        "code": "error",
+        "params": {
+          "operation": "POST /orders",
+          "service": "checkout"
+        }
+      },
+      "tone": ""
+    },
+    {
+      "entity": {
+        "id": "",
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "namespace": "shop",
+        "resourceKind": "pod"
+      },
+      "kind": "pod",
+      "label": "checkout-7c9f8d6b5-x2x4z",
+      "subtitle": {
+        "code": "pod",
+        "params": {
+          "namespace": "shop",
+          "phase": "phase",
+          "reason": ""
+        }
+      },
+      "tone": ""
+    },
+    {
+      "entity": {
+        "id": "inc-1",
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "namespace": "shop",
+        "resourceKind": ""
+      },
+      "kind": "incident",
+      "label": "checkout-7c9f8d6b5-x2x4z",
+      "subtitle": {
+        "code": "incident",
+        "params": {
+          "expected": "true",
+          "id": "inc-1",
+          "severity": "critical",
+          "state": "incident",
+          "subjectType": "pod"
+        }
+      },
+      "tone": ""
+    }
+  ],
+  "truncated": false,
+  "unavailable": []
+}
+

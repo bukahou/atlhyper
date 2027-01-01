@@ -1,0 +1,148 @@
+=== GET /api/v2/pods → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "cpuText": "cpuusage",
+      "deployment": "labels value",
+      "memoryText": "memory usage",
+      "name": "checkout-7c9f8d6b5-x2x4z",
+      "namespace": "shop",
+      "node": "node-1",
+      "phase": "phase",
+      "ready": "ready",
+      "restarts": 2,
+      "startTime": "1999-12-31T23:51:00Z",
+      "statusLevel": "default",
+      "usage": {
+        "cpuLimitPct": null,
+        "memoryLimitPct": null
+      }
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/pods/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "containers": [
+      {
+        "envs": [
+          {
+            "name": "checkout",
+            "value": "value",
+            "valueFrom": "1999-12-31T23:49:00Z",
+            "withheld": true
+          }
+        ],
+        "image": "registry.example.com/shop/checkout:v2",
+        "lastTermination": {
+          "at": "1999-12-31T23:56:00Z",
+          "reason": "last termination reason"
+        },
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "ready": true,
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "restarts": 12,
+        "sidecar": true,
+        "state": "state",
+        "stateReason": "state reason"
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "hostIP": "203.0.113.7",
+    "name": "checkout-7c9f8d6b5-x2x4z",
+    "namespace": "shop",
+    "node": "node-1",
+    "owner": {
+      "kind": "owner kind",
+      "name": "owner name",
+      "namespace": "shop"
+    },
+    "phase": "phase",
+    "podIP": "203.0.113.7",
+    "qosClass": "qo sclass",
+    "restarts": 2,
+    "statusLevel": "default",
+    "statusReason": "",
+    "usage": {
+      "cpuLimitPct": null,
+      "memoryLimitPct": null
+    }
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/pods/on-node → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "finished": [],
+    "pods": [
+      {
+        "cpu": {
+          "limitPct": null,
+          "text": "cpuusage"
+        },
+        "memory": {
+          "limitPct": null,
+          "text": "memory usage"
+        },
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "namespace": "shop",
+        "phase": "phase",
+        "restarts": 2,
+        "statusLevel": "default"
+      }
+    ],
+    "sort": "memory"
+  },
+  "message": "获取成功"
+}
+

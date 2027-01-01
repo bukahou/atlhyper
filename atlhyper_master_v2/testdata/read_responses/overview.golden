@@ -1,0 +1,194 @@
+=== GET /api/v2/overview/apps → 200 ===
+{
+  "apps": [
+    {
+      "app": "shop",
+      "entries": [
+        "checkout"
+      ],
+      "envGroup": "production",
+      "environments": [
+        "prod"
+      ],
+      "outside": false,
+      "p95Ms": 10.5,
+      "rps": 49.5,
+      "services": [
+        {
+          "environment": "prod",
+          "name": "checkout",
+          "namespace": "shop",
+          "status": {
+            "code": "ok",
+            "tone": "ok"
+          }
+        }
+      ],
+      "tone": "ok",
+      "troubled": 0,
+      "unknown": 0
+    }
+  ],
+  "fine": 1,
+  "window": {
+    "from": "1999-12-31T23:47:50Z",
+    "minutes": 15,
+    "to": "2000-01-01T00:02:50Z"
+  }
+}
+
+=== GET /api/v2/overview/brief → 200 ===
+{
+  "basis": [
+    "traces",
+    "metrics",
+    "logs",
+    "k8s_events"
+  ],
+  "body": [
+    {
+      "code": "brief.blind_then",
+      "params": {}
+    }
+  ],
+  "calm": {
+    "kpis": [
+      {
+        "key": "rps",
+        "note": {
+          "code": "kpi.too_short",
+          "params": {}
+        },
+        "tone": "ok",
+        "unit": "rps",
+        "value": 49.5
+      },
+      {
+        "key": "failed",
+        "note": {
+          "code": "kpi.failed_of",
+          "params": {
+            "count": 36,
+            "minutes": 5
+          }
+        },
+        "tone": "ok",
+        "unit": "count",
+        "value": 23
+      },
+      {
+        "key": "p95",
+        "note": {
+          "code": "kpi.too_short",
+          "params": {}
+        },
+        "tone": "ok",
+        "unit": "ms",
+        "value": 10.5
+      }
+    ],
+    "last7d": 0,
+    "watch": {
+      "items": [
+        {
+          "host": "",
+          "name": "node-1",
+          "namespace": "_cluster",
+          "notes": [
+            {
+              "code": "watch.node_condition",
+              "params": {
+                "condition": "MemoryPressure"
+              }
+            }
+          ],
+          "type": "node"
+        },
+        {
+          "host": "",
+          "name": "checkout",
+          "namespace": "shop",
+          "notes": [
+            {
+              "code": "watch.pool",
+              "params": {
+                "count": 1
+              }
+            }
+          ],
+          "type": "service"
+        }
+      ],
+      "missing": [],
+      "more": 0,
+      "outdated": true
+    }
+  },
+  "generatedAt": "2000-01-01T00:03:00Z",
+  "incidentId": null,
+  "lead": null,
+  "others": null,
+  "othersMore": 0,
+  "pill": "blind",
+  "since": null,
+  "state": "calm",
+  "suggestions": [
+    {
+      "code": "ask.last_24h",
+      "params": {}
+    },
+    {
+      "code": "ask.slowest_service",
+      "params": {}
+    },
+    {
+      "code": "ask.tightest_node",
+      "params": {}
+    }
+  ],
+  "title": {
+    "code": "brief.blind",
+    "params": {
+      "at": "1999-12-31T23:56:00Z"
+    }
+  },
+  "tone": "warn",
+  "unavailable": []
+}
+
+=== GET /api/v2/overview/machines → 200 ===
+{
+  "machines": [
+    {
+      "cpuPct": 56.5,
+      "cpuPending": false,
+      "diskPct": 56.5,
+      "diskTone": "ok",
+      "health": {
+        "finding": {
+          "code": "array_missing",
+          "from": 57,
+          "known": true,
+          "tone": "crit",
+          "value": 45
+        },
+        "model": "",
+        "more": 1,
+        "name": "checkout",
+        "part": "array"
+      },
+      "memoryPct": 56.5,
+      "name": "node-1",
+      "namedVolume": null,
+      "outside": false,
+      "silentSince": null,
+      "state": "",
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      }
+    }
+  ],
+  "nodesMissing": false
+}
+

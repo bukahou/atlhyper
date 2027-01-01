@@ -1,0 +1,55 @@
+=== GET /api/v2/events → 200 ===
+{
+  "cards": {
+    "categoriesCount": 1,
+    "critical": 0,
+    "error": 0,
+    "info": 1,
+    "kindsCount": 1,
+    "totalAlerts": 0,
+    "totalEvents": 1,
+    "warning": 0
+  },
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "events": [
+    {
+      "category": "reason",
+      "clusterId": "c1",
+      "count": 9,
+      "eventTime": "1999-12-31T23:56:00Z",
+      "kind": "kind",
+      "message": "message",
+      "name": "checkout",
+      "namespace": "shop",
+      "node": "node-1",
+      "reason": "reason",
+      "severity": "info",
+      "source": "source",
+      "time": "1999-12-31T23:56:00Z"
+    }
+  ],
+  "source": "realtime",
+  "total": 1
+}
+
+=== GET /api/v2/events/by-resource → 200 ===
+{
+  "cards": {
+    "categoriesCount": 0,
+    "critical": 0,
+    "error": 0,
+    "info": 0,
+    "kindsCount": 0,
+    "totalAlerts": 0,
+    "totalEvents": 0,
+    "warning": 0
+  },
+  "events": [],
+  "source": "",
+  "total": 0
+}
+

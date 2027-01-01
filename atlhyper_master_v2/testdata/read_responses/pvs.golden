@@ -1,0 +1,65 @@
+=== GET /api/v2/pvs → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "accessModes": [
+        "access mode"
+      ],
+      "age": "12m",
+      "capacity": "capacity",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "name": "checkout",
+      "phase": "phase",
+      "reclaimPolicy": "reclaim policy",
+      "status": {
+        "code": "unknown",
+        "tone": "unknown"
+      },
+      "storageClass": "storage class"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/pvs/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "accessModes": [
+      "access mode"
+    ],
+    "capacity": "capacity",
+    "claim": {
+      "kind": "persistentvolumeclaim",
+      "name": "claim ref name",
+      "namespace": "claim ref ns"
+    },
+    "createdAt": "1999-12-31T23:51:00Z",
+    "name": "checkout",
+    "reclaimPolicy": "reclaim policy",
+    "source": "volume source type",
+    "status": {
+      "code": "unknown",
+      "tone": "unknown"
+    },
+    "storageClass": "storage class",
+    "usedBy": [],
+    "usedByCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    }
+  },
+  "message": "获取成功"
+}
+

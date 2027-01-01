@@ -1,0 +1,162 @@
+=== GET /api/v2/code/changes → 200 ===
+{
+  "commits": [],
+  "from": "1999-12-31T23:03:00Z",
+  "method": "none",
+  "reason": "github_not_connected",
+  "releases": [],
+  "repo": "",
+  "revision": "",
+  "revisionBasis": "",
+  "to": "2000-01-01T00:03:00Z"
+}
+
+=== GET /api/v2/code/commits/{sha} → 404 ===
+{
+  "code": "not_found",
+  "error": "这个集群里没见过这个服务，也没有它的登记"
+}
+
+=== GET /api/v2/code/history → 404 ===
+{
+  "code": "not_found",
+  "error": "这个集群里没见过这个服务，也没有它的登记"
+}
+
+=== GET /api/v2/code/snippet → 404 ===
+{
+  "code": "not_found",
+  "error": "这个集群里没见过这个服务，也没有它的登记"
+}
+
+=== GET /api/v2/code/sources → 200 ===
+{
+  "data": [
+    {
+      "conflict": null,
+      "environment": "prod",
+      "hints": [
+        "vcs_attributes_missing",
+        "no_pods"
+      ],
+      "live": {
+        "pods": 0,
+        "revisions": [
+          {
+            "basis": "resource",
+            "pods": 0,
+            "revision": "vcsrevision",
+            "short": "vcsrevision"
+          }
+        ],
+        "rolling": false
+      },
+      "missing": [
+        "repo"
+      ],
+      "namespace": "shop",
+      "readable": "no_repo",
+      "registration": {
+        "environment": "prod",
+        "namespace": "shop",
+        "repo": "repo",
+        "service": "checkout",
+        "subdir": "subdir",
+        "updatedAt": "1999-12-31T23:55:00Z"
+      },
+      "repo": "",
+      "repoBasis": "",
+      "repoHost": "",
+      "repoUrl": "",
+      "seen": true,
+      "service": "checkout",
+      "state": "partial",
+      "subdir": "subdir"
+    }
+  ],
+  "summary": {
+    "conflicts": 0,
+    "found": 0,
+    "none": 0,
+    "partial": 1,
+    "services": 1
+  }
+}
+
+=== GET /api/v2/code/sources/{namespace}/{name} → 200 ===
+{
+  "evidence": [
+    {
+      "kind": "image",
+      "repos": [],
+      "revisions": [],
+      "status": "unknown"
+    },
+    {
+      "kind": "resource",
+      "repos": [],
+      "revisions": [
+        "vcsrevision"
+      ],
+      "status": "found"
+    },
+    {
+      "kind": "version",
+      "repos": [],
+      "revisions": [],
+      "status": "absent"
+    },
+    {
+      "kind": "registration",
+      "repos": [],
+      "revisions": [],
+      "status": "absent"
+    }
+  ],
+  "history": [],
+  "k8sNamespace": "shop",
+  "pods": [],
+  "source": {
+    "conflict": null,
+    "environment": "prod",
+    "hints": [
+      "vcs_attributes_missing",
+      "no_pods"
+    ],
+    "live": {
+      "pods": 0,
+      "revisions": [
+        {
+          "basis": "resource",
+          "pods": 0,
+          "revision": "vcsrevision",
+          "short": "vcsrevision"
+        }
+      ],
+      "rolling": false
+    },
+    "missing": [
+      "repo"
+    ],
+    "namespace": "shop",
+    "readable": "no_repo",
+    "registration": {
+      "environment": "prod",
+      "namespace": "shop",
+      "repo": "repo",
+      "service": "checkout",
+      "subdir": "subdir",
+      "updatedAt": "1999-12-31T23:55:00Z"
+    },
+    "repo": "",
+    "repoBasis": "",
+    "repoHost": "",
+    "repoUrl": "",
+    "seen": true,
+    "service": "checkout",
+    "state": "partial",
+    "subdir": "subdir"
+  },
+  "workload": "Deployment/checkout"
+}
+

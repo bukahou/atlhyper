@@ -1,0 +1,3 @@
+=== GET /health → 200 ===
+不是 JSON：text/plain; charset=utf-8，2 字节，跳到 ""
+

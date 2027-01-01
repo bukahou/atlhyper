@@ -1,0 +1,288 @@
+=== GET /api/v2/insights/capacity → 200 ===
+{
+  "actions": [],
+  "detail": [],
+  "headline": {
+    "code": "capacity.full_volume",
+    "params": {
+      "name": "pvc",
+      "namespace": "shop"
+    }
+  },
+  "scope": "capacity",
+  "tone": "crit"
+}
+
+=== GET /api/v2/insights/errors → 200 ===
+{
+  "actions": [
+    {
+      "code": "view_error",
+      "target": {
+        "kind": "error",
+        "ref": "616502f2becd33af"
+      }
+    }
+  ],
+  "detail": [
+    {
+      "code": "errors.fresh",
+      "params": {
+        "n": 1
+      }
+    },
+    {
+      "code": "errors.top",
+      "params": {
+        "pct": 100,
+        "service": "checkout"
+      }
+    }
+  ],
+  "headline": {
+    "code": "errors.some",
+    "params": {
+      "kinds": 1,
+      "occurrences": 9,
+      "span": 3600
+    }
+  },
+  "scope": "errors",
+  "tone": "warn"
+}
+
+=== GET /api/v2/insights/incidents → 200 ===
+{
+  "actions": [],
+  "detail": [],
+  "headline": {
+    "code": "incidents.quiet_since",
+    "params": {
+      "at": "2000-01-01T00:01:00Z"
+    }
+  },
+  "scope": "incidents",
+  "tone": "ok"
+}
+
+=== GET /api/v2/insights/infra → 200 ===
+{
+  "actions": [
+    {
+      "code": "view_capacity",
+      "target": {
+        "kind": "capacity",
+        "ref": ""
+      }
+    }
+  ],
+  "detail": [
+    {
+      "code": "infra.hardware_temp",
+      "params": {
+        "celsius": 12.5,
+        "node": "node-1",
+        "part": "other_temp"
+      }
+    },
+    {
+      "code": "infra.usage",
+      "params": {
+        "cpuPct": 35.5,
+        "memoryPct": 4.5
+      }
+    }
+  ],
+  "headline": {
+    "code": "infra.offline",
+    "params": {
+      "offline": 15,
+      "total": 47
+    }
+  },
+  "scope": "infra",
+  "tone": "crit"
+}
+
+=== GET /api/v2/insights/map → 200 ===
+{
+  "actions": [],
+  "detail": [],
+  "headline": {
+    "code": "map.ok",
+    "params": {
+      "calls": 0,
+      "span": 900
+    }
+  },
+  "scope": "map",
+  "tone": "ok"
+}
+
+=== GET /api/v2/insights/node → 200 ===
+{
+  "actions": [],
+  "detail": [
+    {
+      "code": "node.usage",
+      "params": {
+        "cpuPct": 56.5,
+        "memoryPct": 56.5
+      }
+    },
+    {
+      "code": "node.pod_restarted_at",
+      "params": {
+        "at": "1999-12-31T23:56:00Z",
+        "pod": "checkout-7c9f8d6b5-x2x4z",
+        "restarts": 2
+      }
+    },
+    {
+      "code": "node.hardware",
+      "params": {
+        "part": "other_temp"
+      }
+    }
+  ],
+  "headline": {
+    "code": "node.nic_down",
+    "params": {
+      "lastAt": "1999-12-31T23:56:00Z",
+      "nic": "interface"
+    }
+  },
+  "scope": "node",
+  "tone": "warn"
+}
+
+=== GET /api/v2/insights/resource → 200 ===
+{
+  "actions": [],
+  "detail": [
+    {
+      "code": "resource.last_exit",
+      "params": {
+        "reason": "last termination reason"
+      }
+    }
+  ],
+  "headline": {
+    "code": "resource.pod_restarted",
+    "params": {
+      "container": "checkout-7c9f8d6b5-x2x4z",
+      "restarts": 12
+    }
+  },
+  "scope": "resource",
+  "tone": "warn"
+}
+
+=== GET /api/v2/insights/service → 200 ===
+{
+  "actions": [],
+  "detail": [
+    {
+      "code": "service.slowest_op",
+      "params": {
+        "operation": "operation name",
+        "p95Ms": 10.5
+      }
+    }
+  ],
+  "headline": {
+    "code": "service.ok",
+    "params": {
+      "p95Ms": 10.5,
+      "span": 900
+    }
+  },
+  "scope": "service",
+  "tone": "ok"
+}
+
+=== GET /api/v2/insights/services → 200 ===
+{
+  "actions": [
+    {
+      "code": "view_map",
+      "target": {
+        "kind": "map",
+        "ref": ""
+      }
+    }
+  ],
+  "detail": [
+    {
+      "code": "services.busiest",
+      "params": {
+        "name": "checkout"
+      }
+    },
+    {
+      "code": "services.slowest",
+      "params": {
+        "name": "checkout",
+        "p95Ms": 10.5
+      }
+    }
+  ],
+  "headline": {
+    "code": "services.ok",
+    "params": {
+      "span": 900,
+      "total": 1
+    }
+  },
+  "scope": "services",
+  "tone": "ok"
+}
+
+=== GET /api/v2/insights/slo → 200 ===
+{
+  "actions": [],
+  "detail": [],
+  "headline": {
+    "code": "slo.not_collected",
+    "params": {
+      "count": 1
+    }
+  },
+  "scope": "slo",
+  "tone": "unknown"
+}
+
+=== GET /api/v2/insights/trace → 200 ===
+{
+  "actions": [
+    {
+      "code": "view_service",
+      "target": {
+        "kind": "service",
+        "ref": "namespace name/checkout"
+      }
+    }
+  ],
+  "detail": [
+    {
+      "code": "trace.shape",
+      "params": {
+        "durationMs": 51,
+        "services": 8,
+        "spans": 53
+      }
+    }
+  ],
+  "headline": {
+    "code": "trace.slowest",
+    "params": {
+      "operation": "POST /orders",
+      "pct": 100,
+      "selfMs": 51,
+      "service": "checkout"
+    }
+  },
+  "scope": "trace",
+  "tone": "ok"
+}
+

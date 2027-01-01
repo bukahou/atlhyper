@@ -1,0 +1,309 @@
+=== GET /api/v2/errors → 200 ===
+{
+  "clientRising": null,
+  "contentHidden": false,
+  "environments": [
+    {
+      "count": 1,
+      "name": "prod"
+    }
+  ],
+  "from": "1999-12-31T23:49:00Z",
+  "items": [
+    {
+      "affectedRequests": {
+        "count": 60,
+        "pct": 100
+      },
+      "call": true,
+      "class": "server",
+      "count": 9,
+      "environment": "prod",
+      "fingerprint": "616502f2becd33af",
+      "firstSeen": "1999-12-31T23:56:00Z",
+      "incidentId": "",
+      "known": false,
+      "lastSeen": "1999-12-31T23:56:00Z",
+      "method": "method",
+      "namespace": "shop",
+      "operation": "POST /orders",
+      "operationHidden": false,
+      "peer": "peer",
+      "peerHidden": false,
+      "related": [],
+      "sampleMessage": "message",
+      "series": [
+        56
+      ],
+      "service": "checkout",
+      "state": "new",
+      "statusCode": 27,
+      "type": "error type"
+    }
+  ],
+  "perStep": {
+    "fresh": [
+      56
+    ],
+    "old": [
+      0
+    ]
+  },
+  "rules": {
+    "baselineDays": 7,
+    "freshHours": 24,
+    "quietHours": 24,
+    "risingApplies": true,
+    "risingFactor": 3
+  },
+  "services": [
+    {
+      "anyNamespace": false,
+      "count": 9,
+      "distinguishBy": "",
+      "name": "checkout",
+      "namespace": "shop",
+      "selected": false
+    }
+  ],
+  "stepSeconds": 17,
+  "summary": {
+    "byClass": {
+      "client": {
+        "byState": {
+          "back": 0,
+          "known": 0,
+          "new": 0,
+          "ongoing": 0,
+          "rising": 0
+        },
+        "kinds": 0,
+        "occurrences": 0
+      },
+      "server": {
+        "byState": {
+          "back": 0,
+          "known": 0,
+          "new": 1,
+          "ongoing": 0,
+          "rising": 0
+        },
+        "kinds": 1,
+        "occurrences": 9
+      }
+    },
+    "byState": {
+      "back": 0,
+      "known": 0,
+      "new": 1,
+      "ongoing": 0,
+      "rising": 0
+    },
+    "errorRequestPct": 100,
+    "kinds": 1,
+    "occurrences": 9,
+    "topService": "checkout",
+    "topServiceCount": 9,
+    "topServicePct": 100
+  },
+  "to": "1999-12-31T23:56:00Z",
+  "truncated": false,
+  "window": {
+    "from": "1999-12-31T23:03:00Z",
+    "minutes": 60,
+    "to": "2000-01-01T00:03:00Z"
+  }
+}
+
+=== GET /api/v2/errors/{fingerprint} → 200 ===
+{
+  "codeLocation": {
+    "file": "code file",
+    "line": 51
+  },
+  "codeWindow": {
+    "env": "prod",
+    "from": "1999-12-31T23:56:00Z",
+    "to": "2000-01-01T00:03:00Z"
+  },
+  "concentration": {
+    "kind": "unknown",
+    "node": "",
+    "pct": 0,
+    "pod": "",
+    "pods": 0
+  },
+  "dimensions": [],
+  "dimensionsOnly": [
+    {
+      "field": "field",
+      "value": "value"
+    }
+  ],
+  "episodes": [
+    {
+      "count": 18,
+      "endedAt": "",
+      "incidentId": "",
+      "startedAt": "1999-12-31T23:56:00Z"
+    }
+  ],
+  "from": "1999-12-31T23:49:00Z",
+  "group": {
+    "affectedRequests": {
+      "count": 60,
+      "pct": 100
+    },
+    "call": true,
+    "class": "server",
+    "count": 9,
+    "environment": "prod",
+    "fingerprint": "616502f2becd33af",
+    "firstSeen": "1999-12-31T23:56:00Z",
+    "incidentId": "",
+    "known": false,
+    "lastSeen": "1999-12-31T23:56:00Z",
+    "method": "method",
+    "namespace": "shop",
+    "operation": "POST /orders",
+    "operationHidden": false,
+    "peer": "peer",
+    "peerHidden": false,
+    "related": [],
+    "sampleMessage": "message",
+    "series": [
+      56
+    ],
+    "service": "checkout",
+    "state": "new",
+    "statusCode": 27,
+    "type": "error type"
+  },
+  "incident": null,
+  "kills": [],
+  "locks": {
+    "content": false,
+    "logs": false
+  },
+  "logs": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "body": "body",
+      "level": "error",
+      "service": "checkout",
+      "severity": "critical",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+    }
+  ],
+  "outside": null,
+  "quiet": false,
+  "recurrence": {
+    "current": {
+      "count": 18,
+      "endedAt": "",
+      "incidentId": "",
+      "startedAt": "1999-12-31T23:56:00Z"
+    },
+    "earlier": 0,
+    "earlierAtLeast": false,
+    "previous": null,
+    "seenBefore": false
+  },
+  "regrouped": false,
+  "rules": {
+    "baselineDays": 7,
+    "freshHours": 24,
+    "quietHours": 24,
+    "risingApplies": true,
+    "risingFactor": 3
+  },
+  "sampleCommon": {
+    "message": "message",
+    "rootOperation": "POST /orders",
+    "rootService": "root service",
+    "sameMessage": true,
+    "sameRequest": true
+  },
+  "samples": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "durationMs": 50.5,
+      "errorSource": "source",
+      "message": "message",
+      "peer": "peer",
+      "pod": "checkout-7c9f8d6b5-x2x4z",
+      "rootOperation": "POST /orders",
+      "rootService": "root service",
+      "spanId": "00f067aa0ba902b7",
+      "statusCode": 27,
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+    }
+  ],
+  "splitBy": "",
+  "splitInto": [],
+  "stack": null,
+  "stepSeconds": 17,
+  "to": "1999-12-31T23:56:00Z"
+}
+
+=== GET /api/v2/errors/{fingerprint}/code → 200 ===
+{
+  "callPath": {
+    "inner": 0,
+    "listed": [],
+    "restLib": 0,
+    "restOwn": 0
+  },
+  "candidates": [],
+  "frames": [],
+  "headline": {
+    "fix": "register_source",
+    "kind": "not_located",
+    "unchangedSeconds": null
+  },
+  "method": "none",
+  "origin": {
+    "firstSeen": {
+      "at": "1999-12-31T23:56:00Z",
+      "basis": "error_group"
+    },
+    "gapSeconds": null,
+    "lastChange": null,
+    "lines": [],
+    "liveSince": null,
+    "reasons": [
+      "no_code_source",
+      "stack_unrecognized"
+    ],
+    "releasesBefore": [],
+    "verdict": "unknown"
+  },
+  "precision": "none",
+  "primary": null,
+  "reasons": [
+    "no_code_source",
+    "stack_unrecognized"
+  ],
+  "releasesBeforeEpisode": [],
+  "sampleAt": "1999-12-31T23:56:00Z",
+  "samplePod": "checkout-7c9f8d6b5-x2x4z",
+  "source": {
+    "private": false,
+    "repo": "",
+    "repoBasis": "",
+    "revision": "",
+    "revisionBasis": "",
+    "sampleRevision": "",
+    "short": ""
+  },
+  "timeline": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "before": false,
+      "gapSeconds": null,
+      "kind": "first_seen"
+    }
+  ],
+  "treeTruncated": false
+}
+

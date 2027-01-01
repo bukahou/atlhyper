@@ -1,0 +1,98 @@
+=== GET /api/v2/node-metrics/{name}/history → 200 ===
+{
+  "data": {
+    "cpu": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "disk": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "memory": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "temp": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ]
+  },
+  "end": "2000-01-01T00:03:00Z",
+  "nicDrops": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "nic": "interface",
+      "times": 2
+    }
+  ],
+  "nodeName": "node-1",
+  "source": "live",
+  "start": "1999-12-31T00:03:00Z"
+}
+
+=== GET /api/v2/node-metrics/{name}/programs → 200 ===
+{
+  "end": "2000-01-01T00:03:00Z",
+  "lists": [
+    {
+      "order": [
+        [
+          0
+        ]
+      ],
+      "resource": "resource",
+      "rows": [
+        {
+          "color": 3,
+          "inside": "unit",
+          "kind": "kind",
+          "name": "program",
+          "peak": 51.5,
+          "points": [
+            51.5
+          ],
+          "share": 100,
+          "value": 51.5
+        },
+        {
+          "color": 0,
+          "inside": "",
+          "kind": "other",
+          "name": "",
+          "peak": 0,
+          "points": [
+            0
+          ],
+          "share": 0,
+          "value": 0
+        }
+      ],
+      "stepSeconds": 17,
+      "times": [
+        "1999-12-31T23:56:00Z"
+      ],
+      "total": [
+        51.5
+      ]
+    }
+  ],
+  "notCounted": [
+    "cpu",
+    "memory",
+    "disk",
+    "read",
+    "write"
+  ],
+  "start": "1999-12-31T23:03:00Z",
+  "state": "ok"
+}
+

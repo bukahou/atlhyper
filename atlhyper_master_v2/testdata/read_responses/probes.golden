@@ -1,0 +1,52 @@
+=== GET /api/v2/probes/config → 200 ===
+{
+  "items": [
+    {
+      "configured": true,
+      "expect": "expect",
+      "failAfter": 38,
+      "host": "shop.example.com",
+      "intervalSeconds": 14,
+      "path": "path",
+      "updatedAt": "1999-12-31T23:55:00Z",
+      "updatedBy": "alice"
+    }
+  ],
+  "options": {
+    "expects": [
+      "2xx",
+      "2xx_3xx"
+    ],
+    "failAfterMax": 10,
+    "failAfterMin": 1,
+    "intervalMax": 3600,
+    "intervalMin": 30
+  }
+}
+
+=== GET /api/v2/probes/{host}/series → 200 ===
+{
+  "bucketSeconds": 1800,
+  "count": 9,
+  "failed": 0,
+  "host": "shop.example.com",
+  "lastFailure": null,
+  "points": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "count": 9,
+      "failed": 0,
+      "phasesMs": {
+        "connect": 18.5,
+        "dns": 33.5,
+        "tls": 47.5,
+        "ttfb": 50.5
+      },
+      "totalMs": 54.5,
+      "unverified": 0
+    }
+  ],
+  "unverified": 0,
+  "window": "24h"
+}
+

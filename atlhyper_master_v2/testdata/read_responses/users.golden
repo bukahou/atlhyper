@@ -1,0 +1,10 @@
+=== GET /api/v2/users/assignable → 200 ===
+{
+  "users": [
+    {
+      "id": 2,
+      "name": "display name"
+    }
+  ]
+}
+

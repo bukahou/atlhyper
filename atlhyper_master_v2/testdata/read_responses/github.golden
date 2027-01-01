@@ -1,0 +1,15 @@
+=== GET /api/github/connection → 200 ===
+{
+  "data": {
+    "accountLogin": "",
+    "avatarUrl": "",
+    "configured": false,
+    "connected": false,
+    "installationId": 0
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/github/repos → 404 ===
+404
+

@@ -1,0 +1,724 @@
+=== GET /api/v2/machines → 200 ===
+{
+  "intake": "station_outdated",
+  "machines": [
+    {
+      "collect": {
+        "apps": false,
+        "docker": true,
+        "files": [
+          "/var/log/app.log"
+        ],
+        "logs": "all",
+        "programs": true
+      },
+      "containers": {
+        "alerting": 0,
+        "running": 1,
+        "stopped": 0
+      },
+      "cpuCores": 40,
+      "cpuPct": 56.5,
+      "createdAt": "1999-12-31T23:50:00Z",
+      "createdBy": "alice",
+      "diskPct": 56.5,
+      "docker": "ok",
+      "followsChanges": false,
+      "id": "m-1",
+      "lacks": {
+        "collect": [],
+        "measures": [],
+        "why": ""
+      },
+      "lastSeenAt": null,
+      "memoryBytes": 41,
+      "memoryPct": 56.5,
+      "model": "",
+      "name": "backup-01",
+      "officialPrograms": false,
+      "oldInstall": false,
+      "os": "os",
+      "outdated": false,
+      "program": {
+        "canUpdate": false,
+        "state": "unknown",
+        "update": null,
+        "version": "",
+        "why": ""
+      },
+      "reads": [],
+      "rerunCommand": "",
+      "scripts": {
+        "failed": 0,
+        "late": 0,
+        "own": 1
+      },
+      "silentSince": null,
+      "sometimesOff": true,
+      "state": "waiting",
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      },
+      "switching": false,
+      "tokenIssuedAt": "1999-12-31T23:55:00Z"
+    }
+  ],
+  "publicUrl": "",
+  "silent": 0,
+  "silentAfterSeconds": 300,
+  "updates": {
+    "auto": false,
+    "builtAt": null,
+    "carried": "",
+    "running": 0,
+    "signed": false,
+    "stoppedBy": [],
+    "updatable": 0
+  }
+}
+
+=== GET /api/v2/machines/{id} → 200 ===
+{
+  "apps": {
+    "drops": [],
+    "receiver": null,
+    "services": [],
+    "spansPerMinute": 10000
+  },
+  "clusterId": "c1",
+  "containers": [
+    {
+      "alerting": false,
+      "cpuPct": 0.4375,
+      "image": "registry.example.com/shop/checkout:v2",
+      "memoryBytes": 38,
+      "name": "app",
+      "project": "project",
+      "quiet": false,
+      "restarts": 2,
+      "state": "running",
+      "stoppedAt": null,
+      "uptimeSeconds": 15,
+      "whyQuiet": ""
+    }
+  ],
+  "gauges": {
+    "absent": [
+      {
+        "key": "diskIO",
+        "reason": "root_device"
+      },
+      {
+        "key": "temp",
+        "reason": "unavailable"
+      }
+    ],
+    "items": [
+      {
+        "fill": 56.5,
+        "free": 0,
+        "key": "cpu",
+        "mount": "",
+        "of": 40,
+        "tone": "ok",
+        "usual": null,
+        "value": 56.5
+      },
+      {
+        "fill": 56.5,
+        "free": 36,
+        "key": "memory",
+        "mount": "",
+        "of": 41,
+        "tone": "unknown",
+        "usual": null,
+        "value": 56.5
+      },
+      {
+        "fill": 56.5,
+        "free": 20,
+        "key": "disk",
+        "mount": "/",
+        "of": 41,
+        "tone": "ok",
+        "usual": null,
+        "value": 56.5
+      },
+      {
+        "fill": 84.8,
+        "free": 0,
+        "key": "network",
+        "mount": "",
+        "of": 56,
+        "tone": "warn",
+        "usual": null,
+        "value": 85
+      }
+    ]
+  },
+  "hardware": {
+    "checks": 5,
+    "issues": [
+      {
+        "aboveOthers": null,
+        "device": "chip name",
+        "nodeName": "backup-01",
+        "part": "other_temp",
+        "status": "crit",
+        "unit": "celsius",
+        "value": 12.5
+      },
+      {
+        "aboveOthers": null,
+        "device": "",
+        "nodeName": "backup-01",
+        "part": "undervolt",
+        "status": "crit",
+        "unit": "",
+        "value": null
+      }
+    ]
+  },
+  "logDrop": null,
+  "machine": {
+    "collect": {
+      "apps": false,
+      "docker": true,
+      "files": [
+        "/var/log/app.log"
+      ],
+      "logs": "all",
+      "programs": true
+    },
+    "containers": {
+      "alerting": 0,
+      "running": 1,
+      "stopped": 0
+    },
+    "cpuCores": 40,
+    "cpuPct": 56.5,
+    "createdAt": "1999-12-31T23:50:00Z",
+    "createdBy": "alice",
+    "diskPct": 56.5,
+    "docker": "ok",
+    "followsChanges": false,
+    "id": "m-1",
+    "lacks": {
+      "collect": [],
+      "measures": [],
+      "why": ""
+    },
+    "lastSeenAt": null,
+    "memoryBytes": 41,
+    "memoryPct": 56.5,
+    "model": "",
+    "name": "backup-01",
+    "officialPrograms": false,
+    "oldInstall": false,
+    "os": "os",
+    "outdated": false,
+    "program": {
+      "canUpdate": false,
+      "state": "unknown",
+      "update": null,
+      "version": "",
+      "why": ""
+    },
+    "reads": [],
+    "rerunCommand": "",
+    "scripts": {
+      "failed": 0,
+      "late": 0,
+      "own": 1
+    },
+    "silentSince": null,
+    "sometimesOff": true,
+    "state": "waiting",
+    "status": {
+      "code": "ok",
+      "tone": "ok"
+    },
+    "switching": false,
+    "tokenIssuedAt": "1999-12-31T23:55:00Z"
+  },
+  "node": {
+    "agentMemoryBytes": 1,
+    "conntrackUsagePct": null,
+    "cpu": {
+      "cores": 40,
+      "freqHz": [
+        38.5
+      ],
+      "freqMaxHz": 6.5,
+      "iowaitPct": 60.5,
+      "load1": 53.5,
+      "load15": 16.5,
+      "load5": 49.5,
+      "systemPct": 12.5,
+      "usagePct": 56.5,
+      "userPct": 58.5
+    },
+    "cpuLoadPerCore": 1.34,
+    "disks": [
+      {
+        "availBytes": 20,
+        "awaitReadMs": 46.5,
+        "awaitWriteMs": 21.5,
+        "device": "/dev/sda1",
+        "flush": {
+          "awaitMs": 22.5,
+          "perMinute": 41.5
+        },
+        "fsType": "fstype",
+        "inodeUsagePct": 51.5,
+        "ioUnknown": true,
+        "ioUtilPct": 49.5,
+        "mountPoint": "/",
+        "queueDepth": 22.5,
+        "readBytesPerSec": 33.5,
+        "readIOPS": 49.5,
+        "readOnly": true,
+        "totalBytes": 41,
+        "usagePct": 56.5,
+        "writeBytesPerSec": 12.5,
+        "writeIOPS": 22.5
+      }
+    ],
+    "fileFdUsagePct": null,
+    "finishedPods": 0,
+    "hardware": {
+      "cooling": [
+        {
+          "curState": 43,
+          "maxState": 51,
+          "name": "checkout",
+          "type": "type"
+        }
+      ],
+      "fans": [
+        {
+          "chip": "chip",
+          "rpm": 43.5,
+          "sensor": "sensor"
+        }
+      ],
+      "undervoltAlarm": true
+    },
+    "hardwareProfile": "hardware profile",
+    "health": {
+      "arrays": [
+        {
+          "active": 12,
+          "failed": 29,
+          "findings": [
+            {
+              "code": "array_missing",
+              "from": 57,
+              "known": true,
+              "tone": "crit",
+              "value": 45
+            }
+          ],
+          "name": "checkout",
+          "required": 57,
+          "spare": 37,
+          "state": "state",
+          "syncedPct": 51.5,
+          "tone": "crit"
+        }
+      ],
+      "disks": [
+        {
+          "celsius": 52.5,
+          "device": "/dev/sda1",
+          "findings": [
+            {
+              "code": "spare_low",
+              "from": 5650,
+              "known": true,
+              "tone": "warn",
+              "value": 5050
+            },
+            {
+              "code": "wear_high",
+              "from": null,
+              "known": true,
+              "tone": "warn",
+              "value": 850
+            },
+            {
+              "code": "sectors_bad",
+              "from": null,
+              "known": true,
+              "tone": "warn",
+              "value": 49
+            }
+          ],
+          "kind": "kind",
+          "model": "model",
+          "mounts": [],
+          "pending": 49,
+          "powerOnHours": 31,
+          "readAt": "1999-12-31T23:56:00Z",
+          "readBytes": 9.5,
+          "reallocated": 58,
+          "reused": false,
+          "sizeBytes": 36,
+          "spareLeftPct": 5050,
+          "spareLimitPct": 5650,
+          "tone": "warn",
+          "uncorrectable": 1,
+          "unread": "unread",
+          "wear": {
+            "days": null,
+            "state": "past",
+            "usedPct": 850,
+            "watchedDays": 0
+          },
+          "writtenBytes": 48.5,
+          "writtenDayBytes": null
+        }
+      ],
+      "memory": {
+        "corrected": 33,
+        "findings": [],
+        "tone": "ok",
+        "uncorrected": 38
+      },
+      "pools": [
+        {
+          "findings": [
+            {
+              "code": "pool_failed",
+              "from": null,
+              "known": true,
+              "tone": "crit",
+              "value": null
+            }
+          ],
+          "name": "checkout",
+          "state": "state",
+          "tone": "crit"
+        }
+      ],
+      "reader": {
+        "fix": "",
+        "state": "not_linux"
+      },
+      "restUnread": true,
+      "tone": "crit",
+      "worst": {
+        "finding": {
+          "code": "array_missing",
+          "from": 57,
+          "known": true,
+          "tone": "crit",
+          "value": 45
+        },
+        "model": "",
+        "more": 1,
+        "name": "checkout",
+        "part": "array"
+      }
+    },
+    "kernel": "kernel",
+    "levels": {
+      "conntrack": "unknown",
+      "cpu": "good",
+      "cpuLoad": "warn",
+      "disks": [
+        {
+          "inode": "unknown",
+          "ioUtil": "unknown",
+          "usage": "good"
+        }
+      ],
+      "entropy": "unknown",
+      "fileFd": "unknown",
+      "iowait": "unknown",
+      "memory": "unknown",
+      "oomKill": "unknown",
+      "procsBlocked": "unknown",
+      "psi": {
+        "cpuSome": "good",
+        "ioFull": "good",
+        "ioSome": "good",
+        "memFull": "good",
+        "memSome": "good"
+      },
+      "swap": "unknown",
+      "timeSync": "unknown",
+      "vmstat": {
+        "majorFaults": "good",
+        "swapIn": "warn",
+        "swapOut": "warn"
+      }
+    },
+    "memory": {
+      "availableBytes": 36,
+      "buffersBytes": 32,
+      "cachedBytes": 35,
+      "freeBytes": 35,
+      "oomKillTotal": 33,
+      "swapFreeBytes": 16,
+      "swapTotalBytes": 44,
+      "swapUsagePct": 53.5,
+      "totalBytes": 41,
+      "usagePct": 56.5
+    },
+    "namedVolume": null,
+    "networks": [
+      {
+        "carrier": {
+          "downSince": "1999-12-31T23:56:00Z",
+          "drops": 42,
+          "from": "1999-12-31T23:49:00Z",
+          "recent": [
+            {
+              "after": "1999-12-31T23:56:00Z",
+              "at": "1999-12-31T23:56:00Z",
+              "times": 2
+            }
+          ],
+          "windowSeconds": 43
+        },
+        "interface": "interface",
+        "mtu": 44,
+        "rxBytesPerSec": 47.5,
+        "rxDropPerSec": 15.5,
+        "rxErrPerSec": 15.5,
+        "rxPktPerSec": 19.5,
+        "speedBps": 56,
+        "txBytesPerSec": 37.5,
+        "txDropPerSec": 9.5,
+        "txErrPerSec": 49.5,
+        "txPktPerSec": 17.5,
+        "up": true
+      }
+    ],
+    "nic": {
+      "drops": 42,
+      "nics": [
+        {
+          "countedFrom": null,
+          "drops": 42,
+          "lastDropAt": "1999-12-31T23:56:00Z",
+          "lastDropBefore": null,
+          "name": "interface",
+          "state": "down"
+        }
+      ],
+      "state": "down",
+      "tone": "warn",
+      "windowHours": 0
+    },
+    "nodeIP": "203.0.113.7",
+    "nodeName": "backup-01",
+    "os": "os",
+    "pending": [
+      "pending"
+    ],
+    "pods": 0,
+    "primaryDiskIndex": 0,
+    "psi": {
+      "cpuSomePct": 25.5,
+      "ioFullPct": 16.5,
+      "ioSomePct": 49.5,
+      "memFullPct": 35.5,
+      "memSomePct": 6.5
+    },
+    "role": "",
+    "softnet": {
+      "droppedPerSec": 14.5,
+      "squeezedPerSec": 46.5
+    },
+    "status": {
+      "code": "ok",
+      "tone": "ok"
+    },
+    "system": {
+      "arpEntries": 43,
+      "conntrackEntries": 3,
+      "conntrackLimit": 38,
+      "entropyBits": 3,
+      "filefdAllocated": 19,
+      "filefdMax": 58,
+      "filefdUnlimited": true,
+      "procsBlocked": 51,
+      "procsRunning": 10,
+      "timeOffsetMs": 8.5,
+      "timeSynced": true
+    },
+    "tcp": {
+      "alloc": 27,
+      "currEstab": 17,
+      "inUse": 6,
+      "socketsUsed": 9,
+      "timeWait": 14
+    },
+    "temperature": {
+      "cpuCritC": 59.5,
+      "cpuMaxC": 11.5,
+      "cpuTempC": 25.5,
+      "sensors": [
+        {
+          "chip": "chip",
+          "chipName": "chip name",
+          "critC": 3.5,
+          "currentC": 12.5,
+          "maxC": 7.5,
+          "sensor": "sensor"
+        }
+      ]
+    },
+    "timestamp": "1999-12-31T23:56:00Z",
+    "unavailable": [
+      "unavailable"
+    ],
+    "uptime": 6,
+    "vmstat": {
+      "pgFaultPerSec": 5.5,
+      "pgMajFaultPerSec": 13.5,
+      "pswpInPerSec": 17.5,
+      "pswpOutPerSec": 22.5
+    },
+    "volumes": [
+      {
+        "availBytes": 20,
+        "device": "/dev/sda1",
+        "fsType": "fstype",
+        "ioAbsent": "root_device",
+        "leftPct": 48.78048780487805,
+        "mount": "/",
+        "otherMounts": [],
+        "outlook": {
+          "days": null,
+          "fullAt": "",
+          "state": "insufficient_data"
+        },
+        "primary": true,
+        "readBytesPerSec": null,
+        "role": "system",
+        "sharesDevice": false,
+        "tone": "ok",
+        "totalBytes": 41,
+        "usagePct": 56.5,
+        "writeBytesPerSec": null
+      }
+    ]
+  },
+  "scripts": [
+    {
+      "builtin": false,
+      "everySeconds": null,
+      "exitCode": 9,
+      "expectedAt": null,
+      "failures": 0,
+      "judging": "paused",
+      "kind": "kind",
+      "lastStartAt": "1999-12-31T23:56:00Z",
+      "name": "checkout",
+      "quiet": false,
+      "runs": 0,
+      "seconds": 47,
+      "state": "paused",
+      "user": "user",
+      "usualSeconds": null
+    }
+  ],
+  "silences": []
+}
+
+=== GET /api/v2/machines/{id}/history → 200 ===
+{
+  "data": {
+    "cpu": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "disk": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "memory": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ],
+    "temp": [
+      {
+        "timestamp": "1999-12-31T23:56:00Z",
+        "value": 51.5
+      }
+    ]
+  },
+  "end": "2000-01-01T00:03:00Z",
+  "nicDrops": [],
+  "nodeName": "machine/backup-01",
+  "source": "live",
+  "start": "1999-12-31T00:03:00Z"
+}
+
+=== GET /api/v2/machines/{id}/programs → 200 ===
+{
+  "end": "2000-01-01T00:03:00Z",
+  "lists": [
+    {
+      "order": [
+        [
+          0
+        ]
+      ],
+      "resource": "resource",
+      "rows": [
+        {
+          "color": 3,
+          "inside": "unit",
+          "kind": "kind",
+          "name": "program",
+          "peak": 51.5,
+          "points": [
+            51.5
+          ],
+          "share": 100,
+          "value": 51.5
+        },
+        {
+          "color": 0,
+          "inside": "",
+          "kind": "other",
+          "name": "",
+          "peak": 0,
+          "points": [
+            0
+          ],
+          "share": 0,
+          "value": 0
+        }
+      ],
+      "stepSeconds": 17,
+      "times": [
+        "1999-12-31T23:56:00Z"
+      ],
+      "total": [
+        51.5
+      ]
+    }
+  ],
+  "notCounted": [
+    "cpu",
+    "memory",
+    "disk",
+    "read",
+    "write"
+  ],
+  "start": "1999-12-31T23:03:00Z",
+  "state": "ok"
+}
+

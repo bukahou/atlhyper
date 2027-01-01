@@ -1,0 +1,56 @@
+=== GET /api/v2/audit/logs → 200 ===
+{
+  "data": [
+    {
+      "action": "login",
+      "durationMs": 0,
+      "id": 2,
+      "ip": "127.0.0.1",
+      "method": "POST",
+      "path": "/api/v2/user/login",
+      "resource": "user",
+      "role": 3,
+      "source": "web",
+      "status": 200,
+      "success": true,
+      "target": {
+        "kind": "user",
+        "name": "ops",
+        "namespace": ""
+      },
+      "timestamp": "2000-01-01T00:03:00Z",
+      "userId": 1,
+      "username": "ops"
+    },
+    {
+      "action": "action",
+      "commandId": "cmd-1",
+      "commandStatus": "status",
+      "durationMs": 50,
+      "errorMessage": "error message",
+      "foldedCount": 7,
+      "id": 1,
+      "ip": "203.0.113.7",
+      "method": "method",
+      "path": "path",
+      "requestSummary": "request body",
+      "resource": "resource",
+      "role": 26,
+      "source": "source",
+      "status": 27,
+      "success": true,
+      "target": {
+        "kind": "kind",
+        "name": "checkout",
+        "namespace": "shop"
+      },
+      "timestamp": "1999-12-31T23:55:00Z",
+      "userId": 1,
+      "username": "alice"
+    }
+  ],
+  "message": "获取成功",
+  "retentionDays": 180,
+  "total": 2
+}
+

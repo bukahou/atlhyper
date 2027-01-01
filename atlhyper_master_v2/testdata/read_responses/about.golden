@@ -1,0 +1,58 @@
+=== GET /api/v2/about → 200 ===
+{
+  "agents": [
+    {
+      "clusterId": "c1",
+      "lastSeen": "2000-01-01T00:02:50Z",
+      "status": "online",
+      "version": "v1.0.0"
+    }
+  ],
+  "components": [
+    {
+      "detail": {
+        "code": "about.master_running",
+        "params": {
+          "uptimeSeconds": 120
+        }
+      },
+      "key": "master",
+      "state": "ok"
+    },
+    {
+      "detail": {
+        "code": "about.agent_online",
+        "params": {
+          "lastSeenSeconds": 10
+        }
+      },
+      "key": "agent:c1",
+      "state": "ok"
+    },
+    {
+      "detail": {
+        "code": "about.telemetry_down",
+        "params": {}
+      },
+      "key": "telemetry:c1",
+      "state": "down"
+    },
+    {
+      "detail": {
+        "code": "about.llm_untested",
+        "params": {
+          "provider": "checkout"
+        }
+      },
+      "key": "llm",
+      "state": "unknown"
+    }
+  ],
+  "master": {
+    "commit": "",
+    "startedAt": "2000-01-01T00:01:00Z",
+    "version": "unknown"
+  },
+  "schemaVersion": 123
+}
+

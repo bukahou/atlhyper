@@ -1,0 +1,29 @@
+=== GET /api/v2/hpas → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "currentReplicas": 60,
+      "desiredReplicas": 57,
+      "lastScaleTime": "1999-12-31T23:56:00Z",
+      "maxReplicas": 13,
+      "metrics": [
+        {
+          "name": "checkout",
+          "target": "target"
+        }
+      ],
+      "minReplicas": 11,
+      "name": "checkout",
+      "namespace": "shop",
+      "target": "target kind/target name"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+

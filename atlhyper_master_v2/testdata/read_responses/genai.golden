@@ -1,0 +1,1088 @@
+=== GET /api/v2/genai/calls → 200 ===
+{
+  "items": [
+    {
+      "durationMs": 50.5,
+      "failed": false,
+      "models": [
+        "model"
+      ],
+      "reason": "",
+      "rounds": 1,
+      "spanId": "00f067aa0ba902b7",
+      "startedAt": "1999-12-31T23:52:00Z",
+      "tokens": {
+        "cacheCreation": 57,
+        "cacheRead": 58,
+        "input": 4,
+        "output": 25,
+        "reasoning": 4,
+        "total": 29
+      },
+      "tools": 13,
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "use": {
+        "agent": "agent",
+        "entry": "",
+        "environment": "prod",
+        "key": "agent",
+        "namespace": "shop",
+        "service": "checkout"
+      }
+    }
+  ],
+  "truncated": false
+}
+
+=== GET /api/v2/genai/calls/{traceId}/{spanId} → 200 ===
+{
+  "contentCaptured": true,
+  "durationMs": 51,
+  "failed": false,
+  "incidentId": "inc-1",
+  "longestRound": {
+    "depth": 32,
+    "durationMs": 50.5,
+    "errorType": "",
+    "failed": false,
+    "finishReason": "finish reason",
+    "firstTokenMs": 39.5,
+    "kind": "chat",
+    "model": "model",
+    "name": "checkout",
+    "reason": "",
+    "returned": false,
+    "round": 1,
+    "spanId": "00f067aa0ba902b7",
+    "startPct": 0,
+    "tokens": {
+      "cacheCreation": 57,
+      "cacheRead": 58,
+      "input": 4,
+      "output": 25,
+      "reasoning": 4,
+      "total": 29
+    },
+    "widthPct": 100
+  },
+  "models": [
+    "model"
+  ],
+  "perRound": [
+    {
+      "cacheRead": 58,
+      "round": 1,
+      "tokens": 29
+    }
+  ],
+  "reason": "",
+  "rounds": 1,
+  "spanId": "00f067aa0ba902b7",
+  "startedAt": "1999-12-31T23:52:00Z",
+  "steps": [
+    {
+      "depth": 32,
+      "durationMs": 50.5,
+      "errorType": "",
+      "failed": false,
+      "finishReason": "finish reason",
+      "firstTokenMs": 39.5,
+      "kind": "chat",
+      "model": "model",
+      "name": "checkout",
+      "reason": "",
+      "returned": false,
+      "round": 1,
+      "spanId": "00f067aa0ba902b7",
+      "startPct": 0,
+      "tokens": {
+        "cacheCreation": 57,
+        "cacheRead": 58,
+        "input": 4,
+        "output": 25,
+        "reasoning": 4,
+        "total": 29
+      },
+      "widthPct": 100
+    }
+  ],
+  "stepsTruncated": false,
+  "tokens": {
+    "cacheCreation": 57,
+    "cacheRead": 58,
+    "input": 4,
+    "output": 25,
+    "reasoning": 4,
+    "total": 29
+  },
+  "toolErrors": 0,
+  "toolReturned": 0,
+  "tools": 0,
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "use": {
+    "agent": "",
+    "entry": "checkout",
+    "environment": "prod",
+    "key": "checkout",
+    "namespace": "shop",
+    "service": "checkout"
+  },
+  "usual": null,
+  "waitingModelMs": 51
+}
+
+=== GET /api/v2/genai/calls/{traceId}/{spanId}/content → 200 ===
+{
+  "captured": true,
+  "steps": [
+    {
+      "inputMessages": "input messages",
+      "outputMessages": "output messages",
+      "round": 1,
+      "spanId": "00f067aa0ba902b7",
+      "systemInstructions": "system instructions"
+    }
+  ],
+  "truncated": true
+}
+
+=== GET /api/v2/genai/uses → 200 ===
+{
+  "bucketSeconds": 3600,
+  "buckets": [
+    {
+      "at": "1999-12-31T00:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T01:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T02:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T03:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T04:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T05:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T06:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T07:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T08:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T09:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T10:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T11:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T12:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T13:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T14:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T15:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T16:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T17:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T18:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T19:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T20:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T21:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T22:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    },
+    {
+      "at": "1999-12-31T23:00:00Z",
+      "cacheRead": 58,
+      "calls": 1,
+      "failed": 0,
+      "inputNew": -54,
+      "output": 25,
+      "p95Ms": 51
+    },
+    {
+      "at": "2000-01-01T00:00:00Z",
+      "cacheRead": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputNew": 0,
+      "output": 0,
+      "p95Ms": null
+    }
+  ],
+  "daily": {
+    "days": [
+      "1999-12-26",
+      "1999-12-27",
+      "1999-12-28",
+      "1999-12-29",
+      "1999-12-30",
+      "1999-12-31",
+      "2000-01-01"
+    ],
+    "series": [
+      {
+        "tokens": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          0
+        ],
+        "use": {
+          "agent": "agent",
+          "entry": "",
+          "environment": "prod",
+          "key": "agent",
+          "namespace": "shop",
+          "service": "checkout"
+        }
+      }
+    ],
+    "tz": "UTC"
+  },
+  "errorReasons": [],
+  "from": "1999-12-31T00:03:00Z",
+  "insight": {
+    "actions": [],
+    "detail": [],
+    "headline": {
+      "code": "aiapps.ok",
+      "params": {
+        "calls": 1
+      }
+    },
+    "scope": "aiapps",
+    "tone": "ok"
+  },
+  "instrumented": true,
+  "items": [
+    {
+      "calls": 1,
+      "callsSeries": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "errorPct": 0,
+      "last": {
+        "service": "checkout",
+        "spanId": "00f067aa0ba902b7",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+      },
+      "models": [
+        "model"
+      ],
+      "p95Ms": 51,
+      "reasons": [],
+      "roundsAvg": 1,
+      "tokensPerCall": 29,
+      "toolErrors": 45,
+      "toolReturned": 41,
+      "use": {
+        "agent": "agent",
+        "entry": "",
+        "environment": "prod",
+        "key": "agent",
+        "namespace": "shop",
+        "service": "checkout"
+      }
+    }
+  ],
+  "models": [
+    {
+      "calls": 1,
+      "distinguishBy": "",
+      "environment": "",
+      "name": "model",
+      "namespace": "",
+      "selected": false
+    }
+  ],
+  "reason": "",
+  "services": [
+    {
+      "calls": 1,
+      "distinguishBy": "",
+      "environment": "prod",
+      "name": "checkout",
+      "namespace": "shop",
+      "selected": false
+    }
+  ],
+  "summary": {
+    "calls": 1,
+    "errors": 0,
+    "heaviest": {
+      "spanId": "00f067aa0ba902b7",
+      "tokens": 29,
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "use": {
+        "agent": "agent",
+        "entry": "",
+        "environment": "prod",
+        "key": "agent",
+        "namespace": "shop",
+        "service": "checkout"
+      }
+    },
+    "p50Ms": 51,
+    "p95Ms": 51,
+    "services": 1,
+    "tokens": {
+      "cacheCreation": 57,
+      "cacheRead": 58,
+      "input": 4,
+      "output": 25,
+      "reasoning": 4,
+      "total": 29
+    },
+    "uses": 1
+  },
+  "to": "2000-01-01T00:03:00Z",
+  "tools": {
+    "items": [
+      {
+        "avgResultChars": 0,
+        "calls": 1,
+        "environment": "prod",
+        "errorCount": 36,
+        "errors": [
+          {
+            "code": "app",
+            "count": 36,
+            "returned": false
+          }
+        ],
+        "investigations": 1,
+        "kind": "other",
+        "mcp": false,
+        "name": "checkout",
+        "namespace": "shop",
+        "p50Ms": 10.5,
+        "p95Ms": 10.5,
+        "perInvestigation": 1,
+        "service": "checkout",
+        "usedIn": 1,
+        "uses": [
+          {
+            "calls": 1,
+            "use": {
+              "agent": "agent",
+              "entry": "",
+              "environment": "prod",
+              "key": "agent",
+              "namespace": "shop",
+              "service": "checkout"
+            }
+          }
+        ]
+      }
+    ],
+    "mcpCounted": true,
+    "mcpUnavailable": false,
+    "reusedConclusions": {
+      "count": 0,
+      "tokens": 0
+    },
+    "traces": "none",
+    "unused": [
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "analyze_incident",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "code_source",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_cluster_overview",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_cluster_risk",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_entity_detail",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_event_history",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_incident",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_incidents_overview",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "get_recent_incidents",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "list_advice",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "list_changes",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "list_clusters",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_capacity",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_cluster",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_environment",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_errors",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_logs",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_machines",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_middleware",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_nodes",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_platform",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_probes",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_programs",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_routing",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_service",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_slo",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "query_traces",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      },
+      {
+        "avgResultChars": null,
+        "calls": 0,
+        "environment": "",
+        "errorCount": 0,
+        "errors": [],
+        "investigations": 0,
+        "kind": "current",
+        "mcp": false,
+        "name": "show_figure",
+        "namespace": "",
+        "p50Ms": null,
+        "p95Ms": null,
+        "perInvestigation": null,
+        "service": "atlhyper-controller",
+        "usedIn": 0,
+        "uses": []
+      }
+    ]
+  },
+  "truncated": false
+}
+

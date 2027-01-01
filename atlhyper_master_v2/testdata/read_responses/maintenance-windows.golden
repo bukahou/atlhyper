@@ -1,0 +1,36 @@
+=== GET /api/v2/maintenance-windows → 200 ===
+{
+  "data": [
+    {
+      "clusterId": "c1",
+      "createdAt": "2000-01-01T00:00:00Z",
+      "createdBy": "alice",
+      "durationMinutes": null,
+      "enabled": true,
+      "endsAt": "2000-01-01T01:00:00Z",
+      "id": 1,
+      "kind": "once",
+      "name": "checkout",
+      "namespace": "shop",
+      "occurrence": {
+        "endsAt": "2000-01-01T01:00:00Z",
+        "startsAt": "1999-12-31T23:40:00Z"
+      },
+      "startTime": null,
+      "startsAt": "1999-12-31T23:40:00Z",
+      "state": "active",
+      "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "timeZone": null,
+      "updatedAt": "2000-01-01T00:00:00Z",
+      "weekdays": []
+    }
+  ],
+  "limits": {
+    "maxDurationMinutes": 1440,
+    "maxNameLength": 64,
+    "maxWindows": 100
+  },
+  "message": "获取成功",
+  "total": 1
+}
+

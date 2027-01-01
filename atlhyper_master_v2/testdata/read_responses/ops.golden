@@ -1,0 +1,30 @@
+=== GET /api/v2/ops/preview → 200 ===
+{
+  "action": "restart",
+  "argo": null,
+  "containers": [],
+  "facts": [
+    {
+      "code": "preview.replicas_now",
+      "params": {
+        "ready": 37,
+        "value": 13
+      }
+    }
+  ],
+  "impact": {
+    "add": 0,
+    "fits": "unknown",
+    "need": 0,
+    "podCpuMilli": 0,
+    "podMemoryBytes": 0,
+    "recreate": 0,
+    "remove": 0,
+    "room": [],
+    "short": [],
+    "warnings": []
+  },
+  "kind": "deployment",
+  "warnings": []
+}
+

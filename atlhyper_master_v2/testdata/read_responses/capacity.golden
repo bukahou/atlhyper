@@ -1,0 +1,218 @@
+=== GET /api/v2/capacity/forecasts → 200 ===
+{
+  "computedAt": "2000-01-01T00:02:00Z",
+  "dataDays": 1,
+  "items": [
+    {
+      "capacityBytes": 29,
+      "days": 1,
+      "eta": {
+        "days": null,
+        "earliest": "",
+        "latest": "",
+        "state": "already"
+      },
+      "fullPct": 100,
+      "jumps": [
+        {
+          "day": "day",
+          "deltaPct": -13.8,
+          "live": true
+        }
+      ],
+      "key": "volume:shop:pvc",
+      "kind": "volume",
+      "mount": "",
+      "nowPct": 110.3,
+      "nowSource": "live",
+      "subject": {
+        "name": "pvc",
+        "namespace": "shop"
+      },
+      "tone": "crit",
+      "usedBytes": 32,
+      "weeklyGrowthPct": null
+    },
+    {
+      "capacityBytes": 41,
+      "days": 1,
+      "eta": {
+        "days": null,
+        "earliest": "",
+        "latest": "",
+        "state": "insufficient_data"
+      },
+      "fullPct": 90,
+      "jumps": [
+        {
+          "day": "day",
+          "deltaPct": 43,
+          "live": true
+        }
+      ],
+      "key": "node_disk:node-1",
+      "kind": "node_disk",
+      "mount": "/",
+      "nowPct": 56.5,
+      "nowSource": "live",
+      "subject": {
+        "name": "node-1",
+        "namespace": ""
+      },
+      "tone": "",
+      "usedBytes": 21,
+      "weeklyGrowthPct": null
+    },
+    {
+      "capacityBytes": 41,
+      "days": 1,
+      "eta": {
+        "days": null,
+        "earliest": "",
+        "latest": "",
+        "state": "insufficient_data"
+      },
+      "fullPct": 100,
+      "jumps": [],
+      "key": "node_memory:node-1",
+      "kind": "node_memory",
+      "mount": "",
+      "nowPct": 56.5,
+      "nowSource": "live",
+      "subject": {
+        "name": "node-1",
+        "namespace": ""
+      },
+      "tone": "",
+      "usedBytes": 5,
+      "weeklyGrowthPct": null
+    }
+  ],
+  "nearLimit": {
+    "hours": 3,
+    "items": [],
+    "percent": 95,
+    "total": 0
+  },
+  "params": {
+    "alertPct": 85,
+    "cpuStepCores": 0.05,
+    "critDays": 7,
+    "diskFullPct": 90,
+    "historyDays": 30,
+    "horizonDays": 30,
+    "jumpFactor": 5,
+    "jumpMinPct": 5,
+    "limitFactor": 1.2,
+    "memStepBytes": 67108864,
+    "minDays": 7,
+    "minUsageHours": 24,
+    "overRatio": 0.5,
+    "suggestFactor": 1.3,
+    "throttledLimitFactor": 1.5,
+    "throttledMinutes": 10,
+    "throttledPct": 25,
+    "tightRatio": 0.95,
+    "usageWindowDays": 7,
+    "warnDays": 30
+  },
+  "summary": {
+    "allocatableBytes": 0,
+    "compared": 0,
+    "first": {
+      "days": 0,
+      "key": "volume:shop:pvc"
+    },
+    "overRequested": {
+      "bytes": 0,
+      "services": 0
+    },
+    "requestedBytes": 0,
+    "requestedPct": null,
+    "tooShort": 0,
+    "underRequested": {
+      "count": 0,
+      "items": []
+    }
+  }
+}
+
+=== GET /api/v2/capacity/forecasts/{key} → 200 ===
+{
+  "alertLine": 85,
+  "computedAt": "2000-01-01T00:02:00Z",
+  "fullAt": "",
+  "history": [
+    {
+      "day": "day",
+      "value": 124.1
+    }
+  ],
+  "item": {
+    "capacityBytes": 29,
+    "days": 1,
+    "eta": {
+      "days": null,
+      "earliest": "",
+      "latest": "",
+      "state": "already"
+    },
+    "fullPct": 100,
+    "jumps": [
+      {
+        "day": "day",
+        "deltaPct": -13.8,
+        "live": true
+      }
+    ],
+    "key": "volume:shop:pvc",
+    "kind": "volume",
+    "mount": "",
+    "nowPct": 110.3,
+    "nowSource": "live",
+    "subject": {
+      "name": "pvc",
+      "namespace": "shop"
+    },
+    "tone": "crit",
+    "usedBytes": 32,
+    "weeklyGrowthPct": null
+  },
+  "projection": []
+}
+
+=== GET /api/v2/capacity/rightsizing → 200 ===
+{
+  "computedAt": "2000-01-01T00:02:00Z",
+  "items": [],
+  "params": {
+    "alertPct": 85,
+    "cpuStepCores": 0.05,
+    "critDays": 7,
+    "diskFullPct": 90,
+    "historyDays": 30,
+    "horizonDays": 30,
+    "jumpFactor": 5,
+    "jumpMinPct": 5,
+    "limitFactor": 1.2,
+    "memStepBytes": 67108864,
+    "minDays": 7,
+    "minUsageHours": 24,
+    "overRatio": 0.5,
+    "suggestFactor": 1.3,
+    "throttledLimitFactor": 1.5,
+    "throttledMinutes": 10,
+    "throttledPct": 25,
+    "tightRatio": 0.95,
+    "usageWindowDays": 7,
+    "warnDays": 30
+  },
+  "plans": [],
+  "rest": {
+    "fine": 0,
+    "noData": 3,
+    "tooShort": 0
+  },
+  "suggestionsUnavailable": null
+}
+

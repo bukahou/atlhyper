@@ -1,0 +1,319 @@
+=== GET /api/v2/resources/counts → 200 ===
+{
+  "groups": [
+    {
+      "count": 6,
+      "first": "deployment",
+      "incomplete": [],
+      "key": "workloads"
+    },
+    {
+      "count": 1,
+      "first": "pod",
+      "incomplete": [],
+      "key": "pods"
+    },
+    {
+      "count": 5,
+      "first": "service",
+      "incomplete": [
+        {
+          "collection": {
+            "lastSuccessAt": null,
+            "reason": "no_permission",
+            "state": "not_collected"
+          },
+          "kind": "gateway"
+        }
+      ],
+      "key": "network"
+    },
+    {
+      "count": 2,
+      "first": "persistentvolume",
+      "incomplete": [],
+      "key": "storage"
+    },
+    {
+      "count": 6,
+      "first": "configmap",
+      "incomplete": [],
+      "key": "config"
+    },
+    {
+      "count": 1,
+      "first": "event",
+      "incomplete": [],
+      "key": "events"
+    }
+  ],
+  "sections": [
+    {
+      "key": "workloads",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "deployment"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "statefulset"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "daemonset"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "job"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "cronjob"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "workloads",
+          "kind": "hpa"
+        }
+      ]
+    },
+    {
+      "key": "instances",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "pods",
+          "kind": "pod"
+        }
+      ]
+    },
+    {
+      "key": "network",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "network",
+          "kind": "service"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": null,
+            "reason": "no_permission",
+            "state": "not_collected"
+          },
+          "count": 1,
+          "group": "network",
+          "kind": "gateway"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "network",
+          "kind": "httproute"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "network",
+          "kind": "ingress"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "network",
+          "kind": "networkpolicy"
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "storage",
+          "kind": "persistentvolume"
+        },
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "storage",
+          "kind": "persistentvolumeclaim"
+        }
+      ]
+    },
+    {
+      "key": "config",
+      "kinds": [
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "configmap"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "secret"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "serviceaccount"
+        }
+      ]
+    },
+    {
+      "key": "policy",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "resourcequota"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "limitrange"
+        },
+        {
+          "abnormal": null,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "config",
+          "kind": "namespace"
+        }
+      ]
+    },
+    {
+      "key": "records",
+      "kinds": [
+        {
+          "abnormal": 0,
+          "collection": {
+            "lastSuccessAt": "2000-01-01T00:02:50Z",
+            "reason": null,
+            "state": "collected"
+          },
+          "count": 1,
+          "group": "events",
+          "kind": "event"
+        }
+      ]
+    }
+  ]
+}
+

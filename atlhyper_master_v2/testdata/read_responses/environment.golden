@@ -1,0 +1,187 @@
+=== GET /api/v2/environment → 200 ===
+{
+  "absent": [],
+  "attention": [
+    {
+      "about": {},
+      "how": {
+        "code": "",
+        "hosts": [],
+        "kind": "link",
+        "link": "troubleshooting"
+      },
+      "key": "k8s",
+      "missing": null,
+      "tag": {
+        "code": "environment.state.unreadable",
+        "params": {}
+      },
+      "tone": "warn",
+      "why": {
+        "code": "environment.k8s.unread",
+        "params": {
+          "kinds": [
+            "kind"
+          ]
+        }
+      }
+    },
+    {
+      "about": {},
+      "how": {
+        "code": "",
+        "hosts": [],
+        "kind": "link",
+        "link": "troubleshooting"
+      },
+      "key": "telemetry",
+      "missing": null,
+      "tag": {
+        "code": "environment.state.stopped",
+        "params": {}
+      },
+      "tone": "warn",
+      "why": {
+        "code": "environment.telemetry.down",
+        "params": {
+          "at": "1999-12-31T23:56:00Z"
+        }
+      }
+    }
+  ],
+  "checkedAt": "2000-01-01T00:02:50Z",
+  "clusterId": "c1",
+  "fine": [
+    {
+      "key": "probes",
+      "text": {
+        "code": "environment.probes.ok",
+        "params": {
+          "count": 1
+        }
+      }
+    },
+    {
+      "key": "machines",
+      "text": {
+        "code": "environment.machines.waiting",
+        "params": {
+          "count": 1,
+          "docker": 1,
+          "logs": 0,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "key": "station",
+      "text": {
+        "code": "environment.station.alone",
+        "params": {}
+      }
+    }
+  ],
+  "summary": {
+    "code": "environment.summary.attention",
+    "params": {
+      "attention": 2
+    }
+  },
+  "tags": [
+    {
+      "code": "environment.tag.nodes",
+      "params": {
+        "count": 1
+      }
+    },
+    {
+      "code": "environment.tag.ingress_unknown",
+      "params": {}
+    },
+    {
+      "code": "environment.tag.no_mesh",
+      "params": {}
+    },
+    {
+      "code": "environment.tag.argocd",
+      "params": {}
+    }
+  ],
+  "todo": [],
+  "unknown": [
+    {
+      "key": "ingress_requests",
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    },
+    {
+      "key": "logs",
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    },
+    {
+      "key": "traces",
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    },
+    {
+      "key": "node_metrics",
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    }
+  ]
+}
+
+=== GET /api/v2/environment/brief → 200 ===
+{
+  "notice": null,
+  "reasons": {
+    "logs": {
+      "steps": false,
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    },
+    "services": {
+      "steps": false,
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    },
+    "slo": {
+      "steps": false,
+      "text": {
+        "code": "environment.telemetry.after",
+        "params": {}
+      }
+    }
+  }
+}
+
+=== GET /api/v2/environment/clusters → 200 ===
+{
+  "clusters": [
+    {
+      "attention": 2,
+      "clusterId": "c1",
+      "text": {
+        "code": "environment.row.attention",
+        "params": {
+          "attention": 2
+        }
+      },
+      "todo": 0
+    }
+  ]
+}
+

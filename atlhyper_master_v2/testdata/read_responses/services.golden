@@ -1,0 +1,83 @@
+=== GET /api/v2/services → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "clusterIP": "203.0.113.7",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "name": "checkout",
+      "namespace": "shop",
+      "pods": {
+        "ready": 37,
+        "total": 26
+      },
+      "ports": "7:35/protocol→target port",
+      "protocol": "protocol",
+      "selector": "app=selector value",
+      "status": {
+        "code": "ready",
+        "tone": "ok"
+      },
+      "type": "type"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/services/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "backends": [
+      {
+        "address": "address",
+        "node": "node-1",
+        "pod": "checkout",
+        "ready": true
+      }
+    ],
+    "backendsCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    },
+    "clusterIP": "203.0.113.7",
+    "createdAt": "1999-12-31T23:51:00Z",
+    "externalIPs": [
+      "203.0.113.7"
+    ],
+    "externalName": "external name",
+    "loadBalancerIngress": [
+      "load balancer ingres"
+    ],
+    "name": "checkout",
+    "namespace": "shop",
+    "ports": [
+      {
+        "name": "checkout",
+        "nodePort": 35,
+        "port": 7,
+        "protocol": "protocol",
+        "targetPort": "target port"
+      }
+    ],
+    "selector": "app=selector value",
+    "sessionAffinity": "session affinity",
+    "status": {
+      "code": "ready",
+      "tone": "ok"
+    },
+    "type": "type"
+  },
+  "message": "获取成功"
+}
+
