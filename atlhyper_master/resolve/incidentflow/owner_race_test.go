@@ -93,13 +93,19 @@ func TestFlow_StaleOwnerRequestsRejected(t *testing.T) {
 	}{
 		{"已结案_认领", false, closeIncident, func(r *raceRig, v int64) error { _, err := r.first.Claim(ctx, "inc-live", r.alice, v); return err },
 			func(*raceRig) int64 { return 0 }, ErrNotActive},
-		{"已结案_转交", true, closeIncident, func(r *raceRig, v int64) error { _, err := r.first.Handoff(ctx, "inc-live", r.alice, r.bob, "", v); return err },
+		{"已结案_转交", true, closeIncident, func(r *raceRig, v int64) error {
+			_, err := r.first.Handoff(ctx, "inc-live", r.alice, r.bob, "", v)
+			return err
+		},
 			func(r *raceRig) int64 { return r.alice }, ErrNotActive},
 		{"已结案_放手", true, closeIncident, func(r *raceRig, v int64) error { return r.first.Release(ctx, "inc-live", r.alice, v) },
 			func(r *raceRig) int64 { return r.alice }, ErrNotActive},
 		{"处理人已变_认领", false, bobClaims, func(r *raceRig, v int64) error { _, err := r.first.Claim(ctx, "inc-live", r.alice, v); return err },
 			func(r *raceRig) int64 { return r.bob }, ErrOwnerChanged},
-		{"处理人已变_转交", true, bobClaims, func(r *raceRig, v int64) error { _, err := r.first.Handoff(ctx, "inc-live", r.alice, r.carol, "", v); return err },
+		{"处理人已变_转交", true, bobClaims, func(r *raceRig, v int64) error {
+			_, err := r.first.Handoff(ctx, "inc-live", r.alice, r.carol, "", v)
+			return err
+		},
 			func(r *raceRig) int64 { return r.bob }, ErrOwnerChanged},
 		{"处理人已变_放手", true, bobClaims, func(r *raceRig, v int64) error { return r.first.Release(ctx, "inc-live", r.alice, v) },
 			func(r *raceRig) int64 { return r.bob }, ErrOwnerChanged},
@@ -150,7 +156,10 @@ func TestFlow_TimelineIgnoredRollsBack(t *testing.T) {
 		call      func(r *raceRig, seen int64) error
 	}{
 		{"认领", false, func(r *raceRig, v int64) error { _, err := r.first.Claim(ctx, "inc-live", r.alice, v); return err }},
-		{"转交", true, func(r *raceRig, v int64) error { _, err := r.first.Handoff(ctx, "inc-live", r.alice, r.bob, "", v); return err }},
+		{"转交", true, func(r *raceRig, v int64) error {
+			_, err := r.first.Handoff(ctx, "inc-live", r.alice, r.bob, "", v)
+			return err
+		}},
 		{"放手", true, func(r *raceRig, v int64) error { return r.first.Release(ctx, "inc-live", r.alice, v) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

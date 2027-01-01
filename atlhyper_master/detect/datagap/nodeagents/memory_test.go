@@ -100,7 +100,7 @@ func TestMemory_CountsOnlyWhatItSaw(t *testing.T) {
 		now := back.Add(time.Duration(i) * 10 * time.Second)
 		m.Observe("c1", shot(now, nil, "node-2"), now)
 	}
-	if n := m.Current("c1", back.Add(50 * time.Second))[1]; n.Name != "node-2" || n.GoneSince.IsZero() || n.GoneSince.Before(back) {
+	if n := m.Current("c1", back.Add(50*time.Second))[1]; n.Name != "node-2" || n.GoneSince.IsZero() || n.GoneSince.Before(back) {
 		t.Errorf("得 %+v", n)
 	}
 }

@@ -23,7 +23,9 @@ var (
 
 type fakeWatchers map[string]string
 
-func (f fakeWatchers) WatchingIncidents(context.Context, string) (map[string]string, error) { return f, nil }
+func (f fakeWatchers) WatchingIncidents(context.Context, string) (map[string]string, error) {
+	return f, nil
+}
 
 // seedLegacyRow 分法改之前记下的一行（第 3 版，旧指纹），可选标为已知
 func seedLegacyRow(t *testing.T, r database.ErrorGroupRepository, k apm.ErrorGroupKey, first time.Time, knownBy string) string {
