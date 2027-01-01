@@ -28,11 +28,6 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		p := &snap.Pods[i]
 		pods[p.Summary.Namespace+"/"+p.Summary.Name] = p
 	}
-	replicaSets := make(map[string]*cluster.ReplicaSet, len(snap.ReplicaSets))
-	for i := range snap.ReplicaSets {
-		rs := &snap.ReplicaSets[i]
-		replicaSets[rs.Namespace+"/"+rs.Name] = rs
-	}
 
 	var b strings.Builder
 	n := 0
@@ -50,7 +45,7 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		}
 		n++
 		fmt.Fprintf(&b, "%s:\n", e.EntityKey)
-		if owner := describeOwner(pod, replicaSets); owner != "" {
+		if owner := describeOwner(snap, pod); owner != "" {
 			b.WriteString("  " + owner + "\n")
 		}
 		if d, ok := pod.Deletion(); ok {
@@ -151,20 +146,20 @@ func anyNoTerminationRecord(containers []cluster.PodContainerDetail) bool {
 
 // describeOwner Pod 的归属工作负载：Pod → ReplicaSet → Deployment 按快照逐级解析。
 // 曾把 ReplicaSet 名当成 Deployment 名写进报告；⛔ 解析不到时写「上级未知」，不靠去掉 hash 后缀猜名
-func describeOwner(pod *cluster.Pod, replicaSets map[string]*cluster.ReplicaSet) string {
-	kind, name, ns := pod.Summary.OwnerKind, pod.Summary.OwnerName, pod.Summary.Namespace
-	if kind == "" || name == "" {
+func describeOwner(snap *cluster.ClusterSnapshot, pod *cluster.Pod) string {
+	ns := pod.Summary.Namespace
+	chain, _ := snap.PodOwnerChain(ns, pod.Summary.Name)
+	if len(chain) == 0 {
 		return ""
 	}
-	if !cluster.IsBuiltinKind(kind) {
-		return fmt.Sprintf("所属: %s %s/%s（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）", kind, ns, name)
+	direct := chain[0]
+	switch {
+	case !cluster.IsBuiltinKind(direct.Kind):
+		return fmt.Sprintf("所属: %s %s/%s（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）", direct.Kind, ns, direct.Name)
+	case direct.Kind != "ReplicaSet": // Job 的上一级（CronJob）不写
+		return fmt.Sprintf("所属: %s %s/%s", direct.Kind, ns, direct.Name)
+	case len(chain) == 1:
+		return fmt.Sprintf("所属: ReplicaSet %s（上级未知）", direct.Name)
 	}
-	if kind != "ReplicaSet" {
-		return fmt.Sprintf("所属: %s %s/%s", kind, ns, name)
-	}
-	rs := replicaSets[ns+"/"+name]
-	if rs == nil || rs.OwnerKind == "" || rs.OwnerName == "" {
-		return fmt.Sprintf("所属: ReplicaSet %s（上级未知）", name)
-	}
-	return fmt.Sprintf("所属: %s %s/%s（经 ReplicaSet %s）", rs.OwnerKind, ns, rs.OwnerName, name)
+	return fmt.Sprintf("所属: %s %s/%s（经 ReplicaSet %s）", chain[1].Kind, ns, chain[1].Name, direct.Name)
 }
