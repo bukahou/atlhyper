@@ -16,7 +16,7 @@ import (
 
 var clusterRegistryLog = logger.Module("ClusterRegistry")
 
-// ClusterRegistryWriter 集群注册表的写入部分（读取在 service/query）
+// ClusterRegistryWriter 集群注册表的写入部分（读取在 api/query）
 type ClusterRegistryWriter interface {
 	Create(ctx context.Context, cluster *database.Cluster) error
 	UpdateProfile(ctx context.Context, clusterID, name, description string) error

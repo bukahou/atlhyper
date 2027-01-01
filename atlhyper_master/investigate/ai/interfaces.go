@@ -40,7 +40,7 @@ type AIService interface {
 	// DeleteConversation 删除对话及其所有消息
 	DeleteConversation(ctx context.Context, userID, conversationID int64) error
 
-	// Tools 工具注册表：启动时由装配方注册（ai/tools），运行中只读
+	// Tools 工具注册表：启动时由装配方注册（investigate/ai/tools），运行中只读
 	Tools() *toolkit.Registry
 
 	// SetToolBase 调工具的底座（启动时由装配方注入；不注入 = 对话与分析一个工具也不给）
@@ -80,7 +80,7 @@ type ChatRequest struct {
 	Allow PermissionCheck
 }
 
-// RefResolver 回答结束时把工具调用里查过的对象取成「现在的值 + 最近的曲线」，并按规则给按钮（ai/tools 实现）
+// RefResolver 回答结束时把工具调用里查过的对象取成「现在的值 + 最近的曲线」，并按规则给按钮（investigate/ai/tools 实现）
 type RefResolver interface {
 	ResolveRefs(ctx context.Context, clusterID string, allow PermissionCheck, refs []toolkit.Ref) model.ChatRefs
 }

@@ -236,7 +236,7 @@ func formatDuration(seconds int64) string {
 
 // riskScore 把核心层 [0,1] 风险换成界面同款 [0,100] 整数
 // 提示词必须与用户在界面上看到的刻度一致，否则模型会写出与页面矛盾的数字
-// （刻度约定见 gateway/handler/aiops/scale_risk.go）
+// （刻度约定见 api/gateway/handler/aiops/scale_risk.go）
 func riskScore(v float64) string {
 	return fmt.Sprintf("%.0f", math.Round(v*100))
 }

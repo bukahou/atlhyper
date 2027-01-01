@@ -174,7 +174,7 @@ func stampOf(at *time.Time) string {
 	return at.UTC().Format(time.RFC3339)
 }
 
-// memberActions operator 能对这一行做哪几件。只为页面显不显示；真正拦住的在 service/operations 与改库的语句里
+// memberActions operator 能对这一行做哪几件。只为页面显不显示；真正拦住的在 api/operations 与改库的语句里
 func memberActions(u *database.User, operator int64, lastAdmin, locked bool) []model.MemberAction {
 	self, active, registered := u.ID == operator, u.Status == database.UserStatusActive, u.RegisteredAt != nil
 	resettable := !self && u.Role != database.UserRoleAdmin

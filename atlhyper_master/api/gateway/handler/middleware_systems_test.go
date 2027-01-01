@@ -47,7 +47,7 @@ func TestMiddlewareSystems_Responses(t *testing.T) {
 		if tc.want == http.StatusInternalServerError { // 规格只写读得到与写得清原因的几种
 			continue
 		}
-		contract.AssertValid(t, http.MethodGet, path, rec.Code, rec.Body.Bytes()) // 每个属性都出现过一次的在 service/query 那边核
+		contract.AssertValid(t, http.MethodGet, path, rec.Code, rec.Body.Bytes()) // 每个属性都出现过一次的在 api/query 那边核
 	}
 }
 

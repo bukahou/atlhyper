@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ImageMeta 按镜像摘要读到的 OCI 标注（见 codelocate/imagemeta）
+// ImageMeta 按镜像摘要读到的 OCI 标注（见 code/codelocate/imagemeta）
 type ImageMeta struct {
 	Digest string
 	// Platform 多架构索引按哪个平台选的清单（os/arch[/variant]）；单架构镜像为空串

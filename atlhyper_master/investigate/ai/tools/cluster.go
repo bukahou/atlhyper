@@ -177,7 +177,7 @@ func queryClusterCommand(p queryClusterParams) (string, map[string]any, error) {
 // ErrNoIssuer ctx 里没有「这次调用替谁做」：不下发（⛔ 不按无主的指令下发）
 var ErrNoIssuer = errors.New("没有下发者，拒绝下发指令")
 
-// runCommand 下发指令并等结果；下发者取自 ctx 里的 toolkit.Invocation（由 ai/toolbase 放进去），指令编号记回它。
+// runCommand 下发指令并等结果；下发者取自 ctx 里的 toolkit.Invocation（由 investigate/ai/toolbase 放进去），指令编号记回它。
 // 结果按共用的名单再收窄一次（与 Agent 同一函数、幂等：旧版 Agent 没收窄的由这里兜住），去掉了什么记回 Invocation。
 // Agent 报告失败时返回错误（⛔ 不当作正常结果）
 func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (string, error) {

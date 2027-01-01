@@ -13,7 +13,7 @@ import (
 
 // Programs 成员连着的外部程序（auth/programaccess.ProgramAccess 满足）
 type Programs interface {
-	// Register 挂上程序直接来调的授权端点与发现文件（网关在程序那一侧用，见 gateway/program_door.go）
+	// Register 挂上程序直接来调的授权端点与发现文件（网关在程序那一侧用，见 api/gateway/program_door.go）
 	Register(mux *http.ServeMux)
 	Enabled() bool
 	Endpoint() string

@@ -5,7 +5,7 @@
 //   - KeepBeforeUpgrade（before_upgrade.go）：主控启动时要升级表结构之前自动做一份，放在数据目录里，只留最近两份
 //   - Restore（restore.go）：主控停着时做，原来的库挪到旁边留着，中途失败退回原样
 //
-// 备份目录里是两个单文件的库和一份说明（manifest.go）。复制库文件的做法在 database/sqlite/sqlitefile；
+// 备份目录里是两个单文件的库和一份说明（manifest.go）。复制库文件的做法在 store/database/sqlite/sqlitefile；
 // 命令行（参数、输出、退出码）在 command 子包
 package backup
 

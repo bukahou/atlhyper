@@ -1,4 +1,4 @@
-// sustained.go 「持续变差」（aiops/sustained）在引擎里的一环：每份快照给它各服务的统计与周围的情况，
+// sustained.go 「持续变差」（detect/aiops/sustained）在引擎里的一环：每份快照给它各服务的统计与周围的情况，
 // 把比平时差得多、一直没好的直接交给状态机。不经风险评分：一个服务变慢，不让每个调用它的都跟着开一起
 package core
 
@@ -47,7 +47,7 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 	return found
 }
 
-// TracesKept 这个集群的链路只剩平时的几成；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
+// TracesKept 这个集群的链路只剩平时的几成；没有这回事时 ok 为假。满足 notify/notifier/source.TraceShareReader
 func (e *engine) TracesKept(clusterID string) (aiops.TracesKept, bool) {
 	return e.sustained.TracesKept(clusterID)
 }

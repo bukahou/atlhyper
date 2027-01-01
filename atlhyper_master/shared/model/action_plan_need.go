@@ -16,7 +16,7 @@ const (
 	PlanNeedIncidentOpen = "incident_open"
 	// PlanNeedEvidence 动作有依据：给出建议的调查报告是结构化的、有证实了的判断、对根因的把握不低于 PlanAutoMinConfidence
 	PlanNeedEvidence = "evidence"
-	// PlanNeedChangeEvidence 这条改动指得到依据：来源报告里有一条证实了的判断说的就是它改的对象（按实体键对，见 actions/change_evidence.go）
+	// PlanNeedChangeEvidence 这条改动指得到依据：来源报告里有一条证实了的判断说的就是它改的对象（按实体键对，见 resolve/actions/change_evidence.go）
 	PlanNeedChangeEvidence = "change_evidence"
 	// PlanNeedLatestReport 给出建议的调查报告仍是那起事件最新的深度分析（没被更新的调查取代）
 	PlanNeedLatestReport = "latest_report"

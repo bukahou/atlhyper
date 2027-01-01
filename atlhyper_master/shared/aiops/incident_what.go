@@ -3,7 +3,7 @@ package aiops
 import "time"
 
 // IncidentWhat 「出了什么事」给页面的样子：用哪一种说法（Kind）与要填的几个数。字在页面的语言文件里；
-// 用哪种说法、先说哪一样与通知同一个次序（notifier/alert 的 now），两边的字由共用的样例核对
+// 用哪种说法、先说哪一样与通知同一个次序（notify/notifier/alert 的 now），两边的字由共用的样例核对
 type IncidentWhat struct {
 	Kind string `json:"kind"`
 	// Signal、Reason 是哪一类信号与原因码；没有为空串。从外面打不开的，探测说得清为什么时 Reason 是探测的失败类别（现在只有证书过期）

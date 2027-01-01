@@ -6,7 +6,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/wording"
 )
 
-// MetricRolloutStuck 「发布卡住」的指标名（aiops/stuckrollout 写，归到 SignalRolloutStuck）
+// MetricRolloutStuck 「发布卡住」的指标名（detect/aiops/stuckrollout 写，归到 SignalRolloutStuck）
 const MetricRolloutStuck = "rollout_stuck"
 
 // 发布卡住的原因码：新版本的 Pod 停在哪一步

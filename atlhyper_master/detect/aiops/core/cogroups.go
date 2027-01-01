@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/core/cogroups.go
-// 同一时刻一起出问题的事件归成一组在引擎里的一环：检测开立的新事件交给归组规则（aiops/cogroup），
+// 同一时刻一起出问题的事件归成一组在引擎里的一环：检测开立的新事件交给归组规则（detect/aiops/cogroup），
 // 组成或加入时落库并发给订阅者（通知模块据此把一组的通知合成一条）；事件关闭后不再记着；启动时从库里放回
 package core
 

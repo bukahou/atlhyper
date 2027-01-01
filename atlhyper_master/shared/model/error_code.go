@@ -179,7 +179,7 @@ type CodeCandidate struct {
 	URL      string `json:"url"`
 }
 
-// CodeOrigin 新引入还是旧问题（规则在 codelocate/origin/verdict.go）
+// CodeOrigin 新引入还是旧问题（规则在 code/codelocate/origin/verdict.go）
 type CodeOrigin struct {
 	Verdict        string            `json:"verdict"` // introduced / preexisting / unknown
 	Reasons        []string          `json:"reasons"`

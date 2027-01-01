@@ -327,7 +327,7 @@ func NewMaster() (*Master, error) {
 	)
 	log.Info("AI 服务初始化完成 (动态配置)")
 
-	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 ai/llm）
+	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 investigate/llm）
 	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
 	aiopsEnricher.SetStore(store)              // OTel 上下文丰富：读取 OTelSnapshot
 	aiopsEnricher.SetPodMetrics(podMetrics)    // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
@@ -573,7 +573,7 @@ func NewMaster() (*Master, error) {
 		}
 	}
 
-	// 11.1 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
+	// 11.1 注册 AI 工具（定义都在 investigate/ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
 	environmentCheck := newEnvironmentCheck(db, store, q, probeSvc, outside) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
 		EntryPaths:  entryPaths,

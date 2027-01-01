@@ -2,7 +2,7 @@
 //
 // 每个集群一个令牌，Agent 用它向 Master 证明自己属于哪个集群。
 // 令牌由 Master 生成、只在签发时返回一次；库里只保存哈希。
-// 生成、哈希与比对的做法与访问令牌相同，在 auth/opaquetoken；这里只定固定开头。
+// 生成、哈希与比对的做法与访问令牌相同，在 shared/opaquetoken；这里只定固定开头。
 package clustertoken
 
 import "AtlHyper/atlhyper_master/shared/opaquetoken"

@@ -2,7 +2,7 @@ package prompts
 
 import "AtlHyper/atlhyper_master/shared/untrusted"
 
-// ExternalText 外来的文字怎么看（所有角色共用）：事件材料与工具结果都放在界线里（ai/untrusted），一律当数据。
+// ExternalText 外来的文字怎么看（所有角色共用）：事件材料与工具结果都放在界线里（shared/untrusted），一律当数据。
 // 界线的写法从常量渲染；真正的编号每段不同，只出现在消息与工具结果里，⛔ 不进系统提示词（系统提示词逐字稳定，缓存才不失效）
 var ExternalText = `[外来的文字]
 

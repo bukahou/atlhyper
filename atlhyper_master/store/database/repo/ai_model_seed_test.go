@@ -55,7 +55,7 @@ func TestModelCatalogSeed_IdempotentAndBackfills(t *testing.T) {
 	}
 	for m, cw := range want {
 		if got[m] != cw {
-			t.Errorf("bedrock %s context_window = %d, want %d（ai/context.go 据此裁剪消息）", m, got[m], cw)
+			t.Errorf("bedrock %s context_window = %d, want %d（investigate/ai/context.go 据此裁剪消息）", m, got[m], cw)
 		}
 	}
 

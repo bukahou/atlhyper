@@ -10,7 +10,7 @@
 //   - sign_in.go    登录、凭设定码设口令、确认是本人
 //   - mail_code.go  凭寄到邮箱的验证码设口令：第一次来与忘了是同一条路
 //   - own_account.go、own_email.go 本人的账号：能改哪几样，改口令、改名字、没有邮箱的补一个
-//   - admin.go      管理员那一面；谁能对谁做，由调用方（service/operations）先判
+//   - admin.go      管理员那一面；谁能对谁做，由调用方（api/operations）先判
 //   - first_admin.go 启动时建第一个管理员
 //   - lockout.go    成员页要的「设没设密码、锁到什么时候」
 //   - events.go     内核的事件写进日志
@@ -98,7 +98,7 @@ type Config struct {
 
 // Client 从哪里、哪台设备来的请求
 type Client struct {
-	// Address 客户端地址（gateway/clientip 给的）；认不出时可以是空串
+	// Address 客户端地址（shared/clientip 给的）；认不出时可以是空串
 	Address string
 	// Device 浏览器里存着的「登录过的设备」凭据；没有为空
 	Device localaccount.DeviceCredentials

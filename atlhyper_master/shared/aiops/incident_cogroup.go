@@ -5,7 +5,7 @@ package aiops
 import "time"
 
 // IncidentCoGroup 同一时刻一起出问题的一组：同一个集群、同一条检测（同一项自带检测，或同一条告警条件）、
-// 开立时间彼此相隔不超过 model.CoGroupWindowSeconds、至少 model.CoGroupMinIncidents 起（规则在 aiops/cogroup）。
+// 开立时间彼此相隔不超过 model.CoGroupWindowSeconds、至少 model.CoGroupMinIncidents 起（规则在 detect/aiops/cogroup）。
 // 一组只自动调查、自动起草复盘代表那一起，通知合成一条
 type IncidentCoGroup struct {
 	// ID 组编号 = 代表那一起的事件号（调查与复盘在它那里）

@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// one_cause.go 一个原因弄坏一片的几种（aiops/onecause 判）：同一分钟一起坏的、共同的入口、共同的数据库或外部地址。
+// one_cause.go 一个原因弄坏一片的几种（detect/aiops/onecause 判）：同一分钟一起坏的、共同的入口、共同的数据库或外部地址。
 // 这里只记着它们属于哪一组；共同的那一处写在规则里（种类|命名空间|名字；数据库没有命名空间，中间写要带上的地址），随事件落库
 
 const (

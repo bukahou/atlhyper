@@ -71,7 +71,7 @@ var reasonTables = map[string]reasonTable{
 	SignalContainerCrash: {containerReasons, ownCodeIn(ownContainerReasons)},
 	SignalNotReady:       {containerReasons, ownCodeIn(ownContainerReasons)},
 	SignalJobFailed:      {jobFailureReasons, noOwnCode},
-	SignalNodeDown:       {nodeDownReasons, allOwnCode}, // aiops/nodedown 的 Reason*
+	SignalNodeDown:       {nodeDownReasons, allOwnCode}, // detect/aiops/nodedown 的 Reason*
 	SignalRolloutStuck:   {rolloutReasons, allOwnCode},
 	SignalPodNetwork:     {platformReasons, allOwnCode},
 	SignalDiskSlow:       {platformReasons, allOwnCode},

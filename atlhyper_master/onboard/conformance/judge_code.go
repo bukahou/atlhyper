@@ -19,7 +19,7 @@ const (
 	stateRegistered = "registered"
 )
 
-// 依据里算「应用自报」的两种（codelocate/source 的 BasisImage、BasisResource）
+// 依据里算「应用自报」的两种（code/codelocate/source 的 BasisImage、BasisResource）
 var appBases = []string{"image", "resource"}
 
 // judgeCodeSource 代码来源：仓库与线上提交都由应用按标准报了 = present；只靠登记认出仓库 = registered；报了一样 = partial；都没有 = missing

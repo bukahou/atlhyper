@@ -64,7 +64,7 @@ var telemetryQueries = map[string]bool{
 }
 
 // IsTelemetryQuery 是不是观测查询（只读 ClickHouse 等、结果直接回给发起方）：
-// 指令队列里排在操作后面、排着的条数有上限（见 mq/contract）
+// 指令队列里排在操作后面、排着的条数有上限（见 intake/mq/contract）
 func IsTelemetryQuery(action string) bool { return telemetryQueries[action] }
 
 // QueryName 动作与子动作连起来的说法，如 query_traces.topology（链路的段名用；取值固定，不带条件）

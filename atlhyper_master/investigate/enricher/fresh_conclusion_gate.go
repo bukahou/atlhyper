@@ -27,7 +27,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// ChangesReader 变更时间线（与变更页同一份，service/query 满足）
+// ChangesReader 变更时间线（与变更页同一份，api/query 满足）
 type ChangesReader interface {
 	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
 }

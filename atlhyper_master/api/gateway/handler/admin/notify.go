@@ -21,7 +21,7 @@ import (
 var notifyLog = logger.Module("NotifyHandler")
 
 const (
-	// notifyIDPathParam 路由里的路径参数名（见 gateway/routes.go 的 {id}）
+	// notifyIDPathParam 路由里的路径参数名（见 api/gateway/routes.go 的 {id}）
 	notifyIDPathParam = "id"
 	// maxNotifyBodyBytes 请求体的大小上限
 	maxNotifyBodyBytes = 64 << 10

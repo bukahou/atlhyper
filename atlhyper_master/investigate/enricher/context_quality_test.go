@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// A1：核心层风险是 [0,1]，界面显示 [0,100]（gateway/handler/aiops/scale_risk.go）。
+// A1：核心层风险是 [0,1]，界面显示 [0,100]（api/gateway/handler/aiops/scale_risk.go）。
 // 给模型的提示词必须与界面同一刻度：0.48 曾被 %.0f 写成「峰值风险: 0」，模型据此报告「峰值风险为 0」。
 func TestBuildIncidentContext_RiskUsesDisplayScale(t *testing.T) {
 	inc := &database.AIOpsIncident{ID: "inc-1", State: "stable", PeakRisk: 0.48, StartedAt: time.Now(), RootCause: "ns/pod/a"}

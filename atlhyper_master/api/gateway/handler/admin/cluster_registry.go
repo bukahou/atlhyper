@@ -17,7 +17,7 @@ import (
 
 var clusterRegistryLog = logger.Module("ClusterRegistryHandler")
 
-// clusterIDPathParam 路由里的路径参数名（见 gateway/routes.go 的 {clusterId}）
+// clusterIDPathParam 路由里的路径参数名（见 api/gateway/routes.go 的 {clusterId}）
 const clusterIDPathParam = "clusterId"
 
 // ClusterRegistryQuery / ClusterRegistryOps 本 handler 所需的最小 service 能力

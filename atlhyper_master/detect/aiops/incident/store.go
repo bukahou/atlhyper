@@ -305,7 +305,7 @@ func toAIOpsTimeline(timeline []*database.AIOpsIncidentTimeline) []*aiops.Incide
 	return result
 }
 
-// displayRisk 时间线文字用界面同款 0-100 刻度（核心层为 [0,1]，约定见 gateway/handler/aiops/scale_risk.go）
+// displayRisk 时间线文字用界面同款 0-100 刻度（核心层为 [0,1]，约定见 api/gateway/handler/aiops/scale_risk.go）
 func displayRisk(v float64) string {
 	return fmt.Sprintf("%.0f", math.Round(v*100))
 }

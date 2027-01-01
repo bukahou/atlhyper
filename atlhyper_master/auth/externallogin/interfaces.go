@@ -80,7 +80,7 @@ type Config struct {
 	// Providers 开着哪几家，登录页的按钮照这个次序
 	Providers    []Provider
 	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节，几家共用
-	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip
+	// ClientIPHeader 记录登录地址时信任的头名，见 shared/clientip
 	ClientIPHeader string
 
 	Accounts     database.SocialAccountRepository

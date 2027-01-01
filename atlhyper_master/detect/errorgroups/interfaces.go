@@ -58,7 +58,7 @@ type DetailQuery struct {
 	WithIncident, CanReadInvestigation bool
 }
 
-// IncidentProgress 一起事件的主体、阶段与调查查到哪一步（service/query 满足）；查不到这起事件时为 nil
+// IncidentProgress 一起事件的主体、阶段与调查查到哪一步（api/query 满足）；查不到这起事件时为 nil
 type IncidentProgress interface {
 	ErrorIncident(ctx context.Context, incidentID string, canReadInvestigation bool) *model.ErrorIncidentView
 }

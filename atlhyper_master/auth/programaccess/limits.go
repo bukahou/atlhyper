@@ -14,7 +14,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 )
 
-// 授权端点不登录就能来，每来一次在库里留一行，等人登录、点允许（10 分钟内有效）。来得多快由入口限（gateway/program_door.go）；
+// 授权端点不登录就能来，每来一次在库里留一行，等人登录、点允许（10 分钟内有效）。来得多快由入口限（api/gateway/program_door.go）；
 // 这里限一行多长、一共留几行，两样乘起来就是它最多占多少库：约 6 MiB。
 const (
 	// maxParameterBytes 一个参数的名字、值各最长多少字节。认识的程序里最长的是说明文件与回调的网址，不到 100；

@@ -1,9 +1,9 @@
 // Package mcpserver MCP 入口：把 AI 工具注册表里对外开放的工具，经 MCP（Streamable HTTP，无状态）
 // 提供给外部的 AI 客户端。
 //
-// 入口与网页在同一个端口上（挂在哪、按地址限次见 gateway/program_door.go）。每个请求都要带访问令牌：服务账号的访问令牌，
+// 入口与网页在同一个端口上（挂在哪、按地址限次见 api/gateway/program_door.go）。每个请求都要带访问令牌：服务账号的访问令牌，
 // 或本系统签给某个程序的访问令牌（成员在允许页上点过允许，见 auth/programaccess）——后者按成员现在的等级。
-// 工具清单按调用者当前的角色等级过滤；调用经 AI 工具底座（ai/toolbase：再查一遍权限、带下发者、
+// 工具清单按调用者当前的角色等级过滤；调用经 AI 工具底座（investigate/ai/toolbase：再查一遍权限、带下发者、
 // 每次调用记审计），入口自己判定的失败（参数不是对象、集群不对）也按同一个审计构造函数记。
 package mcpserver
 
@@ -59,7 +59,7 @@ type Config struct {
 	Programs      MemberPrograms     // 成员授权过的外部程序的访问令牌
 	Clusters      ClusterLister
 	Audit         AuditRecorder
-	// ClientIPHeader 审计里记来源地址时信任的头名，见 gateway/clientip
+	// ClientIPHeader 审计里记来源地址时信任的头名，见 shared/clientip
 	ClientIPHeader string
 	// Allowed 某一级是否拥有某项权限（网关的权限表）
 	Allowed func(level int, permission string) bool

@@ -18,7 +18,7 @@ import (
 )
 
 // AtlHyper 自己调大模型时按 OpenTelemetry 大模型约定记链路：
-// 一次调查 / 分析 / 起草 / 摘要是一段 invoke_agent，每一轮问模型是 chat（ai/llm 的公共层记），每次工具调用是 execute_tool。
+// 一次调查 / 分析 / 起草 / 摘要是一段 invoke_agent，每一轮问模型是 chat（investigate/llm 的公共层记），每次工具调用是 execute_tool。
 // 「AI 应用」页按这些段统计，AtlHyper 自己因此是第一个出现在那里的服务。
 
 var tracer = otel.Tracer(llm.TracerName)

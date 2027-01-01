@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// 以下是各通知仓库的只读部分。查询层只拿读方法：写入在 service/operations，告警与送达记录由通知管道写
+// 以下是各通知仓库的只读部分。查询层只拿读方法：写入在 api/operations，告警与送达记录由通知管道写
 
 // NotifyPolicyReader 通知策略（只读）
 type NotifyPolicyReader interface {

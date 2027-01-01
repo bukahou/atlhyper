@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// 管理员那一面。⛔ 这里不判断「谁能对谁做」：能发设定码就等于能变成那个人，判断集中在 service/operations 的成员管理里；
+// 管理员那一面。⛔ 这里不判断「谁能对谁做」：能发设定码就等于能变成那个人，判断集中在 api/operations 的成员管理里；
 // 另一个调用方是只有进得了容器的人跑得了的子命令
 
 // RefuseSetupCode 能不能给 target 发设定码：空 = 能；不能时说明为什么。只给还没注册的：注册过的人，密码归他自己，

@@ -51,7 +51,7 @@ const (
 // CoGroupKinds 全部组的种类（给模型的工具说明从它渲染）
 var CoGroupKinds = []string{CoGroupKindSimultaneous, CoGroupKindReplicas, CoGroupKindNode, CoGroupKindRelease, CoGroupKindTogether, CoGroupKindEntry, CoGroupKindDependency}
 
-// 一个原因弄坏一片（规则在 aiops/onecause）：
+// 一个原因弄坏一片（规则在 detect/aiops/onecause）：
 //   - 同一分钟一起坏的：本来互不相干的 TogetherMinPlaces 处以上，真的坏起的时刻相差不超过 TogetherWindowSeconds，源头还不知道
 //   - 共同的入口：从外面进来都要经过的组件坏了，同一时刻 EntryGroupMinEntries 个以上的入口打不开，代表是那个组件
 const (

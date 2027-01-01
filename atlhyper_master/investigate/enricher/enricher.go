@@ -1,6 +1,6 @@
 // atlhyper_master_v2/aiops/enricher/enricher.go
 // AIOps 事件 AI 增强编排服务：入口与装配（后台分析见 summarize.go，深度分析见 analysis.go）
-// 通过 ai.AIService 接口调用 LLM，不直接操作 ai/llm 包
+// 通过 ai.AIService 接口调用 LLM，不直接操作 investigate/llm 包
 package enricher
 
 import (

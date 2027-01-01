@@ -8,7 +8,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 )
 
-// Sensitivity 数据档（与权限等级正交）：这份数据能不能离开本系统、离开到哪，由 ai/toolbase 的通道表按它判断
+// Sensitivity 数据档（与权限等级正交）：这份数据能不能离开本系统、离开到哪，由 investigate/ai/toolbase 的通道表按它判断
 type Sensitivity int
 
 const (

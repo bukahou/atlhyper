@@ -12,7 +12,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// dependency_blame.go 开着的事件多出来的时间、失败，是不是都花在同一个数据库、集群外面的地址上（aiops/blame）。
+// dependency_blame.go 开着的事件多出来的时间、失败，是不是都花在同一个数据库、集群外面的地址上（detect/aiops/blame）。
 // 看出来的记在事件上：列表、详情、故障链、通知、调查的材料都写它；几起说的是同一处的合成一件（one_cause.go）
 
 const (

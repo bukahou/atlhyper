@@ -3,7 +3,7 @@ package model
 // code_source.go 服务的代码来源（设置 · 代码来源、服务详情的「代码来源」卡、AI 的 code_source）。
 // 规则在 codelocate；这里只是接口的形状。依据、状态、提示、能不能读都是码，说法由页面按码取。
 
-// 代码来源的状态（与 codelocate/source 的 State* 同值）
+// 代码来源的状态（与 code/codelocate/source 的 State* 同值）
 const (
 	CodeStateFound   = "found"
 	CodeStatePartial = "partial"

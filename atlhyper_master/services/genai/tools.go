@@ -14,7 +14,7 @@ import (
 
 var log = logger.Module("GenAI")
 
-// OwnRecords AtlHyper 自己不在链路里的两样：经 MCP 的工具调用（审计）、沿用上一份结论的次数（事件时间线）；ai/ownrecords 满足
+// OwnRecords AtlHyper 自己不在链路里的两样：经 MCP 的工具调用（审计）、沿用上一份结论的次数（事件时间线）；investigate/ai/ownrecords 满足
 type OwnRecords interface {
 	MCPToolCalls(ctx context.Context, q model.GenAIOwnQuery) ([]model.GenAIMCPCall, error)
 	ReusedConclusions(ctx context.Context, q model.GenAIOwnQuery) (model.GenAIReusedConclusions, error)

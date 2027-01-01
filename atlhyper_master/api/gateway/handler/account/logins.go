@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// OwnLogins 本人的网页登录（service/operations.UserService 满足）
+// OwnLogins 本人的网页登录（api/operations.UserService 满足）
 type OwnLogins interface {
 	EndOtherLogins(ctx context.Context, userID int64, keepSessionID string) (*model.EndedLogins, error)
 }

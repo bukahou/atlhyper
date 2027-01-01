@@ -1,5 +1,5 @@
 // atlhyper_master_v2/gateway/handler/slo/slo_domains.go
-// SLO 入口：列表 / 单个入口 / 历史。只管参数与响应，组装在查询层（service/query/sloview）
+// SLO 入口：列表 / 单个入口 / 历史。只管参数与响应，组装在查询层（api/query/sloview）
 package slo
 
 import (

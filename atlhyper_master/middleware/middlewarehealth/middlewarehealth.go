@@ -1,4 +1,4 @@
-// Package middlewarehealth 一套数据库、缓存现在好不好。页面、先后、提醒、AI 都用这一个判断，多少算有事见 model/middleware_status.go
+// Package middlewarehealth 一套数据库、缓存现在好不好。页面、先后、提醒、AI 都用这一个判断，多少算有事见 shared/model/middleware_status.go
 package middlewarehealth
 
 import (

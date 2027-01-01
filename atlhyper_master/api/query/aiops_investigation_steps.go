@@ -65,7 +65,7 @@ func runningRounds(job enricher.AnalysisJob) []stepRound {
 	return rounds
 }
 
-// stepView 读回调查步骤的规则：与对话消息同一份（ai/toolbase.ViewPolicy），按看的人现在的权限与保留期裁
+// stepView 读回调查步骤的规则：与对话消息同一份（investigate/ai/toolbase.ViewPolicy），按看的人现在的权限与保留期裁
 type stepView struct {
 	policy toolbase.ViewPolicy
 	allow  toolkit.PermissionCheck

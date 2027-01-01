@@ -12,13 +12,13 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// ServiceAccountReader 服务账号的只读部分（写入在 service/operations）
+// ServiceAccountReader 服务账号的只读部分（写入在 api/operations）
 type ServiceAccountReader interface {
 	List(ctx context.Context) ([]*database.User, error)
 	GetByID(ctx context.Context, id int64) (*database.User, error)
 }
 
-// APITokenReader 访问令牌的只读部分（签发、吊销、记最近使用在 service/operations）
+// APITokenReader 访问令牌的只读部分（签发、吊销、记最近使用在 api/operations）
 type APITokenReader interface {
 	List(ctx context.Context) ([]*database.APIToken, error)
 	ListByUser(ctx context.Context, userID int64) ([]*database.APIToken, error)

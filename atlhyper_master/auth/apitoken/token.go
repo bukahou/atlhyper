@@ -1,7 +1,7 @@
 // Package apitoken 访问令牌：服务账号凭它调用对外入口（MCP）。
 //
 // 令牌 = atlp_ + 32 字节随机数；库里只存 SHA-256 与显示用前缀，明文只在签发时返回一次
-// （生成、哈希与比对的做法与集群令牌相同，在 auth/opaquetoken）。
+// （生成、哈希与比对的做法与集群令牌相同，在 shared/opaquetoken）。
 // 校验（Authenticator）每次都从库里读令牌与账号：吊销、到期、停用、改等级都立即生效。
 package apitoken
 

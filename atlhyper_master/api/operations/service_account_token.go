@@ -16,7 +16,7 @@ import (
 
 var serviceAccountLog = logger.Module("ServiceAccount")
 
-// ServiceAccountWriter 服务账号的写入部分（列表在 service/query）
+// ServiceAccountWriter 服务账号的写入部分（列表在 api/query）
 type ServiceAccountWriter interface {
 	Create(ctx context.Context, account *database.User) error
 	GetByID(ctx context.Context, id int64) (*database.User, error)

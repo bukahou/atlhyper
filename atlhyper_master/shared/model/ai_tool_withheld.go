@@ -12,7 +12,7 @@ const (
 	AIToolWithheldExpired     AIToolWithheldReason = "expired"    // 过了保留期，原文已清
 )
 
-// AIToolWithheld 一步工具结果没给出来的说明（对话消息、调查步骤共用；ai/toolbase 的 Withheld 就是它）
+// AIToolWithheld 一步工具结果没给出来的说明（对话消息、调查步骤共用；investigate/ai/toolbase 的 Withheld 就是它）
 type AIToolWithheld struct {
 	Reason AIToolWithheldReason `json:"reason"`
 	// Label 用法的稳定键（container_logs、configmap_data、logs、traces、workload_object、code）；形状档为空串

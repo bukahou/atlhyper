@@ -108,7 +108,7 @@ const (
 	SignalOther      = "other"
 )
 
-// MetricNodeDown 节点不就绪或重启的证据用的指标名（aiops/nodedown 写，归到 SignalNodeDown）
+// MetricNodeDown 节点不就绪或重启的证据用的指标名（detect/aiops/nodedown 写，归到 SignalNodeDown）
 const MetricNodeDown = "node_down"
 
 // IncidentEvidence 一类信号的证据

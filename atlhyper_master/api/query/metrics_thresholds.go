@@ -89,7 +89,7 @@ func thresholdsFor(p metrics.HardwareProfile) profileThresholds {
 	return genericThresholds
 }
 
-// 分级规则与使用率类读数的告警线在 model/levels.go（概览等其他出口也用）。
+// 分级规则与使用率类读数的告警线在 shared/model/levels.go（概览等其他出口也用）。
 
 // diskFullnessPct 盘满没满：容量与 inode 取更满的一个（inode 用尽和容量用尽后果一样：写不进去）
 func diskFullnessPct(d *metrics.NodeDisk) float64 {

@@ -15,7 +15,7 @@ import (
 )
 
 // ClusterRegistryReader 集群注册表的只读部分。
-// 查询层只拿读方法：登记、签发令牌等写操作在 service/operations。
+// 查询层只拿读方法：登记、签发令牌等写操作在 api/operations。
 type ClusterRegistryReader interface {
 	GetByID(ctx context.Context, clusterID string) (*database.Cluster, error)
 	List(ctx context.Context) ([]*database.Cluster, error)

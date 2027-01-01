@@ -22,7 +22,7 @@ import (
 var serviceAccountLog = logger.Module("ServiceAccountHandler")
 
 const (
-	// 路由里的路径参数名（见 gateway/routes.go 的 {id} 与 {tokenId}）
+	// 路由里的路径参数名（见 api/gateway/routes.go 的 {id} 与 {tokenId}）
 	serviceAccountIDPathParam = "id"
 	apiTokenIDPathParam       = "tokenId"
 	// maxServiceAccountBodyBytes 请求体上限：三个接口的请求体都只有几个短字段

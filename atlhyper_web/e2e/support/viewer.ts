@@ -40,7 +40,7 @@ export function signInAs(backend: FakeBackend, viewer: Viewer): void {
 type Json = Record<string, unknown>;
 type Trim = (body: Json, can: Can) => unknown;
 
-/** 任意一层里的 envs[]：没有 workload.env.read 时去掉值、写明隐去了（gateway/middleware/redact_env.go） */
+/** 任意一层里的 envs[]：没有 workload.env.read 时去掉值、写明隐去了（api/gateway/middleware/redact_env.go） */
 function withoutEnvValues(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(withoutEnvValues);
   if (typeof node !== "object" || node === null) return node;
@@ -59,7 +59,7 @@ function errorGroup(g: Json, can: Can): Json {
   return g.call ? { ...out, operation: "", operationHidden: true, peer: "", peerHidden: g.peer !== "" } : out;
 }
 
-/** 事件里「谁做的」与通知设置里人写的名字（aiops/redact.go） */
+/** 事件里「谁做的」与通知设置里人写的名字（shared/aiops/redact.go） */
 function incident(x: Json, can: Can): Json {
   const out = { ...x };
   const owner = x.owner as Json | null;
@@ -101,7 +101,7 @@ const TRIMS: Partial<Record<RouteKey, Trim>> = {
   }),
   "GET /api/v2/aiops/incidents/{id}/evidence": (body, can) => ({
     ...body,
-    // 事发时的日志是内容级（service/query/aiops_evidence.go）
+    // 事发时的日志是内容级（api/query/aiops_evidence.go）
     sections: (body.sections as Json[]).map((s) => ((s.title as Json).code === "evidence.logs_at_onset" && !can("logs.read") ? { ...s, items: [], locked: true, permission: "logs.read" } : s)),
   }),
   // 容器日志（没有服务名的）的正文与看 Pod 日志同一项权限（model.LogKindFor）

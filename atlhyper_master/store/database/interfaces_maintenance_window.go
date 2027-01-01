@@ -17,7 +17,7 @@ const (
 type MaintenanceWindow struct {
 	ID   int64
 	Name string
-	// 范围：空 = 不限；Subject 是主体键，与静默同一套匹配（aiops/subject.Scope）
+	// 范围：空 = 不限；Subject 是主体键，与静默同一套匹配（shared/subject.Scope）
 	ClusterID, Namespace, Subject string
 	Kind                          string // Maintenance*
 	// StartsAt、EndsAt 一次性的起止；每周的为 nil

@@ -2,7 +2,7 @@ package model
 
 import "slices"
 
-// operator_names.go 库里记的「谁」没有名字的写编号，网页的接口交出去时换成邮箱（gateway/middleware.NamesForPages）
+// operator_names.go 库里记的「谁」没有名字的写编号，网页的接口交出去时换成邮箱（api/gateway/middleware.NamesForPages）
 
 // WithOperatorNames 「谁做的」换一种写法的副本（页面上没有名字的人写邮箱；库里记的是编号）
 func (p *ActionPlan) WithOperatorNames(name func(recorded string) string) *ActionPlan {

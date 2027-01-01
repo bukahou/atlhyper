@@ -24,7 +24,7 @@ type OperationHourReader interface {
 	OperationsHour(ctx context.Context, clusterID string, hour time.Time) (rows []apm.HourOperation, ok bool, err error)
 }
 
-// 「持续变差」的四种信号（aiops/sustained 写）：和前几天同一时刻、和变差之前都比，差得多并且一直没好
+// 「持续变差」的四种信号（detect/aiops/sustained 写）：和前几天同一时刻、和变差之前都比，差得多并且一直没好
 const (
 	MetricSustainedErrorRate   = "sustained_error_rate"
 	MetricSustainedLatency     = "sustained_latency"

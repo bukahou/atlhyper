@@ -10,7 +10,7 @@ import (
 	"AtlHyper/model_v3/testtools"
 )
 
-// Invocation 一次工具调用替谁做（由 ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，
+// Invocation 一次工具调用替谁做（由 investigate/ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，
 // 并把下发的指令编号记回来（审计用）。处理函数的签名不用改
 type Invocation struct {
 	UserID        int64  // 下发者：用户或服务账号的 id；AtlHyper 自己为 0

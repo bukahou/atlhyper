@@ -1,7 +1,7 @@
 // Package clockdiff 各集群的时钟与主控差多少：拿快照里 Agent 写的采集时刻（FetchedAt）与收到它的时刻比。
 //
 // 集群里的数据都带着集群自己的时刻。差几分钟时，拿主控现在的时刻去量「最新一条数据有多旧」会把好好的数据当成断了，
-// 所以量新旧之前先按差的这么多换过来（Shift）；差过 Noticeable 时另外告诉人（notifier/source），页面顶栏也写着。
+// 所以量新旧之前先按差的这么多换过来（Shift）；差过 Noticeable 时另外告诉人（notify/notifier/source），页面顶栏也写着。
 //
 // 快照从采集到收到一般不到几秒。Agent 一次采集与送出都有时限，迟到不了几分钟，所以一直差着一分钟以上的是时钟
 package clockdiff

@@ -1,4 +1,4 @@
-// one_cause.go 一个原因弄坏一片（aiops/onecause）在引擎里的一环：每轮归并之后，把开着的事件交给它看，
+// one_cause.go 一个原因弄坏一片（detect/aiops/onecause）在引擎里的一环：每轮归并之后，把开着的事件交给它看，
 // 该合成一件的改归到同一组，落库并发给订阅者（列表、通知、调查都按组走）
 package core
 

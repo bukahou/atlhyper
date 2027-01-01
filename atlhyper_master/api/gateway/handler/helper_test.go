@@ -10,7 +10,7 @@ import (
 // ──────────────────────────────────────────────────────────────
 //
 // 背景（2026-08-29 能力盘点 R1）：aiops 系列端点读 `cluster`，其余端点读
-// `cluster_id`。盘点时按惯例用 cluster_id 调 aiops/baseline，得到
+// `cluster_id`。盘点时按惯例用 cluster_id 调 detect/aiops/baseline，得到
 // "missing cluster parameter" 而误判为「端点无数据」。
 //
 // 集群 ID 只认 cluster_id 一种写法（前端已全部改用它）。

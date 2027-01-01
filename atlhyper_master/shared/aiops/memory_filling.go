@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/wording"
 )
 
-// MetricMemoryFilling 「内存快到上限」的指标名（aiops/memoryfill 判，归到 SignalMemoryFilling）
+// MetricMemoryFilling 「内存快到上限」的指标名（detect/aiops/memoryfill 判，归到 SignalMemoryFilling）
 const MetricMemoryFilling = "memory_filling"
 
 // 「内存快到上限」怎么结束的

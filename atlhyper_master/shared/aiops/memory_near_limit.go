@@ -2,7 +2,7 @@ package aiops
 
 import "time"
 
-// MemoryNearLimit 一个工作负载里的一个容器，内存一直贴着上限（aiops/memoryfill 判）：还没出事，再多用一点就会被系统终止。
+// MemoryNearLimit 一个工作负载里的一个容器，内存一直贴着上限（detect/aiops/memoryfill 判）：还没出事，再多用一点就会被系统终止。
 // 几个 Pod 都这样的合成一条，写离上限最近的那一个
 type MemoryNearLimit struct {
 	// Type 工作负载的类型（deployment、statefulset、daemonset；没有上级的 Pod 是 pod）
