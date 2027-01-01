@@ -6,7 +6,7 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";

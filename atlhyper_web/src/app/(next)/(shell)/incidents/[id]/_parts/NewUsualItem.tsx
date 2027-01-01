@@ -15,7 +15,7 @@ import { aloneOf, levelText, newUsualText, worseText } from "@/lib/incident/wors
 import { incidentNewUsualMutation } from "@/queries/aiops";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 

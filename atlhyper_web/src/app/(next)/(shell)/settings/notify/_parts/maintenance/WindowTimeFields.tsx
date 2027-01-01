@@ -9,7 +9,7 @@ import { knowsTimeZone } from "@/lib/maintenance/zoned-time";
 import { fill } from "@/lib/format/template";
 import { deviceTimeZone } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { Chip } from "@/ui/primitives/basic";
 import { FormGroup } from "./FormGroup";
 

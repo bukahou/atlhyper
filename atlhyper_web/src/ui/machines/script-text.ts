@@ -2,7 +2,7 @@
 import type { Machine, MachineScript } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
 import { fill, fillCount } from "@/lib/format/template";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import type { Tone } from "@/ui/primitives/basic";
 
 const TONE: Record<MachineScript["state"], Tone> = { failed: "crit", late: "warn", running: "acc", ok: "ok", paused: "", unknown: "", never: "" };

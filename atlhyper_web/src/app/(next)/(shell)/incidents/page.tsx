@@ -14,7 +14,7 @@ import { incidentPageQuery, incidentsOverviewQuery } from "@/queries/aiops";
 import { useNow } from "@/ui/hooks/useNow";
 import { fill } from "@/lib/format/template";
 import { deviceTimeZone, shortDateTime } from "@/lib/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { paths } from "@/ui/paths";
 import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { Card, PageHeader } from "@/ui/primitives/layout";

@@ -8,7 +8,7 @@ import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
 import { formatBytes, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { clockText, shortDateTime } from "@/lib/format/time";
-import { delayLabel } from "@/ui/incidents/format";
+import { delayLabel } from "@/lib/incident/format";
 
 export type SpreadRow = components["schemas"]["SpreadRow"];
 type Copy = (typeof glanceZh)["spread"];

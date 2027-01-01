@@ -21,7 +21,7 @@ import { fill } from "@/lib/format/template";
 import { clockText, seriesCrossesDays, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useLockText } from "@/ui/hooks/useLockText";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { OwnerActs } from "@/ui/incidents/OwnerActs";
 import { useSpreadIdentity } from "@/ui/incidents/useSpreadIdentity";
 import { useWhatTexts } from "@/ui/incidents/useWhat";

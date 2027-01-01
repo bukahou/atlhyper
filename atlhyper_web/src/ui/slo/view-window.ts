@@ -8,7 +8,7 @@ import type { DomainSLOListResponseV2, DomainSLOV2 } from "@/types/slo";
 import { grouped, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
-import { delayLabel } from "@/ui/incidents/format";
+import { delayLabel } from "@/lib/incident/format";
 import { availabilityText } from "@/ui/slo/budget";
 
 type SloText = typeof sloZh;

@@ -5,7 +5,7 @@ import type { IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import type { components } from "@/types/api.gen";
 import type { IncidentPageTranslations } from "@/i18n/locales/ui-incident-page-zh";
 import { shortDateTime } from "@/lib/format/time";
-import { isPlanned } from "@/ui/incidents/format";
+import { isPlanned } from "@/lib/incident/format";
 import { fillTemplate } from "./view-format";
 
 export type InvestigationState = components["schemas"]["AIOpsIncidentDetail"]["investigationState"];

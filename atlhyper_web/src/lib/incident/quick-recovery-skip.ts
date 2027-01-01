@@ -4,7 +4,7 @@
 import type { components } from "@/types/api.gen";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { fill } from "@/lib/format/template";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 
 type Skip = Pick<components["schemas"]["InvestigationSkip"], "waitSeconds" | "limitSeconds" | "activeSeconds">;
 

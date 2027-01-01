@@ -19,7 +19,7 @@ import { skippedNoteText } from "@/lib/incident/postmortem-skip";
 import { postmortemActionMutation, postmortemQuery } from "@/queries/postmortem";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
 import { paths } from "@/ui/paths";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";

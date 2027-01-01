@@ -16,7 +16,7 @@ import { causeText, foldMembers, plannedRow, repeatText, rowText, whenText } fro
 import { useNow } from "@/ui/hooks/useNow";
 import { fill } from "@/lib/format/template";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
-import { durationLabel, incidentStateText, isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
+import { durationLabel, incidentStateText, isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/lib/incident/format";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 

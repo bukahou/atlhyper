@@ -5,7 +5,7 @@ import type { Incident } from "@/api/aiops";
 import type { homeZh } from "@/i18n/locales/ui-home-zh";
 import type { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
 import { fill } from "@/lib/format/template";
-import { isActive } from "@/ui/incidents/format";
+import { isActive } from "@/lib/incident/format";
 
 interface Texts {
   copy: (typeof homeZh)["recent"];

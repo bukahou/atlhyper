@@ -12,7 +12,7 @@ import { fill } from "@/lib/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { calledByText, laneNameText, linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
-import { delayLabel } from "./format";
+import { delayLabel } from "@/lib/incident/format";
 import { memberHref } from "./links";
 
 const clock = (iso: string) => {

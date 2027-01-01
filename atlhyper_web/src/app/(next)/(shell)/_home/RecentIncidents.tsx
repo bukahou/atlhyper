@@ -12,7 +12,7 @@ import { recentNote } from "@/lib/incident/recent";
 import { incidentPageQuery } from "@/queries/aiops";
 import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel, incidentStateText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { durationLabel, incidentStateText, isActive, SEVERITY_TONE } from "@/lib/incident/format";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { paths } from "@/ui/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";

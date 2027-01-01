@@ -9,7 +9,7 @@ import { fill } from "@/lib/format/template";
 import { ago, spanText } from "@/lib/format/time";
 import { windowText } from "@/lib/format/window";
 import { changeText } from "@/ui/incidents/plan-text";
-import { delayLabel, durationLabel } from "@/ui/incidents/format";
+import { delayLabel, durationLabel } from "@/lib/incident/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
 import { usualRangeText } from "@/ui/services/usual-range";
 import { collectionView } from "@/ui/states/collection";

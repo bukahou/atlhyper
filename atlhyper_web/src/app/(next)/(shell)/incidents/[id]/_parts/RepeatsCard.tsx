@@ -5,7 +5,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { clockText, shortDateTime } from "@/lib/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { summaryText } from "./IncidentSimilarCard";

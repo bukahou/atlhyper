@@ -2,7 +2,7 @@
  * 一台机器上的脚本失败了、没按时跑，容器停了，盘快满了：标题与后面接的几段。用了多久、平时多久一次与通知同一种写法（what.test.ts 按同一份样例核对）
  */
 import { formatBytes } from "@/lib/format/number";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { fill } from "@/lib/format/template";
 import type { IncidentWhat, SaidWhat, WhatCopy } from "./what";
 

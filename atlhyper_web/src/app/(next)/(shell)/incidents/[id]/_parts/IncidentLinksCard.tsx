@@ -12,7 +12,7 @@ import type { IncidentLinkDetail } from "@/types/incident-grouping";
 import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { Dot, UiLink } from "@/ui/primitives/basic";
-import { SEVERITY_TONE } from "@/ui/incidents/format";
+import { SEVERITY_TONE } from "@/lib/incident/format";
 import { paths } from "@/ui/paths";
 import { labelText, showAffected } from "@/lib/incident/affected";
 import { Fold } from "./Fold";

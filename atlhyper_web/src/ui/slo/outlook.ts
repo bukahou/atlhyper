@@ -1,7 +1,7 @@
 import type { DomainSLOV2 } from "@/types/slo";
 import { fill } from "@/lib/format/template";
 import { grouped } from "@/lib/format/number";
-import type { delayLabel } from "@/ui/incidents/format";
+import type { delayLabel } from "@/lib/incident/format";
 import { targetSpanText } from "@/ui/slo/budget";
 import { dataSpanText } from "@/ui/slo/view-window";
 

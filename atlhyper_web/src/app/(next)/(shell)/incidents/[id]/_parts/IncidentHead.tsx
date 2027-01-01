@@ -15,7 +15,7 @@ import { incidentTones } from "@/lib/incident/expected";
 import { AskButton } from "@/ui/ask/AskButton";
 import { setAskDraft } from "@/ui/ask/pending";
 import { fill } from "@/lib/format/template";
-import { incidentStateText, isActive, isPlanned, severityStrong } from "@/ui/incidents/format";
+import { incidentStateText, isActive, isPlanned, severityStrong } from "@/lib/incident/format";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Tag } from "@/ui/primitives/basic";

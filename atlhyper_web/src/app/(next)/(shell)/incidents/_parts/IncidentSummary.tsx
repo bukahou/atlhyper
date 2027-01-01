@@ -4,7 +4,7 @@
 import type { IncidentsOverview } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 
 export function IncidentSummary({ data }: { data: IncidentsOverview | undefined }) {
   const { t } = useI18n();

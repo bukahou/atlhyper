@@ -12,7 +12,7 @@ import { ALLOW_USER_COMMAND, RUN_PREFIX } from "@/lib/machine-command";
 import { fill, fillCount } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { ItemMenu } from "@/ui/machines/ItemMenu";
 import { scriptState, scriptUsual } from "@/ui/machines/script-text";
 import { Tag, UiLink } from "@/ui/primitives/basic";

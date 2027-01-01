@@ -24,7 +24,7 @@ import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { LockedAction } from "@/ui/states/Locked";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { recoveredText } from "@/ui/incidents/owner-text";
 
 export function OwnerActs({

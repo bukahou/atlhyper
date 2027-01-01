@@ -15,7 +15,7 @@ import { demoDataIn } from "@/mock/demo-names";
 import { MOCK_CONDITIONS } from "@/mock/notify";
 import { fill } from "@/lib/format/template";
 import { spanText } from "@/lib/format/time";
-import { SEVERITY_TONE } from "@/ui/incidents/format";
+import { SEVERITY_TONE } from "@/lib/incident/format";
 import { paths } from "@/ui/paths";
 import { Btn, MeterValue, Switch, Tag } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";

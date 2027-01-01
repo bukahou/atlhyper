@@ -16,7 +16,7 @@ import { triggerAnalysisMutation } from "@/queries/aiops-ai";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { delayLabel } from "@/ui/incidents/format";
+import { delayLabel } from "@/lib/incident/format";
 import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { paths } from "@/ui/paths";

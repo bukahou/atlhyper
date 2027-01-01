@@ -19,7 +19,7 @@ import { todoOf, waitingPlans } from "@/lib/incident/todo";
 import { incidentChainQuery, incidentDetailQuery, investigationQuery } from "@/queries/aiops";
 import { plansQuery } from "@/queries/plans";
 import { useNow } from "@/ui/hooks/useNow";
-import { isActive } from "@/ui/incidents/format";
+import { isActive } from "@/lib/incident/format";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";

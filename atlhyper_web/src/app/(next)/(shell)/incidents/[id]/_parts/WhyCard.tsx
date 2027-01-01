@@ -16,7 +16,7 @@ import type { MainKind } from "@/lib/incident/page";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { INVESTIGATION_ANCHOR } from "@/ui/incidents/EvidencePanel";
-import { delayLabel, isActive } from "@/ui/incidents/format";
+import { delayLabel, isActive } from "@/lib/incident/format";
 import { lastFailureLines } from "@/ui/incidents/investigation-failure";
 import { Icon } from "@/ui/primitives/icons";
 import { Card } from "@/ui/primitives/layout";

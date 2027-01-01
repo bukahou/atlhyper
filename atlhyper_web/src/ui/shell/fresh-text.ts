@@ -3,7 +3,7 @@
  */
 import { fill } from "@/lib/format/template";
 import { ago } from "@/lib/format/time";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 
 export interface SilentServicesTexts {
   silentServices: string;

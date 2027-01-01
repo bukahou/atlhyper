@@ -8,7 +8,7 @@ import type { IncidentTimelineItem } from "@/types/incident-view";
 import type { expectedZh } from "@/i18n/locales/ui-expected-zh";
 import type { Tone } from "@/ui/primitives/basic";
 import { fill } from "@/lib/format/template";
-import { isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
+import { isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/lib/incident/format";
 
 export type ExpectedCopy = typeof expectedZh;
 type ExpectedView = components["schemas"]["IncidentExpected"];

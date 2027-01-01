@@ -7,7 +7,7 @@ import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
 import { subjectNameOf, type NameCopy } from "@/lib/incident/object-name";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
-import { durationLabel, isActive, type DurationUnits } from "@/ui/incidents/format";
+import { durationLabel, isActive, type DurationUnits } from "@/lib/incident/format";
 
 interface Texts {
   names: NameCopy;
