@@ -94,7 +94,7 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 	sloOps, githubOps := operations.NewSLOService(modules.db.SLO), operations.NewGitHubService(modules.db.GitHubInstall)
 
 	// 初始化成员管理的写入服务
-	userOps := newMemberService(cfg, modules.db, modules.sessions, modules.localAccounts, modules.programs, modules.accountMail)
+	userOps := wiring.NewMemberService(cfg, modules.db, modules.sessions, modules.localAccounts, modules.programs, modules.accountMail)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(modules.db.Cluster)
@@ -103,10 +103,10 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
 		Policy: modules.db.NotifyPolicy, Receivers: modules.db.NotifyReceiver, Rules: modules.db.NotifyRule, Silences: modules.db.NotifySilence,
 		SMTP: modules.db.NotifySMTP, Windows: modules.db.MaintenanceWindows,
-	}, recentIdentity(cfg, modules.sessions))
+	}, wiring.RecentIdentity(cfg, modules.sessions))
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
-	serviceAccountOps := operations.NewServiceAccountService(modules.db.ServiceAccount, modules.db.APIToken, recentIdentity(cfg, modules.sessions))
+	serviceAccountOps := operations.NewServiceAccountService(modules.db.ServiceAccount, modules.db.APIToken, wiring.RecentIdentity(cfg, modules.sessions))
 
 	// 组合统一 Service
 	svc := service.NewService(q, modules.commands, modules.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)

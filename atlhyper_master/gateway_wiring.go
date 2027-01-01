@@ -20,14 +20,14 @@ func newGateway(cfg *config.AppConfig, modules moduleParts, services servicePart
 	var mcpEntry gateway.MCPEntry
 	var err error
 	if modules.programs.Enabled() {
-		if mcpEntry, err = newMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), tools.base); err != nil {
+		if mcpEntry, err = wiring.NewMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), tools.base); err != nil {
 			return nil, nil, err
 		}
 	}
 
 	// 初始化 Gateway
 	// 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
+	externalLogin, err := wiring.NewExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
 	if err != nil {
 		return nil, nil, err
 	}

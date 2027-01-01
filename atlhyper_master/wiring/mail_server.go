@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"errors"
@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 )
 
-// repoOptions 装仓库时另外交代的：现在开着哪几家外部登录；发件设置由部署配置给了的，用哪一份。写得不对时返回错误
-func repoOptions(cfg *config.AppConfig) ([]repo.Option, error) {
+// RepoOptions 装仓库时另外交代的：现在开着哪几家外部登录；发件设置由部署配置给了的，用哪一份。写得不对时返回错误
+func RepoOptions(cfg *config.AppConfig) ([]repo.Option, error) {
 	mailServer, err := deployedMailServer(cfg.SMTP)
 	if err != nil {
 		return nil, err

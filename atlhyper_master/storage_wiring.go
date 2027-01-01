@@ -39,7 +39,7 @@ func openStorage(cfg *config.AppConfig) (storageParts, error) {
 	log.Info("CommandBus 初始化完成")
 
 	// 初始化 Database（打开、迁移、核对凭据加密密钥、重新加密）
-	db, dbPath, err := openMainDatabase(cfg)
+	db, dbPath, err := wiring.OpenMainDatabase(cfg)
 	if err != nil {
 		return storageParts{}, err
 	}
@@ -59,10 +59,10 @@ type accessParts struct {
 // newAccess 本地账号最后造：停用、改密码时要能作废会话与外部程序的连接，还要能寄信
 func newAccess(cfg *config.AppConfig, data storageParts) (accessParts, error) {
 	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）；本地账号与配置里的第一个管理员
-	sessions := newSessions(cfg, data.db)
+	sessions := wiring.NewSessions(cfg, data.db)
 	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
-	programs, err := newProgramAccess(context.Background(), cfg, data.db, programaccess.DocumentTransport{})
+	programs, err := wiring.NewProgramAccess(context.Background(), cfg, data.db, programaccess.DocumentTransport{})
 	if err != nil {
 		return accessParts{}, err
 	}
@@ -70,8 +70,8 @@ func newAccess(cfg *config.AppConfig, data storageParts) (accessParts, error) {
 	if err != nil {
 		return accessParts{}, err
 	}
-	accountMail := newAccountMail(cfg, data.db)
-	localAccounts, err := newLocalAccounts(context.Background(), cfg, data.db, sessions, programs, accountMail)
+	accountMail := wiring.NewAccountMail(cfg, data.db)
+	localAccounts, err := wiring.NewLocalAccounts(context.Background(), cfg, data.db, sessions, programs, accountMail)
 	if err != nil {
 		data.db.Conn.Close()
 		return accessParts{}, err

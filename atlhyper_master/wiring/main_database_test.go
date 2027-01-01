@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
@@ -28,6 +28,8 @@ const (
 	mainDBKeyB = "key-b-placeholder-not-real-0123456789abcdef"
 	mainDBJWT  = "jwt-placeholder-not-real-0123456789abcdef"
 	mainDBAPI  = "api-key-placeholder-not-real"
+
+	externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"
 )
 
 func mainDBConfig(path, key string, previous ...string) *config.AppConfig {
@@ -43,7 +45,7 @@ func mainDBConfig(path, key string, previous ...string) *config.AppConfig {
 // openMainDBForTest 打开主库；成功时测试结束自动关掉
 func openMainDBForTest(t *testing.T, cfg *config.AppConfig) (*database.DB, error) {
 	t.Helper()
-	db, _, err := openMainDatabase(cfg)
+	db, _, err := OpenMainDatabase(cfg)
 	if err == nil {
 		t.Cleanup(func() { db.Conn.Close() })
 	}
@@ -94,7 +96,7 @@ func TestOpenMainDatabase_WrongKeyRefused(t *testing.T) {
 // openMainDBKeepOpen 打开后不自动关（调用方要先关掉再换密钥重开）
 func openMainDBKeepOpen(t *testing.T, cfg *config.AppConfig) (*database.DB, error) {
 	t.Helper()
-	db, _, err := openMainDatabase(cfg)
+	db, _, err := OpenMainDatabase(cfg)
 	return db, err
 }
 

@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
@@ -16,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// newProgramAccess 成员连着的外部程序，核对它的表结构版本够。没打开 MCP 入口时也要：以前开着时连上的，改密码、停用时照样要断开
-func newProgramAccess(ctx context.Context, cfg *config.AppConfig, db *database.DB, transport programaccess.DocumentTransport) (*programaccess.ProgramAccess, error) {
+// NewProgramAccess 成员连着的外部程序，核对它的表结构版本够。没打开 MCP 入口时也要：以前开着时连上的，改密码、停用时照样要断开
+func NewProgramAccess(ctx context.Context, cfg *config.AppConfig, db *database.DB, transport programaccess.DocumentTransport) (*programaccess.ProgramAccess, error) {
 	programs, err := programaccess.NewProgramAccess(programAccessConfig(cfg, db, transport))
 	if err != nil {
 		return nil, err
@@ -39,8 +39,8 @@ func programAccessConfig(cfg *config.AppConfig, db *database.DB, transport progr
 	}
 }
 
-// newMCPServer MCP 入口：外部 AI 客户端凭服务账号的访问令牌，或成员本人允许之后签给它的访问令牌，调用开放名单里的只读工具
-func newMCPServer(cfg *config.AppConfig, svc service.Service, db *database.DB, programs *programaccess.ProgramAccess, tools *toolkit.Registry, base toolbase.Base) (*mcpserver.Server, error) {
+// NewMCPServer MCP 入口：外部 AI 客户端凭服务账号的访问令牌，或成员本人允许之后签给它的访问令牌，调用开放名单里的只读工具
+func NewMCPServer(cfg *config.AppConfig, svc service.Service, db *database.DB, programs *programaccess.ProgramAccess, tools *toolkit.Registry, base toolbase.Base) (*mcpserver.Server, error) {
 	entry, err := mcpserver.NewServer(mcpserver.Config{
 		Tools:         tools,
 		Base:          base,
