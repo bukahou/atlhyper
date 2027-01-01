@@ -2020,8 +2020,6 @@ snapshot.platform.nodes[]: 对象
 snapshot.platform.startedAt: 时刻
 snapshot.platform: 对象?（空则不带）
 snapshot.pods[].annotations{}: 字符串（空则不带）
-snapshot.pods[].containers[].args[]: 字符串（空则不带）
-snapshot.pods[].containers[].command[]: 字符串（空则不带）
 snapshot.pods[].containers[].envFrom[].kind: 字符串
 snapshot.pods[].containers[].envFrom[].name: 字符串
 snapshot.pods[].containers[].envFrom[].prefix: 字符串（空则不带）
@@ -2078,8 +2076,6 @@ snapshot.pods[].containers[].specImage: 字符串（空则不带）
 snapshot.pods[].containers[].state: 字符串
 snapshot.pods[].containers[].stateReason: 字符串（空则不带）
 snapshot.pods[].containers[]: 对象
-snapshot.pods[].initContainers[].args[]: 字符串（空则不带）
-snapshot.pods[].initContainers[].command[]: 字符串（空则不带）
 snapshot.pods[].initContainers[].envFrom[].kind: 字符串
 snapshot.pods[].initContainers[].envFrom[].name: 字符串
 snapshot.pods[].initContainers[].envFrom[].prefix: 字符串（空则不带）

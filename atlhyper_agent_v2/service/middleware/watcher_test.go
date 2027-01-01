@@ -272,11 +272,9 @@ func (f touched) AskRedis(_ context.Context, address string, _ *middleware.Accou
 	return middleware.RedisAnswer{}
 }
 
-// Pod 上写着的密码、连接地址一样都不跟着报上去
+// Pod 的环境变量里写着的密码、连接地址一样都不跟着报上去
 func TestLook_ReportsNoSecretsOrAddresses(t *testing.T) {
 	one := pod("cache-0", "cache", "redis:7", "10.0.0.1", "redis", 6379, map[string]string{"note": "placeholder-label"})
-	one.Containers[0].Args = []string{"--requirepass", "placeholder-password"}
-	one.Containers[0].Command = []string{"redis-server", "--masterauth", "placeholder-password"}
 	one.Containers[0].Envs = []cluster.EnvVar{{Name: "REDIS_PASSWORD", Value: "placeholder-password"}}
 	answers := fakeRedis{"10.0.0.1:6379": {State: "ok", Version: "7.4.0", Follows: []string{"alice:placeholder-password@10.0.0.9:6379"}, Replicas: map[string]int64{"10.0.0.8:6379": 1}}}
 	raw, err := json.Marshal(look(fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): redisNumbers()}}, answers, true, one))
