@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/scrub"
@@ -33,7 +34,7 @@ type codeFindPathsParams struct {
 
 // codeHeader 读到的是哪份代码（结果的第一行；调查步骤只存这一行）
 func codeHeader(at codeAt, p string, from, to, total int) string {
-	h := fmt.Sprintf("仓库 %s @ %s（%s）· %s", at.Repo, shortSHA(at.SHA), codeAtText(at), p)
+	h := fmt.Sprintf("仓库 %s @ %s（%s）· %s", at.Repo, codehost.ShortSHA(at.SHA), codeAtText(at), p)
 	if to > 0 {
 		h += fmt.Sprintf(" · 第 %d–%d 行（共 %d 行）", from, to, total)
 	}
@@ -140,7 +141,7 @@ func codeFindPathsTool(e codeEnv) *toolkit.Tool {
 					found = append(found, f)
 				}
 			}
-			out := map[string]any{"repo": at.Repo, "revision": shortSHA(at.SHA), "from": at.From, "paths": found, "count": len(found)}
+			out := map[string]any{"repo": at.Repo, "revision": codehost.ShortSHA(at.SHA), "from": at.From, "paths": found, "count": len(found)}
 			at.noteEnvironment(out)
 			if len(found) == maxFoundPaths {
 				out["note"] = fmt.Sprintf("只给了前 %d 条，换更长的 suffix 或更深的 dir 缩小范围", maxFoundPaths)

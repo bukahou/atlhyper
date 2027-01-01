@@ -128,11 +128,3 @@ func (sc serviceCode) workloadKey() string {
 func (l *Locator) resolve(ctx context.Context, repo, rev string) (string, error) {
 	return l.d.Code.ResolveCommit(ctx, repo, rev)
 }
-
-// shortSHA 提交号前 7 位
-func shortSHA(sha string) string {
-	if len(sha) > 7 {
-		return sha[:7]
-	}
-	return sha
-}

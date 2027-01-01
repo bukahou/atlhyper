@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 )
@@ -111,7 +112,7 @@ func (l *Locator) environmentsOf(in *inputs, ids []ServiceID) []ServiceEnvironme
 	for _, id := range ids {
 		e := ServiceEnvironment{Environment: id.Environment}
 		if revs := l.compute(in, id).view.Live.Revisions; len(revs) == 1 {
-			e.Revision = shortSHA(revs[0].Revision)
+			e.Revision = codehost.ShortSHA(revs[0].Revision)
 		}
 		out = append(out, e)
 	}

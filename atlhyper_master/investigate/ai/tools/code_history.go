@@ -79,7 +79,7 @@ func codeHistoryTool(e codeEnv) *toolkit.Tool {
 			if err != nil {
 				return "", fmt.Errorf("%w：路径不合格", toolkit.ErrInvalidParams)
 			}
-			out := map[string]any{"repo": at.Repo, "revision": shortSHA(at.SHA), "from": at.From, "path": clean}
+			out := map[string]any{"repo": at.Repo, "revision": codehost.ShortSHA(at.SHA), "from": at.From, "path": clean}
 			at.noteEnvironment(out)
 			if p.StartLine > 0 {
 				segs, err := codelocate.RepoBlame(ctx, e.host, at.Repo, at.SHA, clean, p.StartLine, p.EndLine)
@@ -88,7 +88,7 @@ func codeHistoryTool(e codeEnv) *toolkit.Tool {
 				}
 				lines := make([]blameLine, 0, len(segs))
 				for _, s := range segs {
-					lines = append(lines, blameLine{Lines: fmt.Sprintf("%d-%d", s.From, s.To), SHA: shortSHA(s.SHA), Date: s.At, Author: s.Author, Title: s.Title})
+					lines = append(lines, blameLine{Lines: fmt.Sprintf("%d-%d", s.From, s.To), SHA: codehost.ShortSHA(s.SHA), Date: s.At, Author: s.Author, Title: s.Title})
 				}
 				out["blame"] = lines
 			}
@@ -124,7 +124,7 @@ func (e codeEnv) pathCommits(ctx context.Context, at codeAt, clean string) ([]pa
 	out := make([]pathCommit, 0, len(cs))
 	for _, c := range cs {
 		title, _ := c.ShortTitle()
-		out = append(out, pathCommit{SHA: shortSHA(c.SHA), Date: c.Date, Author: c.Author, Title: title})
+		out = append(out, pathCommit{SHA: codehost.ShortSHA(c.SHA), Date: c.Date, Author: c.Author, Title: title})
 	}
 	return out, nil
 }

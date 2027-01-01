@@ -108,3 +108,11 @@ type CommitQuery struct {
 	Since, Until time.Time
 	Limit        int // 1–100
 }
+
+// ShortSHA 提交号前 7 位（读一次提交的工具也收这个长度）；本来就不到 7 位的原样
+func ShortSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
+}
