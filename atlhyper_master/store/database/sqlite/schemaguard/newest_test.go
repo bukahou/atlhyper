@@ -5,9 +5,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/store/recurjournal"
 )
@@ -27,7 +27,7 @@ func TestCodeSchemaVersion_MatchesMigratedDatabase(t *testing.T) {
 	if err := journal.Close(); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := database.OpenSQLiteFile(path)
+	conn, err := sqliteconn.OpenFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

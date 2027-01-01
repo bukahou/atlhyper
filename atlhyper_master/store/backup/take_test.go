@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitefile"
 	"AtlHyper/atlhyper_master/store/recurjournal"
 )
@@ -83,7 +82,7 @@ func TestTake_WhileDatabaseOpen(t *testing.T) {
 	}
 
 	// 主控照它自己的步骤（含迁移）打得开
-	opened, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(target, "master.db")}, sqlite.NewDialect())
+	opened, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(target, "master.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

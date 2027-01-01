@@ -34,7 +34,6 @@ var exceptions = map[string]string{
 	"atlhyper_master/store/recurjournal/":                   "复发日志不在主库里：主库旁边自己的一个 SQLite 文件，主库换成别的数据库它也还是 SQLite",
 	"atlhyper_master/store/backup/":                         "问的是备份出来的那个 SQLite 文件，不是主库",
 	"atlhyper_master/auth/localaccounts/localaccountstest/": "只给测试用的包：往身份内核的表里放一个占位的口令，主控不引用它",
-	"atlhyper_master/store/database/writable.go":            "打开库时试一次写：要自己占着连接开事务、建表再撤销，认的是 SQLite 的写锁与错误码",
 }
 
 // 文件夹对不上时什么都查不到，也就什么都不报；低于这几个数就算没查成

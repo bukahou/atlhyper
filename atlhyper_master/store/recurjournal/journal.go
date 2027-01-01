@@ -16,6 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/recurjournal/schema"
 	"AtlHyper/common/logger"
 )
@@ -44,11 +45,11 @@ var _ database.RecurrenceJournal = (*Journal)(nil)
 
 // OpenRecurrenceJournal 打开（没有就建）path 处的复发日志库并执行它自己的表结构迁移
 func OpenRecurrenceJournal(path string) (*Journal, error) {
-	conn, err := database.OpenSQLiteFile(path)
+	conn, err := sqliteconn.OpenFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("打开复发日志库: %w", err)
 	}
-	if err := database.CheckWritable(context.Background(), conn, path); err != nil {
+	if err := sqliteconn.CheckWritable(context.Background(), conn, path); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("复发日志库: %w", err)
 	}

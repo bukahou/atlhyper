@@ -1,6 +1,6 @@
 //go:build !linux && !darwin
 
-package database
+package sqliteconn
 
 import "io/fs"
 

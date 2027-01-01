@@ -99,6 +99,8 @@ type DB struct {
 	AIToolStats AIToolStatsRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
+	// Engine 这个库是哪一种的那一套
+	Engine Engine
 
 	// SchemaVersion 启动时迁移完成后的表结构版本（关于页显示）
 	SchemaVersion int64

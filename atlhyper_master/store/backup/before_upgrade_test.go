@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
+	_ "AtlHyper/atlhyper_master/store/database/sqlite" // 登记 SQLite
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
@@ -87,7 +88,7 @@ func TestKeepBeforeUpgrade_FullCopyThatRestores(t *testing.T) {
 		}
 	}
 
-	upgraded, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path}, sqlite.NewDialect())
+	upgraded, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestKeepBeforeUpgrade_FullCopyThatRestores(t *testing.T) {
 // 不用留的：没有库、刚建的空库、已经是最新的、比程序新的
 func TestKeepBeforeUpgrade_NothingToKeep(t *testing.T) {
 	empty := filepath.Join(t.TempDir(), "data", "main.db")
-	conn, err := database.OpenSQLiteFile(empty)
+	conn, err := sqliteconn.OpenFile(empty)
 	if err != nil {
 		t.Fatal(err)
 	}

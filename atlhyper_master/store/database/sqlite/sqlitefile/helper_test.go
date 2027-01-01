@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
@@ -56,7 +56,7 @@ func newPair(t testing.TB) string {
 
 func openShared(t testing.TB, path string) *sql.DB {
 	t.Helper()
-	db, err := database.OpenSQLiteFile(path)
+	db, err := sqliteconn.OpenFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,9 +73,9 @@ func mustExec(t testing.TB, db *sql.DB, statement string, args ...any) {
 
 // runWriter 另一个进程，按主控的方式打开两个库，不停地写，直到被停掉
 func runWriter(dir string) {
-	main, err := database.OpenSQLiteFile(mainPath(dir))
+	main, err := sqliteconn.OpenFile(mainPath(dir))
 	exitIf(err)
-	journal, err := database.OpenSQLiteFile(journalPath(dir))
+	journal, err := sqliteconn.OpenFile(journalPath(dir))
 	exitIf(err)
 	ctx := context.Background()
 	fmt.Println("ready")
@@ -95,7 +95,7 @@ func runWriter(dir string) {
 
 // runHolder 另一个进程，按主控的方式打开主库，什么都不做，直到标准输入关掉
 func runHolder(dir string) {
-	db, err := database.OpenSQLiteFile(mainPath(dir))
+	db, err := sqliteconn.OpenFile(mainPath(dir))
 	exitIf(err)
 	fmt.Println("ready")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')

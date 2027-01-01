@@ -13,6 +13,8 @@ import (
 
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/backup"
+	"AtlHyper/atlhyper_master/store/database"
+	_ "AtlHyper/atlhyper_master/store/database/engines" // 登记认得的那几种数据库
 	"AtlHyper/common/logger"
 )
 
@@ -142,7 +144,7 @@ func configuredDatabasePath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("配置无效: %w", err)
 	}
-	if cfg.Type != "sqlite" {
+	if engine, err := database.EngineFor(cfg.Type); err != nil || !engine.KeptInLocalFile() {
 		return "", fmt.Errorf("MASTER_DB_TYPE 是 %s，备份与还原只支持 sqlite", cfg.Type)
 	}
 	path, _ := config.ResolveDBPath(cfg.Path)

@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
+	_ "AtlHyper/atlhyper_master/store/database/sqlite" // 登记 SQLite
 )
 
 var migrated struct {
@@ -31,7 +31,7 @@ func migratedImage() ([]byte, error) {
 		}
 		defer os.RemoveAll(dir)
 		path := filepath.Join(dir, "image.db")
-		db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path}, sqlite.NewDialect())
+		db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 		if err != nil {
 			migrated.err = err
 			return
@@ -67,7 +67,7 @@ func OpenAt(t testing.TB, path string) *database.DB {
 	if err := os.WriteFile(path, image, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path}, sqlite.NewDialect())
+	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 	if err != nil {
 		t.Fatal(err)
 	}

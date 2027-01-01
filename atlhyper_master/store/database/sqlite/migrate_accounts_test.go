@@ -19,8 +19,8 @@ import (
 	"github.com/pressly/goose/v3"
 	sqlitedriver "modernc.org/sqlite"
 
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schema"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 )
 
 // accountsVersion 账号分成三种的那一版（重建 users）
@@ -36,7 +36,7 @@ func openLikeMaster(t *testing.T, version int64) (*sql.DB, string) {
 
 func reopenLikeMaster(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := database.OpenSQLiteFile(path)
+	db, err := sqliteconn.OpenFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

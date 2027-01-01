@@ -337,3 +337,29 @@ func TestResetPassword_ByEmail(t *testing.T) {
 		t.Errorf("他还没设过密码：%s", stdout)
 	}
 }
+
+// 库是哪一种与主控看同一个 MASTER_DB_TYPE：没登记的按配置不对退出、指出变量名，不给链接；没配时照默认的
+func TestResetPassword_DatabaseType(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	t.Setenv("MASTER_DB_TYPE", "mysql")
+	exit, stdout, stderr := run("ops")
+	if exit != exitUsage || stdout != "" || !strings.Contains(stderr, "MASTER_DB_TYPE: unsupported database type: mysql") {
+		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+	if _, err := accounts.SignIn(context.Background(), "ops", "the-forgotten-password", localaccounts.Client{}); err != nil {
+		t.Errorf("什么都没做，原来的密码应照旧：%v", err)
+	}
+	for _, kind := range []string{"", "sqlite"} {
+		t.Setenv("MASTER_DB_TYPE", kind)
+		if exit, _, stderr := run("ops"); exit != exitOK {
+			t.Errorf("%q：退出码 %d\n%s", kind, exit, stderr)
+		}
+	}
+	if err := os.Unsetenv("MASTER_DB_TYPE"); err != nil { // t.Setenv 在测试结束时放回原来的值
+		t.Fatal(err)
+	}
+	if exit, _, stderr := run("ops"); exit != exitOK {
+		t.Errorf("没配：退出码 %d\n%s", exit, stderr)
+	}
+}

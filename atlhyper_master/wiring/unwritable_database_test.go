@@ -123,7 +123,7 @@ func TestCheckWritable_LeavesNothing(t *testing.T) {
 		return n
 	}
 	before := count()
-	if err := database.CheckWritable(t.Context(), db.Conn, path); err != nil || count() != before {
+	if err := db.Engine.CheckWritable(t.Context(), db.Conn, database.Config{Path: path}); err != nil || count() != before {
 		t.Errorf("试写之后库里多了东西（%d → %d）或出错：%v", before, count(), err)
 	}
 }

@@ -1,4 +1,4 @@
-package database
+package sqliteconn
 
 import (
 	"path/filepath"
@@ -19,9 +19,9 @@ import (
 // TestOpenSQLite_CreatesParentDir 打开时自动建父目录（emptyDir 首次启动依赖此行为）
 func TestOpenSQLite_CreatesParentDir(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "deep", "atlhyper.db")
-	db, err := openSQLite(path)
+	db, err := OpenFile(path)
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 	if err := db.Ping(); err != nil {
@@ -34,9 +34,9 @@ func TestOpenSQLite_CreatesParentDir(t *testing.T) {
 // ⚠️ 两个驱动的 DSN 参数语法不同（mattn 用 _journal_mode，modernc 用
 // _pragma=journal_mode(WAL)），此测试确保换驱动时不会静默退回 delete 模式。
 func TestOpenSQLite_WALEnabled(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "wal.db"))
+	db, err := OpenFile(filepath.Join(t.TempDir(), "wal.db"))
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 
@@ -52,9 +52,9 @@ func TestOpenSQLite_WALEnabled(t *testing.T) {
 // TestOpenSQLite_BusyTimeout busy_timeout 必须生效，否则并发写会立刻返回
 // SQLITE_BUSY 而不是等待重试。
 func TestOpenSQLite_BusyTimeout(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "busy.db"))
+	db, err := OpenFile(filepath.Join(t.TempDir(), "busy.db"))
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 
@@ -70,9 +70,9 @@ func TestOpenSQLite_BusyTimeout(t *testing.T) {
 // TestOpenSQLite_ForeignKeysEnabled 表结构里声明的 ON DELETE CASCADE 要真的生效：SQLite 默认不检查外键，
 // 每个连接都得打开（DSN 里的 _pragma 对连接池里的每个连接生效）
 func TestOpenSQLite_ForeignKeysEnabled(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "fk.db"))
+	db, err := OpenFile(filepath.Join(t.TempDir(), "fk.db"))
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(3)
@@ -108,9 +108,9 @@ func TestOpenSQLite_ForeignKeysEnabled(t *testing.T) {
 
 // TestOpenSQLite_CRUD 基本读写与事务，覆盖 Master 实际用到的类型
 func TestOpenSQLite_CRUD(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "crud.db"))
+	db, err := OpenFile(filepath.Join(t.TempDir(), "crud.db"))
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 
@@ -169,9 +169,9 @@ func TestOpenSQLite_CRUD(t *testing.T) {
 // TestOpenSQLite_ConcurrentWrite WAL + busy_timeout 下并发写不应报 SQLITE_BUSY。
 // Master 有多个 goroutine 同时写（审计、事件持久化、AIOps），这是真实场景。
 func TestOpenSQLite_ConcurrentWrite(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "conc.db"))
+	db, err := OpenFile(filepath.Join(t.TempDir(), "conc.db"))
 	if err != nil {
-		t.Fatalf("openSQLite: %v", err)
+		t.Fatalf("OpenFile: %v", err)
 	}
 	defer db.Close()
 

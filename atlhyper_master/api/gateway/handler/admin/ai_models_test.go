@@ -41,7 +41,7 @@ func newAIModels(t *testing.T) *aiModels {
 		t.Fatal(err)
 	}
 	dialect := sqlite.NewDialect()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")}, dialect)
+	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")})
 	if err != nil {
 		t.Fatal(err)
 	}

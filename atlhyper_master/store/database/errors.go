@@ -7,6 +7,9 @@ import (
 )
 
 var (
+	// ErrNotWritable 库写不进：文件或目录归别的用户，或被设成了只读
+	ErrNotWritable = errors.New("库写不进")
+
 	// ErrEncryptionKeyMismatch 配置的凭据加密密钥与库不匹配（库里的校验值或已有的加密凭据用哪把都解不开）
 	ErrEncryptionKeyMismatch = errors.New("加密密钥与库不匹配")
 
