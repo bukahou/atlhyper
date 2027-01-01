@@ -170,7 +170,7 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 			}
 		}
 	}
-	return similarOf(past, similarWindowDays)
+	return similarOf(&detail.Incident, past, similarWindowDays, time.Now())
 }
 
 var chainLog = logger.Module("Chain")

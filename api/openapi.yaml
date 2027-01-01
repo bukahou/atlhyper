@@ -15860,7 +15860,7 @@ components:
           nullable: true
           description: 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过）
           additionalProperties: false
-          required: [windowDays, count, medianDurationS, maxDurationS, measuredCount, lostCount, recent]
+          required: [windowDays, count, medianDurationS, maxDurationS, measuredCount, lostCount, recent, times]
           properties:
             windowDays:
               type: integer
@@ -15879,6 +15879,27 @@ components:
             lostCount:
               type: integer
               description: 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」）
+            times:
+              type: array
+              description: 最近的几起加上这一起，各是什么时候、坏了多久：早的在前
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, startedAt, durationS, endUnknown, self]
+                properties:
+                  id:
+                    type: string
+                  startedAt:
+                    type: string
+                  durationS:
+                    type: integer
+                    description: 坏了多久；不超过从开始到现在
+                  endUnknown:
+                    type: boolean
+                    description: 因失联关闭：不知道何时结束，页面不写时长
+                  self:
+                    type: boolean
+                    description: 就是这一起
             recent:
               type: array
               description: 最近的几起，新的在前

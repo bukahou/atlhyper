@@ -34,6 +34,18 @@ type IncidentSimilar struct {
 	MeasuredCount int                   `json:"measuredCount"`
 	LostCount     int                   `json:"lostCount"`
 	Recent        []IncidentSimilarItem `json:"recent"` // 最近的几起，新的在前
+	// Times 最近的几起加上这一起，各是什么时候、坏了多久：早的在前
+	Times []IncidentSimilarTime `json:"times"`
+}
+
+// IncidentSimilarTime 「以前几次的时刻」的一行
+type IncidentSimilarTime struct {
+	ID        string    `json:"id"`
+	StartedAt time.Time `json:"startedAt"`
+	DurationS int64     `json:"durationS"` // 不超过从开始到现在
+	// EndUnknown 因失联关闭：不知道何时结束，页面不写时长
+	EndUnknown bool `json:"endUnknown"`
+	Self       bool `json:"self"` // 就是这一起
 }
 
 // IncidentSimilarItem 以前的一起

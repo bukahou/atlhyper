@@ -426,6 +426,15 @@
     "measuredCount": 0,
     "medianDurationS": null,
     "recent": [],
+    "times": [
+      {
+        "durationS": 720,
+        "endUnknown": false,
+        "id": "inc-1",
+        "self": true,
+        "startedAt": "1999-12-31T23:51:00Z"
+      }
+    ],
     "windowDays": 30
   },
   "source": "source",

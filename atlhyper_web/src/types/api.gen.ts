@@ -7637,6 +7637,17 @@ export interface components {
                 measuredCount: number;
                 /** @description 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」） */
                 lostCount: number;
+                /** @description 最近的几起加上这一起，各是什么时候、坏了多久：早的在前 */
+                times: {
+                    id: string;
+                    startedAt: string;
+                    /** @description 坏了多久；不超过从开始到现在 */
+                    durationS: number;
+                    /** @description 因失联关闭：不知道何时结束，页面不写时长 */
+                    endUnknown: boolean;
+                    /** @description 就是这一起 */
+                    self: boolean;
+                }[];
                 /** @description 最近的几起，新的在前 */
                 recent: {
                     id: string;
