@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,5 +75,16 @@ func TestVerifyKubeletStatsCollected_Volumes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// 自检要覆盖容量查询用到的，与 Pod 一级的两个指标（采集断了在「数据有多新」里看得到）
+func TestKubeletStatsCollectedQuery_CoversWhatIsQueried(t *testing.T) {
+	q := kubeletStatsCollectedQuery()
+	for _, m := range append(slices.Clone(metricnames.KubeletStatsMetrics), metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity,
+		metricnames.KubeletPodCPU, metricnames.KubeletPodMemory) {
+		if !strings.Contains(q, "'"+m+"'") {
+			t.Errorf("自检漏了 %s", m)
+		}
 	}
 }

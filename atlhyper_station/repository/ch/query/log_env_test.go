@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/model/apm"
 	"AtlHyper/model/log"
 )
 
@@ -97,5 +98,14 @@ func TestHistogramFacetsQueries_ServiceEnvPairs(t *testing.T) {
 		if !strings.Contains(svc, want) {
 			t.Errorf("缺 %q：\n%s", want, svc)
 		}
+	}
+}
+
+// 日志按一组环境筛：与链路清单同一个条件
+func TestBuildWhere_EnvGroup(t *testing.T) {
+	conds, _ := scopeConds(apm.ServiceScope{EnvGroup: "dev"})
+	where, args, err := (&logRepository{}).buildWhere(300, repository.LogQueryOptions{EnvGroup: "dev"})
+	if err != nil || !strings.Contains(where, conds[0]) || len(args) != 4 {
+		t.Errorf("日志没按组筛：%s %v %v", where, args, err)
 	}
 }

@@ -57,19 +57,6 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 			t.Errorf("过滤里少了 %s：%s", part, mountedFilesystemCondition)
 		}
 	}
-	q := kubeletStatsCollectedQuery()
-	for _, m := range append(slices.Clone(metricnames.KubeletStatsMetrics), metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity) {
-		if !strings.Contains(q, "'"+m+"'") {
-			t.Errorf("自检漏了 %s", m)
-		}
-	}
-}
-
-func TestNodeNameOfHost(t *testing.T) {
-	ips := map[string]string{"192.0.2.10": "worker-1"}
-	if nodeNameOfHost("192.0.2.10", ips) != "worker-1" || nodeNameOfHost("worker-2", ips) != "worker-2" || nodeNameOfHost("worker-3", nil) != "worker-3" {
-		t.Error("标识是 IP 时换成节点名，否则原样")
-	}
 }
 
 // 套了子查询的：外层的别名不能与子查询的列同名（同名时 ClickHouse 先用同层别名，max(capacity - avail) 成了聚合套聚合，错误 184）

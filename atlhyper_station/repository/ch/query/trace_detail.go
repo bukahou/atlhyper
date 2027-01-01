@@ -139,3 +139,8 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 	detail.DropGenAIEventContent() // 提示词与回答不经链路详情传出
 	return detail, rows.Err()
 }
+
+// parseDurationNanos 将纳秒 Duration 转换为毫秒
+func parseDurationNanos(nanos int64) float64 {
+	return float64(nanos) / 1e6
+}

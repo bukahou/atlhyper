@@ -98,14 +98,7 @@ func TestBuildPodSeries(t *testing.T) {
 	}
 }
 
-// 自检要覆盖 Pod 一级的两个指标（采集断了在「数据有多新」里看得到）
-func TestKubeletStatsMetrics_IncludePodMetrics(t *testing.T) {
-	q := kubeletStatsCollectedQuery()
-	for _, m := range []string{metricnames.KubeletPodCPU, metricnames.KubeletPodMemory} {
-		if !strings.Contains(q, "'"+m+"'") {
-			t.Errorf("自检漏了 %s", m)
-		}
-	}
+func TestPodMetrics_HaveStoredNames(t *testing.T) {
 	for _, m := range metrics.PodMetrics {
 		if podMetricNames[m] == "" {
 			t.Errorf("%s 没有对应的原名", m)

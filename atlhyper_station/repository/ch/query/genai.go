@@ -44,9 +44,6 @@ func NewGenAIQueryRepository(client sdk.ClickHouseClient) repository.GenAIQueryR
 	return &genaiRepository{client: client}
 }
 
-// spanAttr SpanAttributes 里某个约定属性（键都是 apm 里登记的常量，不来自请求）
-func spanAttr(key string) string { return "SpanAttributes['" + key + "']" }
-
 // inferenceOpsSQL 问模型的操作列表（IN 里用）
 func inferenceOpsSQL() string {
 	quoted := make([]string, len(apm.GenAIInferenceOps))

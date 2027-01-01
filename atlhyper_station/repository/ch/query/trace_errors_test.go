@@ -196,3 +196,13 @@ func TestAttachLogErrors_SpanEventBeatsLogRecord(t *testing.T) {
 		t.Errorf("两种都有时以事件为准：%+v", e)
 	}
 }
+
+// 读日志正文的两处都带不出容器日志（名单见 TestLogTextIsReadOnlyHere）
+func TestExceptionLogs_OnlyFromApps(t *testing.T) {
+	if !strings.Contains(traceErrorLogsQuery, logOfService) {
+		t.Errorf("链路里的异常只取应用日志：\n%s", traceErrorLogsQuery)
+	}
+	if groups, _ := errorLogsSubquery("", nil, nil); !strings.Contains(groups, "SpanId != ''") {
+		t.Errorf("错误分组的异常只取带 SpanId 的：\n%s", groups)
+	}
+}

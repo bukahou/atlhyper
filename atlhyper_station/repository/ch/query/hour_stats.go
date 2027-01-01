@@ -51,28 +51,6 @@ func hourWindow(ranges []command.HourRange, before, after time.Duration) (string
 	return spanRangesCond(rs, after)
 }
 
-// requestStatsScan requestStatsCols 的扫描目标
-type requestStatsScan struct {
-	stats   apm.RequestStats
-	buckets []uint16
-	counts  []uint64
-	// estimated 估计一共几个；与收到的一样多时不带
-	estimated float64
-}
-
-func (s *requestStatsScan) dest() []any {
-	return []any{&s.stats.Count, &s.stats.Errors, &s.stats.SumNs, &s.stats.MinNs, &s.stats.MaxNs, &s.buckets, &s.counts, &s.estimated}
-}
-
-func (s *requestStatsScan) read() (apm.RequestStats, error) {
-	encoded, err := apm.EncodeLatencyCounts(s.buckets, s.counts)
-	s.stats.Latency = encoded
-	if apm.WeightOf(s.stats.Count, s.estimated) > 0 {
-		s.stats.Estimated = apm.RoundTo(s.estimated, 1)
-	}
-	return s.stats, err
-}
-
 // TraceHours 链路的几份统计。个数先数：之后几份读到的只会不少于它，主控据此认得出后来又到的段
 func (r *hourStatsRepository) TraceHours(ctx context.Context, q repository.HourStatsQuery) (*apm.HourStats, error) {
 	out := &apm.HourStats{Scheme: apm.HourStatsScheme}

@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
 	"AtlHyper/common/logger/loggertest"
+	"AtlHyper/model/cluster"
 )
 
 func TestDiff(t *testing.T) {
@@ -79,68 +80,23 @@ func TestEnumContracts_Registered(t *testing.T) {
 	}
 }
 
-// 清单里有的指标只在特定硬件上才有（如树莓派的欠压告警位）。
-// 集群里没有这种硬件时它必然缺席，这不是采集配置漂移，不能按漂移报错。
-func TestMissingMetrics_SeparatesHardwareDependentFromDrift(t *testing.T) {
-	collected := make(map[string]struct{})
-	for _, name := range NodeExporterMetrics {
-		collected[name] = struct{}{}
+func TestUnmatchedNodes(t *testing.T) {
+	nodes := []cluster.Node{testNode("node-2", "10.0.0.1"), testNode("node-3", "10.0.0.2")}
+	cases := []struct {
+		name    string
+		hostIDs []string
+		want    []string
+	}{
+		{"按节点名全部对上", []string{"node-2", "node-3"}, nil},
+		{"按 IP 全部对上", []string{"10.0.0.1", "10.0.0.2"}, nil},
+		{"部分节点没有主机指标", []string{"node-2"}, []string{"node-3"}},
+		{"全部对不上（标识写法变了）", []string{"node-a", "node-b"}, []string{"node-2", "node-3"}},
 	}
-	delete(collected, "node_hwmon_in_lcrit_alarm_volts") // 硬件相关：没有树莓派
-	delete(collected, "node_memory_MemTotal_bytes")      // 任何 Linux 节点都有：缺了就是漂移
-
-	drifted, hardwareAbsent, _ := missingMetrics(collected)
-
-	if len(drifted) != 1 || drifted[0] != "node_memory_MemTotal_bytes" {
-		t.Errorf("漂移 = %v, want [node_memory_MemTotal_bytes]", drifted)
-	}
-	if len(hardwareAbsent) != 1 || hardwareAbsent[0] != "node_hwmon_in_lcrit_alarm_volts" {
-		t.Errorf("硬件不提供 = %v, want [node_hwmon_in_lcrit_alarm_volts]", hardwareAbsent)
-	}
-}
-
-func TestMissingMetrics_AllCollected(t *testing.T) {
-	collected := make(map[string]struct{})
-	for _, name := range NodeExporterMetrics {
-		collected[name] = struct{}{}
-	}
-	drifted, hardwareAbsent, optionalAbsent := missingMetrics(collected)
-	if len(drifted) != 0 || len(hardwareAbsent) != 0 || len(optionalAbsent) != 0 {
-		t.Errorf("全部采集到时不应有缺失，实际 %v %v %v", drifted, hardwareAbsent, optionalAbsent)
-	}
-}
-
-// 刷写的两项：采集器的配置还没更新、内核太旧时没有。查询那边会改看写入平均，不按采集漂移报错
-func TestMissingMetrics_FlushIsOptional(t *testing.T) {
-	collected := make(map[string]struct{})
-	for _, name := range NodeExporterMetrics {
-		if !strings.HasPrefix(name, "node_disk_flush_") {
-			collected[name] = struct{}{}
-		}
-	}
-	drifted, hardwareAbsent, optionalAbsent := missingMetrics(collected)
-	if len(drifted) != 0 || len(hardwareAbsent) != 0 {
-		t.Errorf("不该报采集不全：%v %v", drifted, hardwareAbsent)
-	}
-	if want := []string{metricDiskFlushes, metricDiskFlushSeconds}; !reflect.DeepEqual(optionalAbsent, want) {
-		t.Errorf("可以没有的：%v，应为 %v", optionalAbsent, want)
-	}
-}
-
-// 标为硬件相关的指标必须在清单里，否则是写错了名字
-func TestHardwareDependentMetrics_AreInCatalog(t *testing.T) {
-	catalog := make(map[string]struct{})
-	for _, name := range NodeExporterMetrics {
-		catalog[name] = struct{}{}
-	}
-	for name := range hardwareDependentMetrics {
-		if _, ok := catalog[name]; !ok {
-			t.Errorf("%s 标为硬件相关，但不在 NodeExporterMetrics 清单里", name)
-		}
-	}
-	for name := range optionalMetrics {
-		if _, ok := catalog[name]; !ok {
-			t.Errorf("%s 标为可以没有，但不在 NodeExporterMetrics 清单里", name)
-		}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := unmatchedNodes(nodes, c.hostIDs); !slices.Equal(got, c.want) {
+				t.Errorf("unmatchedNodes(%v) = %v, want %v", c.hostIDs, got, c.want)
+			}
+		})
 	}
 }

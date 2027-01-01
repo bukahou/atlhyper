@@ -1,95 +1,11 @@
-// Package query ClickHouse 按需查询仓库实现
 package query
 
 import (
-	"fmt"
 	"strings"
-	"time"
 
 	"AtlHyper/model/apm"
 	"AtlHyper/model/machine"
-	"AtlHyper/model/metrics"
 )
-
-// rawPoint ClickHouse 原始时序数据点（用于 rate 计算）
-type rawPoint struct {
-	Time  time.Time
-	Value float64
-}
-
-// computeRateSeries 从累积 counter 序列计算逐点速率
-//
-// 对于 ClickHouse otel_metrics_sum 表中的 counter 类型指标（如 CPU seconds、网络字节数），
-// 需要将累积值转换为每秒速率。
-//
-// 处理 counter reset: 如果后一个值小于前一个值，视为计数器重置，使用后一个值作为增量。
-func computeRateSeries(points []rawPoint) []metrics.Point {
-	if len(points) < 2 {
-		return nil
-	}
-	result := make([]metrics.Point, 0, len(points)-1)
-	for i := 1; i < len(points); i++ {
-		dt := points[i].Time.Sub(points[i-1].Time).Seconds()
-		if dt <= 0 {
-			continue
-		}
-		delta := points[i].Value - points[i-1].Value
-		if delta < 0 {
-			delta = points[i].Value // counter reset
-		}
-		result = append(result, metrics.Point{
-			Timestamp: points[i].Time,
-			Value:     delta / dt,
-		})
-	}
-	return result
-}
-
-// parseDurationNanos 将纳秒 Duration 转换为毫秒
-func parseDurationNanos(nanos int64) float64 {
-	return float64(nanos) / 1e6
-}
-
-// safeDivPct 安全百分比计算
-func safeDivPct(a, b float64) float64 {
-	if b == 0 {
-		return 0
-	}
-	return (a / b) * 100
-}
-
-// clamp 将值限制在 [min, max] 范围
-func clamp(v, min, max float64) float64 {
-	if v < min {
-		return min
-	}
-	if v > max {
-		return max
-	}
-	return v
-}
-
-// roundTo 四舍五入到指定小数位（NaN/Inf → 0）
-func roundTo(v float64, decimals int) float64 { return apm.RoundTo(v, decimals) }
-
-// roundRPS 对每秒次数智能舍入（apm.RoundRPS）
-func roundRPS(v float64) float64 { return apm.RoundRPS(v) }
-
-// sinceInterval 将 time.Duration 转换为 ClickHouse INTERVAL 秒数
-func sinceSeconds(since time.Duration) int64 {
-	s := int64(since.Seconds())
-	if s <= 0 {
-		s = 300 // 默认 5 分钟
-	}
-	if max := int64(maxQueryWindow.Seconds()); s > max {
-		s = max
-	}
-	return s
-}
-
-// maxQueryWindow 相对时间窗的上限（与 Master 侧一致的 30 天）：执行方自己守门，
-// ClickHouse 由 dev / prod 共用，不能让一条指令扫几年的数据
-const maxQueryWindow = 30 * 24 * time.Hour
 
 // resourceAttrExpr 一个资源属性的取值：先新后旧，第一个非空的（apm.ResourceAttr.From 的 SQL 写法）。
 // alias 是 JOIN 里的表别名，单表查询传空串
@@ -121,14 +37,6 @@ func serviceNamespaceExpr(alias string) string {
 // envExpr 服务的环境（deployment.environment.name，旧名 deployment.environment）；没报时为空串（未标环境）
 func envExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrEnvironment) }
 
-// betweenServices 父段与子段（JOIN 里的两个别名）属于不同的服务。与节点同一个身份（apm.ServiceNodeID）：
-// 只比名字的话，两个命名空间里同名的服务互相调用时，图上没有这条线
-func betweenServices(parent, child string) string {
-	differ := func(of func(alias string) string) string { return of(parent) + " != " + of(child) }
-	name := func(alias string) string { return alias + ".ServiceName" }
-	return "(" + differ(name) + " OR " + differ(serviceNamespaceExpr) + " OR " + differ(envExpr) + ")"
-}
-
 // k8sNamespaceExpr 数据实际来自哪个 K8s 命名空间（K8s 落点；与服务的命名空间是两回事）；没有为空串
 func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrK8sNamespace) }
 
@@ -144,15 +52,6 @@ func outsideLast(namespace string) string {
 	return "startsWith(" + namespace + ", " + sqlString(machine.OutsideNamespace) + ")"
 }
 
-// maxMachinesOfService 一个服务最多列几台机器
-const maxMachinesOfService = 32
-
-// outsideMachinesExpr 这个服务跑在哪几台外面的机器上。集群里的服务也会写 host.name，写的是节点或 Pod，不算
-func outsideMachinesExpr() string {
-	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, startsWith(%s, %s)))",
-		maxMachinesOfService, resourceAttrExpr("", apm.ResAttrHostName), serviceNamespaceExpr(""), sqlString(machine.OutsideNamespace))
-}
-
 // workloadRefExpr 资源属性标的工作负载「种类/名字」（按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；
 // 两项拼成一个值取，保证出自同一行（apm.SplitWorkloadRef 拆）。都没标时为空串
 func workloadRefExpr() string {
@@ -162,12 +61,6 @@ func workloadRefExpr() string {
 		parts = append(parts, v+" != ''", "concat("+sqlString(w.Kind+apm.WorkloadRefSep)+", "+v+")")
 	}
 	return "multiIf(" + strings.Join(append(parts, "''"), ", ") + ")"
-}
-
-// serviceCond 按服务（服务名与范围）筛的条件
-func serviceCond(service string, scope apm.ServiceScope) ([]string, []any) {
-	conds, args := scopeConds(scope)
-	return append([]string{"ServiceName = ?"}, conds...), append([]any{service}, args...)
 }
 
 // scopeConds 只要这个范围里的（apm.ServiceScope.Matches 的查询写法）：命名空间为空 = 不分命名空间；
@@ -208,7 +101,3 @@ func envGroupCond(group string) (string, []any) {
 	}
 	return "(" + named + " OR (" + envExpr("") + " = '' AND " + not + "match(lower(" + serviceNamespaceExpr("") + "), ?)))", append(args, p.Unlabeled)
 }
-
-// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
-// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
-func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/model/slo"
 )
 
 // histogramRow 一格里最晚的与最早的；没有重新数起过，最多的就是最晚的
@@ -125,5 +126,68 @@ func TestListIngressSLO_BackendNames(t *testing.T) {
 	}
 	if _, _, err := (&sloRepository{client: client, backends: unreadableNames{}}).queryIngressSLO(context.Background(), "", 300); err == nil {
 		t.Error("读不到集群里的服务与路由时要报错：换一个名字交出去，历史会断成两截")
+	}
+}
+
+func TestHistogramPercentile_P50(t *testing.T) {
+	// Buckets: [0, 10), [10, 50), [50, 100), [100, +Inf)
+	bounds := []float64{10, 50, 100}
+	counts := []uint64{20, 30, 40, 10} // total=100
+
+	p50 := slo.HistogramPercentile(bounds, counts, 0.50)
+
+	// P50: target = 50
+	// bucket 0: cumulative=20 < 50
+	// bucket 1: cumulative=50 >= 50
+	// lower=10, upper=50, prevCumulative=20, c=30
+	// fraction = (50-20)/30 = 1.0
+	// result = 10 + 1.0 * (50-10) = 50
+	if p50 != 50 {
+		t.Errorf("expected P50=50, got %f", p50)
+	}
+}
+
+func TestHistogramPercentile_P99(t *testing.T) {
+	bounds := []float64{10, 50, 100}
+	counts := []uint64{20, 30, 40, 10} // total=100
+
+	p99 := slo.HistogramPercentile(bounds, counts, 0.99)
+
+	// target = 99
+	// bucket 0: 20 < 99
+	// bucket 1: 50 < 99
+	// bucket 2: 90 < 99
+	// bucket 3 (Inf): 100 >= 99 -> return bounds[last]=100
+	if p99 != 100 {
+		t.Errorf("expected P99=100, got %f", p99)
+	}
+}
+
+func TestHistogramPercentile_Empty(t *testing.T) {
+	v := slo.HistogramPercentile(nil, nil, 0.5)
+	if v != 0 {
+		t.Errorf("expected 0 for empty, got %f", v)
+	}
+
+	v = slo.HistogramPercentile([]float64{10}, []uint64{0, 0}, 0.5)
+	if v != 0 {
+		t.Errorf("expected 0 for zero total, got %f", v)
+	}
+}
+
+func TestHistogramPercentile_Boundary(t *testing.T) {
+	bounds := []float64{10, 50}
+	counts := []uint64{10, 0, 0}
+
+	// All in first bucket, p=0
+	v := slo.HistogramPercentile(bounds, counts, 0)
+	if v != 0 {
+		t.Errorf("expected 0 for p=0, got %f", v)
+	}
+
+	// p=1
+	v = slo.HistogramPercentile(bounds, counts, 1)
+	if v != 50 {
+		t.Errorf("expected 50 for p=1, got %f", v)
 	}
 }

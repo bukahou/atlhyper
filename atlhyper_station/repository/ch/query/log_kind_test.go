@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -170,22 +169,12 @@ func TestLogTextIsReadOnlyHere(t *testing.T) {
 	}
 	from := regexp.MustCompile(`FROM otel_logs`)
 	text := regexp.MustCompile(`\bBody\b|LogAttributes`)
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	seen := map[string]bool{}
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
+	for path, src := range querySources(t) {
+		if !from.MatchString(src) || !text.MatchString(src) {
 			continue
 		}
-		src, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !from.Match(src) || !text.Match(src) {
-			continue
-		}
+		f := filepath.Base(path)
 		seen[f] = true
 		if allowed[f] == "" {
 			t.Errorf("%s 读了日志正文或属性：没有 Pod 日志权限的人不该经它看到容器日志，确认之后登记在这里", f)
@@ -195,11 +184,5 @@ func TestLogTextIsReadOnlyHere(t *testing.T) {
 		if !seen[f] {
 			t.Errorf("%s 已经不读日志正文了，从名单里去掉", f)
 		}
-	}
-	if !strings.Contains(traceErrorLogsQuery, logOfService) {
-		t.Errorf("链路里的异常只取应用日志：\n%s", traceErrorLogsQuery)
-	}
-	if groups, _ := errorLogsSubquery("", nil, nil); !strings.Contains(groups, "SpanId != ''") {
-		t.Errorf("错误分组的异常只取带 SpanId 的：\n%s", groups)
 	}
 }

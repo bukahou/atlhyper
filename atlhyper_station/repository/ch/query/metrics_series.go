@@ -5,6 +5,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"AtlHyper/model/metrics"
 )
@@ -97,4 +98,38 @@ func isCounterMetric(metric string) bool {
 		"node_softnet_times_squeezed_total": true,
 	}
 	return counterMetrics[metric]
+}
+
+// rawPoint ClickHouse 原始时序数据点（用于 rate 计算）
+type rawPoint struct {
+	Time  time.Time
+	Value float64
+}
+
+// computeRateSeries 从累积 counter 序列计算逐点速率
+//
+// 对于 ClickHouse otel_metrics_sum 表中的 counter 类型指标（如 CPU seconds、网络字节数），
+// 需要将累积值转换为每秒速率。
+//
+// 处理 counter reset: 如果后一个值小于前一个值，视为计数器重置，使用后一个值作为增量。
+func computeRateSeries(points []rawPoint) []metrics.Point {
+	if len(points) < 2 {
+		return nil
+	}
+	result := make([]metrics.Point, 0, len(points)-1)
+	for i := 1; i < len(points); i++ {
+		dt := points[i].Time.Sub(points[i-1].Time).Seconds()
+		if dt <= 0 {
+			continue
+		}
+		delta := points[i].Value - points[i-1].Value
+		if delta < 0 {
+			delta = points[i].Value // counter reset
+		}
+		result = append(result, metrics.Point{
+			Timestamp: points[i].Time,
+			Value:     delta / dt,
+		})
+	}
+	return result
 }

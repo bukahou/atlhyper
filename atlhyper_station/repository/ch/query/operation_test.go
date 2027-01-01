@@ -2,48 +2,15 @@ package query
 
 import (
 	"context"
-	"database/sql"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
-
-// sqlCapture 记下每条查询的文本，结果一律为空（只看查询怎么写）
-type sqlCapture struct {
-	sdk.ClickHouseClient
-	db      *sql.DB
-	mu      sync.Mutex
-	queries []string
-}
-
-func newSQLCapture(t *testing.T) *sqlCapture {
-	t.Helper()
-	return &sqlCapture{db: sqliteDB(t)}
-}
-
-func (c *sqlCapture) record(q string) {
-	c.mu.Lock()
-	c.queries = append(c.queries, q)
-	c.mu.Unlock()
-}
-
-func (c *sqlCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
-	c.record(q)
-	return c.db.QueryContext(ctx, "SELECT 1 WHERE 0")
-}
-
-func (c *sqlCapture) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
-	c.record(q)
-	return c.db.QueryRowContext(ctx, "SELECT 1 WHERE 0")
-}
 
 // renamedAttrs 有旧名字的属性
 func renamedAttrs() []apm.SpanAttr {
@@ -122,22 +89,14 @@ func TestTraceQueries_GroupByOperationRule(t *testing.T) {
 
 // 规则与属性名只有一处：查询文件里 ⛔ 不另写 HTTP / URL / 对端 / 数据库 / 远程调用属性的字面量
 func TestNoAttributeLiteralsOutsideOperationRule(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	lit := regexp.MustCompile(`(SpanAttributes\[\s*'|spanAttrs\[\s*")(http|url|server|net|peer|db|rpc)\.`)
 	checked := 0
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "operation.go" {
+	for f, src := range querySources(t) {
+		if filepath.Base(f) == "operation.go" {
 			continue
 		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
 		checked++
-		for i, line := range strings.Split(string(b), "\n") {
+		for i, line := range strings.Split(src, "\n") {
 			if lit.MatchString(line) {
 				t.Errorf("%s:%d 另写了属性名：%s", f, i+1, strings.TrimSpace(line))
 			}
@@ -146,20 +105,6 @@ func TestNoAttributeLiteralsOutsideOperationRule(t *testing.T) {
 	// 阳性对照：同一个正则在一行已知的写法上必须命中
 	if !lit.MatchString(`SELECT SpanAttributes['http.method']`) || checked == 0 {
 		t.Fatal("装置没起作用")
-	}
-}
-
-func TestSpanAttrExpr(t *testing.T) {
-	got := spanAttrExpr(apm.AttrHTTPMethod)
-	want := "if(SpanAttributes['http.request.method'] != '', SpanAttributes['http.request.method'], SpanAttributes['http.method'])"
-	if got != want {
-		t.Errorf("\n got %s\nwant %s", got, want)
-	}
-	if got := spanAttrExpr(apm.AttrHTTPRoute); got != "SpanAttributes['http.route']" {
-		t.Errorf("没有旧名字时直接取：%s", got)
-	}
-	if got := sqlString(`a'b\c`); got != `'a\'b\\c'` {
-		t.Errorf("字面量转义：%s", got)
 	}
 }
 

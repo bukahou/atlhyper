@@ -48,7 +48,4 @@ func TestClusterWideQueries_LeaveMachinesOut(t *testing.T) {
 	if !strings.Contains(ClusterNodesOnly, "'"+machine.HostID("")+"'") {
 		t.Errorf("条件里不是机器的标识：%s", ClusterNodesOnly)
 	}
-	if !strings.Contains(nodeMetricsEverQuery, ClusterNodesOnly) {
-		t.Errorf("有没有过节点指标：%s", nodeMetricsEverQuery)
-	}
 }

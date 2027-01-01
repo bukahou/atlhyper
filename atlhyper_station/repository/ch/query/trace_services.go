@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // maxListServices 服务列表一次最多几行（命名空间 × 服务 × 环境），远多于正常集群
@@ -196,4 +197,13 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 		result = []apm.OperationStats{}
 	}
 	return result, rows.Err()
+}
+
+// maxMachinesOfService 一个服务最多列几台机器
+const maxMachinesOfService = 32
+
+// outsideMachinesExpr 这个服务跑在哪几台外面的机器上。集群里的服务也会写 host.name，写的是节点或 Pod，不算
+func outsideMachinesExpr() string {
+	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, startsWith(%s, %s)))",
+		maxMachinesOfService, resourceAttrExpr("", apm.ResAttrHostName), serviceNamespaceExpr(""), sqlString(machine.OutsideNamespace))
 }

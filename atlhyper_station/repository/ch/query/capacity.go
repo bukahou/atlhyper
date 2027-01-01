@@ -289,11 +289,3 @@ func (r *capacityRepository) VolumeSeries(ctx context.Context, namespace, pvc st
 	}
 	return out, rows.Err()
 }
-
-// nodeNameOfHost 主机标识 → 节点名：标识是节点 IP 时按节点列表换成名字，否则标识就是节点名
-func nodeNameOfHost(host string, ipToName map[string]string) string {
-	if name := ipToName[host]; name != "" {
-		return name
-	}
-	return host
-}

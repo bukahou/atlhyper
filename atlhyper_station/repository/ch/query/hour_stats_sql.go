@@ -4,7 +4,6 @@ package query
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"AtlHyper/model/apm"
@@ -12,17 +11,6 @@ import (
 
 // hourCol 一行落在哪个整点（从纪元算起的整小时，与时区无关）
 const hourCol = "toStartOfInterval(Timestamp, INTERVAL 3600 SECOND) AS hour"
-
-// requestStatsCols 一组请求的可相加的统计（apm.RequestStats 的次序）：次数、出错、时长之和、最短、最长、耗时分布的格号与个数、估计一共几个
-func requestStatsCols(failed string) string {
-	latency := "sumMap([" + apm.SQLLatencyBucket + "], [toUInt64(1)])"
-	return strings.Join([]string{
-		"count() AS n", "countIf(" + failed + ") AS errs",
-		"toUInt64(sum(Duration)) AS sumNs", "toUInt64(min(Duration)) AS minNs", "toUInt64(max(Duration)) AS maxNs",
-		"tupleElement(" + latency + ", 1) AS latencyBuckets", "tupleElement(" + latency + ", 2) AS latencyCounts",
-		estimatedCount("") + " AS estimated",
-	}, ",\n\t\t       ")
-}
 
 func hourServicesSQL(where string) string {
 	return fmt.Sprintf(`

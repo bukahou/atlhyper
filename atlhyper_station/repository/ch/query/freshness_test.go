@@ -70,3 +70,39 @@ func TestFreshness_CountsWhatIsInMemory(t *testing.T) {
 		t.Errorf("要把盘上的都跳过：%s", q)
 	}
 }
+
+// 新鲜度原本对每张表 SELECT max(时间列) WHERE 时间列 > now()-24h：分区裁剪只到「天」，
+// 分区内主键不裁 ⇒ gauge 表每次扫 ≈910 万行 / 70 MiB，每 10s × 每 agent。
+// system.parts 的 max_time 是 MergeTree 为每个 part 维护的元数据，读 20 来行就有答案。
+func TestFreshnessQuery_ReadsSystemPartsNotTheTable(t *testing.T) {
+	q := freshnessQuery("otel_traces")
+	for _, must := range []string{"system.parts", "max(max_time)", "active", "'otel_traces'"} {
+		if !strings.Contains(q, must) {
+			t.Errorf("新鲜度查询缺少 %q:\n%s", must, q)
+		}
+	}
+	if strings.Contains(q, "FROM otel_traces") {
+		t.Errorf("新鲜度查询不应再扫业务表:\n%s", q)
+	}
+}
+
+// system.parts 上空表/无 part 时 max(max_time) 是 1970-01-01 而非 Go 零值；
+// Master 只把零值判为 absent，1970 会被当成「48 年前有数据」。
+func TestNormalizeFreshnessTime(t *testing.T) {
+	epoch := time.Unix(0, 0).UTC()
+	real := time.Date(2026, 9, 11, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		in   time.Time
+		want time.Time
+	}{
+		{"零值保持零值", time.Time{}, time.Time{}},
+		{"1970 视为无数据", epoch, time.Time{}},
+		{"正常时间原样返回", real, real},
+	}
+	for _, tc := range tests {
+		if got := normalizeFreshnessTime(tc.in); !got.Equal(tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

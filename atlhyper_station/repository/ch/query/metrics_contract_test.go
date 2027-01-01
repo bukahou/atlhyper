@@ -73,3 +73,10 @@ func TestVerifyMetricsCollected_AsksEverOnlyWhenEmpty(t *testing.T) {
 		}
 	}
 }
+
+// 有没有过节点指标只看集群自己的节点：外面的机器送来的不算
+func TestNodeMetricsEverQuery_LeavesMachinesOut(t *testing.T) {
+	if !strings.Contains(nodeMetricsEverQuery, ClusterNodesOnly) {
+		t.Errorf("有没有过节点指标：%s", nodeMetricsEverQuery)
+	}
+}

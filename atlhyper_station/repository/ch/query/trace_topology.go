@@ -222,3 +222,11 @@ const (
 	maxTopologyNodes = 5000
 	maxTopologyEdges = 20000
 )
+
+// betweenServices 父段与子段（JOIN 里的两个别名）属于不同的服务。与节点同一个身份（apm.ServiceNodeID）：
+// 只比名字的话，两个命名空间里同名的服务互相调用时，图上没有这条线
+func betweenServices(parent, child string) string {
+	differ := func(of func(alias string) string) string { return of(parent) + " != " + of(child) }
+	name := func(alias string) string { return alias + ".ServiceName" }
+	return "(" + differ(name) + " OR " + differ(serviceNamespaceExpr) + " OR " + differ(envExpr) + ")"
+}

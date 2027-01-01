@@ -59,10 +59,6 @@ func metricNames(sources []apm.RuntimeSource) []any {
 	return out
 }
 
-func placeholders(n int) string {
-	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
-}
-
 // runtimeWhere 服务、指标名、时间、（可选）命名空间
 func runtimeWhere(service string, scope apm.ServiceScope, names []any, since time.Duration, start, end string) (string, []any) {
 	conds := []string{"ServiceName = ?", "MetricName IN (" + placeholders(len(names)) + ")"}
@@ -80,9 +76,6 @@ func runtimeWhere(service string, scope apm.ServiceScope, names []any, since tim
 	}
 	return strings.Join(conds, " AND "), args
 }
-
-// 一条序列 = 同一个 Pod、同一组属性
-const runtimeSeriesKey = "cityHash64(mapKeys(Attributes), mapValues(Attributes))"
 
 // GetRuntime 一个服务的运行时指标：各 Pod 合计的每个时间点，与直方图在整个时间范围里的分位数
 func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace string, env *string, since time.Duration, start, end string) (*apm.RuntimeData, error) {

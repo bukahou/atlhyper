@@ -167,23 +167,9 @@ func TestGetNodeMetricsHistory_AllQueriesFail_ReturnsError(t *testing.T) {
 	}
 }
 
-func TestUnmatchedNodes(t *testing.T) {
-	nodes := []cluster.Node{testNode("node-2", "10.0.0.1"), testNode("node-3", "10.0.0.2")}
-	cases := []struct {
-		name    string
-		hostIDs []string
-		want    []string
-	}{
-		{"按节点名全部对上", []string{"node-2", "node-3"}, nil},
-		{"按 IP 全部对上", []string{"10.0.0.1", "10.0.0.2"}, nil},
-		{"部分节点没有主机指标", []string{"node-2"}, []string{"node-3"}},
-		{"全部对不上（标识写法变了）", []string{"node-a", "node-b"}, []string{"node-2", "node-3"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := unmatchedNodes(nodes, c.hostIDs); !slices.Equal(got, c.want) {
-				t.Errorf("unmatchedNodes(%v) = %v, want %v", c.hostIDs, got, c.want)
-			}
-		})
+func TestNodeNameOfHost(t *testing.T) {
+	ips := map[string]string{"192.0.2.10": "worker-1"}
+	if nodeNameOfHost("192.0.2.10", ips) != "worker-1" || nodeNameOfHost("worker-2", ips) != "worker-2" || nodeNameOfHost("worker-3", nil) != "worker-3" {
+		t.Error("标识是 IP 时换成节点名，否则原样")
 	}
 }

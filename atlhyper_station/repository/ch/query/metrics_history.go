@@ -20,17 +20,6 @@ const maxNodeHistoryPoints = 5000
 var mountedFilesystemCondition = `Attributes['fstype'] NOT IN ('` + strings.Join(metrics.NotLocalFSTypes(), `', '`) + `')` +
 	` AND NOT startsWith(Attributes['fstype'], '` + metrics.LocalFSExcludedPrefix + `') AND Attributes['mountpoint'] != ''`
 
-// historyIntervalSec 节点历史每格多长：≤6h 1 分钟（最多 360 格），≤24h 5 分钟（288 格），更长 15 分钟
-func historyIntervalSec(since time.Duration) int {
-	switch {
-	case since > 24*time.Hour:
-		return 900
-	case since > 6*time.Hour:
-		return 300
-	}
-	return 60
-}
-
 // diskFullestHistoryQuery 每格里各已挂载分区（与实时读数同一批）已用比例的最大值：
 // 先按分区算这一格的平均（同一格里的容量与剩余配对），再取最满的那个
 func diskFullestHistoryQuery(intervalSec int) string {

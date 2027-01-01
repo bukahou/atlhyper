@@ -13,31 +13,6 @@ import (
 // 给要在库里聚合的查询用（接口统计、错误分组、链路列表的根请求与筛选、相关性分析）。
 // ⛔ 查询里不另写这些属性名的字面量，也不按原始段名（SpanName）分组或筛选操作。
 
-// sqlString ClickHouse 字符串字面量（转义反斜杠与单引号）
-func sqlString(s string) string {
-	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) + "'"
-}
-
-// spanAttrExpr 一个属性的取值：先新后旧，第一个非空的（apm.SpanAttr.From 的 SQL 写法）
-func spanAttrExpr(a apm.SpanAttr) string {
-	return mapAttrExpr("SpanAttributes", a)
-}
-
-// logAttrExpr 日志属性（LogAttributes）里的一个属性：与 spanAttrExpr 同样先新后旧
-func logAttrExpr(a apm.SpanAttr) string {
-	return mapAttrExpr("LogAttributes", a)
-}
-
-func mapAttrExpr(column string, a apm.SpanAttr) string {
-	names := a.Names()
-	col := func(n string) string { return column + "[" + sqlString(n) + "]" }
-	expr := col(names[len(names)-1])
-	for i := len(names) - 2; i >= 0; i-- {
-		expr = "if(" + col(names[i]) + " != '', " + col(names[i]) + ", " + expr + ")"
-	}
-	return expr
-}
-
 // queryStringPattern 查询串（apm.URLQuerySep 起到末尾）。用十六进制写 ?：clickhouse-go 带参数绑定时把
 // 查询文本里每一个 ?（包括字符串字面量里的）都当成占位符，生成的 SQL 里 ⛔ 不能出现字面的 ?
 const queryStringPattern = `\x3F.*`
@@ -140,3 +115,7 @@ func errorClassExpr() string {
 func serverFailureCond() string {
 	return "StatusCode = " + apm.SQLStatusCodeError + " AND " + errorClassExpr() + " = ''"
 }
+
+// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
+// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
+func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }

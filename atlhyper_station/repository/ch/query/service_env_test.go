@@ -3,7 +3,6 @@ package query
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -11,20 +10,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
-
 	"AtlHyper/model/apm"
 )
-
-// 命名空间的取法：service.namespace，其次 k8s.namespace.name；都没有时为空串（不再记成 default，主控另用占位）
-func TestServiceNamespaceExpr_Unchanged(t *testing.T) {
-	want := "if(ResourceAttributes['service.namespace'] != '', ResourceAttributes['service.namespace'], ResourceAttributes['k8s.namespace.name'])"
-	if got := serviceNamespaceExpr(""); got != want {
-		t.Errorf("\n got %s\nwant %s", got, want)
-	}
-	if got := serviceNamespaceExpr("t1"); !strings.Contains(got, "t1.ResourceAttributes['service.namespace']") {
-		t.Errorf("表别名：%s", got)
-	}
-}
 
 // 同名、不同命名空间或不同环境的是两个服务：两处连线的查询都按完整的身份判断
 func TestBetweenServices_FullIdentity(t *testing.T) {
@@ -36,24 +23,6 @@ func TestBetweenServices_FullIdentity(t *testing.T) {
 	}
 	if q := edgeSeriesServiceQuery(60, []string{"1"}, []string{"1"}); !strings.Contains(q, "WHERE "+cond+" AND") {
 		t.Errorf("曲线的查询没有用它：%s", q)
-	}
-}
-
-func TestResourceAttrExprs(t *testing.T) {
-	if got, want := envExpr(""), "if(ResourceAttributes['deployment.environment.name'] != '', ResourceAttributes['deployment.environment.name'], ResourceAttributes['deployment.environment'])"; got != want {
-		t.Errorf("环境：先新后旧\n got %s\nwant %s", got, want)
-	}
-	if got, want := instanceExpr(), "if(ResourceAttributes['k8s.pod.name'] != '', ResourceAttributes['k8s.pod.name'], ResourceAttributes['service.instance.id'])"; got != want {
-		t.Errorf("实例：Pod 名，没有时 service.instance.id\n got %s\nwant %s", got, want)
-	}
-	wl := workloadRefExpr()
-	for _, s := range []string{"'k8s.deployment.name'", "'k8s.statefulset.name'", "'k8s.daemonset.name'", "'Deployment/'", "'StatefulSet/'", "'DaemonSet/'"} {
-		if !strings.Contains(wl, s) {
-			t.Errorf("工作负载缺 %s：%s", s, wl)
-		}
-	}
-	if strings.Index(wl, "k8s.deployment.name") > strings.Index(wl, "k8s.statefulset.name") {
-		t.Errorf("Deployment 先认：%s", wl)
 	}
 }
 
@@ -236,23 +205,15 @@ func TestListServices_SlowLineIsTheP99Line(t *testing.T) {
 // 约定名守门：链路、运行时、日志、大模型、相关性这几类查询的源码里 ⛔ 不写属性名的字面量（只经对照表取），
 // 生成的 SQL 里出现的资源属性名都在 apm.ResourceAttrs() 里
 func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log.*|genai|correlation|helpers|operation)\.go$`)
+	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log.*|genai|correlation|resource_attrs|span_attrs|operation)\.go$`)
 	lit := regexp.MustCompile(`(ResourceAttributes|SpanAttributes)\[\s*'[A-Za-z]|(resAttrs|spanAttrs)\[\s*"[A-Za-z]`)
 	checked := 0
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || !inScope.MatchString(f) {
+	for f, src := range querySources(t) {
+		if !inScope.MatchString(filepath.Base(f)) {
 			continue
 		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
 		checked++
-		for i, line := range strings.Split(string(b), "\n") {
+		for i, line := range strings.Split(src, "\n") {
 			if lit.MatchString(line) {
 				t.Errorf("%s:%d 另写了属性名：%s", f, i+1, strings.TrimSpace(line))
 			}
@@ -297,17 +258,6 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 			t.Errorf("阳性对照：没有一条查询读到 %s", want)
 		}
 	}
-}
-
-// argCapture 记下查询文本与参数
-type argCapture struct {
-	*sqlCapture
-	args [][]any
-}
-
-func (c *argCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
-	c.args = append(c.args, args)
-	return c.sqlCapture.Query(ctx, q, args...)
 }
 
 func containsArgs(args []any, want ...any) bool {

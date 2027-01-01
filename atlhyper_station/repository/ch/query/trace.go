@@ -1,4 +1,3 @@
-// Package query ClickHouse 按需查询仓库实现
 package query
 
 import (
@@ -231,4 +230,10 @@ func (r *traceRepository) scanTraceList(ctx context.Context, query string, args 
 		result = []apm.TraceSummary{}
 	}
 	return result, rows.Err()
+}
+
+// serviceCond 按服务（服务名与范围）筛的条件
+func serviceCond(service string, scope apm.ServiceScope) ([]string, []any) {
+	conds, args := scopeConds(scope)
+	return append([]string{"ServiceName = ?"}, conds...), append([]any{service}, args...)
 }

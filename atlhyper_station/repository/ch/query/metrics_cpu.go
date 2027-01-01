@@ -129,3 +129,11 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 	}
 	return rated, nil
 }
+
+// safeDivPct 安全百分比计算
+func safeDivPct(a, b float64) float64 {
+	if b == 0 {
+		return 0
+	}
+	return (a / b) * 100
+}
