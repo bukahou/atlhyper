@@ -121,6 +121,10 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 	}
 
 	// 请求体里带子动作等多余的键：拒绝
+	rec = serve(h.LogsQuery, http.MethodPost, "/api/v2/observe/logs/query", `{"since":"1h"}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "缺少 cluster_id") {
+		t.Errorf("没给 cluster_id 与别的接口一个说法：%d %s", rec.Code, rec.Body)
+	}
 	rec = serve(h.LogsQuery, http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","sub_action":"histogram"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("多余的键应 400，得到 %d", rec.Code)

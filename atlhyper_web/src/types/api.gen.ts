@@ -12445,6 +12445,7 @@ export interface components {
             /** @description 最近的曲线（旧 → 新）；没有曲线时为空数组 */
             points: number[];
         };
+        /** @description 回答里提到的对象的引用卡片，与回答下面「你还可以」的按钮；回答结束时取的值，回看时不重新取 */
         AIChatChatRefs: {
             refs: components["schemas"]["AIChatChatRef"][];
             actions: components["schemas"]["AIChatAction"][];
