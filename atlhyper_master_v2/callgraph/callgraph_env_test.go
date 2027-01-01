@@ -34,7 +34,7 @@ func TestBuild_CallerEnvAndK8sNamespace(t *testing.T) {
 	}
 	g := Build(snap, topo)
 	e := edgeOf(t, g, "shop/gateway@dev", "shop/checkout@dev")
-	if e.Calls != 10 || e.SourceEnv != "dev" || e.TargetEnv != "dev" || e.Callee == nil || e.Callee.Calls != 9 {
+	if e.Calls != 10 || e.TargetEnv != "dev" || e.Callee == nil || e.Callee.Calls != 9 {
 		t.Errorf("短主机名与 ClusterIP 合成一条、与被调方记的对上：%+v", e)
 	}
 	if len(g.Unresolved) != 0 {

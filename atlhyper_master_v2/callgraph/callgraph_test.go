@@ -136,9 +136,6 @@ func TestCallerEdges_OldAgentBasisCallee(t *testing.T) {
 	if e.Basis != model.CallBasisCallee || e.Callee != nil || e.Mismatch != "" || e.ErrorRate != 0.01 || e.P95Ms != 27.1 || e.TimeSharePct != 5 {
 		t.Errorf("旧版 Agent：%+v", e)
 	}
-	if g.CallerSide {
-		t.Error("旧版 Agent 不能标成取到了调用一侧")
-	}
 	// 服务调数据库本来就按调用一侧的段算
 	if db := edgeOf(t, g, "shop/gateway", "postgresql:orders"); db.Basis != model.CallBasisCaller || db.Kind != "database" || db.Callee != nil {
 		t.Errorf("数据库：%+v", db)
@@ -199,9 +196,6 @@ func TestCallerEdges_JoinOnlyEdgeKeepsCalleeBasis(t *testing.T) {
 	))
 	if e := edgeOf(t, g, "shop/gateway", "shop/checkout"); e.Basis != model.CallBasisCallee || e.Callee != nil {
 		t.Errorf("%+v", e)
-	}
-	if !g.CallerSide {
-		t.Error("CallerSide 照 Agent 给的")
 	}
 }
 

@@ -55,9 +55,9 @@ func newIncidentHarness(t *testing.T) *harness {
 		clusters: &fakeClusters{ids: []string{"c1", "c2"}},
 		audit:    &auditRecorder{},
 		auth: &fakeAuthenticator{callers: map[string]apitoken.Caller{
-			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0, TokenName: "t0"},
-			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
-			tokenLevel2: {UserID: 9, Username: "svc-two", Level: 2, TokenName: "t2"},
+			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0},
+			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1},
+			tokenLevel2: {UserID: 9, Username: "svc-two", Level: 2},
 		}},
 	}
 	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})

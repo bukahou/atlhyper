@@ -39,7 +39,7 @@ func TestFirstPassword_Registers(t *testing.T) {
 		_, _ = r.SignIn(ctx, "ALICE@example.com", "wrong", Client{})
 	}
 	users, _ := r.db.User.ListPeople(ctx)
-	if states, err := r.States(ctx, users); err != nil || !states[id].HasPassword || !states[id].LockedUntil.After(r.at) {
+	if states, err := r.States(ctx, users); err != nil || !states[id].LockedUntil.After(r.at) {
 		t.Errorf("锁住了：%+v %v", states, err)
 	}
 	if err := r.Unlock(ctx, 1, users[0]); err != nil {

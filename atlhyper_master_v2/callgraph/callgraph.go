@@ -36,14 +36,14 @@ type Edge struct {
 	SourceNamespace, SourceName string
 	// TargetNamespace 数据库为空串；TargetName 数据库为 Target
 	TargetNamespace, TargetName string
-	// SourceEnv / TargetEnv 两端的环境（空 = 未标环境或认不准）
-	SourceEnv, TargetEnv string
-	Kind                 string // KindService / KindDatabase
-	Calls                int64
-	RPS, AvgMs, P95Ms    float64
-	MaxMs                float64 // 最慢的一次；没有这个数时为 0
-	ErrorRate            float64 // 0–1
-	TimeSharePct         float64
+	// TargetEnv 被调方的环境（空 = 未标环境或认不准）
+	TargetEnv         string
+	Kind              string // KindService / KindDatabase
+	Calls             int64
+	RPS, AvgMs, P95Ms float64
+	MaxMs             float64 // 最慢的一次；没有这个数时为 0
+	ErrorRate         float64 // 0–1
+	TimeSharePct      float64
 	// Basis model.CallBasisCaller / model.CallBasisCallee
 	Basis string
 	// Callee 被调方自己记的，作对照；Basis 为 callee、数据库、被调方没有链路数据时为 nil
@@ -66,8 +66,6 @@ type Graph struct {
 	External []Edge
 	// Unresolved 调用方「命名空间/服务名」→ 它调的认不出的对端
 	Unresolved map[string]Unresolved
-	// CallerSide 这份拓扑带了调用一侧的聚合（新版 Agent 且查询成功）
-	CallerSide bool
 	// Truncated 调用一侧的聚合到了行数上限
 	Truncated bool
 }
@@ -78,7 +76,7 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	if topo == nil {
 		return g
 	}
-	g.CallerSide, g.Truncated = topo.CallerSide, topo.CallerEdgesTruncated
+	g.Truncated = topo.CallerEdgesTruncated
 	nodes := make(map[string]apm.TopologyNode, len(topo.Nodes))
 	for _, n := range topo.Nodes {
 		nodes[n.Id] = n
@@ -97,9 +95,9 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	var joinOrder [][2]string
 	for _, e := range topo.Edges {
 		if n, ok := nodes[e.Target]; ok && n.Type == KindDatabase {
-			srcNs, srcName, srcEnv := nameOf(e.Source)
+			srcNs, srcName, _ := nameOf(e.Source)
 			g.Edges = append(g.Edges, Edge{
-				Source: e.Source, Target: e.Target, SourceNamespace: srcNs, SourceName: srcName, SourceEnv: srcEnv, TargetName: e.Target, Kind: KindDatabase,
+				Source: e.Source, Target: e.Target, SourceNamespace: srcNs, SourceName: srcName, TargetName: e.Target, Kind: KindDatabase,
 				Calls: e.CallCount, RPS: e.RPS, AvgMs: e.AvgMs, P95Ms: e.P95Ms, MaxMs: e.MaxMs, ErrorRate: e.ErrorRate, TimeSharePct: e.TimeSharePct,
 				Basis: model.CallBasisCaller,
 			})
@@ -144,12 +142,11 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 		if !ok {
 			continue
 		}
-		srcNs, srcName, srcEnv := nameOf(j.Source)
+		srcNs, srcName, _ := nameOf(j.Source)
 		dstNs, dstName, dstEnv := nameOf(j.Target)
 		g.Edges = append(g.Edges, Edge{
 			Source: j.Source, Target: j.Target, SourceNamespace: srcNs, SourceName: srcName, TargetNamespace: dstNs, TargetName: dstName,
-			SourceEnv: srcEnv, TargetEnv: dstEnv,
-			Kind: KindService, Calls: j.CallCount, RPS: j.RPS, AvgMs: j.AvgMs, P95Ms: j.P95Ms, MaxMs: j.MaxMs, ErrorRate: j.ErrorRate, TimeSharePct: j.TimeSharePct,
+			TargetEnv: dstEnv, Kind: KindService, Calls: j.CallCount, RPS: j.RPS, AvgMs: j.AvgMs, P95Ms: j.P95Ms, MaxMs: j.MaxMs, ErrorRate: j.ErrorRate, TimeSharePct: j.TimeSharePct,
 			Basis: model.CallBasisCallee,
 		})
 	}

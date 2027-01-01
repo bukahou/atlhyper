@@ -21,8 +21,7 @@ func (c *callerAgg) edge() Edge {
 	e := Edge{
 		Source: apm.ServiceNodeID(c.srcNs, c.srcName, c.srcEnv), Target: apm.ServiceNodeID(c.dstNs, c.dstName, c.dstEnv),
 		SourceNamespace: c.srcNs, SourceName: c.srcName, TargetNamespace: c.dstNs, TargetName: c.dstName,
-		SourceEnv: c.srcEnv, TargetEnv: c.dstEnv,
-		Kind: KindService, Calls: c.calls, RPS: round(c.rps, 3), P95Ms: c.p95, MaxMs: c.slowest,
+		TargetEnv: c.dstEnv, Kind: KindService, Calls: c.calls, RPS: round(c.rps, 3), P95Ms: c.p95, MaxMs: c.slowest,
 		TimeSharePct: round(math.Min(100, c.share), 1), Basis: model.CallBasisCaller,
 	}
 	if c.calls > 0 {

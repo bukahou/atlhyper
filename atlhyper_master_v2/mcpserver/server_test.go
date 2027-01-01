@@ -140,8 +140,8 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		clusters: &fakeClusters{ids: []string{"c1"}},
 		audit:    &auditRecorder{},
 		auth: &fakeAuthenticator{callers: map[string]apitoken.Caller{
-			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0, TokenName: "t0"},
-			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
+			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0},
+			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1},
 		}},
 		programs: &fakePrograms{users: map[string]*database.User{}},
 		seen:     &seen,

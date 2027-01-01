@@ -187,7 +187,7 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 
 	users, _ := r.db.User.ListPeople(ctx)
 	states, err := r.States(ctx, users)
-	if err != nil || !states[id].HasPassword || !states[id].LockedUntil.After(r.at) {
+	if err != nil || !states[id].LockedUntil.After(r.at) {
 		t.Errorf("成员页看得到锁到什么时候：%+v %v", states, err)
 	}
 	if err := r.Unlock(ctx, 1, &database.User{Username: "alice"}); err != nil {

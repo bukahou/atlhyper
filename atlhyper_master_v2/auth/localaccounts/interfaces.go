@@ -158,9 +158,8 @@ type Rules struct {
 	CodeTTL, CodeResend time.Duration
 }
 
-// AccountState 成员页上一个本地账号的两样
+// AccountState 成员页上一个本地账号的状态
 type AccountState struct {
-	HasPassword bool
 	// LockedUntil 锁到什么时候；零值 = 没锁
 	LockedUntil time.Time
 }

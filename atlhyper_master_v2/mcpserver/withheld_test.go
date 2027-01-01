@@ -37,8 +37,8 @@ func realQueryCluster(t *testing.T) (*harness, *countingRunner) {
 		clusters: &fakeClusters{ids: []string{"c1"}},
 		audit:    &auditRecorder{},
 		auth: &fakeAuthenticator{callers: map[string]apitoken.Caller{
-			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
-			tokenLevel2: {UserID: 9, Username: "svc-two", Level: 2, TokenName: "t2"},
+			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1},
+			tokenLevel2: {UserID: 9, Username: "svc-two", Level: 2},
 		}},
 	}
 	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})

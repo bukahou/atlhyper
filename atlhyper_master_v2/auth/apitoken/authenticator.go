@@ -35,12 +35,10 @@ type UserLoader interface {
 
 // Caller 令牌校验通过后的调用者
 type Caller struct {
-	UserID    int64
-	Username  string
-	Level     int // 账号当前的角色等级（每次校验时从库里读）
-	TokenID   int64
-	TokenName string
-	ExpiresAt time.Time // 零值 = 不过期
+	UserID   int64
+	Username string
+	Level    int // 账号当前的角色等级（每次校验时从库里读）
+	TokenID  int64
 }
 
 // Authenticator 校验访问令牌
@@ -103,17 +101,12 @@ func (a *Authenticator) Authenticate(ctx context.Context, plaintext string) (Cal
 
 	a.recordUse(ctx, token, now)
 
-	caller := Caller{
-		UserID:    account.ID,
-		Username:  account.Username,
-		Level:     account.Role,
-		TokenID:   token.ID,
-		TokenName: token.Name,
-	}
-	if token.ExpiresAt != nil {
-		caller.ExpiresAt = *token.ExpiresAt
-	}
-	return caller, nil
+	return Caller{
+		UserID:   account.ID,
+		Username: account.Username,
+		Level:    account.Role,
+		TokenID:  token.ID,
+	}, nil
 }
 
 // recordUse 记最近使用时间：库里那一行距今超过 lastUsedInterval 才写。写失败只记告警，不影响校验结果
