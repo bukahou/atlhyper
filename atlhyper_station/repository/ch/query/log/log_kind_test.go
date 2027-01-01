@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -163,19 +162,18 @@ func TestQueryHistogram_AppOnly(t *testing.T) {
 // 别处要读，先想清楚没有 Pod 日志权限的人会不会因此看到容器日志
 func TestLogTextIsReadOnlyHere(t *testing.T) {
 	allowed := map[string]string{
-		"log.go":                      "日志列表：按 LogQueryOptions.AppOnly 排除容器日志",
-		"trace_errors.go":             "一条链路里带异常的日志：只取应用日志",
-		"trace_error_groups_scope.go": "出错的那一段里带异常的日志：只取带 SpanId 的，容器日志没有",
-		"conformance_sql.go":          "各服务的日志条数（按服务名查），只看有没有某个属性键，不取内容",
+		"log/log.go":                        "日志列表：按 LogQueryOptions.AppOnly 排除容器日志",
+		"trace/trace_errors.go":             "一条链路里带异常的日志：只取应用日志",
+		"trace/trace_error_groups_scope.go": "出错的那一段里带异常的日志：只取带 SpanId 的，容器日志没有",
+		"check/conformance_sql.go":          "各服务的日志条数（按服务名查），只看有没有某个属性键，不取内容",
 	}
 	from := regexp.MustCompile(`FROM otel_logs`)
 	text := regexp.MustCompile(`\bBody\b|LogAttributes`)
 	seen := map[string]bool{}
-	for path, src := range querytest.QuerySources(t) {
+	for f, src := range querytest.QuerySources(t) {
 		if !from.MatchString(src) || !text.MatchString(src) {
 			continue
 		}
-		f := filepath.Base(path)
 		seen[f] = true
 		if allowed[f] == "" {
 			t.Errorf("%s 读了日志正文或属性：没有 Pod 日志权限的人不该经它看到容器日志，确认之后登记在这里", f)

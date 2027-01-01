@@ -2,7 +2,6 @@ package trace
 
 import (
 	"context"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -94,7 +93,7 @@ func TestNoAttributeLiteralsOutsideOperationRule(t *testing.T) {
 	lit := regexp.MustCompile(`(SpanAttributes\[\s*'|spanAttrs\[\s*")(http|url|server|net|peer|db|rpc)\.`)
 	checked := 0
 	for f, src := range querytest.QuerySources(t) {
-		if filepath.Base(f) == "operation.go" {
+		if f == "trace/operation.go" {
 			continue
 		}
 		checked++
