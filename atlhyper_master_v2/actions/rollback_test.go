@@ -11,12 +11,12 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func rs(name, revision, image string) cluster.ReplicaSet {
-	return cluster.ReplicaSet{CommonMeta: modelv3.CommonMeta{Name: name, Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}, Revision: revision, Image: image}
+	return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}, Revision: revision, Image: image}
 }
 
 func rollback() *model.PlanChange {

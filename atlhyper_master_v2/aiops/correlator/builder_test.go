@@ -9,9 +9,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/slo"
 )
@@ -553,7 +553,7 @@ func TestBuildFromSnapshot_ServicesWithEdgesUnchanged(t *testing.T) {
 func TestBuildFromSnapshot_TracedServiceMappedToK8sServiceOneNode(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-5c", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{
 			Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-5c-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-5c"},
 			Labels:  map[string]string{"app": "checkout"},

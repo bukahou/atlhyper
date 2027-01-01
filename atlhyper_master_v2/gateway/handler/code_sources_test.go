@@ -11,9 +11,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/database"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 type codeSnaps struct{ snap *cluster.ClusterSnapshot }
@@ -48,7 +48,7 @@ const codeDigest = "sha256:aaaa0000000000000000000000000000000000000000000000000
 
 func codeSourcesUnderTest() *CodeSourcesHandler {
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "checkout-1", Namespace: "shop-run", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "checkout-1", Namespace: "shop-run", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop-run", Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"},
 			Containers: []cluster.PodContainerDetail{{Name: "app", SpecImage: "ghcr.io/example-org/checkout:dev-1111111", ImageID: "ghcr.io/example-org/checkout@" + codeDigest}}}},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "checkout", Environment: "dev", K8sNamespace: "shop-run",

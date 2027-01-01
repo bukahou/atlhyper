@@ -7,9 +7,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // renamedSnap 链路里的服务名与 K8s 对象名不同：链路叫 gateway-dev（标了 Deployment gateway），
@@ -25,12 +25,12 @@ func renamedSnap() *cluster.ClusterSnapshot {
 			Spec:     cluster.DeploymentSpec{Replicas: &replicas},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: "gateway:v1"}}},
 		}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-7d-a", NodeName: "n1", OwnerKind: "ReplicaSet", OwnerName: "gateway-7d"},
 			Labels: map[string]string{"app": "gateway"}, Status: cluster.PodStatus{Phase: "Running", Conditions: ready}}},
 		Events: []cluster.Event{
-			{CommonMeta: model_v3.CommonMeta{Name: "e1"}, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "gateway-7d-a"}, Reason: "Unhealthy", LastTimestamp: now.Add(-time.Minute)},
-			{CommonMeta: model_v3.CommonMeta{Name: "e2"}, InvolvedObject: model_v3.ResourceRef{Kind: "Deployment", Namespace: "shop", Name: "gateway"}, Reason: "ScalingReplicaSet", LastTimestamp: now},
+			{CommonMeta: kube.CommonMeta{Name: "e1"}, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "gateway-7d-a"}, Reason: "Unhealthy", LastTimestamp: now.Add(-time.Minute)},
+			{CommonMeta: kube.CommonMeta{Name: "e2"}, InvolvedObject: kube.ResourceRef{Kind: "Deployment", Namespace: "shop", Name: "gateway"}, Reason: "ScalingReplicaSet", LastTimestamp: now},
 		},
 		Routes: []cluster.HostRoute{{Host: "api.example.com", Backends: []string{"shop/gateway"}}},
 		OTel: &cluster.OTelSnapshot{

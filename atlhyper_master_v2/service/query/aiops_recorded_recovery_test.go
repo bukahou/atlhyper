@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func readyPod(ns, name, ownerKind, owner string, ready bool, at time.Time) cluster.Pod {
@@ -43,7 +43,7 @@ func TestIncidentDetail_ActualRecoveryPrefersRecorded(t *testing.T) {
 	}
 	store := memory.NewMemoryStore(time.Hour, time.Hour)
 	if err := store.SetSnapshot("c1", &cluster.ClusterSnapshot{ClusterID: "c1",
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-8g", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-8g", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods:        []cluster.Pod{readyPod("shop", "web-8g-b", "ReplicaSet", "web-8g", true, replacedReady)},
 	}); err != nil {
 		t.Fatal(err)

@@ -7,9 +7,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
@@ -25,7 +25,7 @@ func TestServiceMap(t *testing.T) {
 				Nodes: []apm.TopologyNode{
 					{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1, P95Ms: 999},
 					{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service", SuccessRate: 0.9},
-					{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 0.97, Status: model_v3.HealthStatusWarning},
+					{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 0.97, Status: kube.HealthStatusWarning},
 				},
 				Edges: []apm.TopologyEdge{
 					{Source: "shop/gateway", Target: "shop/checkout", RPS: 5, TimeSharePct: 70},
@@ -233,7 +233,7 @@ func TestServiceMap_Hosts(t *testing.T) {
 // 链路服务名与 K8s 对象名不同（如带 -dev 后缀），但链路里标了 Deployment：照样带出节点
 func TestServiceMap_HostsByTracedWorkload(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", NodeName: "n3", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}}},
 		OTel: &cluster.OTelSnapshot{
 			APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}},

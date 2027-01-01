@@ -3,7 +3,7 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -20,7 +20,7 @@ func TestGatewayWorkload(t *testing.T) {
 			// 名字像、但没有标签：不按名字猜
 			{Summary: cluster.ServiceSummary{Namespace: "edge", Name: "lookalike"}, Selector: map[string]string{"app": "inner-proxy"}},
 		},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "edge", Name: "inner-proxy-7c9", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "edge", Name: "inner-proxy-7c9", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
 		Pods: []cluster.Pod{
 			{Summary: cluster.PodSummary{Namespace: "edge", Name: "inner-proxy-7c9-a", OwnerKind: "ReplicaSet", OwnerName: "inner-proxy-7c9"}, Labels: map[string]string{"app": "inner-proxy"}},
 		},

@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func int32p(v int32) *int32 { return &v }
@@ -30,8 +30,8 @@ func constraintsSnapshot() *cluster.ClusterSnapshot {
 				UpdateStrategy:       &cluster.UpdateStrategy{Type: "RollingUpdate", Partition: int32p(1)},
 				VolumeClaimTemplates: []cluster.VolumeClaimTemplate{{Name: "pgdata", AccessModes: []string{"ReadWriteOncePod"}}}},
 		}},
-		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-data"}, AccessModes: []string{"ReadWriteOnce"}}},
-		ReplicaSets:            []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7c9", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-data"}, AccessModes: []string{"ReadWriteOnce"}}},
+		ReplicaSets:            []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-7c9", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-7c9-abcde", OwnerKind: "ReplicaSet", OwnerName: "checkout-7c9"}},
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "bare"}}},
 	}

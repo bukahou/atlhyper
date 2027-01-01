@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func node(name, cpu, mem string, cordoned bool) cluster.Node {
@@ -28,7 +28,7 @@ func impactSnap() *cluster.ClusterSnapshot {
 		Nodes: []cluster.Node{node("n1", "2", "4Gi", false), node("n2", "1", "2Gi", false), node("n3", "8", "32Gi", true)},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop", Replicas: 2, Available: 2, Updated: 2},
 			Spec: cluster.DeploymentSpec{Replicas: &two}, Template: tpl}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		DaemonSets: []cluster.DaemonSet{{Summary: cluster.DaemonSetSummary{Name: "agent", Namespace: "ops", DesiredNumberScheduled: 2},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: "agent:1", Requests: map[string]string{"cpu": "100m", "memory": "128Mi"}}}}}},
 		Pods: []cluster.Pod{

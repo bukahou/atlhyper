@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -140,7 +140,7 @@ func sloNotes(d *model.DomainSLOResponseV2) (notes []model.Phrase) {
 	switch {
 	case now.Availability < target.Availability:
 		notes = append(notes, model.NewPhrase(phrases.CodeWatchSLOBelow, map[string]any{"availability": math.Round(now.Availability*100) / 100, "target": target.Availability, ParamSpan: span}))
-	case d.Status == string(model_v3.HealthStatusCritical): // 按失败的次数判的：四舍五入后和目标一样
+	case d.Status == string(kube.HealthStatusCritical): // 按失败的次数判的：四舍五入后和目标一样
 		notes = append(notes, model.NewPhrase(phrases.CodeWatchSLOBudget, map[string]any{ParamSpan: span}))
 	}
 	if target.P95Latency > 0 && now.JudgedP95() > target.P95Latency {

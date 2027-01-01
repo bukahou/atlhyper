@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // request 一个 Pod 申请的 CPU（毫核）与内存（字节）；unknown = 有一项的写法认不出，两个数不全
@@ -47,8 +47,8 @@ func requestOf(m map[string]string) request {
 }
 
 func quantitiesOf(cpu, memory string) request {
-	c, okCPU := modelv3.ParseCPU(cpu)
-	m, okMem := modelv3.ParseMemory(memory)
+	c, okCPU := kube.ParseCPU(cpu)
+	m, okMem := kube.ParseMemory(memory)
 	return request{c, m, !okCPU || !okMem}
 }
 

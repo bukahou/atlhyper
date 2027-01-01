@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func failedJob(name string, failedAt time.Time, reason string) cluster.Job {
 	return cluster.Job{
-		CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: name, OwnerKind: "CronJob", OwnerName: "load"},
+		CommonMeta: kube.CommonMeta{Namespace: "sim", Name: name, OwnerKind: "CronJob", OwnerName: "load"},
 		Failed:     1,
 		Conditions: []cluster.WorkloadCondition{{
 			Type: cluster.JobConditionFailed, Status: "True", Reason: reason,
@@ -32,9 +32,9 @@ func TestExtractJobFailures(t *testing.T) {
 		{"刚失败（超过重试上限）", failedJob("load-1", now.Add(-3*time.Minute), "BackoffLimitExceeded"), "BackoffLimitExceeded"},
 		{"刚失败（超过期限）", failedJob("load-1", now.Add(-time.Minute), "DeadlineExceeded"), "DeadlineExceeded"},
 		{"历史里很久以前的失败", failedJob("load-1", now.Add(-30*24*time.Hour), "BackoffLimitExceeded"), ""},
-		{"还在跑", cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "load-1"}, Active: 1}, ""},
-		{"失败过一次、退避等重试", cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "load-1"}, Failed: 1}, ""},
-		{"正常跑完", cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "load-1"}, Succeeded: 1, Complete: true}, ""},
+		{"还在跑", cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "load-1"}, Active: 1}, ""},
+		{"失败过一次、退避等重试", cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "load-1"}, Failed: 1}, ""},
+		{"正常跑完", cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "load-1"}, Succeeded: 1, Complete: true}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 严重程度由后端定：Warning 里会直接导致故障的原因判为 critical；前端只按它上色
@@ -30,9 +30,9 @@ func TestEventSeverity(t *testing.T) {
 
 func TestEventCardsOf(t *testing.T) {
 	rows := EventLogs([]cluster.Event{
-		{Type: "Warning", Reason: "OOMKilling", InvolvedObject: model_v3.ResourceRef{Kind: "Pod"}},
-		{Type: "Warning", Reason: "BackOff", InvolvedObject: model_v3.ResourceRef{Kind: "Pod"}},
-		{Type: "Normal", Reason: "Scheduled", InvolvedObject: model_v3.ResourceRef{Kind: "Node"}},
+		{Type: "Warning", Reason: "OOMKilling", InvolvedObject: kube.ResourceRef{Kind: "Pod"}},
+		{Type: "Warning", Reason: "BackOff", InvolvedObject: kube.ResourceRef{Kind: "Pod"}},
+		{Type: "Normal", Reason: "Scheduled", InvolvedObject: kube.ResourceRef{Kind: "Node"}},
 	}, "c1")
 	cards := EventCardsOf(rows)
 	if cards.Critical != 1 || cards.Warning != 1 || cards.Info != 1 {

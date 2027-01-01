@@ -16,9 +16,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // 服务慢而 CPU 不高 → 建议抓一次协程剖析（只由规则提，2 档以上；方案由 PlanService.ProposeProfile 建）。
@@ -333,14 +333,14 @@ func podCPUPct(p *cluster.Pod) (pct float64, of string, ok bool) {
 	if p.Status.CPUUsage == "" || len(p.Containers) == 0 {
 		return 0, "", false
 	}
-	usage, known := modelv3.ParseCPU(p.Status.CPUUsage)
+	usage, known := kube.ParseCPU(p.Status.CPUUsage)
 	if !known {
 		return 0, "", false
 	}
 	sum := func(field func(c cluster.PodContainerDetail) map[string]string) (int64, bool) {
 		var total int64
 		for _, c := range p.Containers {
-			v, ok := modelv3.ParseCPU(field(c)["cpu"])
+			v, ok := kube.ParseCPU(field(c)["cpu"])
 			if !ok || v <= 0 {
 				return 0, false
 			}

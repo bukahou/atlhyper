@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/common/logger"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
@@ -27,12 +27,12 @@ type Source interface {
 	GetSLOEntryHistory(ctx context.Context, clusterID string) (*slo.EntryHistory, error)
 }
 
-// SLO 状态常量（来源: model_v3.HealthStatus，避免裸字符串硬编码）
+// SLO 状态常量（来源: kube.HealthStatus，避免裸字符串硬编码）
 const (
-	statusHealthy  = string(model_v3.HealthStatusHealthy)
-	statusWarning  = string(model_v3.HealthStatusWarning)
-	statusCritical = string(model_v3.HealthStatusCritical)
-	statusUnknown  = string(model_v3.HealthStatusUnknown)
+	statusHealthy  = string(kube.HealthStatusHealthy)
+	statusWarning  = string(kube.HealthStatusWarning)
+	statusCritical = string(kube.HealthStatusCritical)
+	statusUnknown  = string(kube.HealthStatusUnknown)
 )
 
 var sloLog = logger.Module("SLO-View")

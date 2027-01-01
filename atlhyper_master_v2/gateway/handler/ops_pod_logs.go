@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // ==================== 请求结构 ====================
@@ -146,7 +146,7 @@ func (h *OpsHandler) podLogContainers(ctx context.Context, clusterID, namespace,
 		var main, side []PodLogContainer
 		for _, c := range p.Containers {
 			item := PodLogContainer{Name: c.Name, Restarts: c.RestartCount}
-			if model_v3.IsSidecarContainer(c.Name) {
+			if kube.IsSidecarContainer(c.Name) {
 				side = append(side, item)
 			} else {
 				main = append(main, item)

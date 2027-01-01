@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 旧的都好着、个数够，坏的都不在接请求的那一版里；其中说得出是起不来的才写「新版本起不来」
@@ -39,7 +39,7 @@ func TestOldVersionServing(t *testing.T) {
 				updated = 1
 			}
 			rs := func(name, rev string, avail int32) cluster.ReplicaSet {
-				return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "web"}, Revision: rev, AvailableReplicas: avail}
+				return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "web"}, Revision: rev, AvailableReplicas: avail}
 			}
 			snap := &cluster.ClusterSnapshot{FetchedAt: time.Now(), Pods: c.pods, ReplicaSets: []cluster.ReplicaSet{rs("web-1", "1", c.avail-c.fresh), rs("web-2", "2", c.fresh), rs("web-3", "3", 0)},
 				Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "web", Replicas: 1, Available: c.avail, Updated: updated},

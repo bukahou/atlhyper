@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func readyPod(ns, name, ownerKind, owner string, ready bool, at time.Time) cluster.Pod {
@@ -24,7 +24,7 @@ func TestActualRecoveryOf(t *testing.T) {
 	now := start.Add(40 * time.Minute)
 	snapWith := func(pods ...cluster.Pod) *cluster.ClusterSnapshot {
 		return &cluster.ClusterSnapshot{
-			ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+			ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 			Pods:        pods,
 		}
 	}
@@ -101,7 +101,7 @@ func TestActualRecoveryOf_LostClosed(t *testing.T) {
 	start := time.Date(2026, 1, 1, 11, 2, 0, 0, time.UTC)
 	ready, closed := start.Add(15*time.Minute), start.Add(35*time.Minute)
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods:        []cluster.Pod{readyPod("shop", "web-7f-a", "ReplicaSet", "web-7f", true, ready)},
 	}
 	d := &IncidentDetail{}

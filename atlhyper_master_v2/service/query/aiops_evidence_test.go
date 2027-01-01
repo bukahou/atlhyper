@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -101,7 +101,7 @@ func TestLaneEvidence_MoreSections(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Name: "db-0", Namespace: "shop", OwnerKind: "StatefulSet", OwnerName: "db"}}},
 		Events: []cluster.Event{{Type: "Warning", Reason: "OOMKilling", Count: 2, LastTimestamp: start.Add(10 * time.Minute),
-			InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "db-0"}}},
+			InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "db-0"}}},
 		OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{
 			Nodes: []apm.TopologyNode{{Id: "shop/web", Type: "service"}, {Id: "mysql:shop", Type: "database"}},
 			Edges: []apm.TopologyEdge{{Source: "shop/web", Target: "mysql:shop", CallCount: 10}},

@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // placedSnapshot 服务 shop/checkout 两个环境：dev 跑在 K8s 命名空间 shop-dev、prod 跑在 shop-prod（服务的命名空间与 K8s 命名空间不同）
@@ -17,7 +17,7 @@ func placedSnapshot() *cluster.ClusterSnapshot {
 	}}}
 	for _, ns := range []string{"shop-dev", "shop-prod"} {
 		s.Deployments = append(s.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Namespace: ns, Name: "checkout"}})
-		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}})
+		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}})
 		s.Pods = append(s.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"}, Labels: map[string]string{"app": "checkout"}})
 		s.Services = append(s.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: "checkout"}, Selector: map[string]string{"app": "checkout"}})
 	}

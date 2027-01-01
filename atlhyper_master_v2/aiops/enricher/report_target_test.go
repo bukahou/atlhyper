@@ -14,8 +14,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // snapshotTargets 按给定的快照、用方案模块同一套规则核对（err 不为空时当成快照读不到）
@@ -230,7 +230,7 @@ func sandboxHistory(images ...string) *cluster.ClusterSnapshot {
 	s.Deployments[0].Template.Containers[0].Image = "web:2"
 	for i, img := range images {
 		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{Revision: strconv.Itoa(i + 1), Image: img,
-			CommonMeta: modelv3.CommonMeta{Name: fmt.Sprintf("plan-sandbox-%d", i+1), Namespace: "shop-dev", OwnerKind: "Deployment", OwnerName: "plan-sandbox"}})
+			CommonMeta: kube.CommonMeta{Name: fmt.Sprintf("plan-sandbox-%d", i+1), Namespace: "shop-dev", OwnerKind: "Deployment", OwnerName: "plan-sandbox"}})
 	}
 	return s
 }

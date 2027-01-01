@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // byteUnits 字节按 1024 进位的单位（与页面上 formatBytes 同一套写法；K8s 的 Mi / Gi 就是 MiB / GiB）
@@ -29,7 +29,7 @@ func MemoryUsageText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	b, ok := model_v3.ParseMemory(raw)
+	b, ok := kube.ParseMemory(raw)
 	if !ok {
 		return raw
 	}
@@ -42,7 +42,7 @@ func CPUUsageText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	milli, ok := model_v3.ParseCPU(raw)
+	milli, ok := kube.ParseCPU(raw)
 	if !ok {
 		return raw
 	}

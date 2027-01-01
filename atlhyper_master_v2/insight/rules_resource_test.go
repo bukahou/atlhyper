@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestParseResourceKey(t *testing.T) {
@@ -106,7 +106,7 @@ func TestWorkloadInsight_OldOOMNotBadPod(t *testing.T) {
 	snap := func(p cluster.Pod) *cluster.ClusterSnapshot {
 		return &cluster.ClusterSnapshot{
 			Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "web", Replicas: 2, Ready: 2, Updated: 2, Available: 2}, Spec: cluster.DeploymentSpec{Replicas: &replicas}}},
-			ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}}},
+			ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}}},
 			Pods:        []cluster.Pod{p},
 		}
 	}
@@ -126,7 +126,7 @@ func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 	replicas := int32(2)
 	snap := &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "web", Replicas: 2, Ready: 1, Updated: 2}, Spec: cluster.DeploymentSpec{Replicas: &replicas}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods: []cluster.Pod{
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "web-1-a", OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Status: cluster.PodStatus{Phase: "Running"}, Containers: []cluster.PodContainerDetail{{Name: "app", Ready: true, RestartCount: 4}}},
 			{Summary: cluster.PodSummary{Namespace: "shop", Name: "web-1-b", OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Status: cluster.PodStatus{Phase: "Running"}, Containers: []cluster.PodContainerDetail{{Name: "app", StateReason: "CrashLoopBackOff"}}},
@@ -149,7 +149,7 @@ func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 }
 
 func TestResourceInsight_OtherKindsAndMissing(t *testing.T) {
-	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}, Failed: 1, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}}}
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "backup"}, Failed: 1, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}}}
 	if got, _ := resourceInsight(snap, resourceKey{"job", "ops", "backup"}, nil, time.Now()); got.Headline.Code != phrases.CodeResourceJobFailed || got.Tone != model.ToneCrit {
 		t.Errorf("Job 失败：%+v", got)
 	}
@@ -168,10 +168,10 @@ func TestResourceInsight_JobAgainstIncidents(t *testing.T) {
 	done := func(name string, secs int) cluster.Job {
 		s := now.Add(-24 * time.Hour)
 		e := s.Add(time.Duration(secs) * time.Second)
-		return cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: name, OwnerKind: "CronJob", OwnerName: "sync"}, Complete: true, Succeeded: 1, StartTime: &s, FinishTime: &e}
+		return cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "data", Name: name, OwnerKind: "CronJob", OwnerName: "sync"}, Complete: true, Succeeded: 1, StartTime: &s, FinishTime: &e}
 	}
 	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{
-		{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "sync-3", OwnerKind: "CronJob", OwnerName: "sync"}, Active: 1, StartTime: &start},
+		{CommonMeta: kube.CommonMeta{Namespace: "data", Name: "sync-3", OwnerKind: "CronJob", OwnerName: "sync"}, Active: 1, StartTime: &start},
 		done("sync-1", 720), done("sync-2", 660),
 	}}
 	active := []*aiops.Incident{
@@ -197,9 +197,9 @@ func TestResourceInsight_CronJobAndStatusKinds(t *testing.T) {
 	now := time.Now()
 	start := now.Add(-time.Hour)
 	snap := &cluster.ClusterSnapshot{
-		CronJobs:               []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}}, {CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "paused"}, Suspend: true}},
-		Jobs:                   []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup-1", OwnerKind: "CronJob", OwnerName: "backup"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}, StartTime: &start}},
-		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "data"}, Phase: "Pending"}},
+		CronJobs:               []cluster.CronJob{{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "backup"}}, {CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "paused"}, Suspend: true}},
+		Jobs:                   []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "backup-1", OwnerKind: "CronJob", OwnerName: "backup"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}, StartTime: &start}},
+		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "data"}, Phase: "Pending"}},
 	}
 	if got, _ := resourceInsight(snap, resourceKey{"cronjob", "ops", "backup"}, nil, now); got.Headline.Code != phrases.CodeResourceCronJobLastFailed || got.Tone != model.ToneCrit {
 		t.Errorf("上一次失败：%+v", got)
@@ -216,7 +216,7 @@ func TestResourceInsight_CronJobAndStatusKinds(t *testing.T) {
 // 计划内的中断不拿来对照 Job：它为什么断已经知道；转成正常故障后照常点名
 func TestBuildResource_JobIgnoresExpected(t *testing.T) {
 	start := time.Now().Add(-10 * time.Minute)
-	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "sync-3"}, Active: 1, StartTime: &start}}}
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "data", Name: "sync-3"}, Active: 1, StartTime: &start}}}
 	inc := &aiops.Incident{ID: "inc-1", SubjectName: "checkout", StartedAt: start.Add(time.Minute), Expected: &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout}}
 	src := snapSource{snap: snap, incidents: []*aiops.Incident{inc}}
 	lines := func() int {

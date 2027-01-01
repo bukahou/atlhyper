@@ -11,10 +11,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // fakeProfiles 剖析服务：能抓的 Pod、替方案抓（记下请求）、按要求者查
@@ -297,7 +297,7 @@ func slowSnap(cpuA, cpuB string) *cluster.ClusterSnapshot {
 			Containers: []cluster.PodContainerDetail{{Name: "app", Limits: map[string]string{"cpu": "1"}, Requests: map[string]string{"cpu": "500m"}}}}
 	}
 	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "db", Namespace: "data"}}},
 		Pods:        []cluster.Pod{pod("db-a", cpuA), pod("db-b", cpuB)},
 		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "db", Namespace: "data", P99Ms: 320, SpanCount: 100}}},

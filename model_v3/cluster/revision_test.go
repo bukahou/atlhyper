@@ -3,13 +3,13 @@ package cluster
 import (
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // 现在要跑的那一版按版本号认：回滚复用旧的 ReplicaSet 时它的版本号更大；不是 Deployment 的、没有版本号的不算
 func TestNewestReplicaSets(t *testing.T) {
 	rs := func(kind, owner, name, revision string) ReplicaSet {
-		return ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name, OwnerKind: kind, OwnerName: owner}, Revision: revision}
+		return ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name, OwnerKind: kind, OwnerName: owner}, Revision: revision}
 	}
 	got := (&ClusterSnapshot{ReplicaSets: []ReplicaSet{
 		rs("Deployment", "web", "web-a", "10"), rs("Deployment", "web", "web-b", "9"),

@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func podLaneOf(ns, name string) *model.ChainLane {
@@ -82,8 +82,8 @@ func TestEvidence_NoRecordedSameAsBefore(t *testing.T) {
 func TestEvidence_EventRowsCarryMessage(t *testing.T) {
 	snap := evidenceSnap()
 	snap.Events = append(snap.Events,
-		cluster.Event{Type: "Warning", Reason: "Failed", Message: `Failed to pull image "registry.example.com/app:1": 429 Too Many Requests`, Count: 85, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(7 * time.Minute)},
-		cluster.Event{Type: "Warning", Reason: "Failed", Message: "Error: ErrImagePull", Count: 85, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(6 * time.Minute)},
+		cluster.Event{Type: "Warning", Reason: "Failed", Message: `Failed to pull image "registry.example.com/app:1": 429 Too Many Requests`, Count: 85, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(7 * time.Minute)},
+		cluster.Event{Type: "Warning", Reason: "Failed", Message: "Error: ErrImagePull", Count: 85, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"}, LastTimestamp: t0.Add(6 * time.Minute)},
 	)
 	recorded := []aiops.IncidentK8sEvent{{InvolvedKind: "Pod", Namespace: "data", Name: "inventory-db-0", Type: "Warning", Reason: "Failed", Message: "Error: ImagePullBackOff", Count: 40, LastAt: t0.Add(3 * time.Minute)}}
 	sec := eventsSection(EvidenceWithRecorded(podLaneOf("data", "inventory-db-0"), snap, evidenceWindow, recorded))
@@ -114,7 +114,7 @@ func TestEvidence_EventRowsCarryMessage(t *testing.T) {
 // 记下的一行按消息类别合并（只差进程号这类会变的部分）：快照里还有同一类的，记下的那行不另出；对照：不同类的照补
 func TestEvidence_RecordedSameClassNotRepeated(t *testing.T) {
 	snap := evidenceSnap()
-	snap.Events = append(snap.Events, cluster.Event{Type: "Warning", Reason: "Unhealthy", Count: 2, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"},
+	snap.Events = append(snap.Events, cluster.Event{Type: "Warning", Reason: "Unhealthy", Count: 2, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: "inventory-db-0"},
 		Message: "Readiness probe failed: dial tcp 10.0.0.9:5432: connect: connection refused", LastTimestamp: t0.Add(5 * time.Minute)})
 	recorded := []aiops.IncidentK8sEvent{
 		{InvolvedKind: "Pod", Namespace: "data", Name: "inventory-db-0", Type: "Warning", Reason: "Unhealthy", Message: "Readiness probe failed: dial tcp 10.0.0.5:5432: connect: connection refused", Count: 5, LastAt: t0.Add(5 * time.Minute)},

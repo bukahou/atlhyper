@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
 )
@@ -65,8 +65,8 @@ func service(name string) apm.APMService {
 }
 
 func hostPathVolume(f Facts) {
-	f.Snapshot.PersistentVolumes = []cluster.PersistentVolume{{CommonMeta: model_v3.CommonMeta{Name: "pvc-1"}, VolumeSourceType: "HostPath"}}
-	f.Snapshot.PersistentVolumeClaims = []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Name: "data", Namespace: "shop"}, VolumeName: "pvc-1"}}
+	f.Snapshot.PersistentVolumes = []cluster.PersistentVolume{{CommonMeta: kube.CommonMeta{Name: "pvc-1"}, VolumeSourceType: "HostPath"}}
+	f.Snapshot.PersistentVolumeClaims = []cluster.PersistentVolumeClaim{{CommonMeta: kube.CommonMeta{Name: "data", Namespace: "shop"}, VolumeName: "pvc-1"}}
 }
 
 // ingressPod 入口的一个 Pod：带官方安装包写的标签；ports 是声明了的端口名

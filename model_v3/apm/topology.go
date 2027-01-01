@@ -5,7 +5,7 @@ package apm
 import (
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // ============================================================
@@ -18,13 +18,13 @@ type TopologyNode struct {
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"`
 	// Environment 服务节点的环境；空串 = 未标环境（旧版 Agent 不带）
-	Environment string                `json:"environment,omitempty"`
-	Type        string                `json:"type"` // "service", "database", "external"
-	RPS         float64               `json:"rps"`
-	SuccessRate float64               `json:"successRate"`
-	P95Ms       float64               `json:"p95Ms"`
-	P99Ms       float64               `json:"p99Ms"`
-	Status      model_v3.HealthStatus `json:"status"`
+	Environment string            `json:"environment,omitempty"`
+	Type        string            `json:"type"` // "service", "database", "external"
+	RPS         float64           `json:"rps"`
+	SuccessRate float64           `json:"successRate"`
+	P95Ms       float64           `json:"p95Ms"`
+	P99Ms       float64           `json:"p99Ms"`
+	Status      kube.HealthStatus `json:"status"`
 }
 
 type TopologyEdge struct {

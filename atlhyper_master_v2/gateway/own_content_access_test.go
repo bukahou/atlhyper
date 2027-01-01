@@ -13,9 +13,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/service/operations"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 const contentPlaceholder = "placeholder-value"
@@ -49,7 +49,7 @@ func (o onlineWith) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { retu
 // AtlHyper 自己用的 Secret 哪一级都看不到内容，管理员也一样；别的 Secret 的内容 3 级才能看
 func TestSecretContent_OwnSecretsForNobody(t *testing.T) {
 	named := func(name string, keys ...string) cluster.Secret {
-		return cluster.Secret{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: name}, DataKeys: keys}
+		return cluster.Secret{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: name}, DataKeys: keys}
 	}
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops", Name: "main-0"}, Containers: []cluster.PodContainerDetail{{

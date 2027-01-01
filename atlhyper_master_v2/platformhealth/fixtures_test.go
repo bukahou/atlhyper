@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -121,7 +121,7 @@ func (l *lab) snapshot() *cluster.ClusterSnapshot {
 		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, m)
 	}
 	checks.DNS = append(checks.DNS, endpoint(l.dns, "service", cluster.EndpointCheck{Kind: cluster.EndpointDNSService, Namespace: "kube-system", Target: "kube-dns"}))
-	snap.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "kube-system", Name: "coredns-1", OwnerKind: "Deployment", OwnerName: "coredns"}}}
+	snap.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "kube-system", Name: "coredns-1", OwnerKind: "Deployment", OwnerName: "coredns"}}}
 	return snap
 }
 

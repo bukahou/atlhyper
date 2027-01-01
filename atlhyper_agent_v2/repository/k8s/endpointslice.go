@@ -3,8 +3,8 @@ package k8s
 import (
 	"sort"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 
 	discoveryv1 "k8s.io/api/discovery/v1"
 )
@@ -55,7 +55,7 @@ func AttachBackends(services []cluster.Service, slices []discoveryv1.EndpointSli
 					be.Zone = *ep.Zone
 				}
 				if ep.TargetRef != nil {
-					be.TargetRef = &model_v3.K8sRef{Kind: ep.TargetRef.Kind, Namespace: ep.TargetRef.Namespace, Name: ep.TargetRef.Name, UID: string(ep.TargetRef.UID)}
+					be.TargetRef = &kube.K8sRef{Kind: ep.TargetRef.Kind, Namespace: ep.TargetRef.Namespace, Name: ep.TargetRef.Name, UID: string(ep.TargetRef.UID)}
 				}
 				a.endpoints[addr] = be
 			}

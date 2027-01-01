@@ -12,10 +12,10 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // ==================== 集群查询 ====================
@@ -187,8 +187,8 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 		if node.Metrics != nil {
 			cpuRaw, memRaw = node.Metrics.CPU.Usage, node.Metrics.Memory.Usage
 		}
-		cpuUsage, cpuAllocatable := usageOfAllocatable(cpuRaw, node.Allocatable.CPU, model_v3.ParseCPU)
-		memUsage, memAllocatable := usageOfAllocatable(memRaw, node.Allocatable.Memory, model_v3.ParseMemory)
+		cpuUsage, cpuAllocatable := usageOfAllocatable(cpuRaw, node.Allocatable.CPU, kube.ParseCPU)
+		memUsage, memAllocatable := usageOfAllocatable(memRaw, node.Allocatable.Memory, kube.ParseMemory)
 
 		totalCPUAllocatable += cpuAllocatable
 		totalCPUUsage += cpuUsage

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // change 随时刻变的一项（失败比例、慢几倍、请求是平时的几倍）；nil = 照平时
@@ -281,7 +281,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 			continue
 		}
 		n := byRev[rev]
-		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: a.ns, Name: a.owner(rev), OwnerKind: "Deployment", OwnerName: a.name, CreatedAt: a.revs[a.template(rev)]},
+		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: a.ns, Name: a.owner(rev), OwnerKind: "Deployment", OwnerName: a.name, CreatedAt: a.revs[a.template(rev)]},
 			Replicas: n[0], ReadyReplicas: n[1], AvailableReplicas: n[1], Revision: strconv.Itoa(rev + 1), Image: a.image(rev)})
 	}
 }

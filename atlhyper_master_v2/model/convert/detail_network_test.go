@@ -3,8 +3,8 @@ package convert
 import (
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestServiceDetail_BackendsFromSelector(t *testing.T) {
@@ -43,11 +43,11 @@ func TestPVCDetail_UsedBy(t *testing.T) {
 		{Summary: cluster.PodSummary{Name: "db-0", Namespace: "data"}, Volumes: []cluster.VolumeSpec{{Name: "data", Type: "PVC", Source: "db-data"}}},
 		{Summary: cluster.PodSummary{Name: "web", Namespace: "data"}, Volumes: []cluster.VolumeSpec{{Name: "cfg", Type: "ConfigMap", Source: "db-data"}}},
 	}}
-	got := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: model_v3.CommonMeta{Name: "db-data", Namespace: "data"}, Phase: "Bound", VolumeName: "pv-1"}, snap, relatedNow)
+	got := PVCDetail(&cluster.PersistentVolumeClaim{CommonMeta: kube.CommonMeta{Name: "db-data", Namespace: "data"}, Phase: "Bound", VolumeName: "pv-1"}, snap, relatedNow)
 	if len(got.UsedBy) != 1 || got.UsedBy[0].Name != "db-0" || got.Volume == nil || got.Volume.Kind != "persistentvolume" || got.Status.Code != "bound" {
 		t.Errorf("%+v", got)
 	}
-	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: model_v3.CommonMeta{Name: "pv-1"}, Phase: "Bound", ClaimRefName: "db-data", ClaimRefNS: "data"}, snap, relatedNow)
+	pv := PVDetail(&cluster.PersistentVolume{CommonMeta: kube.CommonMeta{Name: "pv-1"}, Phase: "Bound", ClaimRefName: "db-data", ClaimRefNS: "data"}, snap, relatedNow)
 	if pv.Claim == nil || pv.Claim.Name != "db-data" || len(pv.UsedBy) != 1 {
 		t.Errorf("PV %+v", pv)
 	}

@@ -25,9 +25,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
-	model_v3 "AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const rebootCluster = "c1"
@@ -132,7 +132,7 @@ func (w *rebootWorld) snapshot() *cluster.ClusterSnapshot {
 			Spec:    cluster.DeploymentSpec{Replicas: &one, Strategy: &cluster.DeploymentStrategy{Type: "RollingUpdate"}},
 			Status:  cluster.DeploymentStatus{ObservedGeneration: 1},
 		})
-		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name + "-7d", OwnerKind: "Deployment", OwnerName: name}, Replicas: 1})
+		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name + "-7d", OwnerKind: "Deployment", OwnerName: name}, Replicas: 1})
 		snap.Pods = append(snap.Pods, cluster.Pod{
 			Summary:    cluster.PodSummary{Namespace: "shop", Name: name + "-7d-a", OwnerKind: "ReplicaSet", OwnerName: name + "-7d", NodeName: "node-1"},
 			Status:     cluster.PodStatus{Phase: "Running"},

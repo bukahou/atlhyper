@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -23,7 +23,7 @@ func namedSnapshot() *cluster.ClusterSnapshot {
 	return &cluster.ClusterSnapshot{
 		Deployments:  []cluster.Deployment{dep("shop", "checkout"), dep("shop", "ledger-a"), dep("shop", "ledger-b"), dep("shop", "orders-api"), dep("shop", "payment-gateway"), dep("lab", "tool-runner")},
 		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "shop", Name: "queue"}}},
-		ReplicaSets:  []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "orders-api-7c9", OwnerKind: "Deployment", OwnerName: "orders-api"}}},
+		ReplicaSets:  []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "orders-api-7c9", OwnerKind: "Deployment", OwnerName: "orders-api"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "orders-api-7c9-x", OwnerKind: "ReplicaSet", OwnerName: "orders-api-7c9"},
 			Labels: map[string]string{"app": "orders-api"}}},
 		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "orders"}, Selector: map[string]string{"app": "orders-api"}}},

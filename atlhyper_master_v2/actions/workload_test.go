@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func ptr32(v int32) *int32 { return &v }
@@ -88,7 +88,7 @@ func TestWorkloadKinds(t *testing.T) {
 	if _, missing := eval(change(model.ChangeRestart, "Deployment"), crit, true); !missing {
 		t.Error("对象不在")
 	}
-	_ = modelv3.ParseCPU
+	_ = kube.ParseCPU
 }
 
 // DaemonSet 不能扩缩，别的类型不能改：方案校验就拒绝

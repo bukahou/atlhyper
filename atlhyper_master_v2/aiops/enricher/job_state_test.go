@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 「Job 失败」的事件：调查的上下文里写出 Job 为什么失败（K8s 的原因与信息、重试上限、失败次数）
@@ -15,7 +15,7 @@ import (
 func TestBuildJobStateContext(t *testing.T) {
 	limit := int32(0)
 	job := cluster.Job{
-		CommonMeta:   model_v3.CommonMeta{Namespace: "sim", Name: "load-2", OwnerKind: "CronJob", OwnerName: "load"},
+		CommonMeta:   kube.CommonMeta{Namespace: "sim", Name: "load-2", OwnerKind: "CronJob", OwnerName: "load"},
 		Failed:       1,
 		BackoffLimit: &limit,
 		Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded",

@@ -5,8 +5,8 @@ package k8s
 import (
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 
 	corev1 "k8s.io/api/core/v1"
 )
@@ -31,7 +31,7 @@ func ConvertEvent(k8sEvent *corev1.Event) cluster.Event {
 		Message: k8sEvent.Message,
 		Count:   eventCount(k8sEvent),
 		Source:  k8sEvent.Source.Component,
-		InvolvedObject: model_v3.ResourceRef{
+		InvolvedObject: kube.ResourceRef{
 			Kind:       k8sEvent.InvolvedObject.Kind,
 			Name:       k8sEvent.InvolvedObject.Name,
 			Namespace:  k8sEvent.InvolvedObject.Namespace,

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -53,7 +53,7 @@ func ownerSnapshot() *cluster.ClusterSnapshot {
 		Pods:         []cluster.Pod{pod("cache-0", "StatefulSet", "cache"), pod("store-0", "StoreCluster", "store-0")},
 		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "shop", Name: "cache"}}},
 		Deployments:  []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "api"}}},
-		ReplicaSets:  []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "x"}}},
+		ReplicaSets:  []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "x"}}},
 	}
 }
 

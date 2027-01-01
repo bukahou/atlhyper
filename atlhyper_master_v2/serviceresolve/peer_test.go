@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -44,7 +44,7 @@ func peerSnapshot() *cluster.ClusterSnapshot {
 			{Summary: cluster.ServiceSummary{Namespace: "pay", Name: "checkout"}},
 			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "cart-svc"}, Selector: map[string]string{"app": "cart"}},
 		},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "cart-1", OwnerKind: "Deployment", OwnerName: "cart"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "cart-1", OwnerKind: "Deployment", OwnerName: "cart"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "cart"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "cart-1-a", OwnerKind: "ReplicaSet", OwnerName: "cart-1"}, Labels: map[string]string{"app": "cart"}}},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{

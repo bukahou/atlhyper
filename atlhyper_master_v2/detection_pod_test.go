@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // podFace 一个 Pod 的容器此刻的样子
@@ -186,8 +186,8 @@ func (w *sceneWorld) addPod(snap *cluster.ClusterSnapshot, a *sceneApp, p *scene
 	}
 	snap.Pods = append(snap.Pods, pod)
 	if face.event != "" && now.Sub(face.eventAt) < time.Hour { // K8s 的事件留一小时
-		snap.Events = append(snap.Events, cluster.Event{CommonMeta: model_v3.CommonMeta{Name: fmt.Sprintf("%s.%s", p.name, face.event), Namespace: a.ns, NodeName: p.node},
-			Type: "Warning", Reason: face.event, Message: face.message, Source: "kubelet", InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: a.ns, Name: p.name},
+		snap.Events = append(snap.Events, cluster.Event{CommonMeta: kube.CommonMeta{Name: fmt.Sprintf("%s.%s", p.name, face.event), Namespace: a.ns, NodeName: p.node},
+			Type: "Warning", Reason: face.event, Message: face.message, Source: "kubelet", InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: a.ns, Name: p.name},
 			FirstTimestamp: p.created, LastTimestamp: face.eventAt, Count: 1})
 	}
 }

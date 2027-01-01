@@ -5,9 +5,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // targetsSnap K8s 命名空间 shop 里一个工作负载 gateway（一个 Pod，K8s Service gateway 选中它）；链路里主名 shop/gateway@dev 与 rows
@@ -15,7 +15,7 @@ func targetsSnap(rows ...apm.APMService) *cluster.ClusterSnapshot {
 	main := apm.APMService{Namespace: "shop", Name: "gateway", Environment: "dev", K8sNamespace: "shop", WorkloadKind: "Deployment", WorkloadName: "gateway", SpanCount: 100}
 	return &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway", Replicas: 1}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "gateway-7d", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-7d-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-7d"}, Labels: map[string]string{"app": "gateway"}}},
 		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
 		OTel:        &cluster.OTelSnapshot{APMServices: append([]apm.APMService{main}, rows...)},

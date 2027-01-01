@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // findingsAbout 把握 0.9、证实了一条判断的结论，判断的实体是 entityKey
@@ -43,7 +43,7 @@ func TestAuto_EachChangeNeedsEvidence(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
 			s := deploySnap(2, "512Mi")
-			s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
+			s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
 			s.Pods = []cluster.Pod{
 				{Summary: cluster.PodSummary{Name: "db-7f-a", Namespace: "data", OwnerKind: "ReplicaSet", OwnerName: "db-7f"}, Labels: map[string]string{"app": "db"}},
 				{Summary: cluster.PodSummary{Name: "web-1", Namespace: "data"}, Labels: map[string]string{"app": "web"}},

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // Pod 用量是各容器之和：K8s 认的写法都算得上；有一个容器认不出时那一项不知道，不少算
@@ -21,10 +21,10 @@ func TestAggregateContainerMetrics_Quantities(t *testing.T) {
 
 // 节点用量的写法认不出时不带用量，不报 0%
 func TestNodeResourceMetric_UnknownUsage(t *testing.T) {
-	if m := nodeResourceMetric("2097152k", "4Gi", "8Gi", model_v3.ParseMemory); m.Usage != "2097152k" || m.UtilPct != 48.83 {
+	if m := nodeResourceMetric("2097152k", "4Gi", "8Gi", kube.ParseMemory); m.Usage != "2097152k" || m.UtilPct != 48.83 {
 		t.Errorf("认得出的：%+v", m)
 	}
-	if m := nodeResourceMetric("2GB", "4Gi", "8Gi", model_v3.ParseMemory); m.Usage != "" || m.UtilPct != 0 || m.Allocatable != "4Gi" {
+	if m := nodeResourceMetric("2GB", "4Gi", "8Gi", kube.ParseMemory); m.Usage != "" || m.UtilPct != 0 || m.Allocatable != "4Gi" {
 		t.Errorf("认不出的不带用量：%+v", m)
 	}
 }

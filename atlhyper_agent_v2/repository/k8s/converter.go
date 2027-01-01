@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -40,8 +40,8 @@ func formatDuration(d time.Duration) string {
 //
 // 注意: NodeName, OwnerKind, OwnerName 等关联字段
 // 需要在各资源的转换函数中单独设置。
-func buildCommonMeta(uid, name, namespace, kind string, labels map[string]string, createdAt interface{}) model_v3.CommonMeta {
-	meta := model_v3.CommonMeta{
+func buildCommonMeta(uid, name, namespace, kind string, labels map[string]string, createdAt interface{}) kube.CommonMeta {
+	meta := kube.CommonMeta{
 		UID:       uid,
 		Name:      name,
 		Namespace: namespace,

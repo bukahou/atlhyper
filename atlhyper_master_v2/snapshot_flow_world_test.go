@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // flowApp 一个工作负载此刻的样子；快照按它现拼
@@ -144,14 +144,14 @@ func (c *flowCluster) addApp(snap *cluster.ClusterSnapshot, a *flowApp, index in
 		d.FieldManagers = []cluster.FieldManager{{Manager: "argocd-controller", Operation: "Apply", Time: &at}}
 	}
 	snap.Deployments = append(snap.Deployments, d)
-	snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: a.ns, Name: rs, OwnerKind: "Deployment", OwnerName: a.name},
+	snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: a.ns, Name: rs, OwnerKind: "Deployment", OwnerName: a.name},
 		Replicas: replicas, ReadyReplicas: ready, AvailableReplicas: ready})
 	snap.Services = append(snap.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: a.ns, Name: a.name, Type: "ClusterIP"}, Selector: labels})
 	for i := range int(replicas) {
 		snap.Pods = append(snap.Pods, c.pod(a, fmt.Sprintf("%s-%d", rs, i), rs, image, ready > 0, now))
 		if a.crashing {
-			snap.Events = append(snap.Events, cluster.Event{CommonMeta: model_v3.CommonMeta{Name: fmt.Sprintf("%s-%d.evt", rs, i), Namespace: a.ns, NodeName: a.node}, Type: "Warning", Reason: "BackOff",
-				Message: "Back-off restarting failed container", Source: "kubelet", InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: a.ns, Name: fmt.Sprintf("%s-%d", rs, i)},
+			snap.Events = append(snap.Events, cluster.Event{CommonMeta: kube.CommonMeta{Name: fmt.Sprintf("%s-%d.evt", rs, i), Namespace: a.ns, NodeName: a.node}, Type: "Warning", Reason: "BackOff",
+				Message: "Back-off restarting failed container", Source: "kubelet", InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: a.ns, Name: fmt.Sprintf("%s-%d", rs, i)},
 				FirstTimestamp: a.since, LastTimestamp: now.Truncate(time.Minute), Count: int32(now.Sub(a.since)/time.Minute) + 1})
 		}
 	}

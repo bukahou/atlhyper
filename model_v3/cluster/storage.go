@@ -1,10 +1,10 @@
 package cluster
 
-import model_v3 "AtlHyper/model_v3"
+import "AtlHyper/model_v3/kube"
 
 // PersistentVolume K8s PV 资源模型
 type PersistentVolume struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Capacity         string   `json:"capacity"`
 	Phase            string   `json:"phase"`
 	StorageClass     string   `json:"storageClass,omitempty"`
@@ -17,7 +17,7 @@ type PersistentVolume struct {
 
 // PersistentVolumeClaim K8s PVC 资源模型
 type PersistentVolumeClaim struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Phase             string   `json:"phase"`
 	VolumeName        string   `json:"volumeName"`
 	StorageClass      string   `json:"storageClass,omitempty"`

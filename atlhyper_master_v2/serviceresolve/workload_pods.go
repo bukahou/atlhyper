@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"slices"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // SelectedWorkloadKey K8s Service 选中的 Pod 同属的工作负载（「类型/名字」，与 ServiceTarget.WorkloadKey 同一写法），只看 K8s：
@@ -131,7 +131,7 @@ func (s Resolver) SelectedBackends(svc *cluster.Service) *cluster.ServiceBackend
 		}
 		out.Endpoints = append(out.Endpoints, cluster.BackendEndpoint{
 			Address: p.Status.PodIP, Ready: ready, NodeName: p.Summary.NodeName,
-			TargetRef: &model_v3.K8sRef{Kind: "Pod", Namespace: p.Summary.Namespace, Name: p.Summary.Name},
+			TargetRef: &kube.K8sRef{Kind: "Pod", Namespace: p.Summary.Namespace, Name: p.Summary.Name},
 		})
 	}
 	return out

@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // Deployment K8s Deployment 资源模型
@@ -93,7 +93,7 @@ type ReplicaSetBrief struct {
 
 // ReplicaSet K8s ReplicaSet 完整模型
 type ReplicaSet struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Replicas          int32             `json:"replicas"`
 	ReadyReplicas     int32             `json:"readyReplicas"`
 	AvailableReplicas int32             `json:"availableReplicas"`

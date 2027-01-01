@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // NodePodRow 节点 Pod 表的一行：用量一列一个单位（CPU 毫核、内存 1024 进位），占上限与 Pod 清单同一个算法（PodUsage）
@@ -30,7 +30,7 @@ func CPUMilliText(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	milli, ok := model_v3.ParseCPU(raw)
+	milli, ok := kube.ParseCPU(raw)
 	if !ok {
 		return raw
 	}

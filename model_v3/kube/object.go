@@ -1,14 +1,5 @@
-// Package model_v3 定义 AtlHyper V3 跨域共用类型
-//
-// 子包按领域划分：
-//   - cluster/  — K8s 集群资源快照
-//   - command/  — 指令模型
-//   - agent/    — Agent 状态
-//   - apm/      — APM (Traces)
-//   - log/      — 日志
-//   - metrics/  — 基础设施指标
-//   - slo/      — SLO
-package model_v3
+// Package kube 各领域共用的 K8s 名字：对象的名字与命名空间、指向一个对象、CPU 与内存的读法
+package kube
 
 import "time"
 

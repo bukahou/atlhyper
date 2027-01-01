@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 服务的命名空间与工作负载所在的 K8s 命名空间不是一回事：服务 shop/gateway 跑在 K8s 命名空间 shop-run，
@@ -90,7 +90,7 @@ func splitPodsSnapshot(k8sNs string) *cluster.ClusterSnapshot {
 		return cluster.Pod{Summary: cluster.PodSummary{Name: name, Namespace: k8sNs, OwnerKind: "ReplicaSet", OwnerName: rs}, Labels: map[string]string{"app": "gateway"}}
 	}
 	rs := func(name, owner string) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: modelv3.CommonMeta{Name: name, Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: owner}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: k8sNs, OwnerKind: "Deployment", OwnerName: owner}}
 	}
 	return &cluster.ClusterSnapshot{
 		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Name: "gateway", Namespace: k8sNs}, Selector: map[string]string{"app": "gateway"}}},

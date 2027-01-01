@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 功能三①：异常时长与 48h 观察期分开写（曾把累计到当前时刻的 2.4h 当成持续时间）
@@ -44,7 +44,7 @@ func TestBuildSummary_SeparatesActiveAndObservation(t *testing.T) {
 
 // 功能三③：Pod → ReplicaSet → Deployment；解析不到就说未知，不靠去 hash 猜名
 func TestPodOwner_Resolution(t *testing.T) {
-	rs := cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Name: "web-7d9f", Namespace: "ns", OwnerKind: "Deployment", OwnerName: "web"}}
+	rs := cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: "web-7d9f", Namespace: "ns", OwnerKind: "Deployment", OwnerName: "web"}}
 	pod := func(name, ownerKind, ownerName string) cluster.Pod {
 		p := podWith("ns", name, cluster.PodContainerDetail{Name: "app", State: "running"})
 		p.Summary.OwnerKind, p.Summary.OwnerName = ownerKind, ownerName

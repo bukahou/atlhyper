@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // runtimeSnapshot shop/auth 一个 Pod，建出来 age 这么久、上一次在 crashed 之前结束过（0 = 没有）
@@ -19,7 +19,7 @@ func runtimeSnapshot(at time.Time, age, crashed time.Duration) *cluster.ClusterS
 	}
 	return &cluster.ClusterSnapshot{FetchedAt: at,
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "auth", Replicas: 1, Available: 1}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "auth-1", OwnerKind: "Deployment", OwnerName: "auth"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "auth-1", OwnerKind: "Deployment", OwnerName: "auth"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "auth-1-x", OwnerKind: "ReplicaSet", OwnerName: "auth-1", CreatedAt: at.Add(-age)}, Containers: []cluster.PodContainerDetail{c}}},
 		OTel: &cluster.OTelSnapshot{
 			APMServices:      []apm.APMService{{Namespace: "shop", Name: "auth", SpanCount: 100, SuccessRate: 1}},

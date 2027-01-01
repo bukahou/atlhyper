@@ -7,21 +7,21 @@ import (
 	"slices"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/metrics"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
 func (c *sceneCron) addTo(snap *cluster.ClusterSnapshot, now time.Time) {
-	cron := cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: c.ns, Name: c.name}, Schedule: c.schedule}
+	cron := cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: c.ns, Name: c.name}, Schedule: c.schedule}
 	for i, r := range c.runs[max(len(c.runs)-3, 0):] {
 		if now.Before(r.start) {
 			continue
 		}
-		job := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: c.ns, Name: c.name + "-" + r.start.Format("20060102"), OwnerKind: "CronJob", OwnerName: c.name}, StartTime: &c.runs[max(len(c.runs)-3, 0)+i].start}
+		job := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: c.ns, Name: c.name + "-" + r.start.Format("20060102"), OwnerKind: "CronJob", OwnerName: c.name}, StartTime: &c.runs[max(len(c.runs)-3, 0)+i].start}
 		cron.LastScheduleTime = job.StartTime
 		switch stamp := r.finish.UTC().Format(time.RFC3339); {
 		case r.finish.IsZero() || now.Before(r.finish):

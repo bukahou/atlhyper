@@ -13,10 +13,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // workloadAgent 按指令给 Agent 真实会给的形状：工作负载的原始对象、容器日志（上一次运行 / 现在运行的）
@@ -88,7 +88,7 @@ func restartingSnapshot(now time.Time) *cluster.ClusterSnapshot {
 		FetchedAt: now,
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}, Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{
 			Name: "app", LivenessProbe: &cluster.Probe{Type: "httpGet", Path: "/healthz", Port: 8080, PeriodSeconds: 10, TimeoutSeconds: 1, FailureThreshold: 3}}}}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7c9", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-7c9", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods:        pods,
 		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "checkout-svc", K8sNamespace: "shop", WorkloadKind: "Deployment", WorkloadName: "checkout"}}},
 	}

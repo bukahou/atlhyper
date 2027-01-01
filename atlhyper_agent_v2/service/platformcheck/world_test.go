@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // world 一个假的集群：每台节点几个 Pod，哪些地址连不上由 blocked 定
@@ -80,7 +80,7 @@ func (w *world) snapshot() *cluster.ClusterSnapshot {
 		api.Backends.Endpoints = append(api.Backends.Endpoints, cluster.BackendEndpoint{Address: ip, Ready: true})
 		if i < 2 {
 			dns.Backends.Endpoints = append(dns.Backends.Endpoints, cluster.BackendEndpoint{Address: fmt.Sprintf("10.244.%d.200", i+1), Ready: true, NodeName: n,
-				TargetRef: &model_v3.K8sRef{Kind: "Pod", Namespace: "kube-system", Name: "coredns-" + n}})
+				TargetRef: &kube.K8sRef{Kind: "Pod", Namespace: "kube-system", Name: "coredns-" + n}})
 		}
 	}
 	snap.Services = []cluster.Service{api, dns}

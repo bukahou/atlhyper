@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // ==================== Mock: datahub.Store (k8s 专用，最小实现) ====================
@@ -116,8 +116,8 @@ func TestGetPersistentVolumes_Found(t *testing.T) {
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				PersistentVolumes: []cluster.PersistentVolume{
-					{CommonMeta: model_v3.CommonMeta{Name: "pv-1"}, Capacity: "10Gi", Phase: "Bound"},
-					{CommonMeta: model_v3.CommonMeta{Name: "pv-2"}, Capacity: "20Gi", Phase: "Available"},
+					{CommonMeta: kube.CommonMeta{Name: "pv-1"}, Capacity: "10Gi", Phase: "Bound"},
+					{CommonMeta: kube.CommonMeta{Name: "pv-2"}, Capacity: "20Gi", Phase: "Available"},
 				},
 			},
 		},
@@ -417,9 +417,9 @@ func TestGetConfigMaps_All(t *testing.T) {
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				ConfigMaps: []cluster.ConfigMap{
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-1", Namespace: "default"}},
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-2", Namespace: "kube-system"}},
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-3", Namespace: "default"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-1", Namespace: "default"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-2", Namespace: "kube-system"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-3", Namespace: "default"}},
 				},
 			},
 		},
@@ -440,9 +440,9 @@ func TestGetConfigMaps_Filtered(t *testing.T) {
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				ConfigMaps: []cluster.ConfigMap{
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-1", Namespace: "default"}},
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-2", Namespace: "kube-system"}},
-					{CommonMeta: model_v3.CommonMeta{Name: "cm-3", Namespace: "default"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-1", Namespace: "default"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-2", Namespace: "kube-system"}},
+					{CommonMeta: kube.CommonMeta{Name: "cm-3", Namespace: "default"}},
 				},
 			},
 		},
@@ -502,24 +502,24 @@ func testSnapshotForSmoke() *cluster.ClusterSnapshot {
 		},
 		// Pattern B: CommonMeta.Namespace
 		Secrets: []cluster.Secret{
-			{CommonMeta: model_v3.CommonMeta{Name: "sec-1", Namespace: "default"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "sec-2", Namespace: "kube-system"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "sec-3", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "sec-1", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "sec-2", Namespace: "kube-system"}},
+			{CommonMeta: kube.CommonMeta{Name: "sec-3", Namespace: "default"}},
 		},
 		Jobs: []cluster.Job{
-			{CommonMeta: model_v3.CommonMeta{Name: "job-1", Namespace: "default"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "job-2", Namespace: "kube-system"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "job-3", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "job-1", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "job-2", Namespace: "kube-system"}},
+			{CommonMeta: kube.CommonMeta{Name: "job-3", Namespace: "default"}},
 		},
 		CronJobs: []cluster.CronJob{
-			{CommonMeta: model_v3.CommonMeta{Name: "cj-1", Namespace: "default"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "cj-2", Namespace: "kube-system"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "cj-3", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "cj-1", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "cj-2", Namespace: "kube-system"}},
+			{CommonMeta: kube.CommonMeta{Name: "cj-3", Namespace: "default"}},
 		},
 		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{
-			{CommonMeta: model_v3.CommonMeta{Name: "pvc-1", Namespace: "default"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "pvc-2", Namespace: "kube-system"}},
-			{CommonMeta: model_v3.CommonMeta{Name: "pvc-3", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "pvc-1", Namespace: "default"}},
+			{CommonMeta: kube.CommonMeta{Name: "pvc-2", Namespace: "kube-system"}},
+			{CommonMeta: kube.CommonMeta{Name: "pvc-3", Namespace: "default"}},
 		},
 		// Pattern C: 直接 .Namespace 字段
 		NetworkPolicies: []cluster.NetworkPolicy{

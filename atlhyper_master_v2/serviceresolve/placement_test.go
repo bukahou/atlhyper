@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/kube"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -18,7 +18,7 @@ func twoEnvSnapshot() *cluster.ClusterSnapshot {
 	}}}
 	for _, ns := range []string{"shop-dev", "shop-prod"} {
 		s.Deployments = append(s.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Namespace: ns, Name: "checkout"}})
-		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}})
+		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}})
 		s.Pods = append(s.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"}, Labels: map[string]string{"app": "checkout"}})
 		s.Services = append(s.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: "checkout"}, Selector: map[string]string{"app": "checkout"}})
 	}
@@ -81,7 +81,7 @@ func TestBackendKeysOf_SameWorkloadNameInOtherK8sNamespace(t *testing.T) {
 	}}}
 	for _, ns := range []string{"shop", "shop-other"} {
 		s.Deployments = append(s.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Namespace: ns, Name: "web"}})
-		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}})
+		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}})
 		s.Pods = append(s.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: "web-1-a", OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Labels: map[string]string{"app": "web"}})
 	}
 	s.Services = []cluster.Service{

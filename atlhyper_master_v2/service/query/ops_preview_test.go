@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func previewSnap() *cluster.ClusterSnapshot {
@@ -17,7 +17,7 @@ func previewSnap() *cluster.ClusterSnapshot {
 			{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "single", Replicas: 1, Ready: 1}},
 		},
 		ReplicaSets: []cluster.ReplicaSet{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "single-7d9f", OwnerKind: "Deployment", OwnerName: "single"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "single-7d9f", OwnerKind: "Deployment", OwnerName: "single"}},
 		},
 		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "data", Name: "db", Replicas: 3}}},
 		Pods: []cluster.Pod{

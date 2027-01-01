@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // rolloutSnapshot Deployment shop/api 滚动中：旧 ReplicaSet（版本 1，已缩到 0）的 Pod 正在终止，新 ReplicaSet（版本 2）的 Pod 刚起来；
@@ -17,7 +17,7 @@ func rolloutSnapshot() *cluster.ClusterSnapshot {
 		return p
 	}
 	rs := func(name, revision string, replicas int32) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "api"}, Revision: revision, Replicas: replicas}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: name, OwnerKind: "Deployment", OwnerName: "api"}, Revision: revision, Replicas: replicas}
 	}
 	return &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "api", Replicas: 1, Updated: 1}}},

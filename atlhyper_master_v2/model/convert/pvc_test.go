@@ -4,13 +4,13 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestPVCItem_FieldMapping(t *testing.T) {
 	src := &cluster.PersistentVolumeClaim{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      "data-pvc-001",
 			Namespace: "default",
 			CreatedAt: time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC),

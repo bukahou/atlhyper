@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -47,7 +47,7 @@ func rightsizeSnapshot() *cluster.ClusterSnapshot {
 	sts.Template.Containers = []cluster.ContainerDetail{container("db", "500m", "", "512Mi", "512Mi")} // 内存顶着上限
 	snap.StatefulSets = []cluster.StatefulSet{sts}
 	rs := func(ns, name, owner string) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: owner}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: owner}}
 	}
 	snap.ReplicaSets = []cluster.ReplicaSet{rs("shop", "catalog-7d9f", "catalog"), rs("shop", "catalog-5c4b", "catalog"), rs("shop", "checkout-6a1b", "checkout"),
 		rs("shop", "fine-1111", "fine"), rs("shop", "fresh-2222", "fresh")}

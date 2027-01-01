@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 var (
@@ -72,7 +72,7 @@ func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 			FirstTimestamp: start.Add(-time.Minute), LastTimestamp: start.Add(time.Minute), Message: "back-off"}},
 		plans: planEvidence{listing: &model.PlanListing{Plans: []*model.ActionPlan{{ID: "plan-1", Title: "重启", Status: model.PlanProposed,
 			Steps: []model.PlanStep{{Status: model.PlanProposed, At: start.Add(15 * time.Minute).Format(time.RFC3339), Actor: "ops"}}}}}},
-		snapshot: &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "backup"},
+		snapshot: &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "backup"},
 			Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded", LastTransitionTime: failedAt.Format(time.RFC3339)}}}}},
 	}
 

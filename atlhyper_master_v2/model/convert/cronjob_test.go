@@ -4,15 +4,15 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestCronJobItem_FieldMapping(t *testing.T) {
 	lastSchedule := time.Date(2026, 2, 14, 2, 0, 0, 0, time.UTC)
 	lastSuccess := time.Date(2026, 2, 14, 2, 5, 0, 0, time.UTC)
 	src := &cluster.CronJob{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      "backup-daily",
 			Namespace: "default",
 			CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
@@ -54,7 +54,7 @@ func TestCronJobItem_FieldMapping(t *testing.T) {
 
 func TestCronJobItem_NilTimePointers(t *testing.T) {
 	src := &cluster.CronJob{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      "new-cronjob",
 			Namespace: "default",
 			CreatedAt: time.Now(),

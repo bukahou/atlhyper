@@ -3,8 +3,8 @@ package podmetrics
 import (
 	"sort"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -16,9 +16,9 @@ type containerResources struct {
 
 // totals 整个 Pod 的申请量与上限 = 各容器之和；有容器没设、或写法认不出时算不出，返回 nil（与资源列表算占比的规则一致）
 func totals(cs []containerResources, metric string) (request, limit *float64) {
-	resource, parse, unit := "memory", model_v3.ParseMemory, 1.0
+	resource, parse, unit := "memory", kube.ParseMemory, 1.0
 	if metric == metrics.PodMetricCPU {
-		resource, parse, unit = "cpu", model_v3.ParseCPU, 1000
+		resource, parse, unit = "cpu", kube.ParseCPU, 1000
 	}
 	sum := func(pick func(containerResources) map[string]string) *float64 {
 		if len(cs) == 0 {

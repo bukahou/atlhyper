@@ -3,12 +3,12 @@ package cluster
 import (
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/kube"
 )
 
 // Job K8s Job 资源模型
 type Job struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Active       int32               `json:"active"`
 	Succeeded    int32               `json:"succeeded"`
 	Failed       int32               `json:"failed"`
@@ -36,7 +36,7 @@ func (j *Job) IsFailed() bool {
 
 // CronJob K8s CronJob 资源模型
 type CronJob struct {
-	model_v3.CommonMeta
+	kube.CommonMeta
 	Schedule string `json:"schedule"`
 	// TimeZone spec.timeZone（IANA 名）；没写为空串，按集群控制器的时区（一般是 UTC）
 	TimeZone                   string      `json:"timeZone,omitempty"`

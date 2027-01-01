@@ -5,15 +5,15 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 同一个（命名空间，服务名）两个环境，落在两个 K8s 命名空间（各一个同名 Deployment，dev 的有 2 个 Pod、prod 的 1 个）
 func twoEnvServiceSnap() *cluster.ClusterSnapshot {
 	rs := func(ns, name string) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: "checkout"}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: "checkout"}}
 	}
 	pod := func(ns, name, owner string) cluster.Pod {
 		return cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: name, OwnerKind: "ReplicaSet", OwnerName: owner}}

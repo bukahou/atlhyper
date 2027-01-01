@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestServiceDetail(t *testing.T) {
@@ -23,12 +23,12 @@ func TestServiceDetail(t *testing.T) {
 				Volumes: []cluster.VolumeSpec{{Name: "cfg", Type: "ConfigMap", Source: "checkout-config"}, {Name: "s", Type: "Secret", Source: "tls"}},
 			},
 		}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-7d-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-7d"}}},
 		Events: []cluster.Event{
-			{CommonMeta: model_v3.CommonMeta{Name: "e1"}, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d-a"}, Reason: "Unhealthy", LastTimestamp: now.Add(-time.Minute)},
-			{CommonMeta: model_v3.CommonMeta{Name: "e2"}, InvolvedObject: model_v3.ResourceRef{Kind: "Deployment", Namespace: "shop", Name: "checkout"}, Reason: "ScalingReplicaSet", LastTimestamp: now},
-			{CommonMeta: model_v3.CommonMeta{Name: "e3"}, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "other"}, Reason: "Other", LastTimestamp: now},
+			{CommonMeta: kube.CommonMeta{Name: "e1"}, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d-a"}, Reason: "Unhealthy", LastTimestamp: now.Add(-time.Minute)},
+			{CommonMeta: kube.CommonMeta{Name: "e2"}, InvolvedObject: kube.ResourceRef{Kind: "Deployment", Namespace: "shop", Name: "checkout"}, Reason: "ScalingReplicaSet", LastTimestamp: now},
+			{CommonMeta: kube.CommonMeta{Name: "e3"}, InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "other"}, Reason: "Other", LastTimestamp: now},
 		},
 		OTel: &cluster.OTelSnapshot{
 			APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 30, SpanCount: 100, SuccessRate: 0.99, P95Ms: 410}},
@@ -100,7 +100,7 @@ func TestServiceDetail_Untraced(t *testing.T) {
 			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "controller"}},
 			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "external"}},
 		},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "controller-1", OwnerKind: "Deployment", OwnerName: "controller"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "ops", Name: "controller-1", OwnerKind: "Deployment", OwnerName: "controller"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops", Name: "controller-1-a", OwnerKind: "ReplicaSet", OwnerName: "controller-1"}, Labels: map[string]string{"app": "controller"},
 			Status: cluster.PodStatus{Conditions: []cluster.PodCondition{{Type: "Ready", Status: "True"}}}}},
 		Deployments: []cluster.Deployment{
@@ -185,9 +185,9 @@ func TestServiceDetail_EnvFromConfigMap(t *testing.T) {
 				}}}},
 		}},
 		ConfigMaps: []cluster.ConfigMap{
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-env"}, DataKeys: []string{"LOG_LEVEL", "PORT"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "shared"}, DataKeys: []string{"REGION"}},
-			{CommonMeta: model_v3.CommonMeta{Namespace: "other", Name: "checkout-env"}, DataKeys: []string{"X", "Y", "Z"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "checkout-env"}, DataKeys: []string{"LOG_LEVEL", "PORT"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "shared"}, DataKeys: []string{"REGION"}},
+			{CommonMeta: kube.CommonMeta{Namespace: "other", Name: "checkout-env"}, DataKeys: []string{"X", "Y", "Z"}},
 		},
 		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
 	}

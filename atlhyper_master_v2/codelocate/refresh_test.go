@@ -9,10 +9,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/codelocate/live"
 	"AtlHyper/atlhyper_master_v2/database"
-	modelv3 "AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 const (
@@ -77,7 +77,7 @@ func ctr(name, image, digest string) cluster.PodContainerDetail {
 // shopSnap 服务 shop/checkout@dev（落在 K8s 命名空间 shop-run，两个容器）；另有一个链路里没有的工作负载 infra/cache
 func shopSnap() *cluster.ClusterSnapshot {
 	rs := func(ns, name, owner string) cluster.ReplicaSet {
-		return cluster.ReplicaSet{CommonMeta: modelv3.CommonMeta{Name: name, Namespace: ns, OwnerKind: "Deployment", OwnerName: owner}}
+		return cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: name, Namespace: ns, OwnerKind: "Deployment", OwnerName: owner}}
 	}
 	return &cluster.ClusterSnapshot{
 		ReplicaSets: []cluster.ReplicaSet{rs("shop-run", "checkout-1", "checkout"), rs("infra", "cache-1", "cache")},

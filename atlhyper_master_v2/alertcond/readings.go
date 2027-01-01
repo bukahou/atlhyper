@@ -7,9 +7,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -117,10 +117,10 @@ func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 	if t.Name != "" {
 		subjects = subject.ResolveSubjects(snap)
 	}
-	resource, parse := "memory", modelv3.ParseMemory
+	resource, parse := "memory", kube.ParseMemory
 	usageOf := func(p *cluster.Pod) string { return p.Status.MemoryUsage }
 	if metric == "pod.cpu_limit_pct" {
-		resource, parse = "cpu", modelv3.ParseCPU
+		resource, parse = "cpu", kube.ParseCPU
 		usageOf = func(p *cluster.Pod) string { return p.Status.CPUUsage }
 	} else if metric != "pod.memory_limit_pct" {
 		return nil

@@ -1,4 +1,4 @@
-package model_v3
+package kube
 
 import "testing"
 

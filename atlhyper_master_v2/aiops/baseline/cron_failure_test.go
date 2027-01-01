@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 定时任务建的 Job 失败：一直算到这个定时任务有一次更晚的成功；定时任务删了、暂停了的与独立的 Job 一样只算一段时间
@@ -14,7 +14,7 @@ func TestExtractJobFailures_CronJobUntilLaterSuccess(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	ago := func(d time.Duration) *time.Time { at := now.Add(-d); return &at }
 	cron := func(change func(c *cluster.CronJob)) []cluster.CronJob {
-		c := cluster.CronJob{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "load"}, LastScheduleTime: ago(10 * time.Hour), LastSuccessfulTime: ago(34 * time.Hour)}
+		c := cluster.CronJob{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "load"}, LastScheduleTime: ago(10 * time.Hour), LastSuccessfulTime: ago(34 * time.Hour)}
 		if change != nil {
 			change(&c)
 		}

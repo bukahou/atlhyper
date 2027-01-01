@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func ownerChainSnapshot() *cluster.ClusterSnapshot {
@@ -20,7 +20,7 @@ func ownerChainSnapshot() *cluster.ClusterSnapshot {
 			pod("store-0", "StoreCluster", "store-0"),
 			pod("store-1", "StoreCluster", "store-1"),
 		},
-		Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "backup-123", OwnerKind: "CronJob", OwnerName: "backup"}}},
+		Jobs: []cluster.Job{{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "backup-123", OwnerKind: "CronJob", OwnerName: "backup"}}},
 	}
 }
 

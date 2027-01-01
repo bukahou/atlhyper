@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // ownedPod 一个 ReplicaSet 下面的 Pod；ready 为假时是被节点赶走的（gone 是它没了的时刻）
@@ -29,8 +29,8 @@ func TestReplacedPods(t *testing.T) {
 	gone := t0.Add(5 * time.Hour)
 	shell := func(rs string) cluster.Pod { return ownedPod("web-old", rs, t0, false, gone) }
 	rss := []cluster.ReplicaSet{
-		{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}},
-		{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-2", OwnerKind: "Deployment", OwnerName: "web"}},
+		{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}},
+		{CommonMeta: kube.CommonMeta{Namespace: "shop", Name: "web-2", OwnerKind: "Deployment", OwnerName: "web"}},
 	}
 	for name, c := range map[string]struct {
 		pods []cluster.Pod

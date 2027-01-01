@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -262,9 +262,9 @@ func quantity(m map[string]string, resource string) (value *float64, known bool)
 	if s == "" {
 		return nil, true
 	}
-	parse, unit := model_v3.ParseMemory, 1.0
+	parse, unit := kube.ParseMemory, 1.0
 	if resource == resourceCPU {
-		parse, unit = model_v3.ParseCPU, 1000
+		parse, unit = kube.ParseCPU, 1000
 	}
 	v, ok := parse(s)
 	if !ok {

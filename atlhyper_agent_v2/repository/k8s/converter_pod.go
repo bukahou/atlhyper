@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 
 	corev1 "k8s.io/api/core/v1"
 )
@@ -86,7 +86,7 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 			if r == "" {
 				continue
 			}
-			if !model_v3.IsSidecarContainer(cs.Name) {
+			if !kube.IsSidecarContainer(cs.Name) {
 				reason, message = r, m
 				break
 			}

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/middleware"
 )
 
@@ -29,7 +29,7 @@ func svc(namespace, name, clusterIP, external string, ports []string, pods ...st
 		s.Ports = append(s.Ports, p)
 	}
 	for _, name := range pods {
-		s.Backends.Endpoints = append(s.Backends.Endpoints, cluster.BackendEndpoint{TargetRef: &model_v3.K8sRef{Kind: "Pod", Namespace: namespace, Name: name}})
+		s.Backends.Endpoints = append(s.Backends.Endpoints, cluster.BackendEndpoint{TargetRef: &kube.K8sRef{Kind: "Pod", Namespace: namespace, Name: name}})
 	}
 	return s
 }

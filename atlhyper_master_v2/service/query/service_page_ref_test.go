@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // SLO 入口「看 <服务>」：K8s Service 的命名空间与链路服务的不同时，按 K8s 落点反查到链路服务的命名空间与名字；
@@ -14,7 +14,7 @@ import (
 func TestServicePageRef_ByK8sPlacement(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop-prod", Name: "checkout"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop-prod", Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "shop-prod", Name: "checkout-1", OwnerKind: "Deployment", OwnerName: "checkout"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop-prod", Name: "checkout-1-a", OwnerKind: "ReplicaSet", OwnerName: "checkout-1"},
 			Labels: map[string]string{"app": "checkout"}}},
 		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop-prod", Name: "checkout-http"}, Selector: map[string]string{"app": "checkout"}}},

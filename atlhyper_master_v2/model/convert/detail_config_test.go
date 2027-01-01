@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func configSnap() *cluster.ClusterSnapshot {
@@ -23,7 +23,7 @@ func configSnap() *cluster.ClusterSnapshot {
 		ServiceAccounts: []cluster.ServiceAccount{{Name: "puller", Namespace: "shop", ImagePullSecretNames: []string{"db-auth"}}},
 		Ingresses:       []cluster.Ingress{{Summary: cluster.IngressSummary{Name: "site", Namespace: "shop"}, Spec: cluster.IngressSpec{TLS: []cluster.IngressTLS{{SecretName: "db-auth"}}}}},
 		Pods:            []cluster.Pod{{Summary: cluster.PodSummary{Name: "p", Namespace: "shop"}, Status: cluster.PodStatus{Phase: "Failed"}}, {Summary: cluster.PodSummary{Name: "q", Namespace: "other"}, Status: cluster.PodStatus{Phase: "Failed"}}},
-		ConfigMaps:      []cluster.ConfigMap{{CommonMeta: model_v3.CommonMeta{Name: "app-config", Namespace: "shop"}, DataKeys: []string{"b", "a"}}},
+		ConfigMaps:      []cluster.ConfigMap{{CommonMeta: kube.CommonMeta{Name: "app-config", Namespace: "shop"}, DataKeys: []string{"b", "a"}}},
 		ResourceQuotas:  []cluster.ResourceQuota{{Name: "q", Namespace: "shop", Hard: map[string]string{"pods": "10"}, Used: map[string]string{"pods": "9"}}},
 	}
 }
@@ -34,7 +34,7 @@ func TestConfigMapAndSecretDetail_UsedBy(t *testing.T) {
 	if len(cm.UsedBy) != 2 || cm.UsedBy[0].Name != "api" || cm.UsedBy[1].Kind != "statefulset" || cm.Keys[0] != "a" {
 		t.Errorf("ConfigMap %+v", cm)
 	}
-	sec := SecretDetail(&cluster.Secret{CommonMeta: model_v3.CommonMeta{Name: "db-auth", Namespace: "shop"}, Type: "Opaque"}, snap, nil, relatedNow)
+	sec := SecretDetail(&cluster.Secret{CommonMeta: kube.CommonMeta{Name: "db-auth", Namespace: "shop"}, Type: "Opaque"}, snap, nil, relatedNow)
 	var kinds []string
 	for _, r := range sec.UsedBy {
 		kinds = append(kinds, r.Kind+"/"+r.Name)
@@ -55,8 +55,8 @@ func TestSecretDetail_WholeReferencesAndOwn(t *testing.T) {
 			deploy("mixed", cluster.PodTemplate{Volumes: []cluster.VolumeSpec{{Type: "Projected", Secrets: []string{"keys"}}}}),
 		},
 		Pods:       []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops"}, Containers: []cluster.PodContainerDetail{{Envs: []cluster.EnvVar{{Name: "AGENT_MASTER_TOKEN", ValueFrom: "secret:keys"}}}}}},
-		Secrets:    []cluster.Secret{{CommonMeta: model_v3.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"t"}}, {CommonMeta: model_v3.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"t"}}},
-		ConfigMaps: []cluster.ConfigMap{{CommonMeta: model_v3.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"MASTER_ADMIN_PASSWORD"}}, {CommonMeta: model_v3.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"MASTER_TIMEZONE"}}},
+		Secrets:    []cluster.Secret{{CommonMeta: kube.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"t"}}, {CommonMeta: kube.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"t"}}},
+		ConfigMaps: []cluster.ConfigMap{{CommonMeta: kube.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"MASTER_ADMIN_PASSWORD"}}, {CommonMeta: kube.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"MASTER_TIMEZONE"}}},
 	}
 	own, app := SecretDetail(&snap.Secrets[0], snap, nil, relatedNow), SecretDetail(&snap.Secrets[1], snap, nil, relatedNow)
 	if len(own.UsedBy) != 2 || !own.ContentWithheld || len(own.Keys) != 1 || app.ContentWithheld {
@@ -101,7 +101,7 @@ func TestLimitRangeAndNamespaceDetail(t *testing.T) {
 
 // 每个键多大（按键名排，二进制的标出来）；旧版 Agent 没报大小时不编，sizes 为空
 func TestConfigMapDetail_KeySizes(t *testing.T) {
-	src := &cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"b.yaml", "a.png", "empty"},
+	src := &cluster.ConfigMap{CommonMeta: kube.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"b.yaml", "a.png", "empty"},
 		BinaryKeys: []string{"a.png"}, KeySizes: map[string]int64{"b.yaml": 1200, "a.png": 4096, "empty": 0}}
 	d := ConfigMapDetail(src, configSnap(), nil, relatedNow)
 	want := []string{"a.png:4096:true", "b.yaml:1200:false", "empty:0:false"}
@@ -113,7 +113,7 @@ func TestConfigMapDetail_KeySizes(t *testing.T) {
 			t.Errorf("第 %d 行：%s，期望 %s", i, got, want[i])
 		}
 	}
-	old := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"x"}}, configSnap(), nil, relatedNow)
+	old := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: kube.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"x"}}, configSnap(), nil, relatedNow)
 	if old.KeySizes == nil || len(old.KeySizes) != 0 || len(old.Keys) != 1 {
 		t.Errorf("旧版 Agent 没报大小：键照给、大小为空数组：%+v", old)
 	}

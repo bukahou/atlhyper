@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // 发布前后的镜像按摘要钉住（标签@摘要，OTel Operator 一类工具与按摘要部署的清单都这样写）：标签里的提交号照样认出、按两版比较
@@ -126,7 +126,7 @@ func setup(items ...model.ChangeItem) (*Service, *fakeGitHub, *fakeChanges) {
 	gh, ch := &fakeGitHub{}, &fakeChanges{items: items}
 	snap := &cluster.ClusterSnapshot{
 		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Name: "web", Namespace: "shop"}, Selector: map[string]string{"app": "web"}}},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-7f-a", Namespace: "shop", OwnerKind: "ReplicaSet", OwnerName: "web-7f"},
 			Labels: map[string]string{"app": "web"}}},
 	}

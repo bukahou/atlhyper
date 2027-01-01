@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // jobRun 一个 Job 某一刻的样子（在快照里怎么出现）
@@ -23,7 +23,7 @@ func jobSnapshot(at time.Time, runs ...jobRun) *cluster.ClusterSnapshot {
 	snap := &cluster.ClusterSnapshot{
 		ClusterID: mergeCluster, FetchedAt: at,
 		Nodes:    []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}}},
-		CronJobs: []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: "load"}}},
+		CronJobs: []cluster.CronJob{{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: "load"}}},
 		// 集群里总有别的在跑的 Pod
 		Pods: []cluster.Pod{{
 			Summary:    cluster.PodSummary{Namespace: "web", Name: "web-1", NodeName: "n1"},
@@ -32,7 +32,7 @@ func jobSnapshot(at time.Time, runs ...jobRun) *cluster.ClusterSnapshot {
 		}},
 	}
 	for _, r := range runs {
-		job := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "sim", Name: r.name}, Active: r.active, Complete: r.complete}
+		job := cluster.Job{CommonMeta: kube.CommonMeta{Namespace: "sim", Name: r.name}, Active: r.active, Complete: r.complete}
 		if r.owner != "" {
 			job.OwnerKind, job.OwnerName = "CronJob", r.owner
 		}

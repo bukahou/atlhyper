@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
-	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 func (h *harness) setSnap(s *cluster.ClusterSnapshot) {
@@ -32,7 +32,7 @@ func lastCode(p *model.ActionPlan) string { return p.Steps[len(p.Steps)-1].Code 
 
 // withTermination 在 deploySnap 上加一个属于这个 Deployment 的 Pod，容器在 at 被终止过
 func withTermination(s *cluster.ClusterSnapshot, at time.Time) *cluster.ClusterSnapshot {
-	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
+	s.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Name: "db-7f", Namespace: "data", OwnerKind: "Deployment", OwnerName: "db"}}}
 	s.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "db-7f-a", Namespace: "data", OwnerKind: "ReplicaSet", OwnerName: "db-7f"},
 		Containers: []cluster.PodContainerDetail{{Name: "postgres", LastTerminationTime: at.UTC().Format(time.RFC3339)}}}}
 	return s

@@ -4,15 +4,15 @@ import (
 	"testing"
 	"time"
 
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func TestJobItem_FieldMapping(t *testing.T) {
 	start := time.Date(2026, 2, 13, 10, 0, 0, 0, time.UTC)
 	finish := time.Date(2026, 2, 13, 10, 5, 32, 0, time.UTC)
 	src := &cluster.Job{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      "data-migration-v2",
 			Namespace: "default",
 			CreatedAt: time.Date(2026, 2, 13, 10, 0, 0, 0, time.UTC),
@@ -61,7 +61,7 @@ func TestJobItem_FieldMapping(t *testing.T) {
 
 func TestJobItem_NilTimePointers(t *testing.T) {
 	src := &cluster.Job{
-		CommonMeta: model_v3.CommonMeta{
+		CommonMeta: kube.CommonMeta{
 			Name:      "running-job",
 			Namespace: "default",
 			CreatedAt: time.Now(),

@@ -6,9 +6,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 func evidenceSnap() *cluster.ClusterSnapshot {
@@ -18,8 +18,8 @@ func evidenceSnap() *cluster.ClusterSnapshot {
 	db := pod("inventory-db-0", "worker-1", "Running")
 	db.Containers = []cluster.PodContainerDetail{{Name: "postgres", Limits: map[string]string{"memory": "512Mi"}, RestartCount: 6, LastTerminationReason: "OOMKilled",
 		LastTerminationTime: t0.Add(5 * time.Minute).Format(time.RFC3339)}}
-	ref := func(name string) model_v3.ResourceRef {
-		return model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: name}
+	ref := func(name string) kube.ResourceRef {
+		return kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: name}
 	}
 	return &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{db, pod("web-1", "worker-1", "Running"), pod("cron-1", "worker-2", "Failed")},

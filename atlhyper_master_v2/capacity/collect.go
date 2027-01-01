@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
@@ -65,7 +65,7 @@ func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int6
 	}
 	known = true
 	add := func(total *int64, quantity string) {
-		v, ok := model_v3.ParseMemory(quantity)
+		v, ok := kube.ParseMemory(quantity)
 		*total, known = *total+v, known && ok
 	}
 	for i := range snap.Nodes {

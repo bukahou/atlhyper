@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -37,20 +37,20 @@ func nodeReadings(snap *cluster.ClusterSnapshot) []metrics.NodeMetrics {
 func k8sNodeReading(n *cluster.Node, snap *cluster.ClusterSnapshot) metrics.NodeMetrics {
 	nm := metrics.NodeMetrics{NodeName: n.GetName(), NodeIP: n.Addresses.InternalIP, Timestamp: snap.FetchedAt,
 		Kernel: n.Info.KernelVersion, Unavailable: append([]string{}, sectionsBeyondK8s...)}
-	cores, _ := model_v3.ParseCPU(n.Capacity.CPU)
-	total, _ := model_v3.ParseMemory(n.Capacity.Memory)
+	cores, _ := kube.ParseCPU(n.Capacity.CPU)
+	total, _ := kube.ParseMemory(n.Capacity.Memory)
 	nm.CPU.Cores, nm.Memory.TotalBytes = int(cores/1000), total
 
 	var usage cluster.NodeResourceUsage
 	if n.Metrics != nil {
 		usage = *n.Metrics
 	}
-	if used, ok := model_v3.ParseCPU(usage.CPU.Usage); ok && usage.CPU.Usage != "" && cores > 0 {
+	if used, ok := kube.ParseCPU(usage.CPU.Usage); ok && usage.CPU.Usage != "" && cores > 0 {
 		nm.CPU.UsagePct = pctOf(used, cores)
 	} else {
 		nm.Unavailable = append(nm.Unavailable, metrics.SectionCPU)
 	}
-	if used, ok := model_v3.ParseMemory(usage.Memory.Usage); ok && usage.Memory.Usage != "" && total > 0 {
+	if used, ok := kube.ParseMemory(usage.Memory.Usage); ok && usage.Memory.Usage != "" && total > 0 {
 		nm.Memory.UsagePct, nm.Memory.AvailableBytes = pctOf(used, total), max(total-used, 0)
 	} else {
 		nm.Unavailable = append(nm.Unavailable, metrics.SectionMemory)

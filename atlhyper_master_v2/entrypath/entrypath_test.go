@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/kube"
 )
 
 // testSnapshot 两个网关：main 由网关实现自己管端点（Service 没有选择器），inner 背后是一个 Deployment；
@@ -32,7 +32,7 @@ func testSnapshot() *cluster.ClusterSnapshot {
 			{Summary: cluster.ServiceSummary{Namespace: "gw", Name: "gw-main"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "main"}},
 			{Summary: cluster.ServiceSummary{Namespace: "edge", Name: "gw-inner"}, Labels: map[string]string{serviceresolve.GatewayNameLabel: "inner"}, Selector: map[string]string{"app": "inner-proxy"}},
 		},
-		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "edge", Name: "inner-proxy-1", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: kube.CommonMeta{Namespace: "edge", Name: "inner-proxy-1", OwnerKind: "Deployment", OwnerName: "inner-proxy"}}},
 		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "edge", Name: "inner-proxy-1-a", OwnerKind: "ReplicaSet", OwnerName: "inner-proxy-1"}, Labels: map[string]string{"app": "inner-proxy"}}},
 		Deployments: []cluster.Deployment{
 			{Summary: cluster.DeploymentSummary{Namespace: "edge", Name: "tunnel"}},

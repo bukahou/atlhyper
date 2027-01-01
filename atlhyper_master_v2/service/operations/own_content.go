@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/kube"
 )
 
 // AtlHyper 自己的凭据谁都不给看：读 Secret 与 ConfigMap 内容的指令，下发之前按快照判一次，结果交出去之前再判一次。
@@ -85,7 +85,7 @@ func (s *CommandService) withoutOwnContent(req *model.CreateCommandRequest, res 
 		}
 		secret := snap.FindSecret(req.TargetNamespace, req.TargetName)
 		if secret == nil {
-			secret = &cluster.Secret{CommonMeta: model_v3.CommonMeta{Namespace: req.TargetNamespace, Name: req.TargetName}}
+			secret = &cluster.Secret{CommonMeta: kube.CommonMeta{Namespace: req.TargetNamespace, Name: req.TargetName}}
 		}
 		current := *secret
 		current.DataKeys = slices.Collect(maps.Keys(values))
