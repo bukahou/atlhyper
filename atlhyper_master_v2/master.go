@@ -203,7 +203,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 3.2 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
-	if err := database.SeedAIProvider(context.Background(), db, &cfg.AI.Seed); err != nil {
+	if err := database.SeedAIProvider(context.Background(), db, database.AIProviderSeed(cfg.AI.Seed)); err != nil {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
 	}
 
