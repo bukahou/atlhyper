@@ -212,7 +212,7 @@ func New() (*Agent, error) {
 	} else {
 		log.Warn("没配 OTEL_EXPORTER_OTLP_ENDPOINT：外部探测照跑，结果不发出，SLO 页「从外面看」没有数据")
 	}
-	probeSvc := probesvc.NewProbeService(probesvc.Deps{ClusterID: cfg.Agent.ClusterID, Hosts: routeRepo, Config: masterGw, Prober: probesvc.NewHTTPProber(cfg.Probe.Timeout), Emitter: probeEmitter, History: probeQueryRepo})
+	probeSvc := probesvc.NewProbeService(probesvc.Deps{ClusterID: cfg.Agent.ClusterID, Hosts: routeRepo, Config: masterGw, Prober: probesvc.NewHTTPProber(cfg.Probe.Timeout), Emitter: probeEmitter, History: probeQueryRepo, AlreadyLogged: gateway.IsProtocolRejection})
 
 	// 5. 初始化 Scheduler (调度层)
 	schedCfg := scheduler.Config{

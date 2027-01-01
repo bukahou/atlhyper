@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/gateway"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/probe"
@@ -45,6 +44,8 @@ type Deps struct {
 	Emitter   Emitter
 	// History 以前用 https 打开过哪些域名；nil = 没接 ClickHouse（那时探测结果也没有地方查，不必等历史）
 	History HTTPSHistory
+	// AlreadyLogged 拉配置的这个错误由网关统一记过日志了（协议版本被拒），这里不再记；nil = 都记
+	AlreadyLogged func(error) bool
 }
 
 // probeService 见 service.ProbeService
@@ -57,6 +58,8 @@ type probeService struct {
 	history   HTTPSHistory
 	opening   *openingMemory
 
+	alreadyLogged func(error) bool
+
 	mu         sync.Mutex
 	configured []probe.Target       // 最近一次从 Master 拉到的配置
 	targets    []target             // 合成好的目标
@@ -66,8 +69,11 @@ type probeService struct {
 
 // NewProbeService 创建外部探测服务
 func NewProbeService(d Deps) service.ProbeService {
+	if d.AlreadyLogged == nil {
+		d.AlreadyLogged = func(error) bool { return false }
+	}
 	return &probeService{clusterID: d.ClusterID, hosts: d.Hosts, config: d.Config, prober: d.Prober, emitter: d.Emitter, history: d.History,
-		opening: newOpeningMemory(d.History == nil), next: map[string]time.Time{}}
+		opening: newOpeningMemory(d.History == nil), next: map[string]time.Time{}, alreadyLogged: d.AlreadyLogged}
 }
 
 // RefreshTargets 见 service.ProbeService
@@ -77,7 +83,7 @@ func (s *probeService) RefreshTargets(ctx context.Context) {
 		log.Warn("读路由资源失败，沿用上一次的探测目标", "err", err)
 	}
 	configured, cerr := s.config.GetProbeTargets(ctx)
-	if cerr != nil && !gateway.IsProtocolRejection(cerr) { // 协议版本被拒由网关统一记
+	if cerr != nil && !s.alreadyLogged(cerr) {
 		log.Warn("拉探测配置失败，沿用上一次的配置", "err", cerr)
 	}
 
