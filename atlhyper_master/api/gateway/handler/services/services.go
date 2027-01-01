@@ -1,10 +1,11 @@
-package handler
+package services
 
 import (
 	"context"
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/self/telemetry"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -34,21 +35,21 @@ func NewServicesHandler(svc serviceListReader, window APMWindowFetcher) *Service
 // APMWindowFetcher 按顶栏的时间窗从 Agent 现查链路统计；默认窗口（最近 15 分钟）的统计沿用快照，只查要的曲线；
 // 什么都不用查时返回 (nil, nil)。失败返回 *WindowError（已归好类）
 type APMWindowFetcher interface {
-	FetchAPMWindow(r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, error)
+	FetchAPMWindow(r *http.Request, clusterID string, want handler.APMRequest) (*model.APMWindow, error)
 }
 
 // apmWindow 这次请求的时间窗统计；失败时已写好响应并返回 false
-func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, bool) {
+func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, want handler.APMRequest) (*model.APMWindow, bool) {
 	if h.window == nil {
 		return nil, true
 	}
 	win, err := h.window.FetchAPMWindow(r, clusterID, want)
 	if err != nil {
-		var we *WindowError
+		var we *handler.WindowError
 		if errors.As(err, &we) {
-			WriteJSON(w, we.Status, map[string]string{"error": we.Message, "code": we.Code})
+			handler.WriteJSON(w, we.Status, map[string]string{"error": we.Message, "code": we.Code})
 		} else {
-			WriteInternalError(w, "按时间窗查链路统计失败", err)
+			handler.WriteInternalError(w, "按时间窗查链路统计失败", err)
 		}
 		return nil, false
 	}
@@ -57,21 +58,21 @@ func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clus
 
 // List 服务列表（数与迷你曲线按顶栏的时间窗，默认最近 15 分钟；按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
-	env, ok := EnvParam(r)
+	env, ok := handler.EnvParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 		return
 	}
-	group, ok := EnvGroupParam(r)
+	group, ok := handler.EnvGroupParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Series: true})
+	win, ok := h.apmWindow(w, r, clusterID, handler.APMRequest{Series: true})
 	if !ok {
 		return
 	}
@@ -79,53 +80,53 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.ListServiceRows(ctx, clusterID, win, apm.ServiceScope{Env: env, EnvGroup: group})
 	done(err)
 	if err != nil {
-		WriteServicesError(w, err, "读取服务列表失败")
+		handler.WriteServicesError(w, err, "读取服务列表失败")
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Directory GET /api/v2/observe/services/directory：见过的服务的身份与环境清单；集群还没有快照时 404 not_found
 func (h *ServicesHandler) Directory(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out, err := h.svc.GetServiceDirectory(r.Context(), clusterID)
 	if err != nil {
-		WriteInternalError(w, "读服务清单失败", err)
+		handler.WriteInternalError(w, "读服务清单失败", err)
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Detail GET /api/v2/observe/services/{namespace}/{name}：一个服务的详情（name 是链路里的服务名或 K8s Service 名）；两边都没有时 404 not_found
 func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
-	clusterID, ns, name := ClusterIDFromQuery(r), r.PathValue("namespace"), r.PathValue("name")
+	clusterID, ns, name := handler.ClusterIDFromQuery(r), r.PathValue("namespace"), r.PathValue("name")
 	if clusterID == "" || ns == "" || name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	env, ok := EnvParam(r)
+	env, ok := handler.EnvParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 		return
 	}
 	// 曲线只查这一个服务的：按链路里的名字查（请求里给的可以是 K8s Service 名）
 	tracedNs, tracedName, tracedEnv, err := h.svc.TracedServiceNamed(r.Context(), clusterID, ns, name, env)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Parts: apmwindow.Parts{Topology: true, Operations: true}, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
+	win, ok := h.apmWindow(w, r, clusterID, handler.APMRequest{Parts: apmwindow.Parts{Topology: true, Operations: true}, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
 	if !ok {
 		return
 	}
@@ -133,23 +134,23 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
 	done(err)
 	if err != nil {
-		WriteServicesError(w, err, "读取服务详情失败")
+		handler.WriteServicesError(w, err, "读取服务详情失败")
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "链路数据里没有这个服务")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "链路数据里没有这个服务")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Map GET /api/v2/observe/services/map：依赖图；集群还没有快照时 404 not_found，没有拓扑数据时 200 + 空图
 func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Parts: apmwindow.Parts{Topology: true}})
+	win, ok := h.apmWindow(w, r, clusterID, handler.APMRequest{Parts: apmwindow.Parts{Topology: true}})
 	if !ok {
 		return
 	}
@@ -157,12 +158,12 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
 	done(err)
 	if err != nil {
-		WriteServicesError(w, err, "读取依赖图失败")
+		handler.WriteServicesError(w, err, "读取依赖图失败")
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群还没有数据")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }

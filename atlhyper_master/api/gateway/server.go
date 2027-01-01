@@ -29,12 +29,12 @@ import (
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
+	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/api/webui"
@@ -85,7 +85,7 @@ type Server struct {
 	incidentFlow       incidentflow.Owners
 	newUsuals          aiopsHandler.NewUsuals
 	podMetrics         podmetrics.PodMetrics
-	conformanceRecheck handler.ConformanceRechecker
+	conformanceRecheck servicesHandler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
@@ -149,7 +149,7 @@ type Config struct {
 	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
 	AgentQueries *agentquery.Runner
 	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
-	ConformanceRecheck handler.ConformanceRechecker
+	ConformanceRecheck servicesHandler.ConformanceRechecker
 	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
 	ConversationRetention time.Duration

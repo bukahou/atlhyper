@@ -21,6 +21,7 @@ import (
 	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
 	observeHandler "AtlHyper/atlhyper_master/api/gateway/handler/observe"
+	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	sloHandler "AtlHyper/atlhyper_master/api/gateway/handler/slo"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
@@ -225,7 +226,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/outside/{host}", "update", database.AuditResourceProbeTarget, probesH.ConfirmOutside)
 
-	servicesH := handler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
+	servicesH := servicesHandler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.WithFromTo(servicesH.List))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/directory", servicesH.Directory)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", handler.WithFromTo(servicesH.Map))
@@ -236,7 +237,7 @@ func (r *Router) registerRoutes() {
 	releasesH := handler.NewServiceReleasesHandler(releases)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
-	conformanceH := handler.NewConformanceHandler(r.service, r.conformanceRecheck)
+	conformanceH := servicesHandler.NewConformanceHandler(r.service, r.conformanceRecheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/conformance", conformanceH.Service)
 	r.agentRoute(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/conformance", conformanceH.List)
@@ -368,7 +369,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", database.AuditResourceAlertCondition, conditionsH.Preview)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", database.AuditResourceAlertCondition, conditionsH.Update)
 	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", database.AuditResourceAlertCondition, conditionsH.Delete)
-	profilesH := handler.NewProfilesHandler(r.profiles)
+	profilesH := servicesHandler.NewProfilesHandler(r.profiles)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/profiles/targets", profilesH.Targets)
 	r.route(mGet, pProfilesRead, "/api/v2/profiles", profilesH.List)
 	r.route(mGet, pProfilesRead, "/api/v2/profiles/{id}", profilesH.Get)

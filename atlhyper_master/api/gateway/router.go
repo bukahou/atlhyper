@@ -22,12 +22,12 @@ import (
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
+	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
@@ -85,7 +85,7 @@ type Router struct {
 	newUsuals    aiopsHandler.NewUsuals
 	podMetrics   podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
-	conformanceRecheck handler.ConformanceRechecker
+	conformanceRecheck servicesHandler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// ownAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录；零值 = 「AI 应用」页按工具那一栏只有链路里见过的
@@ -181,7 +181,9 @@ func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 func (r *Router) SetAgentQueries(q *agentquery.Runner) { r.agentQueries = q }
 
 // SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
-func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
+func (r *Router) SetConformanceRecheck(c servicesHandler.ConformanceRechecker) {
+	r.conformanceRecheck = c
+}
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {

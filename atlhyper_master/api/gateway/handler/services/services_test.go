@@ -1,4 +1,4 @@
-package handler
+package services
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -113,7 +114,7 @@ func TestServices_StoreNotReady(t *testing.T) {
 	for _, path := range []string{"/api/v2/observe/services", "/api/v2/observe/services/map", "/api/v2/observe/services/shop/checkout"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path+"?cluster_id=c1", nil))
-		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), string(CodeNoSnapshot)) {
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), string(handler.CodeNoSnapshot)) {
 			t.Errorf("%s：%d %s", path, rec.Code, rec.Body)
 		}
 	}
@@ -220,7 +221,7 @@ type fakeWindow struct {
 	err error
 }
 
-func (f fakeWindow) FetchAPMWindow(*http.Request, string, APMRequest) (*model.APMWindow, error) {
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, handler.APMRequest) (*model.APMWindow, error) {
 	return f.win, f.err
 }
 
@@ -234,7 +235,7 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 		t.Errorf("%d %v", rec.Code, svc.got)
 	}
 	rec = httptest.NewRecorder()
-	NewServicesHandler(svc, fakeWindow{err: &WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	NewServicesHandler(svc, fakeWindow{err: &handler.WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
 	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"code":"upstream_timeout"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
@@ -242,9 +243,9 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 
 func int64Ptr(v int64) *int64 { return &v }
 
-type recordedWindow struct{ want APMRequest }
+type recordedWindow struct{ want handler.APMRequest }
 
-func (f *recordedWindow) FetchAPMWindow(_ *http.Request, _ string, want APMRequest) (*model.APMWindow, error) {
+func (f *recordedWindow) FetchAPMWindow(_ *http.Request, _ string, want handler.APMRequest) (*model.APMWindow, error) {
 	f.want = want
 	return &model.APMWindow{}, nil
 }
