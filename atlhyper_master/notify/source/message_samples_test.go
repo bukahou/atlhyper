@@ -384,6 +384,6 @@ func TestMessageSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(want) != out.String() {
-		t.Errorf("与 %s 不一样；看过差别后用 go test -run TestMessageSamples ./atlhyper_master/notify/notifier/source -update-samples 重写", samplesFile)
+		t.Errorf("与 %s 不一样；看过差别后用 go test -run TestMessageSamples ./atlhyper_master/notify/source -update-samples 重写", samplesFile)
 	}
 }

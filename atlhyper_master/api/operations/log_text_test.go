@@ -125,7 +125,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		}
 		scanned++
 		rel, _ := filepath.Rel(root, path)
-		if rel == "intake/agentquery/logstation/station.go" { // 测试用的替身
+		if rel == "intake/agentquery/agentquerytest/station.go" { // 测试用的替身
 			return nil
 		}
 		if both.Match(src) && rel != "shared/model/log_access.go" {

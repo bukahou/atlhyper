@@ -59,7 +59,7 @@ describe("notifyFailureReason", () => {
   it("后端的每个原因代码、每个字段名，三种语言都有说法", () => {
     const model = "../atlhyper_master/shared/model/";
     const codes = [...readFileSync(`${model}input_problem.go`, "utf8").matchAll(/Problem\w+ += "(\w+)"/g)].map((m) => m[1]).filter((code) => code !== "send_");
-    const kinds = [...readFileSync("../atlhyper_master/notify/notifier/channel/send_error.go", "utf8").matchAll(/SendError\w+ += "(\w+)"/g)].map((m) => `send_${m[1]}`);
+    const kinds = [...readFileSync("../atlhyper_master/notify/channel/send_error.go", "utf8").matchAll(/SendError\w+ += "(\w+)"/g)].map((m) => `send_${m[1]}`);
     const sources = ["notify_validation.go", "notify_receiver_validation.go"].map((f) => readFileSync(model + f, "utf8")).join("\n") + readFileSync("../atlhyper_master/detect/maintenance/request.go", "utf8");
     const fields = [...sources.matchAll(/(?:invalidNotify|fail|invalid)\("(\w+)"/g)].map((m) => m[1]);
     expect(codes.length).toBeGreaterThan(15);

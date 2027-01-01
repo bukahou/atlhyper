@@ -24,7 +24,7 @@ const simulationPackage = "./atlhyper_master"
 // 只写确定的：带覆盖率真放一遍，除了包级变量的初始化一行都没执行到；检测那条路也没有引用它们（这一条有测试核对）。拿不准的不写 = 改了就跑
 var farFromSimulations = []string{
 	"atlhyper_master/auth/apitoken", "atlhyper_master/auth/programaccess", "atlhyper_master/auth/externallogin", "atlhyper_master/auth/session",
-	"atlhyper_master/store/backup", "atlhyper_master/commands/command", "atlhyper_master/capacity", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/code/github",
+	"atlhyper_master/store/backup", "atlhyper_master/commands/backup", "atlhyper_master/capacity", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/code/github",
 	"atlhyper_master/intake/hourstats", "atlhyper_master/investigate/mcpserver", "atlhyper_master/services/profiles", "atlhyper_master/api/webui",
 }
 

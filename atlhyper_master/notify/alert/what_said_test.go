@@ -15,7 +15,7 @@ import (
 )
 
 // whatSamples 「出了什么事」的共用样例：通知写的句子与页面拿到的那几样，页面的测试拿同一份核对两边的字对得上
-const whatSamples = "../../../../atlhyper_web/src/lib/incident/testdata/what-happened.json"
+const whatSamples = "../../../atlhyper_web/src/lib/incident/testdata/what-happened.json"
 
 var updateWhatSamples = flag.Bool("update-what-samples", false, "重写页面核对用的「出了什么事」样例")
 
@@ -149,7 +149,7 @@ func buildWhatSamples(t *testing.T) []byte {
 	return out.Bytes()
 }
 
-// 通知的字或页面拿到的那几样改了，样例要跟着重写（go test ./atlhyper_master/notify/notifier/alert -run TestWhatHappened -update-what-samples），页面的测试据此核对它那一边的字
+// 通知的字或页面拿到的那几样改了，样例要跟着重写（go test ./atlhyper_master/notify/alert -run TestWhatHappened -update-what-samples），页面的测试据此核对它那一边的字
 func TestWhatHappened_SamplesForThePage(t *testing.T) {
 	built := buildWhatSamples(t)
 	if *updateWhatSamples {
