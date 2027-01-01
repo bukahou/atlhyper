@@ -1,14 +1,16 @@
-package apm
+package tracesteps
 
 import (
 	"cmp"
 	"math"
 	"slices"
+
+	"AtlHyper/model_v3/apm"
 )
 
 // OwnDurations 每一段自己花的时间（减去里面各段盖住的），毫秒，与 spans 同序
-func OwnDurations(spans []Span) []float64 {
-	children := map[string][]Span{}
+func OwnDurations(spans []apm.Span) []float64 {
+	children := map[string][]apm.Span{}
 	for _, s := range spans {
 		if s.ParentSpanId != "" && s.ParentSpanId != s.SpanId {
 			children[s.ParentSpanId] = append(children[s.ParentSpanId], s)
@@ -41,7 +43,7 @@ type TraceSpent struct {
 
 // TraceSpentAt 整条链路的时间花在哪：各段自己花的时间按「哪个服务、在进程里还是在等谁」合起来，多的在前。
 // 同时进行的几段各算各的，加起来可以比整条链路长
-func TraceSpentAt(spans []Span) []TraceSpent {
+func TraceSpentAt(spans []apm.Span) []TraceSpent {
 	own := OwnDurations(spans)
 	parents := map[string]bool{}
 	for _, s := range spans {
@@ -71,11 +73,11 @@ func TraceSpentAt(spans []Span) []TraceSpent {
 	return out
 }
 
-func spentWhere(s Span, hasInside bool) string {
+func spentWhere(s apm.Span, hasInside bool) string {
 	switch {
 	case s.DB != nil:
 		return SpentInDatabase
-	case s.SpanKind != SpanKindClient && s.SpanKind != SpanKindProducer:
+	case s.SpanKind != apm.SpanKindClient && s.SpanKind != apm.SpanKindProducer:
 		return SpentInProcess
 	case hasInside:
 		return SpentBetween
@@ -84,10 +86,10 @@ func spentWhere(s Span, hasInside bool) string {
 }
 
 // peerNameOf 调用一侧的段在等谁：数据库的种类与库名，或被调的服务，没有时是地址
-func peerNameOf(s Span) string {
+func peerNameOf(s apm.Span) string {
 	switch {
 	case s.DB != nil:
-		return DatabaseNodeName(s.DB.System, s.DB.Name)
+		return apm.DatabaseNodeName(s.DB.System, s.DB.Name)
 	case s.Peer == nil:
 		return ""
 	case s.Peer.Service != "":

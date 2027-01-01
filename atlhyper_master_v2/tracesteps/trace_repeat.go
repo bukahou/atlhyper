@@ -1,9 +1,11 @@
-package apm
+package tracesteps
 
 import (
 	"math"
 	"regexp"
 	"strings"
+
+	"AtlHyper/model_v3/apm"
 )
 
 // repeatMin 连着重复几段才合成一行
@@ -20,7 +22,7 @@ type SpanRun struct {
 
 // RepeatedRuns 找出 LayoutSpans 排好的段里连着重复的：同一个上级、同一个服务、同一种操作、语句只有值不同；
 // 带下级的、出错的不合（合起来就看不到了）
-func RepeatedRuns(spans []Span) []SpanRun {
+func RepeatedRuns(spans []apm.Span) []SpanRun {
 	out := []SpanRun{}
 	for i := 0; i < len(spans); {
 		n := 1
@@ -42,7 +44,7 @@ func RepeatedRuns(spans []Span) []SpanRun {
 
 type repeatKey struct{ parent, service, kind, operation, statement string }
 
-func repeatKeyOf(spans []Span, i int) (repeatKey, bool) {
+func repeatKeyOf(spans []apm.Span, i int) (repeatKey, bool) {
 	s := spans[i]
 	hasChild := i+1 < len(spans) && spans[i+1].Depth > s.Depth
 	if hasChild || s.IsError() || s.ParentSpanId == "" {
@@ -55,7 +57,7 @@ func repeatKeyOf(spans []Span, i int) (repeatKey, bool) {
 	return k, true
 }
 
-func spanRunOf(run []Span) SpanRun {
+func spanRunOf(run []apm.Span) SpanRun {
 	first := run[0]
 	end, slowest := 0.0, 0.0
 	for _, s := range run {

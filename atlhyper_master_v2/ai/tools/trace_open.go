@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -74,12 +75,12 @@ type traceOmitted struct {
 }
 
 type openedTrace struct {
-	TraceID    string           `json:"traceId"`
-	StartedAt  string           `json:"startedAt"`
-	DurationMs float64          `json:"durationMs"`
-	Spans      int              `json:"spans"`
-	HasError   bool             `json:"hasError"`
-	TimeSpent  []apm.TraceSpent `json:"timeSpent"`
+	TraceID    string                  `json:"traceId"`
+	StartedAt  string                  `json:"startedAt"`
+	DurationMs float64                 `json:"durationMs"`
+	Spans      int                     `json:"spans"`
+	HasError   bool                    `json:"hasError"`
+	TimeSpent  []tracesteps.TraceSpent `json:"timeSpent"`
 	// PlacesOmitted 时间花在哪没列出来的几处（按时间从多到少，列的都比它们多）
 	PlacesOmitted int            `json:"placesOmitted,omitempty"`
 	Slowest       *traceSegment  `json:"slowest,omitempty"`
@@ -117,12 +118,12 @@ func traceForModel(detail *apm.TraceDetail) openedTrace {
 			started = s.Timestamp
 		}
 	}
-	places := apm.TraceSpentAt(spans)
+	places := tracesteps.TraceSpentAt(spans)
 	out := openedTrace{TraceID: detail.TraceId, StartedAt: started.UTC().Format(time.RFC3339Nano), DurationMs: detail.DurationMs, Spans: len(spans),
 		HasError: detail.FirstErrorSpan() != nil, TimeSpent: places[:min(len(places), maxTracePlaces)], PlacesOmitted: max(0, len(places)-maxTracePlaces), RunsOn: traceRunsOn(spans)}
 
-	rows := traceRows(spans, apm.SlowestOwnSpan(spans, detail.DurationMs))
-	kept := rowsToKeep(rows, apm.SlowPathOf(spans).SpanIDs)
+	rows := traceRows(spans, tracesteps.SlowestOwnSpan(spans, detail.DurationMs))
+	kept := rowsToKeep(rows, tracesteps.SlowPathOf(spans).SpanIDs)
 	for i, r := range rows {
 		if r.seg.Slowest {
 			seg := r.seg
@@ -149,9 +150,9 @@ type traceRow struct {
 
 // traceRows 每一段一行，连着重复的合成一行（与瀑布图同一个规则）
 func traceRows(spans []apm.Span, slowest string) []traceRow {
-	own := apm.OwnDurations(spans)
-	runs := map[string]apm.SpanRun{}
-	for _, r := range apm.RepeatedRuns(spans) {
+	own := tracesteps.OwnDurations(spans)
+	runs := map[string]tracesteps.SpanRun{}
+	for _, r := range tracesteps.RepeatedRuns(spans) {
 		runs[r.FirstSpanID] = r
 	}
 	var rows []traceRow

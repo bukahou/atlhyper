@@ -16,9 +16,9 @@ const mostlyShare = 0.5
 func Of(d *apm.TraceDetail) model.TraceSteps {
 	steps := buildSteps(d.Spans)
 	services, index := servicesOf(steps)
-	slowest := apm.SlowestOwnSpan(d.Spans, d.DurationMs)
+	slowest := SlowestOwnSpan(d.Spans, d.DurationMs)
 	onPath := map[string]bool{}
-	for _, id := range apm.SlowPathOf(d.Spans).SpanIDs {
+	for _, id := range SlowPathOf(d.Spans).SpanIDs {
 		onPath[id] = true
 	}
 	out := model.TraceSteps{Services: services, Steps: make([]model.TraceStep, len(steps)), Runs: runsOf(steps)}

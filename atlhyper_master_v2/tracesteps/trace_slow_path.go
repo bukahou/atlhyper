@@ -1,6 +1,10 @@
-package apm
+package tracesteps
 
-import "math"
+import (
+	"math"
+
+	"AtlHyper/model_v3/apm"
+)
 
 // SlowPath 一条请求里最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组），别的只给个数与时长
 type SlowPath struct {
@@ -11,7 +15,7 @@ type SlowPath struct {
 }
 
 // SlowPathOf 见 SlowPath；spans 是 LayoutSpans 排好的
-func SlowPathOf(spans []Span) SlowPath {
+func SlowPathOf(spans []apm.Span) SlowPath {
 	out := SlowPath{SpanIDs: []string{}}
 	if len(spans) == 0 {
 		return out
