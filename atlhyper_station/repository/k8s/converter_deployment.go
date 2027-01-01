@@ -97,12 +97,10 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 	// Conditions
 	for _, cond := range k8sDeploy.Status.Conditions {
 		deploy.Status.Conditions = append(deploy.Status.Conditions, cluster.DeploymentCondition{
-			Type:               string(cond.Type),
-			Status:             string(cond.Status),
-			Reason:             cond.Reason,
-			Message:            cond.Message,
-			LastUpdateTime:     cond.LastUpdateTime.Time,
-			LastTransitionTime: cond.LastTransitionTime.Time,
+			Type:           string(cond.Type),
+			Status:         string(cond.Status),
+			Reason:         cond.Reason,
+			LastUpdateTime: cond.LastUpdateTime.Time,
 		})
 	}
 

@@ -7,8 +7,6 @@ type Namespace struct {
 	Summary     NamespaceSummary   `json:"summary"`
 	Status      NamespaceStatus    `json:"status"`
 	Resources   NamespaceResources `json:"resources"`
-	Quotas      []ResourceQuota    `json:"quotas,omitempty"`
-	LimitRanges []LimitRange       `json:"limitRanges,omitempty"`
 	Labels      map[string]string  `json:"labels,omitempty"`
 	Annotations map[string]string  `json:"annotations,omitempty"`
 }

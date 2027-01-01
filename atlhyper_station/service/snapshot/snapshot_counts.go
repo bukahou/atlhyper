@@ -9,27 +9,17 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// calculateNamespaceResources 给每个命名空间数出有几个 Pod，并把它的 ResourceQuota、LimitRange 挂上去
+// calculateNamespaceResources 给每个命名空间数出有几个 Pod
 func (s *snapshotService) calculateNamespaceResources(snapshot *cluster.ClusterSnapshot) {
 	byName := make(map[string]*cluster.Namespace, len(snapshot.Namespaces))
 	for i := range snapshot.Namespaces {
 		ns := &snapshot.Namespaces[i]
-		ns.Resources, ns.Quotas, ns.LimitRanges = cluster.NamespaceResources{}, nil, nil
+		ns.Resources = cluster.NamespaceResources{}
 		byName[ns.GetName()] = ns
 	}
 	for i := range snapshot.Pods {
 		if ns := byName[snapshot.Pods[i].GetNamespace()]; ns != nil {
 			ns.Resources.Pods++
-		}
-	}
-	for _, rq := range snapshot.ResourceQuotas {
-		if ns := byName[rq.Namespace]; ns != nil {
-			ns.Quotas = append(ns.Quotas, rq)
-		}
-	}
-	for _, lr := range snapshot.LimitRanges {
-		if ns := byName[lr.Namespace]; ns != nil {
-			ns.LimitRanges = append(ns.LimitRanges, lr)
 		}
 	}
 }

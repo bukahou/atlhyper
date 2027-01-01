@@ -69,12 +69,10 @@ type DeploymentStatus struct {
 
 // DeploymentCondition 状态条件
 type DeploymentCondition struct {
-	Type               string    `json:"type"`
-	Status             string    `json:"status"`
-	Reason             string    `json:"reason,omitempty"`
-	Message            string    `json:"message,omitempty"`
-	LastUpdateTime     time.Time `json:"lastUpdateTime,omitempty"`
-	LastTransitionTime time.Time `json:"lastTransitionTime,omitempty"`
+	Type           string    `json:"type"`
+	Status         string    `json:"status"`
+	Reason         string    `json:"reason,omitempty"`
+	LastUpdateTime time.Time `json:"lastUpdateTime,omitempty"`
 }
 
 // ReplicaSet K8s ReplicaSet 完整模型

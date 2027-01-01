@@ -55,11 +55,10 @@ type UpdateStrategy struct {
 }
 
 type VolumeClaimTemplate struct {
-	Name         string            `json:"name"`
-	AccessModes  []string          `json:"accessModes,omitempty"`
-	StorageClass string            `json:"storageClass,omitempty"`
-	Storage      string            `json:"storage,omitempty"`
-	Selector     map[string]string `json:"selector,omitempty"`
+	Name         string   `json:"name"`
+	AccessModes  []string `json:"accessModes,omitempty"`
+	StorageClass string   `json:"storageClass,omitempty"`
+	Storage      string   `json:"storage,omitempty"`
 }
 
 type StatefulSetStatus struct {

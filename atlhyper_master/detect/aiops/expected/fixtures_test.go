@@ -72,7 +72,7 @@ func progressing(reason string, updated time.Time) cluster.DeploymentCondition {
 		status = "False"
 	}
 	// lastTransitionTime 在发布之间不变：拿它当完成时刻会差几个月
-	return cluster.DeploymentCondition{Type: conditionProgressing, Status: status, Reason: reason, LastUpdateTime: updated, LastTransitionTime: t0.AddDate(0, -3, 0)}
+	return cluster.DeploymentCondition{Type: conditionProgressing, Status: status, Reason: reason, LastUpdateTime: updated}
 }
 
 func deployment(name, strategy string, conditions ...cluster.DeploymentCondition) cluster.Deployment {
