@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 const runID = "3f1c9a0b7d5e4c2a8f6b1d0e9c7a5b3f3f1c9a0b7d5e4c2a8f6b1d0e9c7a5b3f"
@@ -51,11 +51,11 @@ func TestKubeletThrottling_StoredTheWayQueriesRead(t *testing.T) {
 			"cluster.name": "cluster-1", "k8s.cluster.name": "cluster-1"}; !maps.Equal(p.resource, want) {
 			t.Errorf("%s 的资源属性 %v", p.name, p.resource)
 		}
-		if !maps.Equal(p.attrs, map[string]string{query.KubeletAttrContainerID: runID}) {
+		if !maps.Equal(p.attrs, map[string]string{metricnames.KubeletAttrContainerID: runID}) {
 			t.Errorf("%s 的数据点属性 %v", p.name, p.attrs)
 		}
 	}
-	want := []string{query.KubeletThrottlePeriods, query.KubeletThrottledPeriods, query.KubeletThrottledTime}
+	want := []string{metricnames.KubeletThrottlePeriods, metricnames.KubeletThrottledPeriods, metricnames.KubeletThrottledTime}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -74,7 +74,7 @@ func TestKubeletThrottling_TimeIsInNanoseconds(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{`metric scale_metric(1000000000.0, "ns") where name == "` + query.KubeletThrottledTime + `"`}; !slices.Equal(scaled, want) {
+	if want := []string{`metric scale_metric(1000000000.0, "ns") where name == "` + metricnames.KubeletThrottledTime + `"`}; !slices.Equal(scaled, want) {
 		t.Errorf("换算的是 %q，要 %q", scaled, want)
 	}
 }

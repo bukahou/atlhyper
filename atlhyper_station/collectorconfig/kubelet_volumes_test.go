@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 存储卷的用量从 kubelet 自己的 /metrics 到入库。
@@ -52,7 +52,7 @@ func TestKubeletVolumes_StoredTheWayQueriesRead(t *testing.T) {
 	var got []string
 	station := sampleParams().layout()
 	for _, p := range runPipeline(t, station, "metrics/kubelet_volumes", scrapedVolumes(station, true)) {
-		got = append(got, p.name+" "+p.resource[query.KubeletAttrNamespace]+"/"+p.resource[query.KubeletAttrPVC])
+		got = append(got, p.name+" "+p.resource[metricnames.KubeletAttrNamespace]+"/"+p.resource[metricnames.KubeletAttrPVC])
 		if keys := slices.Sorted(maps.Keys(p.resource)); !slices.Contains(keys, "cluster.name") || p.resource["k8s.node.name"] != "node-1" || p.resource["service.name"] != "" {
 			t.Errorf("%s 的资源属性 %v", p.name, p.resource)
 		}
@@ -61,7 +61,7 @@ func TestKubeletVolumes_StoredTheWayQueriesRead(t *testing.T) {
 		}
 	}
 	var want []string
-	for _, metric := range []string{query.KubeletVolumeAvailable, query.KubeletVolumeCapacity} {
+	for _, metric := range []string{metricnames.KubeletVolumeAvailable, metricnames.KubeletVolumeCapacity} {
 		for _, claim := range []string{"shop/db-data", "shop/uploads", "billing/ledger-0"} {
 			want = append(want, metric+" "+claim)
 		}

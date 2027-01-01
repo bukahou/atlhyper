@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/history"
 	"AtlHyper/model_v3/slo"
@@ -30,5 +31,5 @@ func (r *historyHoursRepository) SiteHours(ctx context.Context, rng command.Hour
 
 // SiteCounts 见 repository.HistoryHoursRepository
 func (r *historyHoursRepository) SiteCounts(ctx context.Context, rng command.HourRange) ([]history.HourCount, error) {
-	return r.countSamples(ctx, "otel_metrics_sum", MetricIngressRequests, rng)
+	return r.countSamples(ctx, "otel_metrics_sum", metricnames.MetricIngressRequests, rng)
 }

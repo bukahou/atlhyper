@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -58,7 +59,7 @@ const ingressStillThere = 2 * time.Minute
 
 // ingressScrapesQuery 各种入口找到了几个实例、现在抓不抓得到，与有几个后端的请求数。up 是抓取自己附带的：抓到为 1，抓不到为 0
 func ingressScrapesQuery(window time.Duration) string {
-	jobs := "'" + strings.Join([]string{IngressJobNginx, IngressJobTraefik, IngressJobCilium}, "', '") + "'"
+	jobs := "'" + strings.Join([]string{metricnames.IngressJobNginx, metricnames.IngressJobTraefik, metricnames.IngressJobCilium}, "', '") + "'"
 	return fmt.Sprintf(`
 		SELECT job, toInt64(countIf(up = 1)) AS reached, toInt64(countIf(up != 1)) AS failed, toInt64(max(backends)) AS backends
 		FROM (
@@ -74,7 +75,7 @@ func ingressScrapesQuery(window time.Duration) string {
 		    GROUP BY job
 		) AS requests USING (job)
 		GROUP BY job
-		ORDER BY job`, labelInstance, jobs, int64(ingressStillThere/time.Second), labelNamespace, labelService, MetricIngressRequests, int64(window/time.Second))
+		ORDER BY job`, labelInstance, jobs, int64(ingressStillThere/time.Second), labelNamespace, labelService, metricnames.MetricIngressRequests, int64(window/time.Second))
 }
 
 func (r *storedDataRepository) IngressScrapes(ctx context.Context, window time.Duration) ([]cluster.IngressScrape, error) {

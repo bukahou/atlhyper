@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // allIngress 认得出的几种都抓
@@ -64,14 +64,14 @@ func TestIngress_WhichPortIsScraped(t *testing.T) {
 		labels map[string]string
 		want   string // 空 = 不抓
 	}{
-		"ingress-nginx 开了指标":  {query.IngressJobNginx, pod("", "metrics", "10.0.0.7:10254"), "10.0.0.7:10254"},
-		"ingress-nginx 的网页端口": {query.IngressJobNginx, pod("", "https", "10.0.0.7:443"), ""},
-		"Traefik，端口改过":        {query.IngressJobTraefik, pod("", "metrics", "10.0.0.7:8082"), "10.0.0.7:8082"},
-		"Traefik 的网页端口":       {query.IngressJobTraefik, pod("", "websecure", "10.0.0.7:8443"), ""},
-		"Cilium，没有声明端口":       {query.IngressJobCilium, pod("cilium-envoy", "", "10.0.0.7"), "10.0.0.7:9964"},
-		"Cilium，声明了、改过":       {query.IngressJobCilium, pod("cilium-envoy", "envoy-metrics", "10.0.0.7:9999"), "10.0.0.7:9999"},
-		"Cilium，放在代理里的":       {query.IngressJobCilium, pod("cilium", "envoy-metrics", "10.0.0.7:9964"), "10.0.0.7:9964"},
-		"Cilium 代理自己的指标":      {query.IngressJobCilium, pod("cilium", "prometheus", "10.0.0.7:9962"), ""},
+		"ingress-nginx 开了指标":  {metricnames.IngressJobNginx, pod("", "metrics", "10.0.0.7:10254"), "10.0.0.7:10254"},
+		"ingress-nginx 的网页端口": {metricnames.IngressJobNginx, pod("", "https", "10.0.0.7:443"), ""},
+		"Traefik，端口改过":        {metricnames.IngressJobTraefik, pod("", "metrics", "10.0.0.7:8082"), "10.0.0.7:8082"},
+		"Traefik 的网页端口":       {metricnames.IngressJobTraefik, pod("", "websecure", "10.0.0.7:8443"), ""},
+		"Cilium，没有声明端口":       {metricnames.IngressJobCilium, pod("cilium-envoy", "", "10.0.0.7"), "10.0.0.7:9964"},
+		"Cilium，声明了、改过":       {metricnames.IngressJobCilium, pod("cilium-envoy", "envoy-metrics", "10.0.0.7:9999"), "10.0.0.7:9999"},
+		"Cilium，放在代理里的":       {metricnames.IngressJobCilium, pod("cilium", "envoy-metrics", "10.0.0.7:9964"), "10.0.0.7:9964"},
+		"Cilium 代理自己的指标":      {metricnames.IngressJobCilium, pod("cilium", "prometheus", "10.0.0.7:9962"), ""},
 	} {
 		got, _ := target(jobOf(t, tc.job).Relabel, tc.labels)
 		if got != tc.want {
@@ -110,26 +110,26 @@ func TestIngress_Normalized(t *testing.T) {
 		want        string
 		wantLabels  map[string]string // nil = 不要
 	}{
-		"nginx 的请求数": {query.IngressJobNginx, "nginx_ingress_controller_requests", with(nginx, "status", "503"),
-			query.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web", "status_class": "5"}},
-		"nginx 只报状态码类别的": {query.IngressJobNginx, "nginx_ingress_controller_requests", with(nginx, "status", "2xx"),
-			query.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web", "status_class": "2"}},
-		"nginx 的耗时": {query.IngressJobNginx, "nginx_ingress_controller_request_duration_seconds", with(nginx, "status", "200"),
-			query.MetricIngressDuration, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web"}},
-		"nginx 默认的 404 页":  {query.IngressJobNginx, "nginx_ingress_controller_requests", map[string]string{"status": "404", "service": ""}, "", nil},
-		"nginx 默认的 404，横线": {query.IngressJobNginx, "nginx_ingress_controller_requests", map[string]string{"status": "404", "service": "-", "namespace": "-"}, "", nil},
-		"nginx 自己的 CPU":    {query.IngressJobNginx, "process_cpu_seconds_total", map[string]string{"node": "node-1"}, query.MetricIngressSeen, map[string]string{"node": "node-1"}},
-		"nginx 的别的指标":      {query.IngressJobNginx, "nginx_ingress_controller_bytes_sent_sum", nginx, "", nil},
-		"Traefik 的请求数": {query.IngressJobTraefik, "traefik_service_requests_total", with(traefik, "code", "404"),
-			query.MetricIngressRequests, map[string]string{"service": "shop-checkout-8080@kubernetes", "status_class": "4"}},
-		"Traefik 的耗时": {query.IngressJobTraefik, "traefik_service_request_duration_seconds", with(traefik, "code", "200"),
-			query.MetricIngressDuration, map[string]string{"service": "shop-checkout-8080@kubernetes"}},
-		"Traefik 的长连接":   {query.IngressJobTraefik, "traefik_service_request_duration_seconds", with(traefik, "code", "101", "protocol", "websocket"), "", nil},
-		"Traefik 入口那一层的": {query.IngressJobTraefik, "traefik_entrypoint_requests_total", map[string]string{"code": "200", "entrypoint": "web"}, "", nil},
-		"Cilium 的请求数": {query.IngressJobCilium, "envoy_cluster_upstream_rq_xx", with(envoy, "envoy_response_code_class", "2"),
-			query.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "port": "8080", "status_class": "2", "node": "node-1"}},
-		"Cilium 的耗时": {query.IngressJobCilium, "envoy_cluster_upstream_rq_time", envoy,
-			query.MetricIngressDuration, map[string]string{"namespace": "shop", "service": "checkout", "port": "8080", "node": "node-1"}},
+		"nginx 的请求数": {metricnames.IngressJobNginx, "nginx_ingress_controller_requests", with(nginx, "status", "503"),
+			metricnames.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web", "status_class": "5"}},
+		"nginx 只报状态码类别的": {metricnames.IngressJobNginx, "nginx_ingress_controller_requests", with(nginx, "status", "2xx"),
+			metricnames.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web", "status_class": "2"}},
+		"nginx 的耗时": {metricnames.IngressJobNginx, "nginx_ingress_controller_request_duration_seconds", with(nginx, "status", "200"),
+			metricnames.MetricIngressDuration, map[string]string{"namespace": "shop", "service": "checkout", "route": "shop-web"}},
+		"nginx 默认的 404 页":  {metricnames.IngressJobNginx, "nginx_ingress_controller_requests", map[string]string{"status": "404", "service": ""}, "", nil},
+		"nginx 默认的 404，横线": {metricnames.IngressJobNginx, "nginx_ingress_controller_requests", map[string]string{"status": "404", "service": "-", "namespace": "-"}, "", nil},
+		"nginx 自己的 CPU":    {metricnames.IngressJobNginx, "process_cpu_seconds_total", map[string]string{"node": "node-1"}, metricnames.MetricIngressSeen, map[string]string{"node": "node-1"}},
+		"nginx 的别的指标":      {metricnames.IngressJobNginx, "nginx_ingress_controller_bytes_sent_sum", nginx, "", nil},
+		"Traefik 的请求数": {metricnames.IngressJobTraefik, "traefik_service_requests_total", with(traefik, "code", "404"),
+			metricnames.MetricIngressRequests, map[string]string{"service": "shop-checkout-8080@kubernetes", "status_class": "4"}},
+		"Traefik 的耗时": {metricnames.IngressJobTraefik, "traefik_service_request_duration_seconds", with(traefik, "code", "200"),
+			metricnames.MetricIngressDuration, map[string]string{"service": "shop-checkout-8080@kubernetes"}},
+		"Traefik 的长连接":   {metricnames.IngressJobTraefik, "traefik_service_request_duration_seconds", with(traefik, "code", "101", "protocol", "websocket"), "", nil},
+		"Traefik 入口那一层的": {metricnames.IngressJobTraefik, "traefik_entrypoint_requests_total", map[string]string{"code": "200", "entrypoint": "web"}, "", nil},
+		"Cilium 的请求数": {metricnames.IngressJobCilium, "envoy_cluster_upstream_rq_xx", with(envoy, "envoy_response_code_class", "2"),
+			metricnames.MetricIngressRequests, map[string]string{"namespace": "shop", "service": "checkout", "port": "8080", "status_class": "2", "node": "node-1"}},
+		"Cilium 的耗时": {metricnames.IngressJobCilium, "envoy_cluster_upstream_rq_time", envoy,
+			metricnames.MetricIngressDuration, map[string]string{"namespace": "shop", "service": "checkout", "port": "8080", "node": "node-1"}},
 	} {
 		series := with(tc.labels, labelMetricName, tc.metric)
 		if strings.HasSuffix(tc.metric, "_seconds") || strings.HasSuffix(tc.metric, "_time") {
@@ -227,7 +227,7 @@ func normalized(t *testing.T, name string, labels map[string]string) (string, ma
 
 // Cilium 的 Gateway 在哪个命名空间里都认得，名字拆得出后端的命名空间、服务、端口；Envoy 自己的别的连接不要
 func TestIngress_CiliumBackendNames(t *testing.T) {
-	keep := jobOf(t, query.IngressJobCilium).MetricRelabel
+	keep := jobOf(t, metricnames.IngressJobCilium).MetricRelabel
 	for cluster, want := range map[string][3]string{
 		"ingress/cilium-gateway-public/shop_checkout_8080":     {"shop", "checkout", "8080"},
 		"gateways/cilium-gateway-edge/billing_ledger-api_9000": {"billing", "ledger-api", "9000"},

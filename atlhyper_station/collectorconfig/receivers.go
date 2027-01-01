@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -163,7 +163,7 @@ const ciliumNamespace = "kube-system"
 // packetDropJob 丢包：每台节点上 cilium 代理自己数的（Hubble），只留这一项。
 // 任务名会成为 service.name，任务名、指标名与节点标签都由查询那一端给：两边对不上时丢包一栏静默空白
 func packetDropJob() scrapeJob {
-	job, metric, nodeLabel := query.PacketDropScrape()
+	job, metric, nodeLabel := metricnames.PacketDropScrape()
 	return scrapeJob{
 		JobName:       job,
 		Interval:      "60s",

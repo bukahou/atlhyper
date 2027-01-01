@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"AtlHyper/common/metricnames"
 	"AtlHyper/common/selfresource"
 	"context"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -85,7 +85,7 @@ func TestOTLPEmitter(t *testing.T) {
 		res[string(kv.Key)] = kv.Value.Emit()
 	}
 	// 集群用标准的 k8s.cluster.name（不再写自定义的 atlhyper.cluster_id）；服务的命名空间、环境、版本、实例都报
-	want := map[string]string{"service.name": query.ProbeServiceName, "k8s.cluster.name": "cluster-1", "service.namespace": "atlhyper-qa",
+	want := map[string]string{"service.name": metricnames.ProbeServiceName, "k8s.cluster.name": "cluster-1", "service.namespace": "atlhyper-qa",
 		"deployment.environment.name": "qa", "service.version": "dev-0000000", "service.instance.id": "agent-1", "k8s.namespace.name": "atlhyper-qa"}
 	for k, v := range want {
 		if res[k] != v {
@@ -95,39 +95,39 @@ func TestOTLPEmitter(t *testing.T) {
 	if _, ok := res["atlhyper.cluster_id"]; ok {
 		t.Errorf("不再写自定义的集群属性：%v", res)
 	}
-	status := points(rm, query.ProbeMetricStatus)
+	status := points(rm, metricnames.ProbeMetricStatus)
 	if len(status) != 2 {
 		t.Fatalf("每次探测一条结果：%v", status)
 	}
 	for _, s := range status {
-		switch s[query.ProbeAttrHost] {
+		switch s[metricnames.ProbeAttrHost] {
 		case "shop.example.com":
-			if s[query.ProbeAttrScheme] != "https" || s[query.ProbeAttrStatusClass] != "2xx" || s[query.ProbeAttrStatusCode] != "200" || s[query.ProbeAttrErrorType] != "" {
+			if s[metricnames.ProbeAttrScheme] != "https" || s[metricnames.ProbeAttrStatusClass] != "2xx" || s[metricnames.ProbeAttrStatusCode] != "200" || s[metricnames.ProbeAttrErrorType] != "" {
 				t.Errorf("打开的那次：%v", s)
 			}
 			// 收到回应：两项回应头都带（回应里没有 Server 头时为空串，读时据此知道是「没有」而不是「没记下」）
-			if server, has := s[query.ProbeAttrServer]; !has || server != "" || s[query.ProbeAttrContentType] != "application/json" {
+			if server, has := s[metricnames.ProbeAttrServer]; !has || server != "" || s[metricnames.ProbeAttrContentType] != "application/json" {
 				t.Errorf("回应头：%v", s)
 			}
 		case "api.example.com":
-			if s[query.ProbeAttrErrorType] != probe.ErrorDNS || s[query.ProbeAttrStatusClass] != "" {
+			if s[metricnames.ProbeAttrErrorType] != probe.ErrorDNS || s[metricnames.ProbeAttrStatusClass] != "" {
 				t.Errorf("失败的那次：%v", s)
 			}
-			if _, has := s[query.ProbeAttrServer]; has {
+			if _, has := s[metricnames.ProbeAttrServer]; has {
 				t.Errorf("没收到回应不带回应头：%v", s)
 			}
-			if _, has := s[query.ProbeAttrContentType]; has {
+			if _, has := s[metricnames.ProbeAttrContentType]; has {
 				t.Errorf("没收到回应不带回应头：%v", s)
 			}
 		}
 	}
-	if d := points(rm, query.ProbeMetricDuration); len(d) != 5+2 {
+	if d := points(rm, metricnames.ProbeMetricDuration); len(d) != 5+2 {
 		t.Errorf("打开的那次五段、失败的那次只记走到的段与总耗时：%d", len(d))
 	}
-	if c := points(rm, query.ProbeMetricCertLeft); len(c) != 1 || c[0][query.ProbeAttrCertTarget] != "shop.example.com" {
+	if c := points(rm, metricnames.ProbeMetricCertLeft); len(c) != 1 || c[0][metricnames.ProbeAttrCertTarget] != "shop.example.com" {
 		t.Errorf("证书：%v", c)
 	}
-	if er := points(rm, query.ProbeMetricError); len(er) != 1 {
+	if er := points(rm, metricnames.ProbeMetricError); len(er) != 1 {
 		t.Errorf("失败计数：%v", er)
 	}
 
@@ -135,7 +135,7 @@ func TestOTLPEmitter(t *testing.T) {
 	if err := e.Emit(context.Background(), []Result{{Host: "static.example.com", Path: "/", At: at, StatusCode: 200, TotalMs: 40}}); err != nil {
 		t.Fatal(err)
 	}
-	if s := points(exp.got[1], query.ProbeMetricStatus); len(s) != 1 || s[0][query.ProbeAttrHost] != "static.example.com" {
+	if s := points(exp.got[1], metricnames.ProbeMetricStatus); len(s) != 1 || s[0][metricnames.ProbeAttrHost] != "static.example.com" {
 		t.Errorf("上一轮的域名不重发：%v", s)
 	}
 }
@@ -165,7 +165,7 @@ func TestOTLPEmitter_StandardEnvCannotBreakQueries(t *testing.T) {
 	for _, kv := range exp.got[0].Resource.Attributes() {
 		res[string(kv.Key)] = kv.Value.Emit()
 	}
-	if res["service.name"] != query.ProbeServiceName || res["k8s.cluster.name"] != "cluster-1" ||
+	if res["service.name"] != metricnames.ProbeServiceName || res["k8s.cluster.name"] != "cluster-1" ||
 		res["service.namespace"] != "atlhyper" || res["deployment.environment.name"] != "prod" {
 		t.Errorf("资源属性：%v", res)
 	}

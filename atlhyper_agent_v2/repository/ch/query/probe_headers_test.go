@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -22,9 +23,9 @@ func TestProbeLatest_ResponseHeaders(t *testing.T) {
 		('shop.example.com', '2026-12-01 00:00:30', '/x', '200', '', '', 'application/json', 1, 'https'),
 		('shop.example.com', '2026-12-01 00:00:00', '/x', '503', '', '', '', 0, '')`)
 	mustExec(t, db, `CREATE TABLE empty(a TEXT)`)
-	where, _ := probeWhere(ProbeMetricStatus, "c1", time.Hour)
-	phWhere, _ := probeWhere(ProbeMetricDuration, "c1", time.Hour)
-	certWhere, _ := probeWhere(ProbeMetricCertLeft, "c1", probeCertLookback)
+	where, _ := probeWhere(metricnames.ProbeMetricStatus, "c1", time.Hour)
+	phWhere, _ := probeWhere(metricnames.ProbeMetricDuration, "c1", time.Hour)
+	certWhere, _ := probeWhere(metricnames.ProbeMetricCertLeft, "c1", probeCertLookback)
 	client := &cannedClient{db: db, canned: map[string]string{
 		buildProbeAttemptsQuery(where, 3): `SELECT host, at, path, code, err, server, ct, known, scheme FROM attempts ORDER BY at DESC`,
 		buildProbePhasesQuery(phWhere):    `SELECT a, a, a, a FROM empty`,
@@ -90,7 +91,7 @@ func TestProbeFirstOpened(t *testing.T) {
 	mustExec(t, db, `CREATE TABLE opened(host TEXT, at DATETIME)`)
 	mustExec(t, db, `INSERT INTO opened VALUES ('shop.example.com', '2026-12-01 00:01:00'), ('api.example.com', '2026-12-01 00:05:00')`)
 	rng := repository.ProbeRange{Since: 8 * 24 * time.Hour}
-	where, _ := probeRangeWhere(ProbeMetricStatus, "c1", rng)
+	where, _ := probeRangeWhere(metricnames.ProbeMetricStatus, "c1", rng)
 	q := buildProbeFirstOpenedQuery(where, 2)
 	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT host, at FROM opened ORDER BY host DESC`}}
 	got, err := (&probeRepository{client: client}).FirstOpened(context.Background(), "c1", rng)
@@ -114,7 +115,7 @@ func TestProbeOpenedOverHTTPS(t *testing.T) {
 	db := sqliteDB(t)
 	mustExec(t, db, `CREATE TABLE hosts(host TEXT)`)
 	mustExec(t, db, `INSERT INTO hosts VALUES ('shop.example.com')`)
-	where, _ := probeWhere(ProbeMetricStatus, "c1", time.Hour)
+	where, _ := probeWhere(metricnames.ProbeMetricStatus, "c1", time.Hour)
 	q := buildProbeOpenedOverHTTPSQuery(where)
 	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT host FROM hosts`}}
 	got, err := (&probeRepository{client: client}).OpenedOverHTTPS(context.Background(), "c1", time.Hour)

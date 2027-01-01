@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -52,8 +53,8 @@ func TestSubtractProbeResponses(t *testing.T) {
 
 // 探测查询都带 ServiceName（走主键）、时间范围与 LIMIT
 func TestProbeQueries_Bounded(t *testing.T) {
-	where, args := probeWhere(ProbeMetricStatus, "c1", 15*time.Minute)
-	if len(args) != 3 || args[0] != ProbeServiceName || args[2] != "c1" {
+	where, args := probeWhere(metricnames.ProbeMetricStatus, "c1", 15*time.Minute)
+	if len(args) != 3 || args[0] != metricnames.ProbeServiceName || args[2] != "c1" {
 		t.Errorf("参数：%v", args)
 	}
 	for name, q := range map[string]string{
@@ -70,7 +71,7 @@ func TestProbeQueries_Bounded(t *testing.T) {
 			}
 		}
 	}
-	if w, a := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, ProbeResourceCluster.Name) || len(a) != 2 {
+	if w, a := probeWhere(metricnames.ProbeMetricStatus, "", time.Hour); strings.Contains(w, metricnames.ProbeResourceCluster.Name) || len(a) != 2 {
 		t.Errorf("不分集群时不带集群条件：%s", w)
 	}
 }
@@ -182,8 +183,8 @@ func TestSubtractProbeHistory_DropsEmptySlots(t *testing.T) {
 func TestProbeWhere_ClusterAttrNewAndOld(t *testing.T) {
 	const want = "if(ResourceAttributes['k8s.cluster.name'] != '', ResourceAttributes['k8s.cluster.name'], ResourceAttributes['atlhyper.cluster_id']) = ?"
 	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	w1, a1 := probeWhere(ProbeMetricStatus, "cluster-a", time.Hour)
-	w2, a2 := probeRangeWhere(ProbeMetricStatus, "cluster-a", repository.ProbeRange{From: from, To: from.Add(time.Hour)})
+	w1, a1 := probeWhere(metricnames.ProbeMetricStatus, "cluster-a", time.Hour)
+	w2, a2 := probeRangeWhere(metricnames.ProbeMetricStatus, "cluster-a", repository.ProbeRange{From: from, To: from.Add(time.Hour)})
 	for i, where := range []string{w1, w2} {
 		args := [][]any{a1, a2}[i]
 		if !strings.Contains(where, want) {
@@ -194,7 +195,7 @@ func TestProbeWhere_ClusterAttrNewAndOld(t *testing.T) {
 		}
 	}
 	// 阳性对照：不分集群时两种属性都不带
-	if w, _ := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, "k8s.cluster.name") || strings.Contains(w, "atlhyper.cluster_id") {
+	if w, _ := probeWhere(metricnames.ProbeMetricStatus, "", time.Hour); strings.Contains(w, "k8s.cluster.name") || strings.Contains(w, "atlhyper.cluster_id") {
 		t.Errorf("不分集群：%s", w)
 	}
 }

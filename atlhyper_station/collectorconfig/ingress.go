@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 入口的统一约定。查询那一侧只认这一组名字，不认识具体是哪一种入口：
@@ -20,10 +20,10 @@ import (
 //
 // 加一种入口：在 ingressKinds 里加一项，不改查询。
 const (
-	ingressRequests = query.MetricIngressRequests
-	ingressTimeouts = query.MetricIngressTimeouts
-	ingressDuration = query.MetricIngressDuration
-	ingressSeen     = query.MetricIngressSeen
+	ingressRequests = metricnames.MetricIngressRequests
+	ingressTimeouts = metricnames.MetricIngressTimeouts
+	ingressDuration = metricnames.MetricIngressDuration
+	ingressSeen     = metricnames.MetricIngressSeen
 )
 
 // processCPU 用官方 Go 客户端的程序都有这一个，没有请求时也有
@@ -112,7 +112,7 @@ const (
 // 它按路径、方法、域名各数一条：合起来只留后端、路由与状态码，不然一个大一点的入口几千条。
 // 路由要留着：删掉一个 Ingress 时它那几条一起没有，合进同一个后端里会像是计数器归了零。
 func communityNginx() ingressKind {
-	job := scrapeIngress(query.IngressJobNginx, []string{"ingress-nginx", "rke2-ingress-nginx"}, nginxRequests, histogramParts(nginxDuration))
+	job := scrapeIngress(metricnames.IngressJobNginx, []string{"ingress-nginx", "rke2-ingress-nginx"}, nginxRequests, histogramParts(nginxDuration))
 	// 没有对上任何后端的（默认的 404 页）没有服务名，或写成一条横线
 	job.MetricRelabel = append(job.MetricRelabel, dropMatching("nginx_.*;-?", labelMetricName, "service"))
 	return ingressKind{
@@ -141,7 +141,7 @@ const (
 //
 // 后端一个都没有时它直接回 503，不记在任何服务名下：这里看不到，靠从外面探测。
 func traefik() ingressKind {
-	job := scrapeIngress(query.IngressJobTraefik, []string{"traefik"}, traefikRequests, histogramParts(traefikDuration))
+	job := scrapeIngress(metricnames.IngressJobTraefik, []string{"traefik"}, traefikRequests, histogramParts(traefikDuration))
 	// 长连接的「耗时」是连了多久，不是等了多久
 	job.MetricRelabel = append(job.MetricRelabel, dropMatching(histogramParts(traefikDuration)+";(websocket|sse)", labelMetricName, "protocol"))
 	return ingressKind{
@@ -169,7 +169,7 @@ func ciliumEnvoy() ingressKind {
 	const declaredAddress = "__tmp_declared_address"
 	return ingressKind{
 		job: scrapeJob{
-			JobName:   query.IngressJobCilium,
+			JobName:   metricnames.IngressJobCilium,
 			Interval:  "15s",
 			Discovery: podsLabelled("k8s-app", "cilium-envoy", "cilium"),
 			Relabel: []relabelRule{

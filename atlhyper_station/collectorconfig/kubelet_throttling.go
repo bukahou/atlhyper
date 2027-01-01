@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 哪个容器被限了 CPU、限了多少：抓本机 kubelet 的 /metrics/cadvisor。kubeletstats 用的 /stats/summary 里没有这几个数。
@@ -34,7 +34,7 @@ func kubeletThrottlingJob() scrapeJob {
 		Authorization:     &scrapeAuthorization{CredentialsFile: ServiceAccountToken},
 		TLS:               &scrapeTLS{InsecureSkipVerify: true},
 		MetricRelabel: []relabelRule{
-			keepMatching(anyOf(kubeletNames(query.KubeletThrottlingMetrics)), labelMetricName),
+			keepMatching(anyOf(kubeletNames(metricnames.KubeletThrottlingMetrics)), labelMetricName),
 			keepMatching(".+", "container"), // Pod 一级的合计与 Pod 的沙箱没有容器名
 		},
 	}
@@ -45,36 +45,36 @@ func kubeletThrottlingJob() scrapeJob {
 func nameThrottling() transform {
 	const runID = `ExtractPatterns(attributes["id"], "(?P<run>[0-9a-f]{64})")["run"]` // id 是 cgroup 的路径，最后一段里是容器的编号
 	keys := throttlingResourceKeys()
-	kept := append([]string{query.KubeletAttrContainerID}, keys...)
+	kept := append([]string{metricnames.KubeletAttrContainerID}, keys...)
 	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
 		{Context: "datapoint", Statements: []string{
-			`set(attributes["` + query.KubeletAttrContainerID + `"], ` + runID + `)`,
-			`set(attributes["` + query.KubeletAttrNamespace + `"], attributes["namespace"])`,
-			`set(attributes["` + query.KubeletAttrPod + `"], attributes["pod"])`,
-			`set(attributes["` + query.KubeletAttrContainer + `"], attributes["container"])`,
+			`set(attributes["` + metricnames.KubeletAttrContainerID + `"], ` + runID + `)`,
+			`set(attributes["` + metricnames.KubeletAttrNamespace + `"], attributes["namespace"])`,
+			`set(attributes["` + metricnames.KubeletAttrPod + `"], attributes["pod"])`,
+			`set(attributes["` + metricnames.KubeletAttrContainer + `"], attributes["container"])`,
 			`keep_keys(attributes, ["` + strings.Join(kept, `", "`) + `"])`,
 		}},
-		{Context: "metric", Statements: append(renamed(query.KubeletThrottlingMetrics),
-			`scale_metric(1000000000.0, "ns") where name == "`+query.KubeletThrottledTime+`"`, // kubelet 给的是秒
+		{Context: "metric", Statements: append(renamed(metricnames.KubeletThrottlingMetrics),
+			`scale_metric(1000000000.0, "ns") where name == "`+metricnames.KubeletThrottledTime+`"`, // kubelet 给的是秒
 		)},
 		{Context: "resource", Statements: []string{dropScrapeIdentity}},
 	}}
 }
 
 func throttlingResourceKeys() []string {
-	return []string{query.KubeletAttrNamespace, query.KubeletAttrPod, query.KubeletAttrContainer}
+	return []string{metricnames.KubeletAttrNamespace, metricnames.KubeletAttrPod, metricnames.KubeletAttrContainer}
 }
 
 // addThrottlingProcessors 从抓到的到能入库的，返回依次经过哪几个处理
 func addThrottlingProcessors(c *config) []string {
-	c.Processors[processorThrottlingFilter] = keepScraped(kubeletNames(query.KubeletThrottlingMetrics))
+	c.Processors[processorThrottlingFilter] = keepScraped(kubeletNames(metricnames.KubeletThrottlingMetrics))
 	c.Processors[processorThrottlingNames] = nameThrottling()
 	c.Processors[processorThrottlingGroup] = groupByAttributes{Keys: throttlingResourceKeys()}
 	return []string{processorThrottlingFilter, processorThrottlingNames, processorThrottlingGroup}
 }
 
 // kubeletNames 这几个指标在 kubelet 那里的名字
-func kubeletNames(metrics []query.RenamedMetric) (names []string) {
+func kubeletNames(metrics []metricnames.RenamedMetric) (names []string) {
 	for _, metric := range metrics {
 		names = append(names, metric.KubeletName)
 	}
@@ -82,7 +82,7 @@ func kubeletNames(metrics []query.RenamedMetric) (names []string) {
 }
 
 // renamed 把 kubelet 那里的名字换成入库的
-func renamed(metrics []query.RenamedMetric) (statements []string) {
+func renamed(metrics []metricnames.RenamedMetric) (statements []string) {
 	for _, metric := range metrics {
 		statements = append(statements, `set(name, "`+metric.Name+`") where name == "`+metric.KubeletName+`"`)
 	}

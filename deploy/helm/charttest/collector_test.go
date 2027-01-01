@@ -10,9 +10,9 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/yaml"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_station/collectorconfig"
 	stationconfig "AtlHyper/atlhyper_station/config"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -130,23 +130,23 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 		t.Errorf("没有标上集群名：%v", c.Processors["resource"])
 	}
 
-	job, _, _ := query.PacketDropScrape()
+	job, _, _ := metricnames.PacketDropScrape()
 	const scrape = "station.collector.scrape."
 	for name, tc := range map[string]struct {
 		set                    []string
 		ingress, cilium, drops bool
 	}{
-		"默认：入口认得出的都抓":         {nil, true, true, false},
-		"老的写法，打开 Cilium":      {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
-		"老的写法，关掉 Cilium":      {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
-		"写着 auto":             {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
-		"入口都不抓":               {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
+		"默认：入口认得出的都抓":    {nil, true, true, false},
+		"老的写法，打开 Cilium": {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
+		"老的写法，关掉 Cilium": {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
+		"写着 auto":        {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
+		"入口都不抓":          {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
 		"旧版的默认值整个顶替新版的，没有这一项": {[]string{scrape + "ingress=null"}, true, true, false},
 	} {
 		ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
 		c := collectorOf(t, ms)
-		nginx, traefik := c.scrapeJob(query.IngressJobNginx) != nil, c.scrapeJob(query.IngressJobTraefik) != nil
-		if cilium, drops := c.scrapeJob(query.IngressJobCilium) != nil, c.scrapeJob(job) != nil; nginx != tc.ingress || traefik != tc.ingress || cilium != tc.cilium || drops != tc.drops {
+		nginx, traefik := c.scrapeJob(metricnames.IngressJobNginx) != nil, c.scrapeJob(metricnames.IngressJobTraefik) != nil
+		if cilium, drops := c.scrapeJob(metricnames.IngressJobCilium) != nil, c.scrapeJob(job) != nil; nginx != tc.ingress || traefik != tc.ingress || cilium != tc.cilium || drops != tc.drops {
 			t.Errorf("%s：抓 nginx、Traefik、Cilium、丢包 = %v %v %v %v，want %v %v %v %v", name, nginx, traefik, cilium, drops, tc.ingress, tc.ingress, tc.cilium, tc.drops)
 		}
 		// Station 自己知道的与配置里的是同一份
@@ -237,7 +237,7 @@ var quoted = regexp.MustCompile(`metric\.name != "([^"]+)"`)
 func TestCollector_IngressNamesMatchAgent(t *testing.T) {
 	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t)}))
 	normalize := fmt.Sprint(c.Processors["transform/ingress_normalize"])
-	for _, name := range []string{query.MetricIngressRequests, query.MetricIngressDuration, query.MetricIngressTimeouts, query.MetricIngressSeen} {
+	for _, name := range []string{metricnames.MetricIngressRequests, metricnames.MetricIngressDuration, metricnames.MetricIngressTimeouts, metricnames.MetricIngressSeen} {
 		if !strings.Contains(normalize, `set(name, "`+name+`")`) {
 			t.Errorf("归一化里没有 %s", name)
 		}
@@ -265,7 +265,7 @@ func TestCollector_ResourceAttributesForAgent(t *testing.T) {
 
 // 丢包：打开后任务名、指标名、节点标签与 Agent 查的一致，没有别的抓取任务时也接得上流水线
 func TestCollector_PacketDropsMatchAgent(t *testing.T) {
-	job, metric, nodeLabel := query.PacketDropScrape()
+	job, metric, nodeLabel := metricnames.PacketDropScrape()
 	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"station.collector.scrape.ciliumDrops=true"}}))
 	scrape := c.scrapeJob(job)
 	if scrape == nil {

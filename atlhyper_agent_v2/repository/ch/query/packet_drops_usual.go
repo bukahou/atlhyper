@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"AtlHyper/common/metricnames"
 )
 
 const (
@@ -38,7 +40,7 @@ func usualWindowsQuery() string {
 		FROM otel_metrics_gauge
 		WHERE ServiceName = '%s' AND MetricName = 'up' AND Value = 1 AND %s
 		GROUP BY node
-		LIMIT %d`, packetDropNode, int64(dropWindow/time.Second), packetDropJob, usualRange(), maxDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, int64(dropWindow/time.Second), metricnames.PacketDropJob, usualRange(), maxDropRows)
 }
 
 // usualDropsQuery 平时那几天里有丢包的各段丢了几个（段与段之间的那一次采样不算在内，少数一成左右）
@@ -53,7 +55,7 @@ func usualDropsQuery() string {
 		)
 		GROUP BY node, reason, bucket
 		HAVING total > 0
-		LIMIT %d`, packetDropNode, int64(dropWindow/time.Second), gaugeCounterDelta, metricPacketDrops, usualRange(), dropSeriesKey, maxUsualDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, int64(dropWindow/time.Second), gaugeCounterDelta, metricnames.MetricPacketDrops, usualRange(), dropSeriesKey, maxUsualDropRows)
 }
 
 func (r *packetDropRepository) queryUsual(ctx context.Context) (usualBook, error) {

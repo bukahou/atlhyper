@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // kubelet 的用量原来由 Station 去各台机器抓，现在由每台机器上的采集器抓本机的、推过来。入库的样子不能变。
@@ -29,10 +29,10 @@ func usageFromKubelet(more map[string]string) (points []flowPoint) {
 	maps.Copy(pod, more)
 	container := maps.Clone(pod)
 	container["k8s.container.name"] = "app"
-	for _, name := range []string{query.KubeletPodCPU, query.KubeletPodMemory, "k8s.pod.memory.rss", "k8s.pod.network.io"} {
+	for _, name := range []string{metricnames.KubeletPodCPU, metricnames.KubeletPodMemory, "k8s.pod.memory.rss", "k8s.pod.network.io"} {
 		points = append(points, flowPoint{name: name, resource: pod})
 	}
-	for _, name := range []string{query.KubeletContainerCPU, query.KubeletContainerMemory, "container.memory.rss"} {
+	for _, name := range []string{metricnames.KubeletContainerCPU, metricnames.KubeletContainerMemory, "container.memory.rss"} {
 		points = append(points, flowPoint{name: name, resource: container})
 	}
 	return points

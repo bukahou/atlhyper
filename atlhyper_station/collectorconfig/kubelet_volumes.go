@@ -1,6 +1,6 @@
 package collectorconfig
 
-import "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+import "AtlHyper/common/metricnames"
 
 // 存储卷还剩多少：抓 kubelet 自己的 /metrics，里面只有 PVC 的卷，一个 PVC 一条，带着命名空间与 PVC 的名字。
 //
@@ -35,7 +35,7 @@ func kubeletVolumesJob() scrapeJob {
 		Scheme:        "https",
 		Authorization: &scrapeAuthorization{CredentialsFile: ServiceAccountToken},
 		TLS:           &scrapeTLS{InsecureSkipVerify: true},
-		MetricRelabel: []relabelRule{keepMatching(anyOf(kubeletNames(query.KubeletVolumeMetrics)), labelMetricName)},
+		MetricRelabel: []relabelRule{keepMatching(anyOf(kubeletNames(metricnames.KubeletVolumeMetrics)), labelMetricName)},
 	}
 }
 
@@ -43,12 +43,12 @@ func kubeletVolumesJob() scrapeJob {
 func nameVolumeUsage() transform {
 	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
 		{Context: "datapoint", Statements: []string{
-			`set(attributes["` + query.KubeletAttrNamespace + `"], attributes["` + kubeletLabelNamespace + `"])`,
-			`set(attributes["` + query.KubeletAttrPVC + `"], attributes["` + kubeletLabelClaim + `"])`,
+			`set(attributes["` + metricnames.KubeletAttrNamespace + `"], attributes["` + kubeletLabelNamespace + `"])`,
+			`set(attributes["` + metricnames.KubeletAttrPVC + `"], attributes["` + kubeletLabelClaim + `"])`,
 			`delete_key(attributes, "` + kubeletLabelNamespace + `")`,
 			`delete_key(attributes, "` + kubeletLabelClaim + `")`,
 		}},
-		{Context: "metric", Statements: renamed(query.KubeletVolumeMetrics)},
+		{Context: "metric", Statements: renamed(metricnames.KubeletVolumeMetrics)},
 		{Context: "resource", Statements: []string{dropScrapeIdentity}},
 	}}
 }
@@ -61,9 +61,9 @@ type groupByAttributes struct {
 // addVolumeProcessors 从抓到的到能入库的，返回依次经过哪几个处理。
 // 抓来的一台机器上全部的卷在同一个资源下，而查询按资源属性认 PVC，所以要分开
 func addVolumeProcessors(c *config) []string {
-	c.Processors[processorVolumeFilter] = keepScraped(kubeletNames(query.KubeletVolumeMetrics)) // 一个卷换到别的机器上之后，原来那台会补一个「没有读数」的点
+	c.Processors[processorVolumeFilter] = keepScraped(kubeletNames(metricnames.KubeletVolumeMetrics)) // 一个卷换到别的机器上之后，原来那台会补一个「没有读数」的点
 	c.Processors[processorVolumeNames] = nameVolumeUsage()
-	c.Processors[processorVolumeGroup] = groupByAttributes{Keys: []string{query.KubeletAttrNamespace, query.KubeletAttrPVC}}
+	c.Processors[processorVolumeGroup] = groupByAttributes{Keys: []string{metricnames.KubeletAttrNamespace, metricnames.KubeletAttrPVC}}
 	return []string{processorVolumeFilter, processorVolumeNames, processorVolumeGroup}
 }
 

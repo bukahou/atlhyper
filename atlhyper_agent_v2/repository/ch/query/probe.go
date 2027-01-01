@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -41,9 +42,9 @@ func NewProbeQueryRepository(client sdk.ClickHouseClient) repository.ProbeQueryR
 // probeWhere 探测指标的公共条件：走主键（ServiceName, MetricName）、限定时间；clusterID 为空时不分集群
 func probeWhere(metric, clusterID string, since time.Duration) (string, []any) {
 	where := fmt.Sprintf("ServiceName = ? AND MetricName = ? AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
-	args := []any{ProbeServiceName, metric}
+	args := []any{metricnames.ProbeServiceName, metric}
 	if clusterID != "" {
-		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
+		where += " AND " + resourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -55,9 +56,9 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 		return probeWhere(metric, clusterID, rng.Since)
 	}
 	where := "ServiceName = ? AND MetricName = ? AND TimeUnix >= ? AND TimeUnix < ?"
-	args := []any{ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
+	args := []any{metricnames.ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
 	if clusterID != "" {
-		where += " AND " + resourceAttrExpr("", ProbeResourceCluster) + " = ?"
+		where += " AND " + resourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -72,7 +73,7 @@ func buildProbeAttemptsQuery(where string, attempts int) string {
 		ORDER BY host, TimeUnix DESC
 		LIMIT %[8]d BY host
 		LIMIT %[9]d`,
-		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where, attempts, probeRowLimit, ProbeAttrScheme)
+		metricnames.ProbeAttrHost, metricnames.ProbeAttrPath, metricnames.ProbeAttrStatusCode, metricnames.ProbeAttrErrorType, metricnames.ProbeAttrServer, metricnames.ProbeAttrContentType, where, attempts, probeRowLimit, metricnames.ProbeAttrScheme)
 }
 
 func buildProbePhasesQuery(where string) string {
@@ -82,7 +83,7 @@ func buildProbePhasesQuery(where string) string {
 		WHERE %s
 		GROUP BY host, phase
 		LIMIT %d`,
-		ProbeAttrHost, ProbeAttrPhase, where, probeRowLimit)
+		metricnames.ProbeAttrHost, metricnames.ProbeAttrPhase, where, probeRowLimit)
 }
 
 // buildProbeCertQuery 到期时间 = 记录时刻 + 剩余秒数；最近一次的与回看期内最早的
@@ -95,7 +96,7 @@ func buildProbeCertQuery(where string) string {
 		WHERE %s
 		GROUP BY host
 		LIMIT %d`,
-		ProbeAttrCertTarget, where, probeRowLimit)
+		metricnames.ProbeAttrCertTarget, where, probeRowLimit)
 }
 
 // Latest 见 ProbeQueryRepository
@@ -108,7 +109,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 
 	byHost := map[string]*probe.HostLatest{}
 	latestAt := map[string]time.Time{}
-	where, args := probeWhere(ProbeMetricStatus, clusterID, since)
+	where, args := probeWhere(metricnames.ProbeMetricStatus, clusterID, since)
 	rows, err := r.client.Query(ctx, buildProbeAttemptsQuery(where, attempts), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe attempts: %w", err)
@@ -137,7 +138,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 	}
 
 	// 最近一次的各段耗时：只取与最近一次结果同一轮的点（失败的那次没走到的段不拿更早一次的值来凑）
-	where, args = probeWhere(ProbeMetricDuration, clusterID, since)
+	where, args = probeWhere(metricnames.ProbeMetricDuration, clusterID, since)
 	rows, err = r.client.Query(ctx, buildProbePhasesQuery(where), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe phases: %w", err)
@@ -161,7 +162,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		return nil, fmt.Errorf("read probe phases: %w", err)
 	}
 
-	where, args = probeWhere(ProbeMetricCertLeft, clusterID, probeCertLookback)
+	where, args = probeWhere(metricnames.ProbeMetricCertLeft, clusterID, probeCertLookback)
 	rows, err = r.client.Query(ctx, buildProbeCertQuery(where), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe certs: %w", err)
@@ -195,15 +196,15 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 
 func setPhase(p *probe.Phases, total *float64, phase string, v float64) {
 	switch phase {
-	case ProbePhaseDNS:
+	case metricnames.ProbePhaseDNS:
 		p.DNS = v
-	case ProbePhaseConnect:
+	case metricnames.ProbePhaseConnect:
 		p.Connect = v
-	case ProbePhaseTLS:
+	case metricnames.ProbePhaseTLS:
 		p.TLS = v
-	case ProbePhaseTTFB:
+	case metricnames.ProbePhaseTTFB:
 		p.TTFB = v
-	case ProbePhaseTotal:
+	case metricnames.ProbePhaseTotal:
 		*total = v
 	}
 }

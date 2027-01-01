@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -27,7 +28,7 @@ func buildProbeBucketCountQuery(where string, bucketSec int64) string {
 		GROUP BY host, t
 		ORDER BY host, t
 		LIMIT %[6]d`,
-		ProbeAttrHost, bucketSec, ProbeAttrStatusClass, ProbeAttrErrorType, where, probeRowLimit)
+		metricnames.ProbeAttrHost, bucketSec, metricnames.ProbeAttrStatusClass, metricnames.ProbeAttrErrorType, where, probeRowLimit)
 }
 
 func buildProbeBucketPhaseQuery(where string, bucketSec int64) string {
@@ -40,7 +41,7 @@ func buildProbeBucketPhaseQuery(where string, bucketSec int64) string {
 		WHERE %s
 		GROUP BY host, t, phase
 		LIMIT %d`,
-		ProbeAttrHost, bucketSec, ProbeAttrPhase, where, probeRowLimit)
+		metricnames.ProbeAttrHost, bucketSec, metricnames.ProbeAttrPhase, where, probeRowLimit)
 }
 
 // Buckets 见 ProbeQueryRepository
@@ -55,7 +56,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 		if host == "" {
 			return where, args
 		}
-		return where + fmt.Sprintf(" AND Attributes['%s'] = ?", ProbeAttrHost), append(args, host)
+		return where + fmt.Sprintf(" AND Attributes['%s'] = ?", metricnames.ProbeAttrHost), append(args, host)
 	}
 
 	type key struct {
@@ -64,7 +65,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 	}
 	cells := map[key]*probe.Bucket{}
 	var order []key
-	where, args := hostFilter(probeRangeWhere(ProbeMetricStatus, clusterID, rng))
+	where, args := hostFilter(probeRangeWhere(metricnames.ProbeMetricStatus, clusterID, rng))
 	rows, err := r.client.Query(ctx, buildProbeBucketCountQuery(where, bucketSec), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe buckets: %w", err)
@@ -88,7 +89,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 	}
 
 	if withPhases {
-		where, args = hostFilter(probeRangeWhere(ProbeMetricDuration, clusterID, rng))
+		where, args = hostFilter(probeRangeWhere(metricnames.ProbeMetricDuration, clusterID, rng))
 		rows, err = r.client.Query(ctx, buildProbeBucketPhaseQuery(where, bucketSec), args...)
 		if err != nil {
 			return nil, fmt.Errorf("query probe bucket phases: %w", err)
@@ -134,7 +135,7 @@ func buildProbeDurationsQuery(where string, bounds int, bucket time.Duration) st
 		WHERE %[4]s AND Attributes['%[5]s'] = '%[6]s'
 		GROUP BY host, slot
 		LIMIT %[7]d`,
-		ProbeAttrHost, probeSlotExpr(bucket), strings.Join(cols, ", "), where, ProbeAttrPhase, ProbePhaseTotal, probeRowLimit)
+		metricnames.ProbeAttrHost, probeSlotExpr(bucket), strings.Join(cols, ", "), where, metricnames.ProbeAttrPhase, metricnames.ProbePhaseTotal, probeRowLimit)
 }
 
 // Durations 见 ProbeCounter。耗时指标不带结果，没收到回应的那几次也在里面；扣的时候按桶夹到 0
@@ -143,7 +144,7 @@ func (r *probeRepository) Durations(ctx context.Context, since time.Duration, pr
 	if previous && bucket <= 0 {
 		window = 2 * since
 	}
-	where, args := probeWhere(ProbeMetricDuration, "", window)
+	where, args := probeWhere(metricnames.ProbeMetricDuration, "", window)
 	if previous && bucket <= 0 {
 		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
 	}
@@ -152,7 +153,7 @@ func (r *probeRepository) Durations(ctx context.Context, since time.Duration, pr
 
 // DurationsInRange 见 ProbeSlotCounter
 func (r *probeRepository) DurationsInRange(ctx context.Context, rng repository.ProbeRange, bounds []float64, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeDurations, error) {
-	where, args := probeRangeWhere(ProbeMetricDuration, "", rng)
+	where, args := probeRangeWhere(metricnames.ProbeMetricDuration, "", rng)
 	return r.durations(ctx, where, args, bounds, bucket)
 }
 

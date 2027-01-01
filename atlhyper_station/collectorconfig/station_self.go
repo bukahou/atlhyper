@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 采集器抓自己：收不下、写不进库的有多少，等着写的排了多长。要的是哪几个由查询那一端给（CollectorIntakeMetrics）。
@@ -24,7 +24,7 @@ const selfInterval = time.Minute
 const selfMetricsPort = 8888
 
 func addSelf(c *config, ports ...int) {
-	names := query.CollectorIntakeMetrics()
+	names := metricnames.CollectorIntakeMetrics()
 	var targets []string
 	for _, port := range ports {
 		targets = append(targets, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))

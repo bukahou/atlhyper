@@ -3,6 +3,8 @@ package query
 import (
 	"strings"
 	"testing"
+
+	"AtlHyper/common/metricnames"
 )
 
 // ──────────────────────────────────────────────────────────────
@@ -51,12 +53,12 @@ func TestIngressSQL_UsesContractNames(t *testing.T) {
 		{
 			"计数查询",
 			buildIngressCountQuery(""),
-			[]string{MetricIngressRequests, "status_class", "namespace", "service"},
+			[]string{metricnames.MetricIngressRequests, "status_class", "namespace", "service"},
 		},
 		{
 			"延迟查询",
 			buildIngressLatencyQuery("", 60),
-			[]string{MetricIngressDuration, "namespace", "service"},
+			[]string{metricnames.MetricIngressDuration, "namespace", "service"},
 		},
 	}
 	for _, tt := range tests {

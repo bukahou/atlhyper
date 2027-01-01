@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 节点指标原来由放在 ClickHouse 旁边的那一个采集器直接去抓，现在由每台机器上的采集器抓了推过来。
@@ -195,7 +195,7 @@ func TestNodeMetrics_DroppedAndKept(t *testing.T) {
 			t.Errorf("%s{device=%q} 留下 = %v，要 %v", tc.metric, tc.device, got, tc.want)
 		}
 	}
-	for _, metric := range query.NodeExporterMetrics {
+	for _, metric := range metrics.NodeExporterMetrics {
 		if !kept(rules, map[string]string{labelMetricName: metric}) {
 			t.Errorf("查询要的 %s 被丢了", metric)
 		}

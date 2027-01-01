@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -130,7 +131,7 @@ func recentDropsQuery() string {
 		FROM otel_metrics_sum
 		WHERE MetricName = '%s' AND TimeUnix >= now() - INTERVAL %d SECOND
 		GROUP BY node, reason, protocol, %s
-		LIMIT %d`, packetDropNode, gaugeCounterDelta, metricPacketDrops, int64(dropLookback/time.Second), dropSeriesKey, maxDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, gaugeCounterDelta, metricnames.MetricPacketDrops, int64(dropLookback/time.Second), dropSeriesKey, maxDropRows)
 }
 
 func (r *packetDropRepository) queryRecent(ctx context.Context) ([]dropSample, error) {
@@ -158,7 +159,7 @@ func scrapedNodesQuery() string {
 		FROM otel_metrics_gauge
 		WHERE ServiceName = '%s' AND MetricName = 'up' AND TimeUnix >= now() - INTERVAL %d SECOND
 		GROUP BY node
-		LIMIT %d`, packetDropNode, packetDropJob, int64(dropLookback/time.Second), maxDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, metricnames.PacketDropJob, int64(dropLookback/time.Second), maxDropRows)
 }
 
 func (r *packetDropRepository) queryScraped(ctx context.Context) (map[string]scrapeSpan, error) {
@@ -180,7 +181,7 @@ func (r *packetDropRepository) queryScraped(ctx context.Context) (map[string]scr
 }
 
 func dropReasonOf(raw string) string {
-	if unified, ok := packetDropReasons[raw]; ok {
+	if unified, ok := metricnames.PacketDropReasons[raw]; ok {
 		return unified
 	}
 	return raw

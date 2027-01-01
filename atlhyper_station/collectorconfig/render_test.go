@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
-	"AtlHyper/model_v3/middleware"
-
 	"sigs.k8s.io/yaml"
+
+	"AtlHyper/common/metricnames"
+	"AtlHyper/model_v3/middleware"
 )
 
 // sampleParams 与 testdata/station.yaml 对应的参数
@@ -160,13 +160,13 @@ func TestRender_KeepsKubeletMetricsAgentQueries(t *testing.T) {
 	got := map[string]string{}
 	leaves("", tree, got)
 	dropUnlisted := got[".processors.filter/kubeletstats.metric_conditions[0]"]
-	for _, name := range query.KubeletStatsMetrics {
+	for _, name := range metricnames.KubeletStatsMetrics {
 		if !strings.Contains(dropUnlisted, `metric.name != "`+name+`"`) {
 			t.Errorf("过滤条件没有放行 %s：%s", name, dropUnlisted)
 		}
 	}
-	if n := strings.Count(dropUnlisted, "metric.name != "); n != len(query.KubeletStatsMetrics) {
-		t.Errorf("放行了 %d 个，Agent 查 %d 个", n, len(query.KubeletStatsMetrics))
+	if n := strings.Count(dropUnlisted, "metric.name != "); n != len(metricnames.KubeletStatsMetrics) {
+		t.Errorf("放行了 %d 个，Agent 查 %d 个", n, len(metricnames.KubeletStatsMetrics))
 	}
 }
 

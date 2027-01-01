@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 库写不进去时，发送方要知道：每台机器上的采集器据此攒着节点指标、把日志停在文件里。
@@ -80,7 +80,7 @@ func TestStation_ScrapesItself(t *testing.T) {
 	}
 	resource := scrapedResource(job.JobName, "127.0.0.1:8888")
 	points := []flowPoint{{name: "up", resource: resource}}
-	for _, name := range query.CollectorIntakeMetrics() {
+	for _, name := range metricnames.CollectorIntakeMetrics() {
 		if !kept(job.MetricRelabel, map[string]string{labelMetricName: name}) {
 			t.Errorf("没有留下 %s", name)
 		}

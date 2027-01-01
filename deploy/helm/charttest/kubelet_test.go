@@ -11,7 +11,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 const tokenDir = "/var/run/secrets/kubernetes.io/serviceaccount"
@@ -142,7 +142,7 @@ func TestKubelet_CollectsWhatQueriesRead(t *testing.T) {
 	for _, m := range quoted.FindAllStringSubmatch(conditions, -1) {
 		kept = append(kept, m[1])
 	}
-	want := slices.Clone(query.KubeletStatsMetrics)
+	want := slices.Clone(metricnames.KubeletStatsMetrics)
 	slices.Sort(kept)
 	slices.Sort(want)
 	if !slices.Equal(kept, want) {

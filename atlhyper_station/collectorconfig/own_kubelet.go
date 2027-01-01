@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 )
 
 // 每台机器上的采集器抓本机的 kubelet，推给 Station。抓什么、留什么与 Station 自己去抓时是同一份（kubeletStats、kubeletVolumesJob），
@@ -58,7 +58,7 @@ func addOwnKubelet(c *config, p AgentParams) {
 // 它和应用的指标走同一条管道，那条会按 Pod 补上工作负载、启动时间、镜像标签（见 attachPodInfo）；kubelet 的用量从来没有这几列，
 // 容量与曲线的查询也不用。补上的话每行多出一倍的属性，还会和以前入库的长得不一样。
 func keepKubeletAsIs() transform {
-	own := []string{"k8s.node.name", "k8s.pod.uid", query.KubeletAttrNamespace, query.KubeletAttrPod, query.KubeletAttrContainer, query.KubeletAttrPVC}
+	own := []string{"k8s.node.name", "k8s.pod.uid", metricnames.KubeletAttrNamespace, metricnames.KubeletAttrPod, metricnames.KubeletAttrContainer, metricnames.KubeletAttrPVC}
 	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{{Context: "resource", Statements: []string{
 		`keep_keys(attributes, ["` + strings.Join(own, `", "`) + `"]) where attributes["` + sourceAttribute + `"] == "` + sourceKubelet + `"`,
 	}}}}

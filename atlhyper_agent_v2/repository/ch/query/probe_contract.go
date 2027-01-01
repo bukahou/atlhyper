@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/metricnames"
 )
 
 // probeContractWindow 探测每 30 秒一轮：15 分钟里一条都没有就是没进来
@@ -42,7 +43,7 @@ func RunProbeContractChecks(ctx context.Context, client sdk.ClickHouseClient, in
 func VerifyProbeMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 	q := fmt.Sprintf(`SELECT DISTINCT MetricName FROM otel_metrics_gauge
 		WHERE ServiceName = ? AND TimeUnix >= now() - INTERVAL %d SECOND LIMIT 100`, sinceSeconds(probeContractWindow))
-	rows, err := client.Query(ctx, q, ProbeServiceName)
+	rows, err := client.Query(ctx, q, metricnames.ProbeServiceName)
 	if err != nil {
 		logger.Warn("[契约自检] 探测指标核对查询失败", "err", err)
 		return
@@ -60,7 +61,7 @@ func VerifyProbeMetricsCollected(ctx context.Context, client sdk.ClickHouseClien
 		return
 	}
 	var missing []string
-	for _, m := range ProbeMetrics {
+	for _, m := range metricnames.ProbeMetrics {
 		if !seen[m] {
 			missing = append(missing, m)
 		}
@@ -71,5 +72,5 @@ func VerifyProbeMetricsCollected(ctx context.Context, client sdk.ClickHouseClien
 			"处理", "核对 OTEL_EXPORTER_OTLP_ENDPOINT 与采集器的 OTLP 接收、metrics 管道")
 		return
 	}
-	logger.Info("[契约自检] 通过", "table", "otel_metrics_gauge", "service", ProbeServiceName, "指标", len(ProbeMetrics))
+	logger.Info("[契约自检] 通过", "table", "otel_metrics_gauge", "service", metricnames.ProbeServiceName, "指标", len(metricnames.ProbeMetrics))
 }

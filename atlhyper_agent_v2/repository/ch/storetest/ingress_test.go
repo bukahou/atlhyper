@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
@@ -117,11 +117,11 @@ func envoyLabels(gateway, port, class string) string {
 func newFakes() map[string]*fakeIngress {
 	envoyAlways := "# TYPE envoy_cluster_upstream_rq_timeout counter\nenvoy_cluster_upstream_rq_timeout{envoy_cluster_name=\"ingress/cilium-gateway-public/shop_cart_8080\"} 0\n"
 	return map[string]*fakeIngress{
-		query.IngressJobNginx: {requests: "nginx_ingress_controller_requests", duration: "nginx_ingress_controller_request_duration_seconds",
+		metricnames.IngressJobNginx: {requests: "nginx_ingress_controller_requests", duration: "nginx_ingress_controller_request_duration_seconds",
 			bounds: []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10}, perSecond: 1, countLabel: same, always: processAlways},
-		query.IngressJobTraefik: {requests: "traefik_service_requests_total", duration: "traefik_service_request_duration_seconds",
+		metricnames.IngressJobTraefik: {requests: "traefik_service_requests_total", duration: "traefik_service_request_duration_seconds",
 			bounds: []float64{.1, .3, 1.2, 5}, perSecond: 1, countLabel: same, always: processAlways},
-		query.IngressJobCilium: {requests: "envoy_cluster_upstream_rq_xx", duration: "envoy_cluster_upstream_rq_time",
+		metricnames.IngressJobCilium: {requests: "envoy_cluster_upstream_rq_xx", duration: "envoy_cluster_upstream_rq_time",
 			bounds: []float64{.5, 1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000}, perSecond: 1000, countLabel: same, always: envoyAlways},
 	}
 }
@@ -129,7 +129,7 @@ func newFakes() map[string]*fakeIngress {
 // playIngress 按次序：装好了还没有请求 → 头一批（带着头一批 5xx）→ 又来一批 → 抓不到几次 → 恢复、一个新请求都没有 → 入口重启、从零数起再来几个
 func playIngress(t testing.TB, fakes map[string]*fakeIngress) {
 	t.Helper()
-	nginx, traefik, cilium := fakes[query.IngressJobNginx], fakes[query.IngressJobTraefik], fakes[query.IngressJobCilium]
+	nginx, traefik, cilium := fakes[metricnames.IngressJobNginx], fakes[metricnames.IngressJobTraefik], fakes[metricnames.IngressJobCilium]
 	scrapes := func(n int) {
 		for name, f := range fakes {
 			from := f.times()

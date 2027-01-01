@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/metricnames"
 )
 
 // 按一段绝对时间、指定格宽取历史：都带起止、格宽与行数上限（dev / prod 共用 ClickHouse），参数个数与占位符一致
@@ -44,11 +45,11 @@ func TestHistorySeriesQueries_Bounded(t *testing.T) {
 // 探测给了起止就按这一段取（外部一行只取事件那一段），没给照旧最近 since
 func TestProbeRangeWhere(t *testing.T) {
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	where, args := probeRangeWhere(ProbeMetricStatus, "c1", repository.ProbeRange{From: from, To: from.Add(time.Hour)})
+	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, "c1", repository.ProbeRange{From: from, To: from.Add(time.Hour)})
 	if !strings.Contains(where, "TimeUnix >= ? AND TimeUnix < ?") || strings.Contains(where, "now()") || len(args) != 5 || strings.Count(where, "?") != len(args) {
 		t.Errorf("按起止：%s %v", where, args)
 	}
-	where, args = probeRangeWhere(ProbeMetricStatus, "c1", repository.ProbeRange{Since: time.Hour})
+	where, args = probeRangeWhere(metricnames.ProbeMetricStatus, "c1", repository.ProbeRange{Since: time.Hour})
 	if !strings.Contains(where, "now() - INTERVAL 3600 SECOND") || strings.Count(where, "?") != len(args) {
 		t.Errorf("按 since：%s %v", where, args)
 	}

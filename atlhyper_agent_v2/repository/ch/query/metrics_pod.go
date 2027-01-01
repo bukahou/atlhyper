@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -51,7 +52,7 @@ type podSeriesFilter struct {
 	step       time.Duration
 }
 
-const podNameExpr = "ResourceAttributes['" + KubeletAttrPod + "']"
+const podNameExpr = "ResourceAttributes['" + metricnames.KubeletAttrPod + "']"
 
 // podCondition 只要这一个 Pod，或这几个控制器名下的 Pod
 func (f podSeriesFilter) podCondition() (string, []any, error) {
@@ -102,7 +103,7 @@ func podSeriesQuery(f podSeriesFilter) (string, []any, error) {
 		)
 		GROUP BY bucket
 		ORDER BY bucket
-		LIMIT %[5]d`, podNameExpr, stepSec, KubeletAttrNamespace, podCond, maxPodSeriesRows)
+		LIMIT %[5]d`, podNameExpr, stepSec, metricnames.KubeletAttrNamespace, podCond, maxPodSeriesRows)
 	return q, args, nil
 }
 
@@ -164,4 +165,10 @@ func (r *podSeriesRepository) PodSeries(ctx context.Context, namespace, pod, met
 // WorkloadSeries 见 repository.PodSeriesQueryRepository
 func (r *podSeriesRepository) WorkloadSeries(ctx context.Context, namespace string, owners []metrics.PodOwner, metric string, start, end time.Time, step time.Duration) (*metrics.PodSeries, error) {
 	return r.query(ctx, podSeriesFilter{namespace: namespace, owners: owners, metric: metric, start: start, end: end, step: step})
+}
+
+// podMetricNames Pod 曲线的统一名 → 采集器写的原名
+var podMetricNames = map[string]string{
+	metrics.PodMetricCPU:    metricnames.KubeletPodCPU,
+	metrics.PodMetricMemory: metricnames.KubeletPodMemory,
 }

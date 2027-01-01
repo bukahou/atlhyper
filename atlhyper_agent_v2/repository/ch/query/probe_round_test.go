@@ -9,6 +9,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+
+	"AtlHyper/common/metricnames"
 )
 
 func TestSameProbeRound(t *testing.T) {
@@ -38,15 +40,15 @@ func TestSameProbeRound_SDKCollect(t *testing.T) {
 	delta := func(sdkmetric.InstrumentKind) metricdata.Temporality { return metricdata.DeltaTemporality }
 	reader := sdkmetric.NewManualReader(sdkmetric.WithTemporalitySelector(delta))
 	meter := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test")
-	duration, err := meter.Float64Gauge(ProbeMetricDuration)
+	duration, err := meter.Float64Gauge(metricnames.ProbeMetricDuration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, err := meter.Int64Gauge(ProbeMetricStatus)
+	status, err := meter.Int64Gauge(metricnames.ProbeMetricStatus)
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := metric.WithAttributes(attribute.String(ProbeAttrHost, "example.com"))
+	host := metric.WithAttributes(attribute.String(metricnames.ProbeAttrHost, "example.com"))
 	duration.Record(ctx, 120, host)
 	status.Record(ctx, 1, host)
 
@@ -65,7 +67,7 @@ func TestSameProbeRound_SDKCollect(t *testing.T) {
 			}
 		}
 	}
-	dt, st := times[ProbeMetricDuration], times[ProbeMetricStatus]
+	dt, st := times[metricnames.ProbeMetricDuration], times[metricnames.ProbeMetricStatus]
 	if dt.IsZero() || st.IsZero() {
 		t.Fatalf("没收集到两个指标：%v", times)
 	}

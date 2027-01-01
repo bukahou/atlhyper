@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -18,7 +19,7 @@ func TestPodSeriesQuery_OnePod(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, must := range []string{"FROM otel_metrics_gauge", "MetricName = ?", "TimeUnix >= ?", "TimeUnix < ?", "INTERVAL 60 SECOND", "LIMIT ",
-		"ResourceAttributes['" + KubeletAttrNamespace + "'] = ?", "ResourceAttributes['" + KubeletAttrPod + "'] = ?"} {
+		"ResourceAttributes['" + metricnames.KubeletAttrNamespace + "'] = ?", "ResourceAttributes['" + metricnames.KubeletAttrPod + "'] = ?"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}
@@ -26,7 +27,7 @@ func TestPodSeriesQuery_OnePod(t *testing.T) {
 	if strings.Contains(q, "checkout") || strings.Contains(q, "shop") {
 		t.Errorf("名字不能拼进 SQL：\n%s", q)
 	}
-	if args[0] != KubeletPodMemory || args[1] != "shop" || args[4] != "checkout-7d9f8c-abcde" {
+	if args[0] != metricnames.KubeletPodMemory || args[1] != "shop" || args[4] != "checkout-7d9f8c-abcde" {
 		t.Errorf("参数：指标统一名换成原名、命名空间、起止、Pod：%v", args)
 	}
 }
@@ -41,8 +42,8 @@ func TestPodSeriesQuery_Workload(t *testing.T) {
 	if strings.Count(q, "startsWith(") != 2 || strings.Count(q, "match(") != 2 || !strings.Contains(q, " OR ") {
 		t.Errorf("每个控制器一组「前缀 + 后缀写法」，之间是或：\n%s", q)
 	}
-	if args[0] != KubeletPodCPU {
-		t.Errorf("CPU 用 %s：%v", KubeletPodCPU, args[0])
+	if args[0] != metricnames.KubeletPodCPU {
+		t.Errorf("CPU 用 %s：%v", metricnames.KubeletPodCPU, args[0])
 	}
 	// 前缀、后缀起点（ClickHouse 的 substring 从 1 数）、后缀写法
 	rest := args[4:]
@@ -100,7 +101,7 @@ func TestBuildPodSeries(t *testing.T) {
 // 自检要覆盖 Pod 一级的两个指标（采集断了在「数据有多新」里看得到）
 func TestKubeletStatsMetrics_IncludePodMetrics(t *testing.T) {
 	q := kubeletStatsCollectedQuery()
-	for _, m := range []string{KubeletPodCPU, KubeletPodMemory} {
+	for _, m := range []string{metricnames.KubeletPodCPU, metricnames.KubeletPodMemory} {
 		if !strings.Contains(q, "'"+m+"'") {
 			t.Errorf("自检漏了 %s", m)
 		}
