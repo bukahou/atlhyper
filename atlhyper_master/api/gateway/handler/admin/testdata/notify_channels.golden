@@ -1,0 +1,1159 @@
+######## 新建
+=== Slack，没带配置 → 400 ===
+{
+  "error": "通知设置不合规：Slack 接收人必须填写 Webhook 地址",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "required"
+}
+=== Slack，带的是邮件的配置 → 400 ===
+{
+  "error": "通知设置不合规：Slack 接收人必须填写 Webhook 地址",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "required"
+}
+=== Slack，空的配置 → 400 ===
+{
+  "error": "通知设置不合规：Slack 接收人必须填写 Webhook 地址",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "required"
+}
+=== Slack，地址太长 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址过长",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "too_long",
+  "params": {
+    "max": 2048
+  }
+}
+=== Slack，不是地址 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址不是合法的 URL",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "format"
+}
+=== Slack，没有主机 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址不是合法的 URL",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "format"
+}
+=== Slack，有控制字符 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址不是合法的 URL",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "format"
+}
+=== Slack，不是 https → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址必须以 https:// 开头",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "not_https"
+}
+=== Slack，带账号密码 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址里不能带账号密码",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "has_credentials"
+}
+=== 邮件，没带配置 → 400 ===
+{
+  "error": "通知设置不合规：邮件接收人必须填写收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 邮件，带的是 Slack 的配置 → 400 ===
+{
+  "error": "通知设置不合规：邮件接收人必须填写收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 邮件，空的配置 → 400 ===
+{
+  "error": "通知设置不合规：至少需要一个收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 邮件，没有收件人 → 400 ===
+{
+  "error": "通知设置不合规：至少需要一个收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 邮件，收件人太多 → 400 ===
+{
+  "error": "通知设置不合规：收件人不能超过 50 个",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "too_many",
+  "params": {
+    "max": 50
+  }
+}
+=== 邮件，不是邮箱 → 400 ===
+{
+  "error": "通知设置不合规：收件人地址不是合法的邮箱",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "format"
+}
+=== 邮件，带显示名 → 400 ===
+{
+  "error": "通知设置不合规：收件人地址不是合法的邮箱",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "format"
+}
+=== 邮件，带换行 → 400 ===
+{
+  "error": "通知设置不合规：收件人地址不是合法的邮箱",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "format"
+}
+=== 没写是哪一种 → 400 ===
+{
+  "error": "通知设置不合规：接收人类型须为 slack 或 email",
+  "code": "invalid_params",
+  "field": "type",
+  "problem": "not_allowed"
+}
+=== 不认得的一种 → 400 ===
+{
+  "error": "通知设置不合规：接收人类型须为 slack 或 email",
+  "code": "invalid_params",
+  "field": "type",
+  "problem": "not_allowed"
+}
+=== 大小写不对 → 400 ===
+{
+  "error": "通知设置不合规：接收人类型须为 slack 或 email",
+  "code": "invalid_params",
+  "field": "type",
+  "problem": "not_allowed"
+}
+=== 没写名字，种类也不认得 → 400 ===
+{
+  "error": "通知设置不合规：名称不能为空",
+  "code": "invalid_params",
+  "field": "name",
+  "problem": "required"
+}
+=== Slack，填齐了 → 201 ===
+{
+  "data": {
+    "id": 1,
+    "name": "chat",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": true
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已创建"
+}
+=== 邮件，填齐了 → 201 ===
+{
+  "data": {
+    "id": 2,
+    "name": "mail",
+    "type": "email",
+    "enabled": false,
+    "email": {
+      "toAddresses": [
+        "a@example.com",
+        "b@example.com"
+      ]
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已创建"
+}
+=== 库里：新建之后 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+######## 修改
+=== Slack，只改名字 → 200 ===
+{
+  "data": {
+    "id": 1,
+    "name": "chat-2",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": true
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：Slack，只改名字 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== Slack，地址留空 → 200 ===
+{
+  "data": {
+    "id": 1,
+    "name": "chat-2",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": true
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：Slack，地址留空 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== Slack，地址不对 → 400 ===
+{
+  "error": "通知设置不合规：Webhook 地址必须以 https:// 开头",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "not_https"
+}
+=== 库里：Slack，地址不对 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== Slack，换地址 → 200 ===
+{
+  "data": {
+    "id": 1,
+    "name": "chat-2",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": true
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：Slack，换地址 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== 邮件，只改名字、启用 → 200 ===
+{
+  "data": {
+    "id": 2,
+    "name": "mail-2",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": [
+        "a@example.com",
+        "b@example.com"
+      ]
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：邮件，只改名字、启用 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== 邮件，空的配置 → 400 ===
+{
+  "error": "通知设置不合规：至少需要一个收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 库里：邮件，空的配置 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["a@example.com","b@example.com"]}
+=== 邮件，换收件人 → 200 ===
+{
+  "data": {
+    "id": 2,
+    "name": "mail-2",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": [
+        "c@example.com"
+      ]
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：邮件，换收件人 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["c@example.com"]}
+=== 改成不认得的一种 → 400 ===
+{
+  "error": "通知设置不合规：接收人类型须为 slack 或 email",
+  "code": "invalid_params",
+  "field": "type",
+  "problem": "not_allowed"
+}
+=== 库里：改成不认得的一种 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["c@example.com"]}
+=== Slack 改成邮件，没带配置 → 400 ===
+{
+  "error": "通知设置不合规：邮件接收人必须填写收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 库里：Slack 改成邮件，没带配置 ===
+1 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real-2"}
+2 email {"toAddresses":["c@example.com"]}
+=== Slack 改成邮件 → 200 ===
+{
+  "data": {
+    "id": 1,
+    "name": "chat-2",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": [
+        "d@example.com"
+      ]
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：Slack 改成邮件 ===
+1 email {"toAddresses":["d@example.com"]}
+2 email {"toAddresses":["c@example.com"]}
+=== 邮件改成 Slack，没带地址 → 400 ===
+{
+  "error": "通知设置不合规：Slack 接收人必须填写 Webhook 地址",
+  "code": "invalid_params",
+  "field": "webhookUrl",
+  "problem": "required"
+}
+=== 库里：邮件改成 Slack，没带地址 ===
+1 email {"toAddresses":["d@example.com"]}
+2 email {"toAddresses":["c@example.com"]}
+=== 邮件改成 Slack → 200 ===
+{
+  "data": {
+    "id": 2,
+    "name": "mail-2",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": true
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 库里：邮件改成 Slack ===
+1 email {"toAddresses":["d@example.com"]}
+2 slack {"webhookUrl":"https://slack.test/services/T000/B000/placeholder-not-real"}
+=== 列表 → 200 ===
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "chat-2",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": [
+          "d@example.com"
+        ]
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 2,
+      "name": "mail-2",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": true
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    }
+  ],
+  "message": "获取成功",
+  "total": 2
+}
+######## 配不齐
+=== 列表 → 200 ===
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "1-slack-",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 2,
+      "name": "2-slack-garbage",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 3,
+      "name": "3-slack-{\"webhookUrl\":\"\"}",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 4,
+      "name": "4-slack-{\"webhookUrl\":5}",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 5,
+      "name": "5-slack-null",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 6,
+      "name": "6-slack-not json",
+      "type": "slack",
+      "enabled": true,
+      "slack": {
+        "webhookConfigured": false
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 7,
+      "name": "7-email-",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": []
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 8,
+      "name": "8-email-garbage",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": []
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 9,
+      "name": "9-email-{\"toAddresses\":null}",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": []
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 10,
+      "name": "10-email-{\"toAddresses\":\"a\"}",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": []
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 11,
+      "name": "11-email-{\"toAddresses\":[\"a@example.com\"],\"smtpHost\":\"old.example.com\"}",
+      "type": "email",
+      "enabled": true,
+      "email": {
+        "toAddresses": [
+          "a@example.com"
+        ]
+      },
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 12,
+      "name": "12-nobody-",
+      "type": "nobody",
+      "enabled": true,
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    },
+    {
+      "id": 13,
+      "name": "13-nobody-{\"webhookUrl\":\"https://hooks.example.com/x\"}",
+      "type": "nobody",
+      "enabled": true,
+      "createdAt": "<时刻>",
+      "updatedAt": "<时刻>",
+      "lastDelivery": null
+    }
+  ],
+  "message": "获取成功",
+  "total": 13
+}
+=== 现在会通知什么 → 200 ===
+{ID:1 Name:1-slack- Type:slack Gets:false Problem:no_webhook}
+{ID:2 Name:2-slack-garbage Type:slack Gets:false Problem:no_webhook}
+{ID:3 Name:3-slack-{"webhookUrl":""} Type:slack Gets:false Problem:no_webhook}
+{ID:4 Name:4-slack-{"webhookUrl":5} Type:slack Gets:false Problem:no_webhook}
+{ID:5 Name:5-slack-null Type:slack Gets:false Problem:no_webhook}
+{ID:6 Name:6-slack-not json Type:slack Gets:false Problem:no_webhook}
+{ID:7 Name:7-email- Type:email Gets:false Problem:no_recipients}
+{ID:8 Name:8-email-garbage Type:email Gets:false Problem:no_recipients}
+{ID:9 Name:9-email-{"toAddresses":null} Type:email Gets:false Problem:no_recipients}
+{ID:10 Name:10-email-{"toAddresses":"a"} Type:email Gets:false Problem:no_recipients}
+{ID:11 Name:11-email-{"toAddresses":["a@example.com"],"smtpHost":"old.example.com"} Type:email Gets:false Problem:no_smtp}
+{ID:12 Name:12-nobody- Type:nobody Gets:false Problem:unsupported}
+{ID:13 Name:13-nobody-{"webhookUrl":"https://hooks.example.com/x"} Type:nobody Gets:false Problem:unsupported}
+=== 测试发送 1 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 2 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 3 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 4 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 5 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 6 → 400 ===
+{
+  "error": "接收人配置不完整：未配置 Webhook 地址",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "webhook_missing"
+}
+=== 测试发送 7 → 400 ===
+{
+  "error": "接收人配置不完整：未配置收件人",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "to_missing"
+}
+=== 测试发送 8 → 400 ===
+{
+  "error": "接收人配置不完整：未配置收件人",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "to_missing"
+}
+=== 测试发送 9 → 400 ===
+{
+  "error": "接收人配置不完整：未配置收件人",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "to_missing"
+}
+=== 测试发送 10 → 400 ===
+{
+  "error": "接收人配置不完整：未配置收件人",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "to_missing"
+}
+=== 测试发送 11 → 400 ===
+{
+  "error": "接收人配置不完整：未配置发件设置（通知设置 → 接收人 → 邮件发件设置）",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "smtp_missing"
+}
+=== 测试发送 12 → 400 ===
+{
+  "error": "该接收人类型暂不支持发送"
+}
+=== 测试发送 13 → 400 ===
+{
+  "error": "该接收人类型暂不支持发送"
+}
+=== 只改名字 1 → 200 ===
+{
+  "data": {
+    "id": 1,
+    "name": "renamed-1",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 2 → 200 ===
+{
+  "data": {
+    "id": 2,
+    "name": "renamed-2",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 3 → 200 ===
+{
+  "data": {
+    "id": 3,
+    "name": "renamed-3",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 4 → 200 ===
+{
+  "data": {
+    "id": 4,
+    "name": "renamed-4",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 5 → 200 ===
+{
+  "data": {
+    "id": 5,
+    "name": "renamed-5",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 6 → 200 ===
+{
+  "data": {
+    "id": 6,
+    "name": "renamed-6",
+    "type": "slack",
+    "enabled": true,
+    "slack": {
+      "webhookConfigured": false
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 7 → 200 ===
+{
+  "data": {
+    "id": 7,
+    "name": "renamed-7",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": []
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 8 → 200 ===
+{
+  "data": {
+    "id": 8,
+    "name": "renamed-8",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": []
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 9 → 200 ===
+{
+  "data": {
+    "id": 9,
+    "name": "renamed-9",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": []
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 10 → 200 ===
+{
+  "data": {
+    "id": 10,
+    "name": "renamed-10",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": []
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 11 → 200 ===
+{
+  "data": {
+    "id": 11,
+    "name": "renamed-11",
+    "type": "email",
+    "enabled": true,
+    "email": {
+      "toAddresses": [
+        "a@example.com"
+      ]
+    },
+    "createdAt": "<时刻>",
+    "updatedAt": "<时刻>",
+    "lastDelivery": null
+  },
+  "message": "已更新"
+}
+=== 只改名字 12 → 400 ===
+{
+  "error": "通知设置不合规：邮件接收人必须填写收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 只改名字 13 → 400 ===
+{
+  "error": "通知设置不合规：邮件接收人必须填写收件人",
+  "code": "invalid_params",
+  "field": "toAddresses",
+  "problem": "required"
+}
+=== 库里：只改名字之后 ===
+1 slack {"webhookUrl":""}
+2 slack {"webhookUrl":""}
+3 slack {"webhookUrl":""}
+4 slack {"webhookUrl":""}
+5 slack {"webhookUrl":""}
+6 slack {"webhookUrl":""}
+7 email {"toAddresses":null}
+8 email {"toAddresses":null}
+9 email {"toAddresses":null}
+10 email {"toAddresses":null}
+11 email {"toAddresses":["a@example.com"]}
+12 nobody 
+13 nobody {"webhookUrl":"https://hooks.example.com/x"}
+######## 发送
+=== 邮件，没有发件设置 → 400 ===
+{
+  "error": "接收人配置不完整：未配置发件设置（通知设置 → 接收人 → 邮件发件设置）",
+  "code": "invalid_params",
+  "field": "receiver",
+  "problem": "smtp_missing"
+}
+=== Slack 测试消息 → 200 ===
+{
+  "message": "测试消息已发送"
+}
+POST /services/T000/B000/placeholder-not-real application/json
+{"text":"AtlHyper 测试通知","blocks":[{"type":"section","text":{"type":"mrkdwn","text":"这是一条测试消息，用于验证接收人「值班 \u0026lt;!channel\u0026gt; \u0026amp; co」的配置是否正确。\n发送时间: <时刻>","verbatim":true}}],"unfurl_links":false,"unfurl_media":false}
+=== 邮件测试消息 → 200 ===
+{
+  "message": "测试消息已发送"
+}
+第 1 封
+From: alerts@example.com
+To: a@example.com, b@example.com
+Subject: =?UTF-8?q?AtlHyper_=E6=B5=8B=E8=AF=95=E9=80=9A=E7=9F=A5?=
+Date: <时刻>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: base64
+Content-Language: zh
+
+这是一条测试消息，用于验证接收人「值班 &lt;邮件&gt; &amp; co」的配置是否正确。
+发送时间: <时刻>
+######## 正文
+=== slack 一条（markdown，zh） ===
+标题：[prod] 高 · Deployment shop/api-1 · &lt;!channel&gt; 看 &lt;https://x.example.com|这里&gt; &amp; *粗* `码` 第二行
+*[prod] 高 · Deployment shop/api-1 · &lt;!channel&gt; 看 &lt;https://x.example.com|这里&gt; &amp; *粗* `码` 第二行*
+
+*变化:* 触发
+*主体:* Deployment shop/api-1
+*根因实体:* Pod shop/api-7d9f
+*持续时间:* 1 小时 5 分钟
+*复发次数:* 2
+*开始时间:* <时刻>
+
+<https://atlhyper.example.com/incidents/inc-1|查看事件详情>
+=== slack 两条（markdown，zh） ===
+标题：[prod] 高 · Deployment shop/api-1 风险异常，另有 1 件
+*[prod] 高 · Deployment shop/api-1 风险异常，另有 1 件*
+
+• *高 · Deployment shop/api-1 · a &lt; b &amp; c &gt; d*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-1|查看事件详情>
+
+• *高 · Deployment shop/api-2 · 第二件*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-2|查看事件详情>
+=== slack 太长（markdown，zh） ===
+标题：[prod] 高 · Deployment shop/api-0 风险异常，另有 21 件
+*[prod] 高 · Deployment shop/api-0 风险异常，另有 21 件*
+
+• *高 · Deployment shop/api-0 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-0|查看事件详情>
+
+• *高 · Deployment shop/api-1 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-1|查看事件详情>
+
+• *高 · Deployment shop/api-2 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-2|查看事件详情>
+
+• *高 · Deployment shop/api-3 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-3|查看事件详情>
+
+• *高 · Deployment shop/api-4 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-4|查看事件详情>
+
+• *高 · Deployment shop/api-5 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长*
+    变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+    <https://atlhyper.example.com/incidents/inc-5|查看事件详情>
+
+• *高 · Deployment shop/api-6 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长…
+=== slack 没有 → 没有可渲染的通知 ===
+=== slack 说明（markdown，zh） ===
+标题：[prod] Deployment shop/api · Alice &lt;!here&gt; 认领了这起事件
+*[prod] Deployment shop/api · Alice &lt;!here&gt; 认领了这起事件*
+
+*变化:* 认领
+*主体:* Deployment shop/api
+*留言:* 第一行 &lt;b&gt;
+长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp; 长 &amp;…
+*时间:* <时刻>
+
+<https://atlhyper.example.com/incidents/inc-1|查看事件详情>
+=== email 一条（text，zh） ===
+标题：[prod] 高 · Deployment shop/api-1 · <!channel> 看 <https://x.example.com|这里> & *粗* `码` 第二行
+[prod] 高 · Deployment shop/api-1 · <!channel> 看 <https://x.example.com|这里> & *粗* `码` 第二行
+
+变化: 触发
+主体: Deployment shop/api-1
+根因实体: Pod shop/api-7d9f
+持续时间: 1 小时 5 分钟
+复发次数: 2
+开始时间: <时刻>
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+=== email 两条（text，zh） ===
+标题：[prod] 高 · Deployment shop/api-1 风险异常，另有 1 件
+[prod] 高 · Deployment shop/api-1 风险异常，另有 1 件
+
+- 高 · Deployment shop/api-1 · a < b & c > d
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+- 高 · Deployment shop/api-2 · 第二件
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-2
+=== email 太长（text，zh） ===
+标题：[prod] 高 · Deployment shop/api-0 风险异常，另有 21 件
+[prod] 高 · Deployment shop/api-0 风险异常，另有 21 件
+
+- 高 · Deployment shop/api-0 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-0
+
+- 高 · Deployment shop/api-1 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+- 高 · Deployment shop/api-2 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-2
+
+- 高 · Deployment shop/api-3 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-3
+
+- 高 · Deployment shop/api-4 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-4
+
+- 高 · Deployment shop/api-5 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-5
+
+- 高 · Deployment shop/api-6 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-6
+
+- 高 · Deployment shop/api-7 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-7
+
+- 高 · Deployment shop/api-8 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-8
+
+- 高 · Deployment shop/api-9 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-9
+
+- 高 · Deployment shop/api-10 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-10
+
+- 高 · Deployment shop/api-11 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-11
+
+- 高 · Deployment shop/api-12 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-12
+
+- 高 · Deployment shop/api-13 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-13
+
+- 高 · Deployment shop/api-14 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-14
+
+- 高 · Deployment shop/api-15 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-15
+
+- 高 · Deployment shop/api-16 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-16
+
+- 高 · Deployment shop/api-17 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-17
+
+- 高 · Deployment shop/api-18 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-18
+
+- 高 · Deployment shop/api-19 · 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长
+  变化: 触发 · 根因实体: Pod shop/api-7d9f · 持续时间: 1 小时 5 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-19
+
+另有 2 条未列出
+=== email 没有 → 没有可渲染的通知 ===
+=== email 说明（text，zh） ===
+标题：[prod] Deployment shop/api · Alice <!here> 认领了这起事件
+[prod] Deployment shop/api · Alice <!here> 认领了这起事件
+
+变化: 认领
+主体: Deployment shop/api
+留言: 第一行 <b>
+长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 & 长 &…
+时间: <时刻>
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+=== nobody 一条 → 没有适用于接收人类型 "nobody" 的模板 ===
+=== nobody 两条 → 没有适用于接收人类型 "nobody" 的模板 ===
+=== nobody 太长 → 没有适用于接收人类型 "nobody" 的模板 ===
+=== nobody 没有 → 没有可渲染的通知 ===
+=== nobody 说明 → 没有适用于接收人类型 "nobody" 的模板 ===
+===  一条 → 没有适用于接收人类型 "" 的模板 ===
+===  两条 → 没有适用于接收人类型 "" 的模板 ===
+===  太长 → 没有适用于接收人类型 "" 的模板 ===
+===  没有 → 没有可渲染的通知 ===
+===  说明 → 没有适用于接收人类型 "" 的模板 ===
+=== 一条，真的发出去 ===
+POST /services/T000/B000/placeholder-not-real application/json
+{"text":"[prod] 高 · Deployment shop/api-1 · \u0026lt;!channel\u0026gt; 看 \u0026lt;https://x.example.com|这里\u0026gt; \u0026amp; *粗* `码` 第二行","blocks":[{"type":"section","text":{"type":"mrkdwn","text":"*[prod] 高 · Deployment shop/api-1 · \u0026lt;!channel\u0026gt; 看 \u0026lt;https://x.example.com|这里\u0026gt; \u0026amp; *粗* `码` 第二行*\n\n*变化:* 触发\n*主体:* Deployment shop/api-1\n*根因实体:* Pod shop/api-7d9f\n*持续时间:* 1 小时 5 分钟\n*复发次数:* 2\n*开始时间:* <时刻>\n\n\u003chttps://atlhyper.example.com/incidents/inc-1|查看事件详情\u003e","verbatim":true}}],"unfurl_links":false,"unfurl_media":false}
+第 2 封
+From: alerts@example.com
+To: a@example.com, b@example.com
+Subject: =?UTF-8?q?[prod]_=E9=AB=98_=C2=B7_Deployment_shop/api-1_=C2=B7_<!channel>?= =?UTF-8?q?_=E7=9C=8B_<https://x.example.com|=E8=BF=99=E9=87=8C>_&_*?= =?UTF-8?q?=E7=B2=97*_`=E7=A0=81`_=E7=AC=AC=E4=BA=8C=E8=A1=8C?=
+Date: <时刻>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: base64
+Content-Language: zh
+
+[prod] 高 · Deployment shop/api-1 · <!channel> 看 <https://x.example.com|这里> & *粗* `码` 第二行
+
+变化: 触发
+主体: Deployment shop/api-1
+根因实体: Pod shop/api-7d9f
+持续时间: 1 小时 5 分钟
+复发次数: 2
+开始时间: <时刻>
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+=== Slack 不收 → 502 ===
+{
+  "error": "发送失败: Slack HTTP 404: no_service [已隐藏]",
+  "code": "upstream_unavailable",
+  "field": "receiver",
+  "problem": "send_rejected",
+  "params": {
+    "detail": "Slack HTTP 404: no_service [已隐藏]"
+  }
+}
+=== 邮件服务器不收 → 502 ===
+{
+  "error": "发送失败: SMTP RCPT TO a@example.com: 550 \"no such mailbox TO:\u003ca@example.com\u003e\"",
+  "code": "upstream_unavailable",
+  "field": "receiver",
+  "problem": "send_rejected",
+  "params": {
+    "detail": "SMTP RCPT TO a@example.com: 550 \"no such mailbox TO:\u003ca@example.com\u003e\""
+  }
+}
+=== Slack 连不上 → 502 ===
+{
+  "error": "发送失败: Slack request: dial tcp [已隐藏]: connect: connection refused",
+  "code": "upstream_unavailable",
+  "field": "receiver",
+  "problem": "send_unreachable",
+  "params": {
+    "detail": "Slack request: dial tcp [已隐藏]: connect: connection refused"
+  }
+}

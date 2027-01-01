@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/channel/email"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -39,9 +41,9 @@ func TestNotifyReceiverItem_NeverExposesSecrets(t *testing.T) {
 	const webhook = "https://hooks.example.com/services/T000/B000/placeholder-not-real"
 
 	slack := NotifyReceiverItem(&database.NotifyReceiver{ID: 1, Name: "值班频道", Type: "slack", Enabled: true,
-		Slack: &database.SlackConfig{WebhookURL: webhook}, CreatedAt: notifyAt, UpdatedAt: notifyAt})
+		Config: slack.Config{WebhookURL: webhook}.Stored(), CreatedAt: notifyAt, UpdatedAt: notifyAt})
 	email := NotifyReceiverItem(&database.NotifyReceiver{ID: 2, Name: "运维邮件", Type: "email", Enabled: true,
-		Email: &database.EmailConfig{ToAddresses: []string{"a@example.com"}}})
+		Config: email.Config{ToAddresses: []string{"a@example.com"}}.Stored()})
 
 	if slack.Slack == nil || !slack.Slack.WebhookConfigured || slack.Email != nil {
 		t.Errorf("Slack 接收人转换不对: %+v", slack)

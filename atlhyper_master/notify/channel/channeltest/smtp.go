@@ -21,6 +21,7 @@ type Mail struct {
 	Subject  string
 	Body     string
 	Language string // Content-Language
+	Raw      string // 收到的原文：信头与编了码的正文
 }
 
 // SMTPServer 只听本机
@@ -181,7 +182,7 @@ func (s *SMTPServer) serve(conn net.Conn) {
 
 func parseMail(to, message string) Mail {
 	head, body, _ := strings.Cut(message, "\r\n\r\n")
-	m := Mail{To: to}
+	m := Mail{To: to, Raw: message}
 	for _, line := range strings.Split(head, "\r\n") {
 		name, value, _ := strings.Cut(line, ": ")
 		switch name {

@@ -95,7 +95,7 @@ func lostKeyDatabase(t *testing.T) (db *database.DB, lostID, keptID, receiverID 
 	if err := db.NotifySMTP.Save(ctx, &database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "u", Password: testSMTPPassword}); err != nil {
 		t.Fatal(err)
 	}
-	receiver := &database.NotifyReceiver{Name: "slack", Type: database.NotifyReceiverSlack, Enabled: true, Slack: &database.SlackConfig{WebhookURL: testWebhookURL}}
+	receiver := &database.NotifyReceiver{Name: "slack", Type: "slack", Enabled: true, Config: webhookConfig(testWebhookURL)}
 	if err := db.NotifyReceiver.Create(ctx, receiver); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestCheckEncryptionKey_DiscardBoundToThisMismatch(t *testing.T) {
 	if s, err := db.NotifySMTP.Get(ctx); err != nil || s != nil {
 		t.Errorf("清掉的发件设置按未配置：%+v %v", s, err)
 	}
-	if r, err := db.NotifyReceiver.GetByID(ctx, receiverID); err != nil || r == nil || r.Slack != nil || r.Name != "slack" || !r.Enabled {
+	if r, err := db.NotifyReceiver.GetByID(ctx, receiverID); err != nil || r == nil || r.Config != "" || r.Name != "slack" || !r.Enabled {
 		t.Errorf("清掉的接收人保留名字与开关、配置按未配置：%+v %v", r, err)
 	}
 

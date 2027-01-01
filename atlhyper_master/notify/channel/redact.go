@@ -32,16 +32,14 @@ func ScrubSecrets(text string, secrets ...string) string {
 	return text
 }
 
-// ReceiverSecrets 一个接收人的配置里不得外泄的串。
-//
-// Slack 的 Webhook 地址整体就是凭据；除完整地址外，主机与路径也单独列出 ——
-// 底层网络库的报错常常只带其中一段（如 "lookup <主机>"、"dial tcp <主机:端口>"）。
-// 邮件接收人自身没有凭据：它们在全局发件设置里（见 smtpSecrets），由 ReceiverSender 发送时一并去掉
+// ReceiverSecrets 一个接收人的配置里不得外泄的串，由那一种渠道的说明给。
+// 全局发件设置里的不在这里（见 smtpSecrets），由 ReceiverSender 发送时一并去掉
 func ReceiverSecrets(receiver *database.NotifyReceiver) []string {
-	if receiver.Slack != nil && receiver.Slack.WebhookURL != "" {
-		return webhookSecrets(receiver.Slack.WebhookURL)
+	d, ok := DescriptionOf(receiver.Type)
+	if !ok || d.Secrets == nil {
+		return nil
 	}
-	return nil
+	return d.Secrets(receiver)
 }
 
 // smtpSecrets 发件设置里不得外泄的串：密码，与登录那一步发出去的编码（里面就是用户名与密码，有的服务器会把收到的那一行写进报错）；
@@ -57,8 +55,12 @@ func smtpSecrets(settings *database.NotifySMTP) []string {
 	return secrets
 }
 
-// webhookSecrets Webhook 地址及其各段
-func webhookSecrets(webhookURL string) []string {
+// URLSecrets 整体就是凭据的地址（如 Webhook）：除完整地址外，主机与路径也单独列出——
+// 底层网络库的报错常常只带其中一段（如 "lookup <主机>"、"dial tcp <主机:端口>"）。没填的没有
+func URLSecrets(webhookURL string) []string {
+	if webhookURL == "" {
+		return nil
+	}
 	secrets := []string{webhookURL}
 	parsed, err := url.Parse(webhookURL)
 	if err != nil {

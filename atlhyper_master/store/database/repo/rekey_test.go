@@ -53,7 +53,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if err := db.NotifySMTP.Save(ctx, &database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "u", Password: testSMTPPassword}); err != nil {
 		t.Fatal(err)
 	}
-	receiver := &database.NotifyReceiver{Name: "slack", Type: database.NotifyReceiverSlack, Enabled: true, Slack: &database.SlackConfig{WebhookURL: testWebhookURL}}
+	receiver := &database.NotifyReceiver{Name: "slack", Type: "slack", Enabled: true, Config: webhookConfig(testWebhookURL)}
 	if err := db.NotifyReceiver.Create(ctx, receiver); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if smtp, err := db.NotifySMTP.Get(ctx); err != nil || smtp == nil || smtp.Password != testSMTPPassword {
 		t.Errorf("发件设置 = (%+v, %v)", smtp, err)
 	}
-	if got, err := db.NotifyReceiver.GetByID(ctx, receiver.ID); err != nil || got == nil || got.Slack == nil || got.Slack.WebhookURL != testWebhookURL {
+	if got, err := db.NotifyReceiver.GetByID(ctx, receiver.ID); err != nil || got == nil || got.Config != webhookConfig(testWebhookURL) {
 		t.Errorf("接收人配置 = (%+v, %v)", got, err)
 	}
 	// 解不开的那行原样保留（不覆盖、不清空）

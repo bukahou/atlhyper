@@ -1,5 +1,5 @@
-// Email 通知器（SMTP）
-package channel
+// 发送器（SMTP）
+package email
 
 import (
 	"context"
@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"AtlHyper/atlhyper_master/notify/channel"
 )
 
 const (
@@ -27,8 +29,8 @@ const (
 	mailBodyLineLength = 76
 )
 
-// EmailConfig Email 配置
-type EmailConfig struct {
+// SendConfig 寄一封信要的：全局发件设置与这个接收人的收件人
+type SendConfig struct {
 	SMTPHost     string
 	SMTPPort     int
 	SMTPUser     string
@@ -38,9 +40,9 @@ type EmailConfig struct {
 	ToAddresses  []string
 }
 
-// EmailNotifier Email 通知器
-type EmailNotifier struct {
-	config       EmailConfig
+// Notifier Email 通知器
+type Notifier struct {
+	config       SendConfig
 	dialTimeout  time.Duration
 	totalTimeout time.Duration
 	// startTLSPort 先明文连接再升级的端口；rootCAs 认哪些证书，nil = 系统的。测试里换掉
@@ -48,18 +50,18 @@ type EmailNotifier struct {
 	rootCAs      *x509.CertPool
 }
 
-// NewEmailNotifier 创建 Email 通知器
-func NewEmailNotifier(config EmailConfig) *EmailNotifier {
-	return &EmailNotifier{config: config, dialTimeout: smtpDialTimeout, totalTimeout: smtpTotalTimeout, startTLSPort: smtpSubmissionPort}
+// NewNotifier 创建 Email 通知器
+func NewNotifier(config SendConfig) *Notifier {
+	return &Notifier{config: config, dialTimeout: smtpDialTimeout, totalTimeout: smtpTotalTimeout, startTLSPort: smtpSubmissionPort}
 }
 
 // Name 返回通知器名称
-func (e *EmailNotifier) Name() string {
-	return "email"
+func (e *Notifier) Name() string {
+	return Type
 }
 
 // Send 发送邮件。连接与整体各有超时；调用方的 ctx 更早到期时以它为准
-func (e *EmailNotifier) Send(ctx context.Context, msg *Message) error {
+func (e *Notifier) Send(ctx context.Context, msg *channel.Message) error {
 	deadline := time.Now().Add(e.totalTimeout)
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
 		deadline = ctxDeadline
@@ -70,13 +72,13 @@ func (e *EmailNotifier) Send(ctx context.Context, msg *Message) error {
 	err := e.deliver(ctx, deadline, e.buildMailMessage(msg, time.Now()))
 	if err != nil {
 		// 认证失败等报错来自对端，理论上不带密码；这里再兜一层（类别在丢掉链之前判好）
-		return sendFailure(ErrorKindOf(err), errors.New(ScrubSecrets(err.Error(), e.config.SMTPPassword)))
+		return channel.SendFailure(channel.ErrorKindOf(err), errors.New(channel.ScrubSecrets(err.Error(), e.config.SMTPPassword)))
 	}
 	return nil
 }
 
 // deliver 完成一次 SMTP 对话
-func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message string) error {
+func (e *Notifier) deliver(ctx context.Context, deadline time.Time, message string) error {
 	address := net.JoinHostPort(e.config.SMTPHost, strconv.Itoa(e.config.SMTPPort))
 	tlsConfig := &tls.Config{ServerName: e.config.SMTPHost, MinVersion: tls.VersionTLS12, RootCAs: e.rootCAs}
 	dialer := &net.Dialer{Timeout: e.dialTimeout}
@@ -100,7 +102,7 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 
 	client, err := smtp.NewClient(conn, e.config.SMTPHost)
 	if err != nil {
-		return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("SMTP handshake: %w", err))
+		return channel.SendFailure(unreachableUnlessTimeout(err), fmt.Errorf("SMTP handshake: %w", err))
 	}
 	defer client.Close()
 
@@ -109,41 +111,41 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 		switch {
 		case supportsStartTLS:
 			if err := client.StartTLS(tlsConfig); err != nil {
-				return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("STARTTLS: %w", err))
+				return channel.SendFailure(unreachableUnlessTimeout(err), fmt.Errorf("STARTTLS: %w", err))
 			}
 		case e.config.UseTLS:
-			return sendFailure(SendErrorConfig, errors.New("the SMTP server does not offer STARTTLS, but TLS is required"))
+			return channel.SendFailure(channel.SendErrorConfig, errors.New("the SMTP server does not offer STARTTLS, but TLS is required"))
 		}
 	}
 
 	// PlainAuth 自身拒绝在未加密的非本机连接上发送密码
 	auth := smtp.PlainAuth("", e.config.SMTPUser, e.config.SMTPPassword, e.config.SMTPHost)
 	if err := client.Auth(auth); err != nil {
-		return sendFailure(SendErrorAuth, fmt.Errorf("SMTP AUTH: %w", err))
+		return channel.SendFailure(channel.SendErrorAuth, fmt.Errorf("SMTP AUTH: %w", err))
 	}
 	if err := client.Mail(e.fromAddress()); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP MAIL FROM: %w", err))
+		return channel.SendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP MAIL FROM: %w", err))
 	}
 	for _, recipient := range e.config.ToAddresses {
 		if err := client.Rcpt(recipient); err != nil {
-			return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP RCPT TO %s: %w", recipient, err))
+			return channel.SendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP RCPT TO %s: %w", recipient, err))
 		}
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP DATA: %w", err))
+		return channel.SendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP DATA: %w", err))
 	}
 	if _, err := writer.Write([]byte(message)); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP write body: %w", err))
+		return channel.SendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP write body: %w", err))
 	}
 	if err := writer.Close(); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP end of body: %w", err))
+		return channel.SendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP end of body: %w", err))
 	}
 	return client.Quit()
 }
 
 // fromAddress 发件人；没填时使用 SMTP 账号
-func (e *EmailNotifier) fromAddress() string {
+func (e *Notifier) fromAddress() string {
 	if e.config.FromAddress != "" {
 		return e.config.FromAddress
 	}
@@ -151,7 +153,7 @@ func (e *EmailNotifier) fromAddress() string {
 }
 
 // buildMailMessage 构建邮件（只有纯文本一份）：主题按 RFC 2047 编码，正文按 base64 传输（UTF-8），正文的语言写在 Content-Language
-func (e *EmailNotifier) buildMailMessage(msg *Message, sentAt time.Time) string {
+func (e *Notifier) buildMailMessage(msg *channel.Message, sentAt time.Time) string {
 	recipients := make([]string, len(e.config.ToAddresses))
 	for i, recipient := range e.config.ToAddresses {
 		recipients[i] = singleLine(recipient)
@@ -187,16 +189,16 @@ func singleLine(value string) string {
 
 // rejectedUnlessNet SMTP 命令失败：网络层的错误（超时、断开）按网络归类，否则是对端拒收
 func rejectedUnlessNet(err error) string {
-	if kind := ErrorKindOf(err); kind != SendErrorOther {
+	if kind := channel.ErrorKindOf(err); kind != channel.SendErrorOther {
 		return kind
 	}
-	return SendErrorRejected
+	return channel.SendErrorRejected
 }
 
 // unreachableUnlessTimeout 握手阶段失败：超时按超时，否则算连不上
 func unreachableUnlessTimeout(err error) string {
-	if ErrorKindOf(err) == SendErrorTimeout {
-		return SendErrorTimeout
+	if channel.ErrorKindOf(err) == channel.SendErrorTimeout {
+		return channel.SendErrorTimeout
 	}
-	return SendErrorUnreachable
+	return channel.SendErrorUnreachable
 }

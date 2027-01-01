@@ -1,4 +1,4 @@
-package channel
+package channel_test
 
 import (
 	"bufio"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/email"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -54,11 +56,11 @@ func echoingSMTP(t *testing.T) (port int) {
 func TestReceiverSender_ErrorsDoNotContainCredentials(t *testing.T) {
 	const user, password = "placeholder-smtp-user", "placeholder-smtp-password"
 	encoded := base64.StdEncoding.EncodeToString([]byte("\x00" + user + "\x00" + password))
-	receiver := &database.NotifyReceiver{Type: "email", Email: &database.EmailConfig{ToAddresses: []string{"a@example.com"}}}
+	receiver := &database.NotifyReceiver{Type: "email", Config: email.Config{ToAddresses: []string{"a@example.com"}}.Stored()}
 	for _, deployed := range []bool{true, false} {
 		settings := &database.NotifySMTP{Host: "127.0.0.1", Port: echoingSMTP(t), User: user, Password: password, FromAddress: "noreply@example.com", Deployed: deployed}
-		err := NewReceiverSender(&fakeSMTPReader{settings: settings}).Send(context.Background(), receiver, &Message{Subject: "s", Body: "b"})
-		if ErrorKindOf(err) != SendErrorAuth || !strings.Contains(err.Error(), "authentication failed") {
+		err := channel.NewReceiverSender(&fakeSMTPReader{settings: settings}).Send(context.Background(), receiver, &channel.Message{Subject: "s", Body: "b"})
+		if channel.ErrorKindOf(err) != channel.SendErrorAuth || !strings.Contains(err.Error(), "authentication failed") {
 			t.Fatalf("应是认证没过，服务器说的话还在：%v", err)
 		}
 		if strings.Contains(err.Error(), password) || strings.Contains(err.Error(), encoded) {

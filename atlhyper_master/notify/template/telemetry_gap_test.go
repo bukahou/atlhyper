@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/alert"
-	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 )
 
 // 监控数据断了：断的是什么、从几点起、哪些看不到、先去看哪里；两种断法先看的不同；恢复的一条不再写看不到什么
@@ -19,7 +19,7 @@ func TestRender_TelemetryGap(t *testing.T) {
 		t.Helper()
 		item := Item{Kind: kind, Alert: alert.Alert{Fingerprint: "telemetry:prod", Source: alert.SourceTelemetry, ClusterID: "prod", Severity: alert.SeverityHigh, Status: alert.StatusFiring, Kind: kind,
 			Title: "监控数据断了", Summary: summary, Details: map[string]string{alert.DetailTelemetryGap: how}, StartsAt: renderNow.Add(-12 * time.Minute)}}
-		message, err := renderer.Render(database.NotifyReceiverSlack, []Item{item}, renderNow)
+		message, err := renderer.Render(slack.Type, []Item{item}, renderNow)
 		if err != nil {
 			t.Fatal(err)
 		}

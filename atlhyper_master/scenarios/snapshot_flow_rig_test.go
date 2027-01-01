@@ -47,6 +47,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
@@ -180,7 +181,7 @@ func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 // seed 设置：一个接收人、3 档加白名单、深度分析自动
 func (r *flowRig) seed() {
 	ctx, now := r.t.Context(), time.Now().UTC()
-	r.must(r.db.NotifyReceiver.Create(ctx, &database.NotifyReceiver{Name: "oncall", Type: "slack", Enabled: true, Slack: &database.SlackConfig{WebhookURL: "https://hooks.example.com/oncall"}}))
+	r.must(r.db.NotifyReceiver.Create(ctx, &database.NotifyReceiver{Name: "oncall", Type: "slack", Enabled: true, Config: slack.Config{WebhookURL: "https://hooks.example.com/oncall"}.Stored()}))
 	allow, err := json.Marshal([]model.AutonomyRule{{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}}, {Change: model.ChangeScale, TargetKinds: []string{"Deployment"}}})
 	r.must(err)
 	r.must(r.db.AIAutonomy.SaveWithTriggerMode(ctx, &database.AIAutonomy{ProposePlans: true, AutoExecute: true, AllowlistJSON: string(allow), UpdatedAt: now, UpdatedBy: "alice"}, "", ""))

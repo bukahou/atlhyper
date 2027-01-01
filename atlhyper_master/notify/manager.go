@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/notify/pipeline"
 	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/notify/template"

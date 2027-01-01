@@ -110,13 +110,8 @@ func (h *NotifyHandler) TestReceiver(w http.ResponseWriter, r *http.Request) {
 
 // missingConfigProblem 接收人的配置缺哪一样；说不出是哪一样时按没填
 func missingConfigProblem(err error) string {
-	switch {
-	case errors.Is(err, notify.ErrSMTPNotConfigured):
-		return model.ProblemSMTPMissing
-	case errors.Is(err, notify.ErrWebhookMissing):
-		return model.ProblemWebhookMissing
-	case errors.Is(err, notify.ErrRecipientsMissing):
-		return model.ProblemToMissing
+	if missing := (*notify.MissingConfig)(nil); errors.As(err, &missing) {
+		return missing.Problem
 	}
 	return model.ProblemRequired
 }

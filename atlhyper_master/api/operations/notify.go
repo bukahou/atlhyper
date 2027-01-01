@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
@@ -95,7 +97,7 @@ func (s *NotifyService) requireReceiversExist(ctx context.Context, field string,
 // CreateNotifyReceiver 新建接收人，返回它的 id。没传 enabled 时为启用。
 // 输入不合规 → model.ErrInvalidNotifyInput；名称重复 → database.ErrNotifyReceiverNameTaken
 func (s *NotifyService) CreateNotifyReceiver(ctx context.Context, req *model.NotifyReceiverRequest) (int64, error) {
-	if err := model.ValidateNotifyReceiver(req, true); err != nil {
+	if err := channel.ValidateReceiver(req, true); err != nil {
 		return 0, err
 	}
 	receiver := &database.NotifyReceiver{
@@ -103,7 +105,7 @@ func (s *NotifyService) CreateNotifyReceiver(ctx context.Context, req *model.Not
 		Type:    req.Type,
 		Enabled: req.Enabled == nil || *req.Enabled,
 	}
-	applyReceiverConfig(receiver, req)
+	channel.MergeConfig(receiver, req)
 	if err := s.repos.Receivers.Create(ctx, receiver); err != nil {
 		return 0, err
 	}
@@ -113,7 +115,7 @@ func (s *NotifyService) CreateNotifyReceiver(ctx context.Context, req *model.Not
 
 // UpdateNotifyReceiver 修改接收人。
 //
-// 凭据（webhookUrl）留空 = 保持原值；不带 slack / email 段 = 整段配置保持原值；
+// 凭据留空、不带那一种的配置 = 保持原值；
 // 没传 enabled = 保持原值。换了类型时旧配置作废，必须给出新类型的完整配置。
 // 不存在 → database.ErrNotifyReceiverNotFound；名称重复 → database.ErrNotifyReceiverNameTaken
 func (s *NotifyService) UpdateNotifyReceiver(ctx context.Context, id int64, req *model.NotifyReceiverRequest) error {
@@ -126,42 +128,23 @@ func (s *NotifyService) UpdateNotifyReceiver(ctx context.Context, id int64, req 
 	}
 
 	typeChanged := req.Type != existing.Type
-	if err := model.ValidateNotifyReceiver(req, typeChanged); err != nil {
+	if err := channel.ValidateReceiver(req, typeChanged); err != nil {
 		return err
 	}
 	if typeChanged {
-		existing.Slack, existing.Email = nil, nil
+		existing.Config = ""
 	}
 	existing.Name, existing.Type = strings.TrimSpace(req.Name), req.Type
 	if req.Enabled != nil {
 		existing.Enabled = *req.Enabled
 	}
-	applyReceiverConfig(existing, req)
+	channel.MergeConfig(existing, req)
 
 	if err := s.repos.Receivers.Update(ctx, existing); err != nil {
 		return err
 	}
 	notifyLog.Info("接收人已更新", "id", id, "type", existing.Type)
 	return nil
-}
-
-// applyReceiverConfig 把请求里的配置合并到接收人上：凭据留空时保留接收人上已有的值
-func applyReceiverConfig(receiver *database.NotifyReceiver, req *model.NotifyReceiverRequest) {
-	switch req.Type {
-	case database.NotifyReceiverSlack:
-		if req.Slack == nil || req.Slack.WebhookURL == "" {
-			return
-		}
-		receiver.Slack = &database.SlackConfig{WebhookURL: req.Slack.WebhookURL}
-
-	case database.NotifyReceiverEmail:
-		if req.Email == nil {
-			return
-		}
-		recipients := make([]string, len(req.Email.ToAddresses))
-		copy(recipients, req.Email.ToAddresses)
-		receiver.Email = &database.EmailConfig{ToAddresses: recipients}
-	}
 }
 
 // DeleteNotifyReceiver 删除接收人。

@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -34,18 +35,13 @@ func receiverProblem(r *database.NotifyReceiver, smtp *database.NotifySMTP) stri
 		return model.NotifyReceiverDisabled
 	}
 	_, err := channel.NewReceiverNotifier(r, smtp)
-	switch {
-	case err == nil:
+	if err == nil {
 		return ""
-	case errors.Is(err, channel.ErrWebhookMissing):
-		return model.NotifyReceiverNoWebhook
-	case errors.Is(err, channel.ErrRecipientsMissing):
-		return model.NotifyReceiverNoRecipients
-	case errors.Is(err, channel.ErrSMTPNotConfigured):
-		return model.NotifyReceiverNoSMTP
-	default:
-		return model.NotifyReceiverUnsupported
 	}
+	if missing := (*channel.MissingConfig)(nil); errors.As(err, &missing) {
+		return missing.State
+	}
+	return model.NotifyReceiverUnsupported
 }
 
 func latestDelivery(rows []*database.NotifyDelivery) *database.NotifyDelivery {
