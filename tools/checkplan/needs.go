@@ -29,14 +29,17 @@ var farFromSimulations = []string{
 }
 
 // farFromPages 浏览器测试碰不到的：页面要的接口数据都由假后端给，主控只给网页本身。
-// 主控的其余部分改了也要能启动，那由启动这一层（主控根目录、cmd、config）的改动来触发；没写的一律当成有关
+// 主控的其余部分改了也要能启动，那由启动这一层（主控根目录、wiring、cmd、config）的改动来触发；没写的一律当成有关
 var farFromPages = []string{
 	"atlhyper_agent", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_station", "model", "atlhyper_master/api/gateway/handler",
 	"tools", "deploy", "docs", ".github", ".gitignore", "common/norace", "common/collectorconfig", "common/metricnames",
 }
 
 // pageSide 主控里给网页、启动自己的那几处：别的子目录改了，网页不受影响
-var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config"}
+var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config", "atlhyper_master/wiring"}
+
+// testedFrom 自己没有测试、由别的包的测试守着的包
+var testedFrom = map[string]string{"atlhyper_master/wiring": "atlhyper_master"}
 
 // needsOf 改了这些文件，重的几样各要跑什么
 func needsOf(root string, files []string) ([]need, error) {
@@ -136,7 +139,11 @@ func hasGoFiles(dir, suffix string) bool {
 func racePackagesFor(root string, files []string) need {
 	n := need{kind: "race", why: "没改到有测试的 Go 包"}
 	for _, f := range files {
-		if dir := path.Dir(f); strings.HasSuffix(f, ".go") && dir != "." && hasGoFiles(filepath.Join(root, dir), "_test.go") {
+		dir := path.Dir(f)
+		if tests, ok := testedFrom[dir]; ok {
+			dir = tests
+		}
+		if strings.HasSuffix(f, ".go") && dir != "." && hasGoFiles(filepath.Join(root, dir), "_test.go") {
 			n.what = append(n.what, "./"+dir)
 		}
 	}
