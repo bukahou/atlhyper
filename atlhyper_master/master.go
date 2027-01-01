@@ -163,20 +163,26 @@ func readStartup(cfg *config.AppConfig) (startupParts, error) {
 	return startupParts{startedAt: startedAt, agentEntry: agentEntry, location: opsLocation, telemetry: tel, agentAuth: agentAuthStatus, agentProtocol: agentProtocolStatus}, nil
 }
 
-// NewMaster 创建并初始化 Master 实例
-func NewMaster() (*Master, error) {
-	cfg := &config.GlobalConfig
-	startup, err := readStartup(cfg)
-	if err != nil {
-		return nil, err
-	}
+// moduleParts 各个入口（页面与接口、Station、通知、AI 工具）下面的全部模块，入口要什么从这里取
+type moduleParts struct {
+	storageParts
+	accessParts
+	detectionParts
+	intakeParts
+	stationReadParts
+	investigatingParts
+	watchingParts
+}
+
+// newModules 一段造好了才轮到下一段：后一段要用的，写在它的参数里
+func newModules(cfg *config.AppConfig, opsLocation *time.Location) (moduleParts, error) {
 	data, err := openStorage(cfg)
 	if err != nil {
-		return nil, err
+		return moduleParts{}, err
 	}
 	access, err := newAccess(cfg, data)
 	if err != nil {
-		return nil, err
+		return moduleParts{}, err
 	}
 
 	// 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
@@ -186,120 +192,133 @@ func NewMaster() (*Master, error) {
 
 	detection, err := newDetection(cfg, data)
 	if err != nil {
-		return nil, err
+		return moduleParts{}, err
 	}
 	intake := newIntake(data, access.machines, detection)
-
 	reads := newStationReads(data, detection.engine)
-
-	investigating := newInvestigating(cfg, startup.location, data, detection.engine, reads)
+	investigating := newInvestigating(cfg, opsLocation, data, detection.engine, reads)
 	watching := newWatching(cfg, data, access.machines, detection, reads, investigating)
+
+	return moduleParts{data, access, detection, intake, reads, investigating, watching}, nil
+}
+
+// NewMaster 创建并初始化 Master 实例
+func NewMaster() (*Master, error) {
+	cfg := &config.GlobalConfig
+	startup, err := readStartup(cfg)
+	if err != nil {
+		return nil, err
+	}
+	modules, err := newModules(cfg, startup.location)
+	if err != nil {
+		return nil, err
+	}
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		Machines:   infraquery.MachineDeps{Registry: access.machines, PublicURL: cfg.Server.PublicURL, Disks: watching.capacity, Health: watching.health},
+		Machines:   infraquery.MachineDeps{Registry: modules.machines, PublicURL: cfg.Server.PublicURL, Disks: modules.capacity, Health: modules.health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:      settingsquery.AboutDeps{SchemaVersion: data.db.SchemaVersion, StartedAt: startup.startedAt},
-		LogGaps:    intake.logGaps, Clocks: detection.clocks, Telemetry: detection.telemetryGaps, ChangeEventRepo: data.db.ChangeEvents, WatchStart: data.db.ClusterWatch,
-		ActionPlanRepo: data.db.ActionPlans, LongHistory: reads.hourStats,
+		About:      settingsquery.AboutDeps{SchemaVersion: modules.db.SchemaVersion, StartedAt: startup.startedAt},
+		LogGaps:    modules.logGaps, Clocks: modules.clocks, Telemetry: modules.telemetryGaps, ChangeEventRepo: modules.db.ChangeEvents, WatchStart: modules.db.ClusterWatch,
+		ActionPlanRepo: modules.db.ActionPlans, LongHistory: modules.hourStats,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
-		Evidence: incidentsquery.EvidenceSources{ProbeHosts: reads.probes, Agent: investigating.evidence, Errors: watching.errorGroups,
-			Profiles: watching.profiles, Rightsizing: watching.capacity, PlanProfiles: watching.profiles, Programs: investigating.evidence},
+		Evidence: incidentsquery.EvidenceSources{ProbeHosts: modules.probes, Agent: modules.evidence, Errors: modules.errorGroups,
+			Profiles: modules.profiles, Rightsizing: modules.capacity, PlanProfiles: modules.profiles, Programs: modules.evidence},
 
-		ServiceColors:      intake.serviceColors,
-		IncidentOwnerRepo:  data.db.IncidentOwners,
-		AlertConditionRepo: data.db.AlertConditions,
-		ConditionTargets:   watching.conditions,
-		PostmortemRepo:     data.db.Postmortems,
-		DeliveryRepo:       data.db.NotifyDelivery,
-		PodSeries:          reads.podMetrics,
-		ProbeSeries:        reads.probes,
-		EntryPaths:         reads.entryPaths,
-		History:            investigating.evidence,
-		ProbeStatus:        reads.probes,
-		ProbeList:          reads.probes,
-		RuntimeSeries:      runtimeview.NewRuntimeReader(reads.queries),
-		ErrorGroups:        watching.errorGroups,
-		ErrorGroupNames:    watching.errorGroups,
-		Store:              data.store,
-		Bus:                data.bus,
-		EventRepo:          data.db.Event,
-		SLORepo:            data.db.SLO,
-		AIOpsEngine:        detection.engine,
-		AIOpsAI:            investigating.enricher,
+		ServiceColors:      modules.serviceColors,
+		IncidentOwnerRepo:  modules.db.IncidentOwners,
+		AlertConditionRepo: modules.db.AlertConditions,
+		ConditionTargets:   modules.conditions,
+		PostmortemRepo:     modules.db.Postmortems,
+		DeliveryRepo:       modules.db.NotifyDelivery,
+		PodSeries:          modules.podMetrics,
+		ProbeSeries:        modules.probes,
+		EntryPaths:         modules.entryPaths,
+		History:            modules.evidence,
+		ProbeStatus:        modules.probes,
+		ProbeList:          modules.probes,
+		RuntimeSeries:      runtimeview.NewRuntimeReader(modules.queries),
+		ErrorGroups:        modules.errorGroups,
+		ErrorGroupNames:    modules.errorGroups,
+		Store:              modules.store,
+		Bus:                modules.bus,
+		EventRepo:          modules.db.Event,
+		SLORepo:            modules.db.SLO,
+		AIOpsEngine:        modules.engine,
+		AIOpsAI:            modules.enricher,
 		AdminRepos: query.AdminRepos{
-			Audit:      data.db.Audit,
-			Command:    data.db.Command,
-			AIProvider: data.db.AIProvider, AIKey: data.db.AIKey,
-			AIModel:  data.db.AIModel,
-			AIBudget: data.db.AIRoleBudget,
-			AIReport: data.db.AIReport,
+			Audit:      modules.db.Audit,
+			Command:    modules.db.Command,
+			AIProvider: modules.db.AIProvider, AIKey: modules.db.AIKey,
+			AIModel:  modules.db.AIModel,
+			AIBudget: modules.db.AIRoleBudget,
+			AIReport: modules.db.AIReport,
 		},
 		GitHubRepos: settingsquery.GitHubRepos{
-			GitHubInstall: data.db.GitHubInstall,
+			GitHubInstall: modules.db.GitHubInstall,
 		},
-		UserRepo:     data.db.User,
-		IdentityRepo: data.db.UserIdentity, LocalAccounts: access.localAccounts,
+		UserRepo:     modules.db.User,
+		IdentityRepo: modules.db.UserIdentity, LocalAccounts: modules.localAccounts,
 
-		ClusterRepo:       data.db.Cluster,
+		ClusterRepo:       modules.db.Cluster,
 		ClusterAuthStatus: startup.agentAuth,
 		ClusterProtocol:   startup.agentProtocol,
 
 		NotifyRepos: settingsquery.NotifyRepos{
-			Policy: data.db.NotifyPolicy, Deliveries: data.db.NotifyDelivery,
-			Receivers: data.db.NotifyReceiver, Rules: data.db.NotifyRule, Silences: data.db.NotifySilence,
-			SMTP: data.db.NotifySMTP, AccountMails: data.db.AccountMail, Windows: data.db.MaintenanceWindows, Clusters: data.db.Cluster,
+			Policy: modules.db.NotifyPolicy, Deliveries: modules.db.NotifyDelivery,
+			Receivers: modules.db.NotifyReceiver, Rules: modules.db.NotifyRule, Silences: modules.db.NotifySilence,
+			SMTP: modules.db.NotifySMTP, AccountMails: modules.db.AccountMail, Windows: modules.db.MaintenanceWindows, Clusters: modules.db.Cluster,
 		},
 
-		ServiceAccountRepo: data.db.ServiceAccount,
-		APITokenRepo:       data.db.APIToken,
+		ServiceAccountRepo: modules.db.ServiceAccount,
+		APITokenRepo:       modules.db.APIToken,
 	})
-	watching.errorGroups.SetIncidentProgress(q) // 错误详情里挂着的那起事件查到哪一步
-	investigating.enricher.SetChanges(q)        // 上一份调查结论之后有没有新的变更：没有新证据时自动深度分析沿用它
+	modules.errorGroups.SetIncidentProgress(q) // 错误详情里挂着的那起事件查到哪一步
+	modules.enricher.SetChanges(q)             // 上一份调查结论之后有没有新的变更：没有新证据时自动深度分析沿用它
 	log.Info("查询层初始化完成")
 
 	// SLO、GitHub 集成的写入服务
-	sloOps, githubOps := operations.NewSLOService(data.db.SLO), operations.NewGitHubService(data.db.GitHubInstall)
+	sloOps, githubOps := operations.NewSLOService(modules.db.SLO), operations.NewGitHubService(modules.db.GitHubInstall)
 
 	// 初始化成员管理的写入服务
-	userOps := newMemberService(cfg, data.db, access.sessions, access.localAccounts, access.programs, access.accountMail)
+	userOps := newMemberService(cfg, modules.db, modules.sessions, modules.localAccounts, modules.programs, modules.accountMail)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
-	clusterRegistryOps := operations.NewClusterRegistryService(data.db.Cluster)
+	clusterRegistryOps := operations.NewClusterRegistryService(modules.db.Cluster)
 
 	// 初始化通知设置写入服务（策略、接收人、发件设置、路由规则、静默）
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
-		Policy: data.db.NotifyPolicy, Receivers: data.db.NotifyReceiver, Rules: data.db.NotifyRule, Silences: data.db.NotifySilence,
-		SMTP: data.db.NotifySMTP, Windows: data.db.MaintenanceWindows,
-	}, recentIdentity(cfg, access.sessions))
+		Policy: modules.db.NotifyPolicy, Receivers: modules.db.NotifyReceiver, Rules: modules.db.NotifyRule, Silences: modules.db.NotifySilence,
+		SMTP: modules.db.NotifySMTP, Windows: modules.db.MaintenanceWindows,
+	}, recentIdentity(cfg, modules.sessions))
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
-	serviceAccountOps := operations.NewServiceAccountService(data.db.ServiceAccount, data.db.APIToken, recentIdentity(cfg, access.sessions))
+	serviceAccountOps := operations.NewServiceAccountService(modules.db.ServiceAccount, modules.db.APIToken, recentIdentity(cfg, modules.sessions))
 
 	// 组合统一 Service
-	svc := service.NewService(q, reads.commands, reads.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
+	svc := service.NewService(q, modules.commands, modules.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := watchReleases(detection.changes, svc, data.db, data.store, reads.queries, reads.hourStats)
+	releaseWatch := watchReleases(modules.changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
 		Port:           cfg.Server.AgentSDKPort,
 		CommandTimeout: cfg.Timeout.CommandPoll,
-		Bus:            data.bus,
+		Bus:            modules.bus,
 		Parallel:       agentsdk.ParallelReads{Ops: cfg.AgentReads.PageQueries, AI: cfg.AgentReads.AIQueries},
-		Processor:      intake.processor,
-		CmdRepo:        data.db.Command,
-		Gate:           investigating.planner,   // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
+		Processor:      modules.processor,
+		CmdRepo:        modules.db.Command,
+		Gate:           modules.planner,         // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
 		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
 
 		AuthMode:         startup.agentEntry.authMode,
-		Clusters:         data.db.Cluster,
+		Clusters:         modules.db.Cluster,
 		AuthStatus:       startup.agentAuth,
 		MaxSnapshotBytes: startup.agentEntry.maxSnapshotBytes,
-		ProbeTargets:     reads.probes,
+		ProbeTargets:     modules.probes,
 		ProtocolStatus:   startup.agentProtocol,
-		Machines:         access.machines,
+		Machines:         modules.machines,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
@@ -307,18 +326,18 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, data.db, detection.engine, data.store, detection.detectors, detection.telemetryGaps, detection.clocks, detection.nodeAgents, missedTroubles(reads.queries, reads.hourStats), startup.location, investigating.writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.engine, modules.store, modules.detectors, modules.telemetryGaps, modules.clocks, modules.nodeAgents, missedTroubles(modules.queries, modules.hourStats), startup.location, modules.writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
 	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
-	investigating.enricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
-	detection.engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
-	detection.engine.SubscribeLinks(alertMgr.OnIncidentLink)
-	detection.engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
-	detection.engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
+	modules.enricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
+	modules.engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
+	modules.engine.SubscribeLinks(alertMgr.OnIncidentLink)
+	modules.engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
+	modules.engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案在等人批准、有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
-	investigating.planner.SubscribeActivity(alertMgr.OnIncidentActivity)
+	modules.planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")
 
 	// 11. 初始化 GitHub Client（可选，未配置则跳过）
@@ -334,7 +353,7 @@ func NewMaster() (*Master, error) {
 			log.Warn("GitHub Client 初始化失败，GitHub 集成不可用", "err", err)
 		} else {
 			// 从数据库恢复 Installation ID
-			inst, _ := data.db.GitHubInstall.Get(context.Background())
+			inst, _ := modules.db.GitHubInstall.Get(context.Background())
 			if inst != nil {
 				if setter, ok := ghClient.(interface{ SetInstallationID(int64) }); ok {
 					setter.SetInstallationID(inst.InstallationID)
@@ -357,40 +376,40 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 11.1 注册 AI 工具（定义都在 investigate/ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
-	environmentCheck := newEnvironmentCheck(data.db, data.store, q, reads.probes, access.machines) // 页面与 AI 的 query_environment 同一份
+	environmentCheck := newEnvironmentCheck(modules.db, modules.store, q, modules.probes, modules.machines) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
-		EntryPaths:  reads.entryPaths,
+		EntryPaths:  modules.entryPaths,
 		Clusters:    svc,
 		Overview:    svc,
-		Commands:    reads.hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
+		Commands:    modules.hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
 		ToolTimeout: cfg.AI.ToolTimeout,
-		AIOps:       detection.engine,
+		AIOps:       modules.engine,
 		SummarizeIncident: func(ctx context.Context, incidentID string) (any, error) {
-			return investigating.enricher.Summarize(ctx, incidentID)
+			return modules.enricher.Summarize(ctx, incidentID)
 		},
-		Snapshots: data.store,
-		Events:    data.db.Event,
+		Snapshots: modules.store,
+		Events:    modules.db.Event,
 		Changes:   svc,
 		Chains:    svc,
-		Pods:      reads.podMetrics,
+		Pods:      modules.podMetrics,
 		SLORoutes: svc,
 		// describe ConfigMap：与页面 ConfigMap 详情同一个查询
 		ConfigMaps: svc,
 		// 页面已有结论的同一个出处
 		SLOView: svc, History: svc,
-		Errors:   watching.errorGroups,
-		Capacity: watching.capacity,
-		Nodes:    svc, Machines: svc, Middleware: svc, Platform: watching.platformHealth, Environment: environmentCheck,
-		Services: svc, ServiceHours: reads.hourStats,
+		Errors:   modules.errorGroups,
+		Capacity: modules.capacity,
+		Nodes:    svc, Machines: svc, Middleware: svc, Platform: modules.platformHealth, Environment: environmentCheck,
+		Services: svc, ServiceHours: modules.hourStats,
 		Incidents:         svc,
 		IncidentsOverview: svc,
-		Releases:          releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: svc, Changes: svc, APM: reads.queries}),
-		Plans:             investigating.planner,
-		Probes:            reads.probes,
+		Releases:          releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: svc, Changes: svc, APM: modules.queries}),
+		Plans:             modules.planner,
+		Probes:            modules.probes,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
-	codeLocateDeps := codelocate.Deps{Snapshots: data.store, Registrations: data.db.CodeRegistrations, Images: intake.imageMeta, History: data.db.CodeLocate, Errors: watching.errorGroups}
+	codeLocateDeps := codelocate.Deps{Snapshots: modules.store, Registrations: modules.db.CodeRegistrations, Images: modules.imageMeta, History: modules.db.CodeLocate, Errors: modules.errorGroups}
 	var ghScope *aitools.GitHubRepoScope
 	if codeHost != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
@@ -400,44 +419,44 @@ func NewMaster() (*Master, error) {
 	codeSources := codelocate.NewCodeLocator(codeLocateDeps)
 	toolDeps.CodeSources, toolDeps.CodeLocator = codeSources, codeSources
 	// 调查与复盘的上下文多「代码位置」一节（挂在事件上的错误由后端先对到代码）；交报告时按同一份代码托管核对代码位置
-	investigating.enricher.SetCodeLocations(codeSources, watching.errorGroups, codeHost)
+	modules.enricher.SetCodeLocations(codeSources, modules.errorGroups, codeHost)
 	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
-	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: data.store})
+	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: modules.store})
 	if codeHost != nil {
-		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: codeHost, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: data.store})
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: codeHost, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: modules.store})
 		toolDeps.GitHub = codeHost
 		toolDeps.GitHubScope = ghScope
 	}
-	aitools.Register(investigating.aiService.Tools(), toolDeps)
+	aitools.Register(modules.aiService.Tools(), toolDeps)
 	// AI 工具底座：对话、深度分析、复盘起草、MCP 调工具的唯一门（权限、敏感上限、审计、下发者、留存都在那一处）
-	toolBase, err := toolbase.NewToolBase(investigating.aiService.Tools(), data.db.Audit, toolbase.Options{ContentRetention: cfg.Database.AIToolResultRetention, TestTools: cfg.TestTools.List()})
+	toolBase, err := toolbase.NewToolBase(modules.aiService.Tools(), modules.db.Audit, toolbase.Options{ContentRetention: cfg.Database.AIToolResultRetention, TestTools: cfg.TestTools.List()})
 	if err != nil {
 		return nil, fmt.Errorf("初始化 AI 工具底座: %w", err)
 	}
-	investigating.aiService.SetToolBase(toolBase)
-	investigating.enricher.SetTools(toolBase) // 初步看法的材料：退出过的容器最后的日志
+	modules.aiService.SetToolBase(toolBase)
+	modules.enricher.SetTools(toolBase) // 初步看法的材料：退出过的容器最后的日志
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
-	investigating.aiService.SetRefResolver(aitools.NewRefResolver(data.store, detection.engine, investigating.planner, reads.podMetrics))
-	investigating.aiService.SetErrorGroupNames(watching.errorGroups) // 步骤里按指纹查错误时写这种错误的名字
-	log.Info("AI 工具注册完成", "tools", investigating.aiService.Tools().Names())
+	modules.aiService.SetRefResolver(aitools.NewRefResolver(modules.store, modules.engine, modules.planner, modules.podMetrics))
+	modules.aiService.SetErrorGroupNames(modules.errorGroups) // 步骤里按指纹查错误时写这种错误的名字
+	log.Info("AI 工具注册完成", "tools", modules.aiService.Tools().Names())
 
 	// 11.2 MCP 入口（可选），与网页同一个端口
 	var mcpEntry gateway.MCPEntry
-	if access.programs.Enabled() {
-		if mcpEntry, err = newMCPServer(cfg, svc, data.db, access.programs, investigating.aiService.Tools(), toolBase); err != nil {
+	if modules.programs.Enabled() {
+		if mcpEntry, err = newMCPServer(cfg, svc, modules.db, modules.programs, modules.aiService.Tools(), toolBase); err != nil {
 			return nil, err
 		}
 	}
 
 	// 12. 初始化 Gateway
 	// 12.1 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, data.db, svc, userOps.SignOutEverywhere, access.sessions)
+	externalLogin, err := newExternalLogin(cfg, modules.db, svc, userOps.SignOutEverywhere, modules.sessions)
 	if err != nil {
 		return nil, err
 	}
 
 	// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
-	incidentFlow := incidentflow.NewIncidentFlow(data.db.IncidentOwners, data.db.AIOpsIncident, data.db.User, func(role int) bool {
+	incidentFlow := incidentflow.NewIncidentFlow(modules.db.IncidentOwners, modules.db.AIOpsIncident, modules.db.User, func(role int) bool {
 		return middleware.Allowed(role, middleware.PermIncidentManage)
 	})
 	incidentFlow.SubscribeActivity(alertMgr.OnIncidentActivity)
@@ -447,98 +466,98 @@ func NewMaster() (*Master, error) {
 	}
 	gw := gateway.NewServer(gateway.Config{
 		MCP:                mcpEntry,
-		Programs:           access.programs,
-		Machines:           access.machines,
+		Programs:           modules.programs,
+		Machines:           modules.machines,
 		Port:               cfg.Server.GatewayPort,
 		Service:            svc,
-		Sessions:           access.sessions,
-		Database:           data.db,
-		AIService:          investigating.aiService,
-		AnalyzeTrigger:     investigating.enricher,
+		Sessions:           modules.sessions,
+		Database:           modules.db,
+		AIService:          modules.aiService,
+		AnalyzeTrigger:     modules.enricher,
 		GitHubClient:       ghClient,
 		ExternalLogin:      externalLogin,
-		LocalAccounts:      access.localAccounts,
+		LocalAccounts:      modules.localAccounts,
 		NotifyTester:       alertMgr, // 接收人测试发送走网关（同一套权限与审计）
-		Planner:            investigating.planner,
-		Autonomy:           investigating.autonomy,
-		WritingLanguage:    investigating.writingLanguage,
-		Conditions:         watching.conditions,
-		Capacity:           watching.capacity,
-		ErrorGroups:        watching.errorGroups,
+		Planner:            modules.planner,
+		Autonomy:           modules.autonomy,
+		WritingLanguage:    modules.writingLanguage,
+		Conditions:         modules.conditions,
+		Capacity:           modules.capacity,
+		ErrorGroups:        modules.errorGroups,
 		CodeChanges:        codeChanges,
 		CodeSources:        codeSources,
 		CodeLocate:         codeSources,
-		Profiles:           watching.profiles,
-		Detectors:          detection.detectors,
-		Probes:             reads.probes,
-		PlatformHealth:     watching.platformHealth,
+		Profiles:           modules.profiles,
+		Detectors:          modules.detectors,
+		Probes:             modules.probes,
+		PlatformHealth:     modules.platformHealth,
 		Environment:        environmentCheck,
-		EntryPaths:         reads.entryPaths,
-		Postmortems:        watching.postmortems,
+		EntryPaths:         modules.entryPaths,
+		Postmortems:        modules.postmortems,
 		IncidentFlow:       incidentFlow,
-		NewUsuals:          detection.engine,
-		PodMetrics:         reads.podMetrics,
-		AgentQueries:       reads.queries,
-		ConformanceRecheck: conformance.NewRechecker(reads.commands, nil).WithMemory(intake.conformance).WithCodeSources(codeSources),
+		NewUsuals:          modules.engine,
+		PodMetrics:         modules.podMetrics,
+		AgentQueries:       modules.queries,
+		ConformanceRecheck: conformance.NewRechecker(modules.commands, nil).WithMemory(modules.conformance).WithCodeSources(codeSources),
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
-		OwnAITools:            ownAITools(cfg, investigating.aiService.Tools().Names(), access.programs.Enabled(), data.db.AIToolStats),
+		OwnAITools:            ownAITools(cfg, modules.aiService.Tools().Names(), modules.programs.Enabled(), modules.db.AIToolStats),
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
 	return &Master{
-		store:         data.store,
-		bus:           data.bus,
-		database:      data.db,
-		recurJournal:  detection.recurJournal,
-		processor:     intake.processor,
+		store:         modules.store,
+		bus:           modules.bus,
+		database:      modules.db,
+		recurJournal:  modules.recurJournal,
+		processor:     modules.processor,
 		service:       svc,
 		agentSDK:      agentServer,
 		gateway:       gw,
 		externalLogin: externalLogin,
-		localAccounts: access.localAccounts,
-		programs:      access.programs,
-		machines:      access.machines,
+		localAccounts: modules.localAccounts,
+		programs:      modules.programs,
+		machines:      modules.machines,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
-		eventPersist:  detection.eventPersist,
+		eventPersist:  modules.eventPersist,
 		alertManager:  alertMgr,
-		aiopsEngine:   detection.engine,
-		aiopsEnricher: investigating.enricher,
-		planner:       investigating.planner,
-		profileHints:  watching.profileHints,
-		conditions:    watching.conditions,
-		postmortems:   watching.postmortems,
-		capacity:      watching.capacity,
-		health:        watching.health,
-		errorGroups:   watching.errorGroups,
-		hourStats:     reads.hourStats,
+		aiopsEngine:   modules.engine,
+		aiopsEnricher: modules.enricher,
+		planner:       modules.planner,
+		profileHints:  modules.profileHints,
+		conditions:    modules.conditions,
+		postmortems:   modules.postmortems,
+		capacity:      modules.capacity,
+		health:        modules.health,
+		errorGroups:   modules.errorGroups,
+		hourStats:     modules.hourStats,
 		releaseWatch:  releaseWatch,
 		telemetry:     startup.telemetry,
 
-		serviceWorkloads: intake.serviceWorkloads,
-		imageMeta:        intake.imageMeta,
-		codeRefresher:    intake.codeRefresher,
+		serviceWorkloads: modules.serviceWorkloads,
+		imageMeta:        modules.imageMeta,
+		codeRefresher:    modules.codeRefresher,
 
-		lostResults: reads.commands,
+		lostResults: modules.commands,
 
-		retentionJobs: append(hourStatsRetention(reads.hourStats), []retentionJob{
-			{name: "已结束（退出、作废、过期）的登录会话", keep: session.EndedRetention, purge: data.db.AuthSessions.DeleteEndedBefore},
-			{name: "给成员寄的信寄成没有", keep: accountmail.Retention, purge: data.db.AccountMail.DeleteBefore},
-			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: reads.commands.PurgeHistoryBefore},
-			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: data.db.Audit.DeleteBefore},
-			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: data.db.AIOpsIncident.DeleteResolvedBefore},
+		retentionJobs: append(hourStatsRetention(modules.hourStats), []retentionJob{
+			{name: "已结束（退出、作废、过期）的登录会话", keep: session.EndedRetention, purge: modules.db.AuthSessions.DeleteEndedBefore},
+			{name: "给成员寄的信寄成没有", keep: accountmail.Retention, purge: modules.db.AccountMail.DeleteBefore},
+			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: modules.commands.PurgeHistoryBefore},
+			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: modules.db.Audit.DeleteBefore},
+			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: modules.db.AIOpsIncident.DeleteResolvedBefore},
 			// 挂在事件上的方案随事件删；不挂的（容量页、手动建的）按同一个保留期、从方案自己结束时算
-			{name: "不挂在事件上的方案", keep: cfg.Database.AIOpsIncidentRetention, purge: investigating.planner.PurgeDetachedBefore},
-			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: data.db.AIReport.DeleteBefore},
+			{name: "不挂在事件上的方案", keep: cfg.Database.AIOpsIncidentRetention, purge: modules.planner.PurgeDetachedBefore},
+			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: modules.db.AIReport.DeleteBefore},
 			// AI 读到的内容档原文：到期只清内容、行保留（工具调用与结果要成对）
-			{name: "AI 对话工具结果原文", keep: cfg.Database.AIToolResultRetention, purge: data.db.AIMessage.ClearToolContentBefore},
-			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: data.db.AIReport.ClearStepContentBefore},
+			{name: "AI 对话工具结果原文", keep: cfg.Database.AIToolResultRetention, purge: modules.db.AIMessage.ClearToolContentBefore},
+			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: modules.db.AIReport.ClearStepContentBefore},
 			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
-			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: data.db.AIConversation.DeleteInactiveBefore},
-			{name: "变更记录", keep: record.Keep, purge: data.db.ChangeEvents.DeleteBefore},
-			{name: "剖析结果", keep: profiles.Retention, purge: data.db.Profile.DeleteBefore},
-			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: data.db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
+			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: modules.db.AIConversation.DeleteInactiveBefore},
+			{name: "变更记录", keep: record.Keep, purge: modules.db.ChangeEvents.DeleteBefore},
+			{name: "剖析结果", keep: profiles.Retention, purge: modules.db.Profile.DeleteBefore},
+			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: modules.db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 		}...),
 	}, nil
 }
