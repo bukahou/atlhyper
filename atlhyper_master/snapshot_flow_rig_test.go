@@ -43,7 +43,7 @@ import (
 	"AtlHyper/atlhyper_master/notify/notifier/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
-	"AtlHyper/atlhyper_master/services/serviceworkload"
+	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -99,7 +99,7 @@ type flowMaster struct {
 	store      datahub.Store
 	bus        mq.CommandBus
 	events     *eventsync.EventPersistService
-	workloads  serviceworkload.Memory
+	workloads  servicememory.Memory
 	engine     aiops.Engine
 	proc       processor.Processor
 	enricher   *enricher.Enricher
@@ -201,7 +201,7 @@ func (r *flowRig) assemble() {
 		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	entryPaths := newEntryPaths(db, m.store, m.engine)
 	m.releases = watchScene(r.probed, m, recorder)
-	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+	m.workloads = servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks, m.nodeAgents), OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {
 			r.t.Logf("事件同步：%v", err)

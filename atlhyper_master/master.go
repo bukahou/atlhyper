@@ -79,8 +79,8 @@ import (
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/services/runtimeview"
+	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/services/servicenaming"
-	"AtlHyper/atlhyper_master/services/serviceworkload"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -133,7 +133,7 @@ type Master struct {
 	telemetry     *telemetry.Provider
 
 	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
-	serviceWorkloads serviceworkload.Memory
+	serviceWorkloads servicememory.Memory
 
 	// 代码来源：镜像标注的缓存（启动时读回）与后台任务（版本历史、读镜像标注）
 	imageMeta     *imagemeta.Cache
@@ -261,7 +261,7 @@ func NewMaster() (*Master, error) {
 	log.Info("AIOps 引擎初始化完成")
 
 	// 4.5 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
-	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+	serviceWorkloads := servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewReportMemory().WithStore(db.ConformanceReport)
 	if err := conformanceMemory.Restore(context.Background()); err != nil {
 		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)

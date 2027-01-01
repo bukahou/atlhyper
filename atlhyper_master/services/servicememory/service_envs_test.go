@@ -1,4 +1,4 @@
-package serviceworkload
+package servicememory
 
 import (
 	"testing"
