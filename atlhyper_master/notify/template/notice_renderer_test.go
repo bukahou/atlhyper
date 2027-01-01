@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/channel/email"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master/store/database"
 )
 
 // zh 中文的文案
@@ -53,7 +54,7 @@ func TestRenderNoticeSlack(t *testing.T) {
 	n := &alert.Notice{Kind: aiops.ActivityHandedOff, IncidentID: "inc-1", ClusterID: "prod", Subject: "shop/deployment/api",
 		Details:   map[string]string{alert.NoticeDetailActor: "<!channel>", alert.NoticeDetailTo: "Bob", alert.NoticeDetailNote: "a <b> & c"},
 		CreatedAt: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)}
-	msg, err := r.RenderNotice(database.NotifyReceiverSlack, n, n.CreatedAt)
+	msg, err := r.RenderNotice(slack.Type, n, n.CreatedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
 	n := &alert.Notice{Kind: aiops.ActivityPlanRolledBack, IncidentID: "inc-1", ClusterID: "prod", Subject: "shop/deployment/api",
 		Details:   map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanTarget: "shop/statefulset/db"},
 		CreatedAt: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)}
-	msg, err := r.RenderNotice(database.NotifyReceiverEmail, n, n.CreatedAt)
+	msg, err := r.RenderNotice(email.Type, n, n.CreatedAt)
 	if err != nil {
 		t.Fatal(err)
 	}

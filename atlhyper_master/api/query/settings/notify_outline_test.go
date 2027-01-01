@@ -10,6 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/channel/email"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/notify/routing"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -29,7 +31,7 @@ type outlineCase struct {
 const placeholderHook = "https://hooks.example.com/services/T000/B000/placeholder-not-real"
 
 func slackTo(name string) database.NotifyReceiver {
-	return database.NotifyReceiver{Name: name, Type: "slack", Enabled: true, Slack: &database.SlackConfig{WebhookURL: placeholderHook}}
+	return database.NotifyReceiver{Name: name, Type: "slack", Enabled: true, Config: slack.Config{WebhookURL: placeholderHook}.Stored()}
 }
 
 func outlineOf(t *testing.T, c outlineCase) *model.NotifyOutline {
@@ -74,8 +76,8 @@ func outlineOf(t *testing.T, c outlineCase) *model.NotifyOutline {
 
 // fixtureNotifyOutline 网页上没权限时的演示数据，也是浏览器测试用的：接收人与规则和 src/mock/notify/routing.ts 里的一样
 func fixtureNotifyOutline(t *testing.T) *model.NotifyOutline {
-	off := database.NotifyReceiver{Name: "Dev channel", Type: "slack", Slack: &database.SlackConfig{}}
-	mail := database.NotifyReceiver{Name: "Ops mail", Type: "email", Enabled: true, Email: &database.EmailConfig{ToAddresses: []string{"oncall@example.com", "sre@example.com"}}}
+	off := database.NotifyReceiver{Name: "Dev channel", Type: "slack", Config: slack.Config{}.Stored()}
+	mail := database.NotifyReceiver{Name: "Ops mail", Type: "email", Enabled: true, Config: email.Config{ToAddresses: []string{"oncall@example.com", "sre@example.com"}}.Stored()}
 	sent := func(id int64, name, status string, at time.Time) *database.NotifyDelivery {
 		return &database.NotifyDelivery{BatchID: name, Fingerprint: "f", ReceiverID: id, ReceiverName: name, Kind: "firing", Status: status, CreatedAt: at, UpdatedAt: at}
 	}
@@ -129,10 +131,10 @@ func lines(o *model.NotifyOutline, source string) []string {
 }
 
 func TestNotifyOutline(t *testing.T) {
-	onCall, mail := slackTo("值班"), database.NotifyReceiver{Name: "邮件", Type: "email", Enabled: true, Email: &database.EmailConfig{ToAddresses: []string{"alice@example.com"}}}
+	onCall, mail := slackTo("值班"), database.NotifyReceiver{Name: "邮件", Type: "email", Enabled: true, Config: email.Config{ToAddresses: []string{"alice@example.com"}}.Stored()}
 	off := slackTo("停用的")
 	off.Enabled = false
-	noHook := database.NotifyReceiver{Name: "没填", Type: "slack", Enabled: true, Slack: &database.SlackConfig{}}
+	noHook := database.NotifyReceiver{Name: "没填", Type: "slack", Enabled: true, Config: slack.Config{}.Stored()}
 	rule := func(name, min string, clusters, sources []string, to ...int64) database.NotifyRule {
 		return database.NotifyRule{Name: name, Enabled: true, MinSeverity: min, ClusterIDs: clusters, Sources: sources, ReceiverIDs: to}
 	}

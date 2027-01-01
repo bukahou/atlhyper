@@ -244,15 +244,15 @@ func TestNotifyDelivery_LifecycleAndQueries(t *testing.T) {
 
 func slackReceiver(name string) *database.NotifyReceiver {
 	return &database.NotifyReceiver{
-		Name: name, Type: database.NotifyReceiverSlack, Enabled: true,
-		Slack: &database.SlackConfig{WebhookURL: testWebhookURL},
+		Name: name, Type: "slack", Enabled: true,
+		Config: webhookConfig(testWebhookURL),
 	}
 }
 
 func emailReceiver(name string) *database.NotifyReceiver {
 	return &database.NotifyReceiver{
-		Name: name, Type: database.NotifyReceiverEmail, Enabled: true,
-		Email: &database.EmailConfig{ToAddresses: []string{"a@example.com"}},
+		Name: name, Type: "email", Enabled: true,
+		Config: `{"toAddresses":["a@example.com"]}`,
 	}
 }
 
@@ -296,10 +296,10 @@ func TestNotifyReceiver_ConfigEncryptedAtRest(t *testing.T) {
 	if err != nil || len(list) != 2 {
 		t.Fatalf("列表应有 2 个接收人，实际 %d (%v)", len(list), err)
 	}
-	if list[0].Slack == nil || list[0].Slack.WebhookURL != testWebhookURL || list[0].Email != nil {
+	if list[0].Config != webhookConfig(testWebhookURL) {
 		t.Errorf("Slack 接收人解密后不对: %+v", list[0])
 	}
-	if list[1].Email == nil || len(list[1].Email.ToAddresses) != 1 || list[1].Email.ToAddresses[0] != "a@example.com" {
+	if list[1].Config != `{"toAddresses":["a@example.com"]}` {
 		t.Errorf("邮件接收人解密后不对: %+v", list[1])
 	}
 }
@@ -327,16 +327,16 @@ func TestNotifyReceiver_NameUniqueUpdateDelete(t *testing.T) {
 	}
 
 	first.Enabled = false
-	first.Slack.WebhookURL = testWebhookURL + "-rotated"
+	first.Config = webhookConfig(testWebhookURL + "-rotated")
 	if err := db.NotifyReceiver.Update(ctx, first); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.NotifyReceiver.GetByID(ctx, first.ID)
-	if err != nil || got == nil || got.Enabled || got.Slack.WebhookURL != testWebhookURL+"-rotated" {
+	if err != nil || got == nil || got.Enabled || got.Config != webhookConfig(testWebhookURL+"-rotated") {
 		t.Errorf("更新后取回的不对: %+v (%v)", got, err)
 	}
 
-	if err := db.NotifyReceiver.Update(ctx, &database.NotifyReceiver{ID: 999, Name: "无", Type: "slack", Slack: &database.SlackConfig{}}); !errors.Is(err, database.ErrNotifyReceiverNotFound) {
+	if err := db.NotifyReceiver.Update(ctx, &database.NotifyReceiver{ID: 999, Name: "无", Type: "slack", Config: webhookConfig("")}); !errors.Is(err, database.ErrNotifyReceiverNotFound) {
 		t.Errorf("更新不存在的接收人应返回 ErrNotifyReceiverNotFound，实际 %v", err)
 	}
 	if err := db.NotifyReceiver.Delete(ctx, first.ID); err != nil {
@@ -532,4 +532,9 @@ func TestNotifyDeliveryMessage(t *testing.T) {
 	if got, err := db.NotifyDelivery.GetMessage(ctx, 9999); err != nil || got != nil {
 		t.Errorf("不存在的记录：%v %v", got, err)
 	}
+}
+
+// webhookConfig 一份带凭据的配置；里面是什么，仓库不看
+func webhookConfig(url string) database.NotifyReceiverConfig {
+	return database.NotifyReceiverConfig(`{"webhookUrl":"` + url + `"}`)
 }

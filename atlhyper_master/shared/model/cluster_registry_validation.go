@@ -56,13 +56,13 @@ func ValidateClusterProfile(name, description string) error {
 	if utf8.RuneCountInString(description) > maxClusterDescriptionRunes {
 		return fmt.Errorf("%w：描述不能超过 %d 个字", ErrInvalidClusterInput, maxClusterDescriptionRunes)
 	}
-	if containsControlRune(name) || containsControlRune(description) {
+	if ContainsControlRune(name) || ContainsControlRune(description) {
 		return fmt.Errorf("%w：显示名与描述不能包含控制字符", ErrInvalidClusterInput)
 	}
 	return nil
 }
 
-func containsControlRune(text string) bool {
+func ContainsControlRune(text string) bool {
 	for _, char := range text {
 		if unicode.IsControl(char) {
 			return true

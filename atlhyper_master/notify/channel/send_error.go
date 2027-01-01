@@ -26,8 +26,8 @@ type SendError struct {
 func (e *SendError) Error() string { return e.Err.Error() }
 func (e *SendError) Unwrap() error { return e.Err }
 
-// sendFailure 给错误标上类别；err 为 nil 时返回 nil
-func sendFailure(kind string, err error) error {
+// SendFailure 给错误标上类别；err 为 nil 时返回 nil
+func SendFailure(kind string, err error) error {
 	if err == nil {
 		return nil
 	}

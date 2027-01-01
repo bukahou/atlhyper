@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/notify/silence"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -81,7 +83,7 @@ func NotifyDeliveryItems(src []*database.NotifyDelivery) []model.NotifyDelivery 
 
 // NotifyReceiverItem 一个接收人。
 //
-// ⛔ 凭据不写入结果：Webhook 地址只用来判断「是否已配置」
+// ⛔ 凭据不写入结果：配置给看什么由那一种渠道的说明定
 func NotifyReceiverItem(src *database.NotifyReceiver) model.NotifyReceiver {
 	item := model.NotifyReceiver{
 		ID:        src.ID,
@@ -91,16 +93,7 @@ func NotifyReceiverItem(src *database.NotifyReceiver) model.NotifyReceiver {
 		CreatedAt: formatUTC(src.CreatedAt),
 		UpdatedAt: formatUTC(src.UpdatedAt),
 	}
-	switch src.Type {
-	case database.NotifyReceiverSlack:
-		item.Slack = &model.NotifySlackConfig{WebhookConfigured: src.Slack != nil && src.Slack.WebhookURL != ""}
-	case database.NotifyReceiverEmail:
-		email := &model.NotifyEmailConfig{ToAddresses: []string{}}
-		if src.Email != nil {
-			email.ToAddresses = nonNilStrings(src.Email.ToAddresses)
-		}
-		item.Email = email
-	}
+	channel.ShowConfig(src, &item)
 	return item
 }
 

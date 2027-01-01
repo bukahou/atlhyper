@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/notify/pipeline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -69,8 +70,8 @@ func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *re
 
 func addTestReceiver(t *testing.T, db *database.DB, webhookURL string) int64 {
 	t.Helper()
-	receiver := &database.NotifyReceiver{Name: "值班频道", Type: database.NotifyReceiverSlack, Enabled: true,
-		Slack: &database.SlackConfig{WebhookURL: webhookURL}}
+	receiver := &database.NotifyReceiver{Name: "值班频道", Type: slack.Type, Enabled: true,
+		Config: slack.Config{WebhookURL: webhookURL}.Stored()}
 	if err := db.NotifyReceiver.Create(context.Background(), receiver); err != nil {
 		t.Fatal(err)
 	}

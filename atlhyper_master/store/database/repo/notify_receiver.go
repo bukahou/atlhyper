@@ -1,6 +1,6 @@
 // NotifyReceiverRepository 实现。
 //
-// 接收人的配置里有凭据（Webhook 地址、SMTP 密码）：整份配置序列化后加密再落库，读出时解密。
+// 接收人的配置里可能有凭据（如 Webhook 地址）：整份加密再落库，读出时解密。
 // ⛔ 本文件的日志与错误都不带配置内容。
 package repo
 
@@ -27,7 +27,7 @@ func newNotifyReceiverRepo(db *sql.DB, dialect database.NotifyReceiverDialect) *
 }
 
 func (r *notifyReceiverRepo) Create(ctx context.Context, receiver *database.NotifyReceiver) error {
-	encryptedConfig, err := encryptReceiverConfig(receiver)
+	encryptedConfig, err := encryptReceiverConfig(receiver.Config)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (r *notifyReceiverRepo) Create(ctx context.Context, receiver *database.Noti
 }
 
 func (r *notifyReceiverRepo) Update(ctx context.Context, receiver *database.NotifyReceiver) error {
-	encryptedConfig, err := encryptReceiverConfig(receiver)
+	encryptedConfig, err := encryptReceiverConfig(receiver.Config)
 	if err != nil {
 		return err
 	}
@@ -106,71 +106,44 @@ func (r *notifyReceiverRepo) scanDecrypted(rows *sql.Rows) (*database.NotifyRece
 	if err != nil {
 		return nil, err
 	}
-	if err := decryptReceiverConfig(receiver, encryptedConfig); err != nil {
+	if receiver.Config, err = decryptReceiverConfig(encryptedConfig); err != nil {
 		notifyReceiverLog.Error("接收人配置无法解密，按未配置处理", "id", receiver.ID, "type", receiver.Type)
 	}
 	return receiver, nil
 }
 
-// encryptReceiverConfig 按类型取出配置，序列化后加密
-func encryptReceiverConfig(receiver *database.NotifyReceiver) (string, error) {
+// encryptReceiverConfig 整份加密。哪一种渠道、里面是什么，这里不看；没有配置时存空串
+func encryptReceiverConfig(config database.NotifyReceiverConfig) (string, error) {
 	if secretsKeyring == nil {
 		return "", database.ErrNotifyEncryptionUnavailable
 	}
-	var config any
-	switch receiver.Type {
-	case database.NotifyReceiverSlack:
-		config = receiver.Slack
-		if receiver.Slack == nil {
-			config = &database.SlackConfig{}
-		}
-	case database.NotifyReceiverEmail:
-		config = receiver.Email
-		if receiver.Email == nil {
-			config = &database.EmailConfig{}
-		}
-	default:
-		return "", fmt.Errorf("不支持的接收人类型: %s", receiver.Type)
+	if config == "" {
+		return "", nil
 	}
-	plain, err := json.Marshal(config)
-	if err != nil {
-		return "", fmt.Errorf("序列化接收人配置失败")
-	}
-	encrypted, err := secretsKeyring.Encrypt(string(plain))
+	encrypted, err := secretsKeyring.Encrypt(string(config))
 	if err != nil {
 		return "", fmt.Errorf("加密接收人配置失败")
 	}
 	return encrypted, nil
 }
 
-// decryptReceiverConfig 解密并按类型填回 Slack / Email。错误信息不带密文与明文
-func decryptReceiverConfig(receiver *database.NotifyReceiver, encryptedConfig string) error {
+// decryptReceiverConfig 解密。错误信息不带密文与明文
+func decryptReceiverConfig(encryptedConfig string) (database.NotifyReceiverConfig, error) {
 	if encryptedConfig == "" {
-		// 密钥丢了时按显式开关清空的（见 key_discard.go）：没有配置
-		return nil
+		// 没有配置：密钥丢了时按显式开关清空的（见 key_discard.go）也是这样
+		return "", nil
 	}
 	if secretsKeyring == nil {
-		return database.ErrNotifyEncryptionUnavailable
+		return "", database.ErrNotifyEncryptionUnavailable
 	}
 	plain, err := secretsKeyring.Decrypt(encryptedConfig)
 	if err != nil {
-		return fmt.Errorf("解密失败")
+		return "", fmt.Errorf("解密失败")
 	}
-	switch receiver.Type {
-	case database.NotifyReceiverSlack:
-		config := &database.SlackConfig{}
-		if err := json.Unmarshal([]byte(plain), config); err != nil {
-			return fmt.Errorf("配置格式损坏")
-		}
-		receiver.Slack = config
-	case database.NotifyReceiverEmail:
-		config := &database.EmailConfig{}
-		if err := json.Unmarshal([]byte(plain), config); err != nil {
-			return fmt.Errorf("配置格式损坏")
-		}
-		receiver.Email = config
+	if !json.Valid([]byte(plain)) {
+		return "", fmt.Errorf("配置格式损坏")
 	}
-	return nil
+	return database.NotifyReceiverConfig(plain), nil
 }
 
 var _ database.NotifyReceiverRepository = (*notifyReceiverRepo)(nil)

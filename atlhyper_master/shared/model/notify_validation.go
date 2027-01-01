@@ -29,9 +29,7 @@ const (
 	maxNotifyNameRunes      = 64
 	maxNotifyCommentRunes   = 256
 	maxNotifyMatcherLength  = 253 // 集群 ID、命名空间、主体键的长度上限
-	maxNotifyWebhookLength  = 2048
 	maxNotifySecretLength   = 512
-	maxNotifyRecipients     = 50
 	maxNotifyRuleClusters   = 100
 	maxNotifySilencePeriod  = 30 * 24 * time.Hour
 	minNotifyFlapThreshold  = 0
@@ -153,14 +151,14 @@ func validateNotifyReceiverIDs(field string, ids []int64) error {
 	return nil
 }
 
-// validateNotifyName 名称必填、有字数上限、不含控制字符
-func validateNotifyName(name string) error {
+// ValidateNotifyName 名称必填、有字数上限、不含控制字符
+func ValidateNotifyName(name string) error {
 	switch {
 	case strings.TrimSpace(name) == "":
 		return invalidNotify("name", ProblemRequired, nil, "名称不能为空")
 	case utf8.RuneCountInString(name) > maxNotifyNameRunes:
 		return invalidNotify("name", ProblemTooLong, map[string]any{"max": maxNotifyNameRunes}, "名称不能超过 %d 个字", maxNotifyNameRunes)
-	case containsControlRune(name):
+	case ContainsControlRune(name):
 		return invalidNotify("name", ProblemControlChar, nil, "名称不能包含控制字符")
 	}
 	return nil
@@ -169,7 +167,7 @@ func validateNotifyName(name string) error {
 // ValidateNotifyRule 校验路由规则。接收人是否都存在由 service 对照库里的数据检查。
 // receiverIds 可以为空：命中这条规则的告警不发给任何人
 func ValidateNotifyRule(req *NotifyRuleRequest) error {
-	if err := validateNotifyName(req.Name); err != nil {
+	if err := ValidateNotifyName(req.Name); err != nil {
 		return err
 	}
 	if req.MinSeverity != "" {
@@ -210,7 +208,7 @@ func CheckScopeField(kind error, field, value string) error {
 	switch {
 	case len(value) > maxNotifyMatcherLength:
 		return NewInputProblem(kind, field, ProblemTooLong, map[string]any{"max": maxNotifyMatcherLength}, "%s 过长", field)
-	case containsControlRune(value):
+	case ContainsControlRune(value):
 		return NewInputProblem(kind, field, ProblemControlChar, nil, "%s 不能包含控制字符", field)
 	}
 	return nil
@@ -245,7 +243,7 @@ func ParseNotifySilence(req *CreateNotifySilenceRequest, now time.Time) (startsA
 		return fail("comment", ProblemRequired, nil, "说明不能为空")
 	case utf8.RuneCountInString(comment) > maxNotifyCommentRunes:
 		return fail("comment", ProblemTooLong, map[string]any{"max": maxNotifyCommentRunes}, "说明不能超过 %d 个字", maxNotifyCommentRunes)
-	case containsControlRune(comment):
+	case ContainsControlRune(comment):
 		return fail("comment", ProblemControlChar, nil, "说明不能包含控制字符")
 	}
 

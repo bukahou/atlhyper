@@ -1,9 +1,8 @@
-// 告警消息渲染：单条 / 分组 × Slack / 邮件
+// 告警消息渲染：单条 / 分组，照各种通知渠道自己的模板（notify/channel）
 package template
 
 import (
 	"bytes"
-	"embed"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -13,17 +12,14 @@ import (
 
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master/store/database"
 )
 
-//go:embed templates/alert_*.tmpl
-var alertTemplateFS embed.FS
-
 const (
-	// slackBodyLimit Slack 一个文本块的长度上限是 3000 字符，留一点余量；超了整条消息会被拒收
-	slackBodyLimit = 2900
+	layoutSingle = "single" // 一条
+	layoutGroup  = "group"  // 几条合成一条
 	// groupItemLimit 一条分组消息里最多逐条列出多少条告警，其余只报数量
 	groupItemLimit = 20
 	// incidentDetailPath 事件详情页在前端的路径（后面接事件号，作为路径的一段转义）
@@ -60,8 +56,8 @@ type messageView struct {
 	Title     string
 	Items     []itemView
 	Omitted   string // 分组过大时：另有几条没有逐条列出；空 = 都列出了
-	LinkLabel string // 邮件里链接前面的名字
-	LinkText  string // Slack 里链接的字
+	LinkLabel string // 地址原样写出来时前面的名字
+	LinkText  string // 渠道能把字做成链接时用的字
 }
 
 // itemView 模板的输入：消息里的一条告警
@@ -92,14 +88,14 @@ func NewAlertRenderer(publicURL string, location *time.Location, language Langua
 		language:  language,
 		templates: make(map[string]*template.Template),
 	}
-	for _, layout := range []string{"single", "group"} {
-		for _, receiverType := range []string{database.NotifyReceiverSlack, database.NotifyReceiverEmail} {
-			name := fmt.Sprintf("alert_%s_%s", layout, receiverType)
-			parsed, err := template.ParseFS(alertTemplateFS, "templates/"+name+".tmpl")
+	for _, d := range channel.Descriptions() {
+		for layout, text := range map[string]string{layoutSingle: d.Single, layoutGroup: d.Group} {
+			name := layout + "_" + d.Type
+			parsed, err := template.New(name).Parse(text)
 			if err != nil {
 				return nil, fmt.Errorf("解析模板 %s 失败: %w", name, err)
 			}
-			renderer.templates[layout+"_"+receiverType] = parsed
+			renderer.templates[name] = parsed
 		}
 	}
 	return renderer, nil
@@ -116,17 +112,17 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 		said[i].Alert = item.Alert.AsOf(now.In(r.location))
 	}
 	items = said
-	layout := "single"
+	layout := layoutSingle
 	if len(items) > 1 {
-		layout = "group"
+		layout = layoutGroup
 	}
-	tmpl, ok := r.templates[layout+"_"+receiverType]
-	if !ok {
-		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
+	to, tmpl, err := r.templateFor(receiverType, layout)
+	if err != nil {
+		return nil, err
 	}
 
 	// 告警内容来自集群，不可信：每一段动态文字都先处理
-	escape, format := outgoingText(receiverType)
+	escape := outgoingText(to)
 
 	c := wording.Of(r.language())
 	view := messageView{Title: escape(messageTitle(c, items, now)), LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText}
@@ -139,16 +135,31 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 		view.Items = append(view.Items, r.itemView(c, item, now, escape))
 	}
 
+	// 标题也按渠道转义：Slack 把它当作消息的纯文本摘要，同样会解析控制序列
+	return writeMessage(to, tmpl, &view, c.Language)
+}
+
+// templateFor 发往这一种渠道、这一种排法用的模板，与这一种渠道的说明
+func (r *AlertRenderer) templateFor(receiverType, layout string) (*channel.Description, *template.Template, error) {
+	d, _ := channel.DescriptionOf(receiverType)
+	tmpl, ok := r.templates[layout+"_"+receiverType]
+	if !ok {
+		return nil, nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
+	}
+	return &d, tmpl, nil
+}
+
+// writeMessage 照模板写成一条消息，正文超过这一种渠道的上限就截掉
+func writeMessage(to *channel.Description, tmpl *template.Template, view *messageView, language wording.Language) (*channel.Message, error) {
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, view); err != nil {
 		return nil, fmt.Errorf("渲染模板失败: %w", err)
 	}
 	body := strings.TrimSpace(buf.String())
-	if receiverType == database.NotifyReceiverSlack {
-		body = truncateRunes(body, slackBodyLimit)
+	if to.BodyLimit > 0 {
+		body = truncateRunes(body, to.BodyLimit)
 	}
-	// 标题也按接收人类型转义：Slack 把它当作消息的纯文本摘要，同样会解析控制序列
-	return &channel.Message{Subject: view.Title, Body: body, Format: format, Language: string(c.Language)}, nil
+	return &channel.Message{Subject: view.Title, Body: body, Format: to.Format, Language: string(language)}, nil
 }
 
 // RenderTest 测试消息：只用来验证接收人配置能否送达，不对应任何告警
@@ -156,7 +167,7 @@ func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.
 	c := wording.Of(r.language())
 	return &channel.Message{
 		Subject:  c.Message.TestSubject,
-		Body:     wording.Fill(c.Message.TestBody, "receiver", escapeSlack(receiverName), "time", r.formatTime(now)),
+		Body:     wording.Fill(c.Message.TestBody, "receiver", channel.EscapeControl(receiverName), "time", r.formatTime(now)),
 		Format:   "text",
 		Language: string(c.Language),
 	}

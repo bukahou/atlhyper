@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/channel"
+	_ "AtlHyper/atlhyper_master/notify/channel/channels" // 登记各种通知渠道
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/store/database"
 )

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -37,7 +38,7 @@ func newNotifyQueryService(t *testing.T) (*NotifyQuery, *database.DB) {
 func seedReceiver(t *testing.T, db *database.DB, name string, enabled bool) int64 {
 	t.Helper()
 	receiver := &database.NotifyReceiver{Name: name, Type: "slack", Enabled: enabled,
-		Slack: &database.SlackConfig{WebhookURL: "https://hooks.example.com/services/T000/B000/placeholder-not-real"}}
+		Config: slack.Config{WebhookURL: "https://hooks.example.com/services/T000/B000/placeholder-not-real"}.Stored()}
 	if err := db.NotifyReceiver.Create(context.Background(), receiver); err != nil {
 		t.Fatal(err)
 	}

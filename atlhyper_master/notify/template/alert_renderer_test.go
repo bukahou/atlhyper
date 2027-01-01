@@ -204,7 +204,7 @@ func TestRender_LargeGroupIsTruncated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len([]rune(msg.Body)) > slackBodyLimit {
+	if len([]rune(msg.Body)) > 2900 {
 		t.Errorf("Slack 正文超过上限：%d 个字符", len([]rune(msg.Body)))
 	}
 	assertContains(t, msg.Subject, "另有 59 件")

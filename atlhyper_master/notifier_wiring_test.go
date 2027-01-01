@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/notify/channel/channeltest"
+	"AtlHyper/atlhyper_master/notify/channel/email"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/store/database"
@@ -71,7 +72,7 @@ func TestDeployedMailServer_SendsAlerts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receiver := &database.NotifyReceiver{Name: "ops", Type: database.NotifyReceiverEmail, Enabled: true, Email: &database.EmailConfig{ToAddresses: []string{"ops@example.com"}}}
+	receiver := &database.NotifyReceiver{Name: "ops", Type: email.Type, Enabled: true, Config: email.Config{ToAddresses: []string{"ops@example.com"}}.Stored()}
 	if err := db.NotifyReceiver.Create(t.Context(), receiver); err != nil {
 		t.Fatal(err)
 	}

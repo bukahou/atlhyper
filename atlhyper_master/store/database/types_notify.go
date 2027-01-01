@@ -1,11 +1,7 @@
 // 通知模块的持久化模型：策略、告警、送达记录、接收人、路由规则、静默
 package database
 
-import (
-	"time"
-
-	"AtlHyper/atlhyper_master/shared/model"
-)
+import "time"
 
 // NotifyPolicy 全局通知策略（单行）
 type NotifyPolicy struct {
@@ -146,35 +142,26 @@ type NotifyDeliveryQueryOpts struct {
 	Offset      int
 }
 
-// 接收人类型
-const (
-	NotifyReceiverSlack = model.NotifyReceiverSlack
-	NotifyReceiverEmail = model.NotifyReceiverEmail
-)
-
-// NotifyReceiver 接收人。
-//
-// 配置整份加密后落库，仓库读出时解密（Slack 的 Webhook 地址是凭据）。
-// 两者按 Type 只有一个非 nil；配置解不开时两者都为 nil
+// NotifyReceiver 接收人
 type NotifyReceiver struct {
 	ID        int64
 	Name      string
-	Type      string // slack / email
+	Type      string // 哪一种通知渠道；认得哪几种见 notify/channel
 	Enabled   bool
-	Slack     *SlackConfig
-	Email     *EmailConfig
+	Config    NotifyReceiverConfig // 空 = 没有配置，或解不开
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// SlackConfig Slack 配置
-type SlackConfig struct {
-	WebhookURL string `json:"webhookUrl"`
-}
+// NotifyReceiverConfig 接收人的配置：它那一种渠道自己的 JSON，写与读都在那一种的包里（notify/channel/<这一种>）。
+// 里面可能有凭据（如 Webhook 地址）：仓库整份加密后落库，读出时解密；打印出来只有占位文字
+type NotifyReceiverConfig string
 
-// EmailConfig 邮件接收人的配置：只有收件人。发件服务器见全局发件设置 NotifySMTP
-type EmailConfig struct {
-	ToAddresses []string `json:"toAddresses"`
+func (c NotifyReceiverConfig) String() string {
+	if c == "" {
+		return ""
+	}
+	return "[已隐藏]"
 }
 
 // NotifySMTP 全局发件设置（单行）。整份加密后落库，仓库读出时解密

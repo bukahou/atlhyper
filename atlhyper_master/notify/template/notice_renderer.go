@@ -2,7 +2,6 @@
 package template
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"time"
@@ -12,21 +11,20 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master/store/database"
 )
 
 // RenderNotice 把一条说明渲染成发给某类接收人的一条消息：[集群] 主体 · 一句话，下面是逐行的字段与事件链接
 func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now time.Time) (*channel.Message, error) {
-	layout := "single"
+	layout := layoutSingle
 	if len(n.Waiting) > 1 {
-		layout = "group" // 几份方案在等批准：逐份列出
+		layout = layoutGroup // 几份方案在等批准：逐份列出
 	}
-	tmpl, ok := r.templates[layout+"_"+receiverType]
-	if !ok {
-		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
+	to, tmpl, err := r.templateFor(receiverType, layout)
+	if err != nil {
+		return nil, err
 	}
 	// 人名、留言、方案标题来自用户输入与模型，不可信：每一段动态文字都先处理
-	escape, format := outgoingText(receiverType)
+	escape := outgoingText(to)
 
 	c := wording.Of(r.language())
 	label := &c.Message.Labels
@@ -58,15 +56,7 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	if len(n.Waiting) > 0 { // 第一行就说有方案在等批准，要改哪个对象在那句话里
 		view.Title, view.Items = escape(fmt.Sprintf("[%s] %s", n.ClusterID, NoticeSentence(c, n))), r.planWaitingItems(c, n, now, escape)
 	}
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, view); err != nil {
-		return nil, fmt.Errorf("渲染模板失败: %w", err)
-	}
-	body := strings.TrimSpace(buf.String())
-	if receiverType == database.NotifyReceiverSlack {
-		body = truncateRunes(body, slackBodyLimit)
-	}
-	return &channel.Message{Subject: view.Title, Body: body, Format: format, Language: string(c.Language)}, nil
+	return writeMessage(to, tmpl, &view, c.Language)
 }
 
 // noteLines 留言是处理人写的，照他分的行显示，每行各自处理

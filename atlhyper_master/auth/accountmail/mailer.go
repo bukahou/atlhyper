@@ -9,6 +9,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 
 	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/email"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
 )
@@ -106,8 +107,7 @@ func (m *Mailer) post(ctx context.Context, kind Kind, limit int, to string, mess
 	case id == 0:
 		return errors.Join(errOverLimit, m.noteOverLimit(ctx, kind, now))
 	}
-	receiver := &database.NotifyReceiver{Type: database.NotifyReceiverEmail, Email: &database.EmailConfig{ToAddresses: []string{to}}}
-	sendErr := m.sender.Send(ctx, receiver, message)
+	sendErr := m.sender.Send(ctx, email.ReceiverOf(to), message)
 	status := database.AccountMailSuccess
 	if sendErr != nil {
 		status = database.AccountMailFailed

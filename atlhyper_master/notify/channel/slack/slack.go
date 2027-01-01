@@ -1,5 +1,5 @@
-// Slack 通知器（Incoming Webhook）
-package channel
+// 发送器（Incoming Webhook）
+package slack
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"AtlHyper/atlhyper_master/notify/channel"
 )
 
 const (
@@ -21,10 +23,10 @@ const (
 	slackErrorBodyLimit = 200
 )
 
-// SlackNotifier Slack 通知器。
+// Notifier Slack 通知器。
 //
 // ⛔ Webhook 地址本身就是凭据：本类型返回的任何错误都不带它（见 safeError）
-type SlackNotifier struct {
+type Notifier struct {
 	webhookURL string
 	client     *http.Client
 }
@@ -50,9 +52,9 @@ type slackTextBlock struct {
 	Verbatim bool `json:"verbatim"`
 }
 
-// NewSlackNotifier 创建 Slack 通知器
-func NewSlackNotifier(webhookURL string) *SlackNotifier {
-	return &SlackNotifier{
+// NewNotifier 创建 Slack 通知器
+func NewNotifier(webhookURL string) *Notifier {
+	return &Notifier{
 		webhookURL: webhookURL,
 		client: &http.Client{
 			Timeout: slackTimeout,
@@ -63,12 +65,12 @@ func NewSlackNotifier(webhookURL string) *SlackNotifier {
 }
 
 // Name 返回通知器名称
-func (s *SlackNotifier) Name() string {
-	return "slack"
+func (s *Notifier) Name() string {
+	return Type
 }
 
 // Send 发送消息到 Slack
-func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
+func (s *Notifier) Send(ctx context.Context, msg *channel.Message) error {
 	payload := &slackPayload{
 		Text: msg.Subject,
 		Blocks: []slackBlock{
@@ -77,13 +79,13 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return sendFailure(SendErrorOther, fmt.Errorf("encode Slack message: %w", err))
+		return channel.SendFailure(channel.SendErrorOther, fmt.Errorf("encode Slack message: %w", err))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.webhookURL, bytes.NewReader(data))
 	if err != nil {
 		// 这里的错误多半是地址写错了，原文会带上整个地址：不透出细节
-		return sendFailure(SendErrorConfig, errors.New("invalid Slack webhook URL"))
+		return channel.SendFailure(channel.SendErrorConfig, errors.New("invalid Slack webhook URL"))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
@@ -97,9 +99,9 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 		reason, _ := io.ReadAll(io.LimitReader(resp.Body, slackErrorBodyLimit))
 		detail := strings.TrimSpace(string(reason))
 		if detail == "" {
-			return sendFailure(SendErrorRejected, fmt.Errorf("Slack HTTP %d", resp.StatusCode))
+			return channel.SendFailure(channel.SendErrorRejected, fmt.Errorf("Slack HTTP %d", resp.StatusCode))
 		}
-		return sendFailure(SendErrorRejected, errors.New(ScrubSecrets(fmt.Sprintf("Slack HTTP %d: %s", resp.StatusCode, detail), webhookSecrets(s.webhookURL)...)))
+		return channel.SendFailure(channel.SendErrorRejected, errors.New(channel.ScrubSecrets(fmt.Sprintf("Slack HTTP %d: %s", resp.StatusCode, detail), channel.URLSecrets(s.webhookURL)...)))
 	}
 	return nil
 }
@@ -109,11 +111,11 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 // http.Client 的错误是 *url.Error，文案形如 `Post "https://…/services/XXX": dial tcp …` ——
 // 完整地址就在里面。这里只取它包着的底层原因，再把地址的各段（主机、路径）一并抹掉。
 // 返回的是新建的错误，不保留原错误链：调用方用 %v 或 %+v 打印都拿不到地址；类别在丢掉链之前判好
-func (s *SlackNotifier) safeError(action string, err error) error {
+func (s *Notifier) safeError(action string, err error) error {
 	cause := err
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		cause = urlErr.Err
 	}
-	return sendFailure(ErrorKindOf(cause), errors.New(ScrubSecrets(action+": "+cause.Error(), webhookSecrets(s.webhookURL)...)))
+	return channel.SendFailure(channel.ErrorKindOf(cause), errors.New(channel.ScrubSecrets(action+": "+cause.Error(), channel.URLSecrets(s.webhookURL)...)))
 }

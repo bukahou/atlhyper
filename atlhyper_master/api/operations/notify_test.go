@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/channel"
+	emailchannel "AtlHyper/atlhyper_master/notify/channel/email"
+	slackchannel "AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -116,7 +119,7 @@ func TestCreateNotifyReceiver(t *testing.T) {
 
 	slackID := mustCreateReceiver(t, svc, slackReceiverRequest("  值班频道  "))
 	stored, _ := db.NotifyReceiver.GetByID(ctx, slackID)
-	if stored.Name != "值班频道" || !stored.Enabled || stored.Slack.WebhookURL != notifyTestWebhook {
+	if stored.Name != "值班频道" || !stored.Enabled || webhookOf(stored) != notifyTestWebhook {
 		t.Errorf("新建的接收人不对（名称去空白、默认启用）: %+v", stored)
 	}
 
@@ -124,7 +127,7 @@ func TestCreateNotifyReceiver(t *testing.T) {
 	disabled.Enabled = notifyBool(false)
 	emailID := mustCreateReceiver(t, svc, disabled)
 	storedEmail, _ := db.NotifyReceiver.GetByID(ctx, emailID)
-	if storedEmail.Enabled || storedEmail.Email == nil || storedEmail.Email.ToAddresses[0] != "a@example.com" {
+	if storedEmail.Enabled || len(recipientsOf(storedEmail)) != 1 || recipientsOf(storedEmail)[0] != "a@example.com" {
 		t.Errorf("新建的邮件接收人不对: %+v", storedEmail)
 	}
 
@@ -152,7 +155,7 @@ func TestUpdateNotifyReceiver_BlankSecretKeepsStoredValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	slack, _ := db.NotifyReceiver.GetByID(ctx, slackID)
-	if slack.Name != "值班频道（已停用）" || slack.Enabled || slack.Slack.WebhookURL != notifyTestWebhook {
+	if slack.Name != "值班频道（已停用）" || slack.Enabled || webhookOf(slack) != notifyTestWebhook {
 		t.Errorf("凭据留空应保持原值: %+v", slack)
 	}
 
@@ -163,7 +166,7 @@ func TestUpdateNotifyReceiver_BlankSecretKeepsStoredValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	email, _ := db.NotifyReceiver.GetByID(ctx, emailID)
-	if len(email.Email.ToAddresses) != 2 || !email.Enabled {
+	if len(recipientsOf(email)) != 2 || !email.Enabled {
 		t.Errorf("邮件接收人更新不对（收件人应替换、没传 enabled 应保持）: %+v", email)
 	}
 
@@ -172,7 +175,7 @@ func TestUpdateNotifyReceiver_BlankSecretKeepsStoredValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	email, _ = db.NotifyReceiver.GetByID(ctx, emailID)
-	if email.Enabled || len(email.Email.ToAddresses) != 2 {
+	if email.Enabled || len(recipientsOf(email)) != 2 {
 		t.Errorf("不带配置段时配置应整段保持: %+v", email)
 	}
 
@@ -183,8 +186,8 @@ func TestUpdateNotifyReceiver_BlankSecretKeepsStoredValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	slack, _ = db.NotifyReceiver.GetByID(ctx, slackID)
-	if slack.Slack.WebhookURL != notifyTestWebhook+"-rotated" {
-		t.Errorf("给了新凭据应替换: %+v", slack.Slack)
+	if webhookOf(slack) != notifyTestWebhook+"-rotated" {
+		t.Errorf("给了新凭据应替换: %q", webhookOf(slack))
 	}
 }
 
@@ -360,4 +363,12 @@ func TestExpireNotifySilence_BeforeItStarts(t *testing.T) {
 	if stored.EndsAt.After(notifyTestNow) {
 		t.Errorf("撤销后结束时间不应晚于现在: %+v", stored)
 	}
+}
+
+func webhookOf(r *database.NotifyReceiver) string {
+	return channel.DecodeConfig[slackchannel.Config](r).WebhookURL
+}
+
+func recipientsOf(r *database.NotifyReceiver) []string {
+	return channel.DecodeConfig[emailchannel.Config](r).ToAddresses
 }

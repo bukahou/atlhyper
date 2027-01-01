@@ -42,7 +42,7 @@ func ValidateServiceAccountProfile(displayName string, role *int) error {
 	if utf8.RuneCountInString(displayName) > maxServiceAccountDisplayNameRunes {
 		return fmt.Errorf("%w：显示名不能超过 %d 个字", ErrInvalidServiceAccountInput, maxServiceAccountDisplayNameRunes)
 	}
-	if containsControlRune(displayName) {
+	if ContainsControlRune(displayName) {
 		return fmt.Errorf("%w：显示名不能包含控制字符", ErrInvalidServiceAccountInput)
 	}
 	if role == nil {
@@ -73,7 +73,7 @@ func ValidateAPITokenRequest(name string, expiresInDays *int) error {
 	if utf8.RuneCountInString(name) > maxAPITokenNameRunes {
 		return fmt.Errorf("%w：令牌名称不能超过 %d 个字", ErrInvalidServiceAccountInput, maxAPITokenNameRunes)
 	}
-	if containsControlRune(name) {
+	if ContainsControlRune(name) {
 		return fmt.Errorf("%w：令牌名称不能包含控制字符", ErrInvalidServiceAccountInput)
 	}
 	if expiresInDays != nil && (*expiresInDays < 1 || *expiresInDays > MaxAPITokenExpiresInDays) {

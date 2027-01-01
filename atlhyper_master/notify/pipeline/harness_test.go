@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -250,8 +251,8 @@ func (h *harness) advance(d time.Duration) {
 
 func (h *harness) addReceiver(name string) int64 {
 	h.t.Helper()
-	receiver := &database.NotifyReceiver{Name: name, Type: database.NotifyReceiverSlack, Enabled: true,
-		Slack: &database.SlackConfig{WebhookURL: testWebhookURL}}
+	receiver := &database.NotifyReceiver{Name: name, Type: slack.Type, Enabled: true,
+		Config: slack.Config{WebhookURL: testWebhookURL}.Stored()}
 	if err := h.db.NotifyReceiver.Create(context.Background(), receiver); err != nil {
 		h.t.Fatal(err)
 	}

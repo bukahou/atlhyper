@@ -13,6 +13,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/channel/email"
+	"AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -352,8 +354,8 @@ func TestMessageSamples(t *testing.T) {
 				}
 				return m.Subject, m.Body
 			}
-			subject, email := render(database.NotifyReceiverEmail)
-			_, slack := render(database.NotifyReceiverSlack)
+			subject, email := render(email.Type)
+			_, slack := render(slack.Type)
 			for _, text := range []string{subject, email, slack} {
 				if strings.ContainsAny(text, "{}") {
 					t.Errorf("%s · %s 有没填的占位：%s", lang, s.name, text)

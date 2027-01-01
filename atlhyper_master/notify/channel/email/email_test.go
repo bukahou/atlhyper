@@ -1,4 +1,4 @@
-package channel
+package email
 
 import (
 	"bufio"
@@ -11,10 +11,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_master/notify/channel"
 )
 
-func testEmailConfig(host string, port int) EmailConfig {
-	return EmailConfig{
+func testEmailConfig(host string, port int) SendConfig {
+	return SendConfig{
 		SMTPHost: host, SMTPPort: port, SMTPUser: "ops@example.com", SMTPPassword: "placeholder-not-a-real-password",
 		FromAddress: "ops@example.com", ToAddresses: []string{"a@example.com", "b@example.com"},
 	}
@@ -34,9 +36,9 @@ func headerValue(t *testing.T, message, name string) string {
 
 // 邮件主题按 RFC 2047 编码：头部只有 ASCII，解码后与原文一致
 func TestBuildMailMessage_SubjectEncodedPerRFC2047(t *testing.T) {
-	notifier := NewEmailNotifier(testEmailConfig("smtp.example.com", 587))
+	notifier := NewNotifier(testEmailConfig("smtp.example.com", 587))
 	subject := "[prod] 高 · shop/deployment/api · 风险持续偏高"
-	message := notifier.buildMailMessage(&Message{Subject: subject, Body: "第一行\n第二行", Language: "ja"}, time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC))
+	message := notifier.buildMailMessage(&channel.Message{Subject: subject, Body: "第一行\n第二行", Language: "ja"}, time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC))
 
 	head, body, found := strings.Cut(message, "\r\n\r\n")
 	if !found {
@@ -78,8 +80,8 @@ func TestBuildMailMessage_SubjectEncodedPerRFC2047(t *testing.T) {
 
 // 主题里的换行不能变成新的邮件头
 func TestBuildMailMessage_SubjectCannotInjectHeaders(t *testing.T) {
-	notifier := NewEmailNotifier(testEmailConfig("smtp.example.com", 587))
-	message := notifier.buildMailMessage(&Message{Subject: "标题\r\nBcc: attacker@example.com", Body: "正文"}, time.Now())
+	notifier := NewNotifier(testEmailConfig("smtp.example.com", 587))
+	message := notifier.buildMailMessage(&channel.Message{Subject: "标题\r\nBcc: attacker@example.com", Body: "正文"}, time.Now())
 	head, _, _ := strings.Cut(message, "\r\n\r\n")
 	for _, line := range strings.Split(head, "\r\n") {
 		if strings.HasPrefix(strings.ToLower(line), "bcc:") {
@@ -91,7 +93,7 @@ func TestBuildMailMessage_SubjectCannotInjectHeaders(t *testing.T) {
 func TestBuildMailMessage_FromFallsBackToSMTPUser(t *testing.T) {
 	config := testEmailConfig("smtp.example.com", 587)
 	config.FromAddress = ""
-	message := NewEmailNotifier(config).buildMailMessage(&Message{Subject: "s", Body: "b"}, time.Now())
+	message := NewNotifier(config).buildMailMessage(&channel.Message{Subject: "s", Body: "b"}, time.Now())
 	if headerValue(t, message, "From") != "ops@example.com" {
 		t.Errorf("没填发件人时应使用 SMTP 账号")
 	}
@@ -171,9 +173,9 @@ func (s *fakeSMTPServer) serveOne() {
 
 func TestEmailNotifier_SendsThroughSMTPDialogue(t *testing.T) {
 	server := startFakeSMTPServer(t)
-	notifier := NewEmailNotifier(testEmailConfig("127.0.0.1", server.port()))
+	notifier := NewNotifier(testEmailConfig("127.0.0.1", server.port()))
 
-	if err := notifier.Send(context.Background(), &Message{Subject: "告警标题", Body: "正文"}); err != nil {
+	if err := notifier.Send(context.Background(), &channel.Message{Subject: "告警标题", Body: "正文"}); err != nil {
 		t.Fatalf("发送应成功: %v", err)
 	}
 	<-server.done
@@ -215,11 +217,11 @@ func TestEmailNotifier_TotalTimeout(t *testing.T) {
 		}
 	}()
 
-	notifier := NewEmailNotifier(testEmailConfig("127.0.0.1", listener.Addr().(*net.TCPAddr).Port))
+	notifier := NewNotifier(testEmailConfig("127.0.0.1", listener.Addr().(*net.TCPAddr).Port))
 	notifier.totalTimeout = 200 * time.Millisecond
 
 	finished := make(chan error, 1)
-	go func() { finished <- notifier.Send(context.Background(), &Message{Subject: "s", Body: "b"}) }()
+	go func() { finished <- notifier.Send(context.Background(), &channel.Message{Subject: "s", Body: "b"}) }()
 	select {
 	case err := <-finished:
 		if err == nil {
@@ -237,7 +239,7 @@ func TestEmailNotifier_ErrorsDoNotContainPassword(t *testing.T) {
 	listener.Close()
 
 	config := testEmailConfig("127.0.0.1", port)
-	err := NewEmailNotifier(config).Send(context.Background(), &Message{Subject: "s", Body: "b"})
+	err := NewNotifier(config).Send(context.Background(), &channel.Message{Subject: "s", Body: "b"})
 	if err == nil {
 		t.Fatal("应当失败")
 	}
