@@ -6514,6 +6514,12 @@ export interface components {
             lost: components["schemas"]["IntakeLoss"][];
             /** @description 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分 */
             refused: components["schemas"]["IntakeLoss"][];
+            /** @description lost 里几种信号最后一次丢是什么时候；没有丢过时为 null */
+            lostLastAt: string | null;
+            /** @description refused 里几种信号最早从什么时候起没收下；没有时为 null */
+            refusedFrom: string | null;
+            /** @description refused 里几种信号最后一次没收下是什么时候；没有时为 null */
+            refusedTo: string | null;
             /** @description 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null */
             queuePct: number | null;
             /** @description 排到一半以上，写库跟不上；满了之后就不再收 */

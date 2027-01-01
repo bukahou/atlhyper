@@ -6,7 +6,7 @@ import { intakeLines } from "./intake-text";
 
 const now = new Date("2026-12-18T10:00:00");
 const at = (hour: string) => new Date(`2026-12-18T${hour}:00`).toISOString();
-const intake = (over: Partial<TelemetryIntake>): TelemetryIntake => ({ lost: [], refused: [], queuePct: 0, queueFilling: false, recent: false, ...over });
+const intake = (over: Partial<TelemetryIntake>): TelemetryIntake => ({ lost: [], refused: [], lostLastAt: null, refusedFrom: null, refusedTo: null, queuePct: 0, queueFilling: false, recent: false, ...over });
 
 describe("最近一天有没有丢过数据（后端判好、给条数与时刻）", () => {
   it("丢了的说哪几种、多少条、最后一次；没收下的说从什么时候到什么时候、哪些会补上", () => {
@@ -14,6 +14,7 @@ describe("最近一天有没有丢过数据（后端判好、给条数与时刻�
       intake({
         lost: [{ signal: "traces", items: 12800, firstAt: at("02:00"), lastAt: at("03:10") }, { signal: "metrics", items: 900, firstAt: at("02:00"), lastAt: at("02:30") }],
         refused: [{ signal: "logs", items: 40, firstAt: at("01:00"), lastAt: at("01:20") }, { signal: "metrics", items: 7, firstAt: at("00:50"), lastAt: at("01:05") }],
+        lostLastAt: at("03:10"), refusedFrom: at("00:50"), refusedTo: at("01:20"),
       }),
       now,
       popsZh,

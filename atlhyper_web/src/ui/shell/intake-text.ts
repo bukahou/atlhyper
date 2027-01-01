@@ -13,16 +13,14 @@ type Texts = Pick<typeof popsZh, "signals" | "intakeLost" | "intakeLostItem" | "
 export function intakeLines(intake: TelemetryIntake | null, now: Date, texts: Texts): string[] {
   if (!intake) return [];
   const lines: string[] = [];
-  const latest = (list: TelemetryIntake["lost"]) => list.map((x) => x.lastAt).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
-  const earliest = (list: TelemetryIntake["lost"]) => list.map((x) => x.firstAt).reduce((a, b) => (Date.parse(a) < Date.parse(b) ? a : b));
   if (intake.queueFilling && intake.queuePct !== null) lines.push(fill(texts.intakeFilling, { pct: intake.queuePct }));
-  if (intake.lost.length > 0) {
+  if (intake.lostLastAt) {
     const list = intake.lost.map((x) => fill(texts.intakeLostItem, { signal: texts.signals[x.signal], n: grouped(x.items) })).join(texts.silentServiceSep);
-    lines.push(fill(texts.intakeLost, { list, time: shortDateTime(latest(intake.lost), now) }));
+    lines.push(fill(texts.intakeLost, { list, time: shortDateTime(intake.lostLastAt, now) }));
   }
-  if (intake.refused.length > 0) {
+  if (intake.refusedFrom && intake.refusedTo) {
     const signals = intake.refused.map((x) => texts.signals[x.signal]).join(texts.silentServiceSep);
-    lines.push(fill(texts.intakeRefused, { signals, from: shortDateTime(earliest(intake.refused), now), to: shortDateTime(latest(intake.refused), now) }));
+    lines.push(fill(texts.intakeRefused, { signals, from: shortDateTime(intake.refusedFrom, now), to: shortDateTime(intake.refusedTo, now) }));
   }
   return lines;
 }

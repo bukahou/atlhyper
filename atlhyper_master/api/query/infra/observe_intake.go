@@ -45,7 +45,22 @@ func intakeOf(otel *cluster.OTelSnapshot, now time.Time) *model.TelemetryIntake 
 		return list
 	}
 	out.Lost, out.Refused = views(in.Lost), views(in.Refused)
+	_, out.LostLastAt = intakeSpan(out.Lost)
+	out.RefusedFrom, out.RefusedTo = intakeSpan(out.Refused)
 	return out
+}
+
+// intakeSpan 几种信号合起来从什么时候到什么时候；一种都没有时都是 nil。时刻都是同一种写法（UTC，到秒），按字比就是按先后比
+func intakeSpan(list []model.IntakeLoss) (from, to *string) {
+	for _, l := range list {
+		if from == nil || l.FirstAt < *from {
+			from = &l.FirstAt
+		}
+		if to == nil || l.LastAt > *to {
+			to = &l.LastAt
+		}
+	}
+	return from, to
 }
 
 // shiftIntake 各时刻换成主控的钟
@@ -56,6 +71,11 @@ func shiftIntake(in *model.TelemetryIntake, moved func(string) string) {
 	for _, list := range [][]model.IntakeLoss{in.Lost, in.Refused} {
 		for i := range list {
 			list[i].FirstAt, list[i].LastAt = moved(list[i].FirstAt), moved(list[i].LastAt)
+		}
+	}
+	for _, at := range []*string{in.LostLastAt, in.RefusedFrom, in.RefusedTo} {
+		if at != nil {
+			*at = moved(*at)
 		}
 	}
 }

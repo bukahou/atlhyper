@@ -22,7 +22,7 @@ test("往下滚时，页面的字不从顶栏后面透出来", async ({ page, ap
 test("「数据有多新」：最近一天丢过数据、有一阵收不下，点开说得出来；没丢过时一个字都不写", async ({ page, app, backend, t }) => {
   const fresh = sessionData["GET /api/v2/observe/freshness"];
   const lost = { signal: "traces" as const, items: 12800, firstAt: ago(3 * HOUR), lastAt: ago(2 * HOUR) };
-  const intake = { lost: [lost], refused: [{ ...lost, signal: "metrics" as const, items: 7 }], queuePct: 3, queueFilling: false, recent: false };
+  const intake = { lost: [lost], refused: [{ ...lost, signal: "metrics" as const, items: 7 }], lostLastAt: lost.lastAt, refusedFrom: lost.firstAt, refusedTo: lost.lastAt, queuePct: 3, queueFilling: false, recent: false };
   const badge = page.getByRole("banner").locator("button.live");
   await app.open(paths.home());
   await badge.click();

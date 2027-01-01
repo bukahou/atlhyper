@@ -88,10 +88,13 @@
     },
     "intake": {
       "lost": [],
+      "lostLastAt": null,
       "queueFilling": true,
       "queuePct": 60.5,
       "recent": false,
-      "refused": []
+      "refused": [],
+      "refusedFrom": null,
+      "refusedTo": null
     },
     "signals": [
       {

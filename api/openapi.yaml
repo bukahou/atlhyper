@@ -13898,7 +13898,7 @@ components:
       type: object
       additionalProperties: false
       description: 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上
-      required: [lost, refused, queuePct, queueFilling, recent]
+      required: [lost, refused, lostLastAt, refusedFrom, refusedTo, queuePct, queueFilling, recent]
       properties:
         lost:
           type: array
@@ -13910,6 +13910,18 @@ components:
           description: 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分
           items:
             $ref: '#/components/schemas/IntakeLoss'
+        lostLastAt:
+          type: string
+          nullable: true
+          description: lost 里几种信号最后一次丢是什么时候；没有丢过时为 null
+        refusedFrom:
+          type: string
+          nullable: true
+          description: refused 里几种信号最早从什么时候起没收下；没有时为 null
+        refusedTo:
+          type: string
+          nullable: true
+          description: refused 里几种信号最后一次没收下是什么时候；没有时为 null
         queuePct:
           type: number
           nullable: true
