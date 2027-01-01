@@ -40,10 +40,6 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/operations"
-	"AtlHyper/atlhyper_master/api/query"
-	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
-	infraquery "AtlHyper/atlhyper_master/api/query/infra"
-	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -67,7 +63,6 @@ import (
 	"AtlHyper/atlhyper_master/self/selfprofile"
 	"AtlHyper/atlhyper_master/self/telemetry"
 	"AtlHyper/atlhyper_master/services/profiles"
-	"AtlHyper/atlhyper_master/services/runtimeview"
 	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -214,92 +209,7 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
-	q := query.NewQueryService(query.QueryServiceDeps{
-		Machines:   infraquery.MachineDeps{Registry: modules.machines, PublicURL: cfg.Server.PublicURL, Disks: modules.capacity, Health: modules.health},
-		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:      settingsquery.AboutDeps{SchemaVersion: modules.db.SchemaVersion, StartedAt: startup.startedAt},
-		LogGaps:    modules.logGaps, Clocks: modules.clocks, Telemetry: modules.telemetryGaps, ChangeEventRepo: modules.db.ChangeEvents, WatchStart: modules.db.ClusterWatch,
-		ActionPlanRepo: modules.db.ActionPlans, LongHistory: modules.hourStats,
-
-		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
-		Evidence: incidentsquery.EvidenceSources{ProbeHosts: modules.probes, Agent: modules.evidence, Errors: modules.errorGroups,
-			Profiles: modules.profiles, Rightsizing: modules.capacity, PlanProfiles: modules.profiles, Programs: modules.evidence},
-
-		ServiceColors:      modules.serviceColors,
-		IncidentOwnerRepo:  modules.db.IncidentOwners,
-		AlertConditionRepo: modules.db.AlertConditions,
-		ConditionTargets:   modules.conditions,
-		PostmortemRepo:     modules.db.Postmortems,
-		DeliveryRepo:       modules.db.NotifyDelivery,
-		PodSeries:          modules.podMetrics,
-		ProbeSeries:        modules.probes,
-		EntryPaths:         modules.entryPaths,
-		History:            modules.evidence,
-		ProbeStatus:        modules.probes,
-		ProbeList:          modules.probes,
-		RuntimeSeries:      runtimeview.NewRuntimeReader(modules.queries),
-		ErrorGroups:        modules.errorGroups,
-		ErrorGroupNames:    modules.errorGroups,
-		Store:              modules.store,
-		Bus:                modules.bus,
-		EventRepo:          modules.db.Event,
-		SLORepo:            modules.db.SLO,
-		AIOpsEngine:        modules.engine,
-		AIOpsAI:            modules.enricher,
-		AdminRepos: query.AdminRepos{
-			Audit:      modules.db.Audit,
-			Command:    modules.db.Command,
-			AIProvider: modules.db.AIProvider, AIKey: modules.db.AIKey,
-			AIModel:  modules.db.AIModel,
-			AIBudget: modules.db.AIRoleBudget,
-			AIReport: modules.db.AIReport,
-		},
-		GitHubRepos: settingsquery.GitHubRepos{
-			GitHubInstall: modules.db.GitHubInstall,
-		},
-		UserRepo:     modules.db.User,
-		IdentityRepo: modules.db.UserIdentity, LocalAccounts: modules.localAccounts,
-
-		ClusterRepo:       modules.db.Cluster,
-		ClusterAuthStatus: startup.agentAuth,
-		ClusterProtocol:   startup.agentProtocol,
-
-		NotifyRepos: settingsquery.NotifyRepos{
-			Policy: modules.db.NotifyPolicy, Deliveries: modules.db.NotifyDelivery,
-			Receivers: modules.db.NotifyReceiver, Rules: modules.db.NotifyRule, Silences: modules.db.NotifySilence,
-			SMTP: modules.db.NotifySMTP, AccountMails: modules.db.AccountMail, Windows: modules.db.MaintenanceWindows, Clusters: modules.db.Cluster,
-		},
-
-		ServiceAccountRepo: modules.db.ServiceAccount,
-		APITokenRepo:       modules.db.APIToken,
-	})
-	modules.errorGroups.SetIncidentProgress(q) // 错误详情里挂着的那起事件查到哪一步
-	modules.enricher.SetChanges(q)             // 上一份调查结论之后有没有新的变更：没有新证据时自动深度分析沿用它
-	log.Info("查询层初始化完成")
-
-	// SLO、GitHub 集成的写入服务
-	sloOps, githubOps := operations.NewSLOService(modules.db.SLO), operations.NewGitHubService(modules.db.GitHubInstall)
-
-	// 初始化成员管理的写入服务
-	userOps := newMemberService(cfg, modules.db, modules.sessions, modules.localAccounts, modules.programs, modules.accountMail)
-
-	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
-	clusterRegistryOps := operations.NewClusterRegistryService(modules.db.Cluster)
-
-	// 初始化通知设置写入服务（策略、接收人、发件设置、路由规则、静默）
-	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
-		Policy: modules.db.NotifyPolicy, Receivers: modules.db.NotifyReceiver, Rules: modules.db.NotifyRule, Silences: modules.db.NotifySilence,
-		SMTP: modules.db.NotifySMTP, Windows: modules.db.MaintenanceWindows,
-	}, recentIdentity(cfg, modules.sessions))
-
-	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
-	serviceAccountOps := operations.NewServiceAccountService(modules.db.ServiceAccount, modules.db.APIToken, recentIdentity(cfg, modules.sessions))
-
-	// 组合统一 Service
-	svc := service.NewService(q, modules.commands, modules.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
-
-	releaseWatch := watchReleases(modules.changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
+	services := newServices(cfg, startup, modules)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
@@ -376,11 +286,11 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 11.1 注册 AI 工具（定义都在 investigate/ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
-	environmentCheck := newEnvironmentCheck(modules.db, modules.store, q, modules.probes, modules.machines) // 页面与 AI 的 query_environment 同一份
+	environmentCheck := newEnvironmentCheck(modules.db, modules.store, services.query, modules.probes, modules.machines) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
 		EntryPaths:  modules.entryPaths,
-		Clusters:    svc,
-		Overview:    svc,
+		Clusters:    services.facade,
+		Overview:    services.facade,
 		Commands:    modules.hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
 		ToolTimeout: cfg.AI.ToolTimeout,
 		AIOps:       modules.engine,
@@ -389,21 +299,21 @@ func NewMaster() (*Master, error) {
 		},
 		Snapshots: modules.store,
 		Events:    modules.db.Event,
-		Changes:   svc,
-		Chains:    svc,
+		Changes:   services.facade,
+		Chains:    services.facade,
 		Pods:      modules.podMetrics,
-		SLORoutes: svc,
+		SLORoutes: services.facade,
 		// describe ConfigMap：与页面 ConfigMap 详情同一个查询
-		ConfigMaps: svc,
+		ConfigMaps: services.facade,
 		// 页面已有结论的同一个出处
-		SLOView: svc, History: svc,
+		SLOView: services.facade, History: services.facade,
 		Errors:   modules.errorGroups,
 		Capacity: modules.capacity,
-		Nodes:    svc, Machines: svc, Middleware: svc, Platform: modules.platformHealth, Environment: environmentCheck,
-		Services: svc, ServiceHours: modules.hourStats,
-		Incidents:         svc,
-		IncidentsOverview: svc,
-		Releases:          releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: svc, Changes: svc, APM: modules.queries}),
+		Nodes:    services.facade, Machines: services.facade, Middleware: services.facade, Platform: modules.platformHealth, Environment: environmentCheck,
+		Services: services.facade, ServiceHours: modules.hourStats,
+		Incidents:         services.facade,
+		IncidentsOverview: services.facade,
+		Releases:          releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: services.facade, Changes: services.facade, APM: modules.queries}),
 		Plans:             modules.planner,
 		Probes:            modules.probes,
 	}
@@ -420,10 +330,10 @@ func NewMaster() (*Master, error) {
 	toolDeps.CodeSources, toolDeps.CodeLocator = codeSources, codeSources
 	// 调查与复盘的上下文多「代码位置」一节（挂在事件上的错误由后端先对到代码）；交报告时按同一份代码托管核对代码位置
 	modules.enricher.SetCodeLocations(codeSources, modules.errorGroups, codeHost)
-	q.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
-	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: svc, Snapshots: modules.store})
+	services.query.ConformanceQuery.SetCodeSources(codeSources) // 接入体检的「代码来源」一项
+	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Sources: codeSources, Changes: services.facade, Snapshots: modules.store})
 	if codeHost != nil {
-		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: codeHost, Scope: ghScope, Sources: codeSources, Changes: svc, Snapshots: modules.store})
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: codeHost, Scope: ghScope, Sources: codeSources, Changes: services.facade, Snapshots: modules.store})
 		toolDeps.GitHub = codeHost
 		toolDeps.GitHubScope = ghScope
 	}
@@ -443,14 +353,14 @@ func NewMaster() (*Master, error) {
 	// 11.2 MCP 入口（可选），与网页同一个端口
 	var mcpEntry gateway.MCPEntry
 	if modules.programs.Enabled() {
-		if mcpEntry, err = newMCPServer(cfg, svc, modules.db, modules.programs, modules.aiService.Tools(), toolBase); err != nil {
+		if mcpEntry, err = newMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), toolBase); err != nil {
 			return nil, err
 		}
 	}
 
 	// 12. 初始化 Gateway
 	// 12.1 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, modules.db, svc, userOps.SignOutEverywhere, modules.sessions)
+	externalLogin, err := newExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +379,7 @@ func NewMaster() (*Master, error) {
 		Programs:           modules.programs,
 		Machines:           modules.machines,
 		Port:               cfg.Server.GatewayPort,
-		Service:            svc,
+		Service:            services.facade,
 		Sessions:           modules.sessions,
 		Database:           modules.db,
 		AIService:          modules.aiService,
@@ -512,7 +422,7 @@ func NewMaster() (*Master, error) {
 		database:      modules.db,
 		recurJournal:  modules.recurJournal,
 		processor:     modules.processor,
-		service:       svc,
+		service:       services.facade,
 		agentSDK:      agentServer,
 		gateway:       gw,
 		externalLogin: externalLogin,
@@ -532,7 +442,7 @@ func NewMaster() (*Master, error) {
 		health:        modules.health,
 		errorGroups:   modules.errorGroups,
 		hourStats:     modules.hourStats,
-		releaseWatch:  releaseWatch,
+		releaseWatch:  services.releaseWatch,
 		telemetry:     startup.telemetry,
 
 		serviceWorkloads: modules.serviceWorkloads,
