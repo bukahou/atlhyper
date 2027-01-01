@@ -17,9 +17,9 @@ type need struct {
 	why  string
 }
 
-const simulationPackage = "./atlhyper_master"
+const simulationPackage = "./atlhyper_master/scenarios"
 
-// startupDir 主控最外面那个包：只管启动时的先后
+// startupDir 主控最外面那个包：只管启动时的先后，模拟集群不从那里走
 const startupDir = "atlhyper_master"
 
 // farFromSimulations 模拟集群走不到的：接口与网页、登录、备份、各种外部连接。模拟集群那个包把主控的各部分都装了起来，
@@ -41,7 +41,7 @@ var farFromPages = []string{
 // pageSide 主控里给网页、启动自己的那几处：别的子目录改了，网页不受影响
 var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config", "atlhyper_master/wiring"}
 
-// testedFrom 除了自己的测试，还由别的包的测试守着的包：改了它的程序，那几个包也跑
+// testedFrom 除了自己的测试，还由别的包的测试守着的包：改了它的程序，那几个包也跑。
 var testedFrom = map[string][]string{"atlhyper_master/wiring": {startupDir}}
 
 // needsOf 改了这些文件，重的几样各要跑什么

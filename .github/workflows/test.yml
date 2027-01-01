@@ -145,7 +145,7 @@ jobs:
       - name: Test
         run: go test -short -count=1 -timeout 10m $(bash tools/releaseplan/race_packages.sh ${{ matrix.groups }})
 
-  # 带竞态检测的 Go 测试，按包分几份同时跑；主控根目录那一个包最慢，再按测试名分成两份。
+  # 带竞态检测的 Go 测试，按包分几份同时跑；主控根目录与检测情形（atlhyper_master/scenarios）合起来最慢，再按测试名分成两份。
   # -short：重的不在这里，由下面的 heavy 不带竞态检测单独跑（与并发无关，带着要慢几十倍）。
   # -race 需要 cgo，ubuntu-latest 自带 gcc。
   # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败
@@ -223,7 +223,7 @@ jobs:
           RANGE: ${{ matrix.range }}
         run: |
           set -o pipefail
-          go test ./atlhyper_master -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
+          go test ./atlhyper_master/scenarios -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
 
   # 查 ClickHouse 的每个方法在真的库上跑一遍：表由真的采集器建，数据由它写（说明见 storetest 包）。
   # 安装包里写着的版本与准备换成的长期支持版各一次；镜像只在这台机器上用

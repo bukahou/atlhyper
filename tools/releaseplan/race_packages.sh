@@ -4,7 +4,7 @@
 set -euo pipefail
 root=AtlHyper/atlhyper_master
 declare -A named=(
-  [master]="^${root}\$"
+  [master]="^${root}(/scenarios)?\$"
   [storage]="^${root}/(store/database|store/recurjournal|resolve/actions)(/|\$)"
   [aiops]="^${root}/(shared/aiops|shared/severity|shared/subject|detect/aiops|investigate/investigation|investigate/nextstep|detect/alertcond|intake/hourstats)(/|\$)"
   [agent]="^AtlHyper/atlhyper_(agent|station)(/|\$)"
