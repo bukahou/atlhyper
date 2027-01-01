@@ -34,7 +34,7 @@ func (q *QueryService) GetSLOPage(ctx context.Context, clusterID, timeRange, env
 
 // entryEnvironments 每个入口属于哪一组环境：按它背后的服务认
 func (q *QueryService) entryEnvironments(clusterID, only string) (sloview.Environments, error) {
-	snap, err := q.K8sQuery.store.GetSnapshot(clusterID)
+	snap, err := q.OverviewQuery.store.GetSnapshot(clusterID)
 	if err != nil {
 		return sloview.Environments{}, err
 	}

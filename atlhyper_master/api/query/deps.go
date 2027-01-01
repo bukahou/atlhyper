@@ -27,12 +27,6 @@ type AdminRepos struct {
 	AIReport   database.AIReportRepository
 }
 
-// GitHubRepos GitHub 集成所需的 Repository 集合
-// 对应 QueryGitHub 接口的所有方法所需依赖
-type GitHubRepos struct {
-	GitHubInstall database.GitHubInstallationRepository
-}
-
 // QueryServiceDeps QueryService 全部依赖
 // 严格限定：每个字段都被某个功能域小服务用到，禁止新增未使用的依赖
 type QueryServiceDeps struct {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -18,6 +19,11 @@ import (
 // seriesPoints 清单上的小曲线最多几个点
 const seriesPoints = 60
 
+// operationsReader 接口与调用从哪一刻起才有数（LongHistoryReader 的一部分）
+type operationsReader interface {
+	OperationsFrom(clusterID string, from time.Time) *time.Time
+}
+
 // ServicesQuery 服务列表（满足 service.QueryServices）
 type ServicesQuery struct {
 	store       datahub.Store
@@ -25,7 +31,7 @@ type ServicesQuery struct {
 	sloTargets  sloTargetsReader // 可选：延迟图的目标线；nil 时没有
 	releases    recentReleaseReader
 	colors      ServiceColorReader // 可选；nil 时服务都是灰的
-	stored      LongHistoryReader  // 可选；nil 时详情不写接口从哪一刻起才有数
+	stored      operationsReader   // 可选；nil 时详情不写接口从哪一刻起才有数
 }
 
 // sloTargetsReader 读集群的 SLO 目标（服务的延迟目标线用）

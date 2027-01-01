@@ -13,6 +13,17 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
+// NotifyQuery 通知设置页查询：策略、发件设置、告警、送达记录、接收人、路由规则、静默、维护时段（满足 service.QueryNotify）
+type NotifyQuery struct {
+	notify NotifyRepos
+	now    func() time.Time
+}
+
+// NewNotifyQuery 创建 NotifyQuery
+func NewNotifyQuery(notify NotifyRepos, now func() time.Time) *NotifyQuery {
+	return &NotifyQuery{notify: notify, now: now}
+}
+
 // 以下是各通知仓库的只读部分。查询层只拿读方法：写入在 api/operations，告警与送达记录由通知管道写
 
 // NotifyPolicyReader 通知策略（只读）

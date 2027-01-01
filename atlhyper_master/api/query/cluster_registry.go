@@ -7,11 +7,25 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/convert"
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	agentmodel "AtlHyper/model/agent"
 	"AtlHyper/model/agentproto"
 )
+
+// ClusterRegistryQuery 集群管理页：注册表 + 在线状态 + 认证状态（满足 service.QueryClusterRegistry）
+type ClusterRegistryQuery struct {
+	store             datahub.Store
+	clusterRepo       ClusterRegistryReader
+	clusterAuthStatus ClusterAuthStatus
+	clusterProtocol   ClusterProtocolStatus
+}
+
+// NewClusterRegistryQuery 创建 ClusterRegistryQuery
+func NewClusterRegistryQuery(store datahub.Store, clusterRepo ClusterRegistryReader, clusterAuthStatus ClusterAuthStatus, clusterProtocol ClusterProtocolStatus) *ClusterRegistryQuery {
+	return &ClusterRegistryQuery{store: store, clusterRepo: clusterRepo, clusterAuthStatus: clusterAuthStatus, clusterProtocol: clusterProtocol}
+}
 
 // ClusterRegistryReader 集群注册表的只读部分。
 // 查询层只拿读方法：登记、签发令牌等写操作在 api/operations。

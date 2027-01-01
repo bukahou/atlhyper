@@ -2,21 +2,15 @@ package query
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
 )
-
-// maxRecentReleases 找各工作负载最近一次发布时最多读几条
-const maxRecentReleases = 500
 
 // recentReleaseReader 各工作负载最近一次发布（ChangeQuery 满足）
 type recentReleaseReader interface {
@@ -27,21 +21,6 @@ type recentReleaseReader interface {
 type recentReleases struct {
 	byWorkload map[string][]model.ChangeItem // 工作负载的实体键 → 新的在前
 	now        time.Time
-}
-
-func (q *ChangeQuery) recentReleases(ctx context.Context, clusterID string) (recentReleases, error) {
-	out := recentReleases{byWorkload: map[string][]model.ChangeItem{}, now: q.clock()}
-	if q.events == nil {
-		return out, nil
-	}
-	rows, err := q.events.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: out.now.Add(-releasecompare.FollowFor), Kinds: []string{record.KindRollout}, Limit: maxRecentReleases})
-	if err != nil {
-		return out, fmt.Errorf("读最近的发布: %w", err)
-	}
-	for _, e := range rows { // 新的在前
-		out.byWorkload[e.EntityKey] = append(out.byWorkload[e.EntityKey], eventItem(e, false, out.now))
-	}
-	return out, nil
 }
 
 // of 这个服务（落在 t 上）最近的发布之后怎么样：有变差了、还没好的那一版时是它（之后又发了几版没带来变化的也是），否则是最近一次；

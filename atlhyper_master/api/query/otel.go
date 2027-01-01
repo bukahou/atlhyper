@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/cluster"
 )
 
@@ -38,4 +39,14 @@ func (q *OTelQuery) GetOTelSnapshot(ctx context.Context, clusterID string) (*clu
 // GetOTelTimeline 获取 OTel 时间线数据
 func (q *OTelQuery) GetOTelTimeline(ctx context.Context, clusterID string, since time.Time) ([]cluster.OTelEntry, error) {
 	return q.store.GetOTelTimeline(clusterID, since)
+}
+
+// baselineReader 读引擎里一个实体的基线（aiops.Engine 的一部分）
+type baselineReader interface {
+	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
+}
+
+// NewOTelQuery 创建 OTelQuery；baselines 可为 nil（节点详情不给学习进度）
+func NewOTelQuery(store datahub.Store, baselines baselineReader) *OTelQuery {
+	return &OTelQuery{store: store, baselines: baselines}
 }

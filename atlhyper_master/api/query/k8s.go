@@ -6,10 +6,21 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master/api/convert"
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/kube"
 )
+
+// K8sQuery K8s 资源快照查询（满足 service.QueryK8s）
+type K8sQuery struct {
+	store datahub.Store
+}
+
+// NewK8sQuery 创建 K8sQuery
+func NewK8sQuery(store datahub.Store) *K8sQuery {
+	return &K8sQuery{store: store}
+}
 
 // ==================== 快照查询 ====================
 

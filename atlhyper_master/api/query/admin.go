@@ -7,6 +7,21 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
+// AdminQuery 审计、指令历史、事件历史与 AI 提供商 / 模型 / 预算查询（满足 service.QueryAdmin）
+type AdminQuery struct {
+	eventRepo      database.ClusterEventRepository
+	auditRepo      database.AuditRepository
+	aiKeyRepo      database.AIKeyRepository
+	aiProviderRepo database.AIProviderRepository
+	aiModelRepo    database.AIProviderModelRepository
+	aiBudgetRepo   database.AIRoleBudgetRepository
+}
+
+// NewAdminQuery 创建 AdminQuery
+func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database.AuditRepository, aiKeyRepo database.AIKeyRepository, aiProviderRepo database.AIProviderRepository, aiModelRepo database.AIProviderModelRepository, aiBudgetRepo database.AIRoleBudgetRepository) *AdminQuery {
+	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, aiKeyRepo: aiKeyRepo, aiProviderRepo: aiProviderRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo}
+}
+
 // ==================== Audit ====================
 
 func (q *AdminQuery) ListAuditLogs(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error) {
