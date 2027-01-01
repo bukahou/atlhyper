@@ -26,8 +26,8 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 // IngressHistory 各后端按格的请求数、错误与延迟桶，时间条件由调用方给（见 sloRepository.ingressHistory）
 type IngressHistory func(ctx context.Context, filter string, args []any, bucketSec int64) (points []slo.SLOHistoryPoint, latencyErr, err error)
 
-// NewIngressHistory 给按整点小时存历史的用：与 GetIngressSLOHistory 同一个算法
-func NewIngressHistory(client sdk.ClickHouseClient, backends repository.BackendNameSource) IngressHistory {
+// IngressHistoryOf 给按整点小时存历史的用：与 GetIngressSLOHistory 同一个算法
+func IngressHistoryOf(client sdk.ClickHouseClient, backends repository.BackendNameSource) IngressHistory {
 	return (&sloRepository{client: client, backends: backends}).ingressHistory
 }
 

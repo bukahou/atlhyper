@@ -17,8 +17,8 @@ import (
 // IP → NodeName 映射
 // =============================================================================
 
-// NewIPMap 节点 IP → 节点名（带缓存），给要把主机标识对回节点名的别的查询用
-func NewIPMap(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) func(context.Context) (map[string]string, error) {
+// NodeNamesByIP 节点 IP → 节点名（带缓存），给要把主机标识对回节点名的别的查询用
+func NodeNamesByIP(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) func(context.Context) (map[string]string, error) {
 	return (&metricsRepository{client: client, nodeRepo: nodeRepo, ipMapTTL: 5 * time.Minute}).getIPMap
 }
 
@@ -125,11 +125,11 @@ func nodeIPByName(ipToName map[string]string) map[string]string {
 
 // listActiveHostIDs 从 ClickHouse 获取最近有数据的节点的主机标识
 func (r *metricsRepository) listActiveHostIDs(ctx context.Context) ([]string, error) {
-	return queryActiveHostIDs(ctx, r.client)
+	return QueryActiveHostIDs(ctx, r.client)
 }
 
-// queryActiveHostIDs 最近 5 分钟上报过 node_load1 的主机标识（每个节点一个）。
-func queryActiveHostIDs(ctx context.Context, client sdk.ClickHouseClient) ([]string, error) {
+// QueryActiveHostIDs 最近 5 分钟上报过 node_load1 的主机标识（每个节点一个）。
+func QueryActiveHostIDs(ctx context.Context, client sdk.ClickHouseClient) ([]string, error) {
 	query := `
 		SELECT DISTINCT ResourceAttributes['net.host.name'] AS ip
 		FROM otel_metrics_gauge

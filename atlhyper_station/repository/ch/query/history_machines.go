@@ -31,7 +31,7 @@ type historyHoursRepository struct {
 
 // NewHistoryHoursRepository 创建按小时统计机器与网址的查询仓库
 func NewHistoryHoursRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository, backends repository.BackendNameSource) repository.HistoryHoursRepository {
-	return &historyHoursRepository{client: client, slo: NewIngressHistory(client, backends), nodes: NewIPMap(client, nodeRepo)}
+	return &historyHoursRepository{client: client, slo: IngressHistoryOf(client, backends), nodes: NodeNamesByIP(client, nodeRepo)}
 }
 
 // 一行是哪一项

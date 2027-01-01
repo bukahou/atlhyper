@@ -30,7 +30,7 @@ type capacityRepository struct {
 
 // NewCapacityQueryRepository 创建容量查询仓库；nodeRepo 用于把主机标识对回节点名
 func NewCapacityQueryRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) repository.CapacityQueryRepository {
-	return &capacityRepository{client: client, ips: NewIPMap(client, nodeRepo)}
+	return &capacityRepository{client: client, ips: NodeNamesByIP(client, nodeRepo)}
 }
 
 // nodeMemoryDailyQuery 节点内存每天的最大用量：先按 5 分钟平均（同一时刻的总量与可用量配对，也压掉单点毛刺），再取当天最大

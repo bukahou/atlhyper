@@ -209,7 +209,7 @@ func VerifyNodeHostIDs(ctx context.Context, client sdk.ClickHouseClient, nodes r
 		logger.Warn("[契约自检] 节点标识核对：取 K8s 节点失败", "err", err)
 		return
 	}
-	hostIDs, err := queryActiveHostIDs(ctx, client)
+	hostIDs, err := QueryActiveHostIDs(ctx, client)
 	if err != nil {
 		logger.Warn("[契约自检] 节点标识核对：查询失败", "table", "otel_metrics_gauge", "column", hostIDColumn, "err", err)
 		return

@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -483,6 +484,11 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"VerifyEnumContracts":         does(func(ctx context.Context) { query.VerifyEnumContracts(ctx, client) }),
 		"VerifyNodeHostIDs":           does(func(ctx context.Context) { query.VerifyNodeHostIDs(ctx, client, nodes()) }),
 		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { query.VerifyProbeMetricsCollected(ctx, client) }),
+		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = query.NodeNamesByIP(client, nodes())(ctx) }),
+		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(query.QueryActiveHostIDs(ctx, client)) }),
+		"IngressHistoryOf": does(func(ctx context.Context) {
+			_, _, _ = query.IngressHistoryOf(client, traefikBackends{})(ctx, "AND TimeUnix >= now() - INTERVAL 3600 SECOND", nil, 60)
+		}),
 		// 这两个自己一直循环：给一个就要到点的时限，跑得完头一轮
 		"RunEnumContractChecks": does(func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -497,11 +503,20 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	}
 }
 
-// exportedWithClient 两个包里对外的、收 ClickHouse 客户端的函数
+// exportedWithClient 查库的各个包里对外的、收 ClickHouse 客户端的函数
 func exportedWithClient(t *testing.T) []string {
 	t.Helper()
+	dirs := []string{".."}
+	if err := filepath.WalkDir("../query", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && d.Name() != "querytest" {
+			dirs = append(dirs, path)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	var out []string
-	for _, dir := range []string{"..", "../query"} {
+	for _, dir := range dirs {
 		packages, err := parser.ParseDir(token.NewFileSet(), dir, func(f fs.FileInfo) bool { return !strings.HasSuffix(f.Name(), "_test.go") }, 0)
 		if err != nil {
 			t.Fatal(err)
