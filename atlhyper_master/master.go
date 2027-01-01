@@ -211,44 +211,11 @@ func NewMaster() (*Master, error) {
 
 	services := newServices(cfg, startup, modules)
 
-	// 9. 初始化 AgentSDK
-	agentServer := agentsdk.NewServer(agentsdk.Config{
-		Port:           cfg.Server.AgentSDKPort,
-		CommandTimeout: cfg.Timeout.CommandPoll,
-		Bus:            modules.bus,
-		Parallel:       agentsdk.ParallelReads{Ops: cfg.AgentReads.PageQueries, AI: cfg.AgentReads.AIQueries},
-		Processor:      modules.processor,
-		CmdRepo:        modules.db.Command,
-		Gate:           modules.planner,         // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
-		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
-
-		AuthMode:         startup.agentEntry.authMode,
-		Clusters:         modules.db.Cluster,
-		AuthStatus:       startup.agentAuth,
-		MaxSnapshotBytes: startup.agentEntry.maxSnapshotBytes,
-		ProbeTargets:     modules.probes,
-		ProtocolStatus:   startup.agentProtocol,
-		Machines:         modules.machines,
-	})
-	log.Info("AgentSDK 初始化完成",
-		"port", cfg.Server.AgentSDKPort,
-		"authMode", startup.agentEntry.authMode,
-		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
-
-	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.engine, modules.store, modules.detectors, modules.telemetryGaps, modules.clocks, modules.nodeAgents, missedTroubles(modules.queries, modules.hourStats), startup.location, modules.writingLanguage))
+	agentServer := newAgentServer(cfg, startup, modules)
+	alertMgr, err := newNotifier(cfg, startup.location, modules)
 	if err != nil {
-		return nil, fmt.Errorf("failed to init alert manager: %w", err)
+		return nil, err
 	}
-	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
-	modules.enricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
-	modules.engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
-	modules.engine.SubscribeLinks(alertMgr.OnIncidentLink)
-	modules.engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
-	modules.engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
-	// 方案在等人批准、有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
-	modules.planner.SubscribeActivity(alertMgr.OnIncidentActivity)
-	log.Info("通知模块初始化完成")
 
 	// 11. 初始化 GitHub Client（可选，未配置则跳过）
 	var ghClient github.Client
