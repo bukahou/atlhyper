@@ -1,5 +1,5 @@
 // capacity_usage.go 容量的「申请的和实际用的」要的原料：各容器在窗口内的 P95 与最大值，与最近一天被限流的情况。
-package query
+package pod
 
 import (
 	"context"

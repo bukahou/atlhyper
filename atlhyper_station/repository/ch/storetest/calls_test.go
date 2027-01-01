@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/model/apm"
@@ -90,10 +91,10 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
 		"NewLogQueryRepository":          as(query.NewLogQueryRepository(client)),
 		"NewRuntimeQueryRepository":      as(query.NewRuntimeQueryRepository(client)),
-		"NewPodSeriesQueryRepository":    as(query.NewPodSeriesQueryRepository(client)),
+		"NewPodSeriesQueryRepository":    as(podquery.NewPodSeriesQueryRepository(client)),
 		"NewCollectorIntakeRepository":   as(query.NewCollectorIntakeRepository(client)),
-		"NewCapacityQueryRepository":     as(query.NewCapacityQueryRepository(client, nodes())),
-		"NewPacketDropRepository":        as(query.NewPacketDropRepository(client)),
+		"NewCapacityQueryRepository":     as(podquery.NewCapacityQueryRepository(client, nodes())),
+		"NewPacketDropRepository":        as(podquery.NewPacketDropRepository(client)),
 		"NewMiddlewareRepository":        as(query.NewMiddlewareRepository(client)),
 		"NewMiddlewareHistoryRepository": as(query.NewMiddlewareHistoryRepository(client)),
 		"NewStoredDataRepository":        as(query.NewStoredDataRepository(client)),

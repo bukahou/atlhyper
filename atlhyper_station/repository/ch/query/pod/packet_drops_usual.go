@@ -1,6 +1,6 @@
 // packet_drops_usual.go 各节点平时丢多少包：前 7 天（不算最近一小时，出着的事不混进去）每 10 分钟一段的 95 分位，一小时算一次。
 
-package query
+package pod
 
 import (
 	"context"

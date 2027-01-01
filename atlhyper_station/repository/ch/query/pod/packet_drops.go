@@ -1,6 +1,6 @@
 // packet_drops.go 各节点的网络层丢了多少包、为什么，和平时比。
 
-package query
+package pod
 
 import (
 	"cmp"

@@ -2,7 +2,7 @@
 //
 // dev 与 prod 共用 ClickHouse：每条查询都带时间窗与 LIMIT；两条查询都只在 Master 的容量计算
 // （几小时一次）里调用，不在页面请求路径上。
-package query
+package pod
 
 import (
 	"context"

@@ -1,4 +1,4 @@
-package query
+package pod
 
 import (
 	"slices"

@@ -25,6 +25,7 @@ import (
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/scheduler"
 	sdkpkg "AtlHyper/atlhyper_station/sdk"
@@ -137,8 +138,8 @@ func New() (*Agent, error) {
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
-			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			capacityQueryRepo = podquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(podquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
@@ -150,7 +151,7 @@ func New() (*Agent, error) {
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(chquery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
-				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
+				commandsvc.WithPodSeriesQuery(podquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)

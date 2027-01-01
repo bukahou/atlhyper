@@ -1,7 +1,7 @@
 // container_throttling.go 各容器被限流（CPU 用完了上限那一份、停下来等）的情况。
 //
 // 库里是累计值（见 common/metricnames/kubelet.go）：一段时间里的量 = 最大减最小。容器重启后从 0 重新数，所以先按每一次运行各算各的再相加。
-package query
+package pod
 
 import (
 	"context"

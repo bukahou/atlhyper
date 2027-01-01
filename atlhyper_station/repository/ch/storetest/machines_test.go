@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/service/machineintake"
 	"AtlHyper/model/agentproto"
@@ -300,7 +301,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	checkContainers(t, client)
 	checkMachineLogs(t, client)
 
-	daily, err := query.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
+	daily, err := podquery.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

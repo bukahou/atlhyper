@@ -2,7 +2,7 @@
 //
 // 先取每个 Pod 在每一格里的平均，再在 Pod 之间取平均与最高；dev 与 prod 共用 ClickHouse，
 // 查询带起止与 LIMIT，名字一律走参数。
-package query
+package pod
 
 import (
 	"context"
