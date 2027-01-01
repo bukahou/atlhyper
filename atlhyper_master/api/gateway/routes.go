@@ -324,7 +324,7 @@ func (r *Router) registerRoutes() {
 
 	r.route(mGet, pAuditRead, "/api/v2/audit/logs", auditH.List)
 	// 关于页：组件的确切版本对攻击者有用，和审计同一档（2 级）
-	r.route(mGet, pAuditRead, "/api/v2/about", handler.NewAboutHandler(r.service).Get)
+	r.route(mGet, pAuditRead, "/api/v2/about", settingsHandler.NewAboutHandler(r.service).Get)
 	r.route(mGet, pClusterRead, "/api/v2/changes", handler.NewChangesHandler(r.service).List)
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", k8sHandler.NewResourceCountsHandler(r.service).Get)
 
@@ -360,7 +360,7 @@ func (r *Router) registerRoutes() {
 	// 通知设置：策略、当前告警、送达记录、接收人、路由规则、静默（读写同一权限；非 GET 一律审计）
 	r.route(mGet, pNotifyManage, "/api/v2/notify/policy", notifyH.GetPolicy)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/policy", "update", "notify_policy", notifyH.UpdatePolicy)
-	conditionsH := handler.NewConditionsHandler(r.conditions)
+	conditionsH := settingsHandler.NewConditionsHandler(r.conditions)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/conditions", conditionsH.List)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", database.AuditResourceAlertCondition, conditionsH.Create)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", database.AuditResourceAlertCondition, conditionsH.Preview)
@@ -371,7 +371,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pProfilesRead, "/api/v2/profiles", profilesH.List)
 	r.route(mGet, pProfilesRead, "/api/v2/profiles/{id}", profilesH.Get)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/profiles", "create", "profile", profilesH.Capture)
-	detectorsH := handler.NewDetectorsHandler(r.detectors)
+	detectorsH := settingsHandler.NewDetectorsHandler(r.detectors)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", database.AuditResourceDetector, detectorsH.Update)
 	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
@@ -425,9 +425,9 @@ func (r *Router) registerRoutes() {
 
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/providers", aiProviderH.ProvidersHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
-	autonomyH := handler.NewAutonomyHandler(r.autonomy)
+	autonomyH := settingsHandler.NewAutonomyHandler(r.autonomy)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)
-	writingH := handler.NewWritingLanguageHandler(r.writing)
+	writingH := settingsHandler.NewWritingLanguageHandler(r.writing)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/writing-language", writingH.Get)
 
 	// ================================================================

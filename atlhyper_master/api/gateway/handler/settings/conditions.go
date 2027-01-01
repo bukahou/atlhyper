@@ -1,4 +1,4 @@
-package handler
+package settings
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -25,24 +26,24 @@ func NewConditionsHandler(svc alertcond.Conditions) *ConditionsHandler {
 
 // List GET /api/v2/notify/conditions?cluster_id=
 func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	if h.svc == nil {
-		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow(), Services: []model.ConditionServiceOption{}})
+		handler.WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow(), Services: []model.ConditionServiceOption{}})
 		return
 	}
 	list, err := h.svc.List(r.Context(), clusterID)
 	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "读取告警条件失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取告警条件失败")
 		return
 	}
-	content := CanReadTraceContent(r)
+	content := handler.CanReadTraceContent(r)
 	for _, c := range list.Conditions {
 		c.TargetError = c.TargetError.ForReader(content)
 	}
-	WriteJSON(w, http.StatusOK, list)
+	handler.WriteJSON(w, http.StatusOK, list)
 }
 
 // Create POST /api/v2/notify/conditions（建立人取自登录主体）
@@ -52,9 +53,9 @@ func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	c, err := h.svc.Create(r.Context(), in, ActorOf(r))
+	c, err := h.svc.Create(r.Context(), in, handler.ActorOf(r))
 	if c != nil {
-		c.TargetError = c.TargetError.ForReader(CanReadTraceContent(r))
+		c.TargetError = c.TargetError.ForReader(handler.CanReadTraceContent(r))
 	}
 	if err == nil && c != nil {
 		// 新条件的编号在响应里、不在路径上：交给审计当对象（与修改、删除同一种写法）
@@ -72,7 +73,7 @@ func (h *ConditionsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	c, err := h.svc.Update(r.Context(), r.PathValue("id"), in)
 	if c != nil {
-		c.TargetError = c.TargetError.ForReader(CanReadTraceContent(r))
+		c.TargetError = c.TargetError.ForReader(handler.CanReadTraceContent(r))
 	}
 	h.reply(w, http.StatusOK, c, err)
 }
@@ -86,20 +87,20 @@ func (h *ConditionsHandler) Preview(w http.ResponseWriter, r *http.Request) {
 	p, err := h.svc.Preview(r.Context(), in)
 	switch {
 	case errors.Is(err, model.ErrConditionInvalid):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "查历史超时")
+		handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "查历史超时")
 	case err != nil:
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "查历史失败")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "查历史失败")
 	default:
-		WriteJSON(w, http.StatusOK, p)
+		handler.WriteJSON(w, http.StatusOK, p)
 	}
 }
 
 // Delete DELETE /api/v2/notify/conditions/{id}
 func (h *ConditionsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "告警条件没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "告警条件没有接上")
 		return
 	}
 	if clusterID, ok := h.svc.ClusterOf(r.Context(), r.PathValue("id")); ok {
@@ -115,13 +116,13 @@ func (h *ConditionsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *ConditionsHandler) decode(w http.ResponseWriter, r *http.Request) (model.ConditionInput, bool) {
 	var in model.ConditionInput
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "告警条件没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "告警条件没有接上")
 		return in, false
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxConditionBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格")
 		return in, false
 	}
 	return in, true
@@ -130,12 +131,12 @@ func (h *ConditionsHandler) decode(w http.ResponseWriter, r *http.Request) (mode
 func (h *ConditionsHandler) reply(w http.ResponseWriter, status int, c *model.AlertCondition, err error) {
 	switch {
 	case errors.Is(err, model.ErrConditionInvalid), errors.Is(err, model.ErrConditionTooMany):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrConditionNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这条告警条件")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这条告警条件")
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "保存告警条件失败")
+		handler.WriteError(w, http.StatusInternalServerError, "保存告警条件失败")
 	default:
-		WriteJSON(w, status, c)
+		handler.WriteJSON(w, status, c)
 	}
 }

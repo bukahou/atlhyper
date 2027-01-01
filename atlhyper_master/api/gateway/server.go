@@ -33,6 +33,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/api/webui"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -62,7 +63,7 @@ type Server struct {
 	notifyTester       adminHandler.NotifyTester
 	planner            actions.Planner
 	autonomy           actions.AutonomySettings
-	writing            handler.WritingLanguageSettings
+	writing            settingsHandler.WritingLanguageSettings
 	conditions         alertcond.Conditions
 	detectors          detectorswitch.Switches
 	profiles           profiles.Profiles
@@ -120,7 +121,7 @@ type Config struct {
 	Planner        actions.Planner              // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings     // 可选，nil 表示档位设置没有接上
 	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
-	WritingLanguage handler.WritingLanguageSettings
+	WritingLanguage settingsHandler.WritingLanguageSettings
 	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
 	Detectors       detectorswitch.Switches // 可选，nil 表示自带检测的开关没有接上
 	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上

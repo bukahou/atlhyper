@@ -11,7 +11,7 @@ import (
 )
 
 // viewErrorScopes 新界面直接取数的处理函数（页面按出错响应里的 code 说原因）：这些地方非 500 的出错一律带 code
-var viewErrorScopes = []string{"k8s", "observe", "slo", "aiops", "autonomy.go"}
+var viewErrorScopes = []string{"k8s", "observe", "slo", "aiops", "settings/autonomy.go"}
 
 // exemptStatus 不必带 code 的：405（路由已按方法登记，走不到）、401（认证中间件之后一定有登录主体，走不到）
 var exemptStatus = map[string]bool{"StatusMethodNotAllowed": true, "StatusUnauthorized": true, "StatusInternalServerError": true}

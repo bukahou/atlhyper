@@ -1,10 +1,11 @@
-package handler
+package settings
 
 import (
 	"encoding/json"
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -25,39 +26,39 @@ func NewAutonomyHandler(svc actions.AutonomySettings) *AutonomyHandler {
 // Get GET /api/v2/ai/autonomy
 func (h *AutonomyHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "档位没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "档位没有接上")
 		return
 	}
 	a, err := h.svc.GetAutonomy(r.Context())
 	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "读取档位失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取档位失败")
 		return
 	}
-	WriteJSON(w, http.StatusOK, a)
+	handler.WriteJSON(w, http.StatusOK, a)
 }
 
 // Put PUT /api/v2/ai/autonomy {"level": 2, "allowlist": []}（改的人取自登录主体）
 func (h *AutonomyHandler) Put(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "档位没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "档位没有接上")
 		return
 	}
 	var body model.AutonomyUpdate
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAutonomyBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格")
 		return
 	}
-	a, err := h.svc.SetAutonomy(r.Context(), body, ActorOf(r))
+	a, err := h.svc.SetAutonomy(r.Context(), body, handler.ActorOf(r))
 	switch {
 	case errors.Is(err, model.ErrAutonomyInvalid):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrAnalysisNotConfigured):
-		WriteViewError(w, http.StatusConflict, CodeAnalysisNotConfigured, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeAnalysisNotConfigured, err.Error())
 	case err != nil:
-		WriteInternalError(w, "保存档位失败", err)
+		handler.WriteInternalError(w, "保存档位失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, a)
+		handler.WriteJSON(w, http.StatusOK, a)
 	}
 }

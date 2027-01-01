@@ -1,9 +1,10 @@
 // 设置 · 关于
-package handler
+package settings
 
 import (
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 )
 
@@ -21,8 +22,8 @@ func NewAboutHandler(svc service.QueryAbout) *AboutHandler {
 func (h *AboutHandler) Get(w http.ResponseWriter, r *http.Request) {
 	about, err := h.svc.GetAbout(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取组件状态失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取组件状态失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, about)
+	handler.WriteJSON(w, http.StatusOK, about)
 }

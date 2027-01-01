@@ -26,6 +26,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -63,7 +64,7 @@ type Router struct {
 	notifyTester adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner      actions.Planner
 	autonomy     actions.AutonomySettings
-	writing      handler.WritingLanguageSettings
+	writing      settingsHandler.WritingLanguageSettings
 	conditions   alertcond.Conditions
 	detectors    detectorswitch.Switches
 	profiles     profiles.Profiles
@@ -116,7 +117,7 @@ func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
-func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writing = w }
+func (r *Router) SetWritingLanguage(w settingsHandler.WritingLanguageSettings) { r.writing = w }
 
 // SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }

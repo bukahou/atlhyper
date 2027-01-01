@@ -1,4 +1,4 @@
-package handler
+package settings
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -32,38 +33,38 @@ func NewWritingLanguageHandler(svc WritingLanguageSettings) *WritingLanguageHand
 // Get GET /api/v2/ai/writing-language
 func (h *WritingLanguageHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "写作语言没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "写作语言没有接上")
 		return
 	}
 	v, err := h.svc.View(r.Context())
 	if err != nil {
-		WriteInternalError(w, "读取写作语言失败", err)
+		handler.WriteInternalError(w, "读取写作语言失败", err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, v)
+	handler.WriteJSON(w, http.StatusOK, v)
 }
 
 // Put PUT /api/v2/ai/writing-language {"language":"ja"}（改的人取自登录主体）
 func (h *WritingLanguageHandler) Put(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "写作语言没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "写作语言没有接上")
 		return
 	}
 	var body model.AIWritingLanguageUpdate
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWritingLanguageBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格")
 		return
 	}
 	by, _ := middleware.GetUserID(r.Context())
 	v, err := h.svc.Set(r.Context(), body.Language, by)
 	switch {
 	case errors.Is(err, model.ErrWritingLanguageInvalid):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case err != nil:
-		WriteInternalError(w, "保存写作语言失败", err)
+		handler.WriteInternalError(w, "保存写作语言失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, v)
+		handler.WriteJSON(w, http.StatusOK, v)
 	}
 }
