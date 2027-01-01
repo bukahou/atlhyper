@@ -26,7 +26,7 @@ func storeNotReady() *cluster.ClusterSnapshot {
 func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	snap := storeNotReady()
 	services := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
-	otel := queryOver(snap)
+	otel := NewOTelQuery(&snapStore{snap: snap}, nil)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
 		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, apm.ServiceScope{}); return err },
@@ -52,7 +52,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 
 // K8s 自己知道的照常：基础设施页有几台节点、几个 Pod、申请了多少；用量是不知道
 func TestStoreNotReady_InfraSummaryKeepsK8s(t *testing.T) {
-	sum, err := queryOver(storeNotReady()).GetInfraSummary(context.Background(), "c1")
+	sum, err := NewOTelQuery(&snapStore{snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

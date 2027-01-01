@@ -6,7 +6,6 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model/agent"
 	"AtlHyper/model/cluster"
 )
 
@@ -33,21 +32,4 @@ func TestFreshness_TelemetryNotInstalled(t *testing.T) {
 			t.Errorf("顶栏以 K8s 为准，实际 %q", resp.Headline.Status)
 		}
 	}
-}
-
-// 关于页：没有装遥测不是采集器停了
-func TestBuildAbout_TelemetryNotInstalled(t *testing.T) {
-	now := time.Now()
-	fresh := freshnessOf(&cluster.ClusterSnapshot{FetchedAt: now, Telemetry: cluster.TelemetryNone}, now, loggap.Baseline{})
-	got := buildAbout(aboutInput{now: now, startedAt: now, agents: []agent.AgentInfo{{ClusterID: "c1", Status: agent.StatusOnline}},
-		freshness: map[string]*model.FreshnessResponse{"c1": fresh}})
-	for _, c := range got.Components {
-		if c.Key == "telemetry:c1" {
-			if c.State != model.ComponentUnknown || c.Detail.Code != "about.telemetry_not_installed" {
-				t.Errorf("没有装遥测：%+v", c)
-			}
-			return
-		}
-	}
-	t.Error("没有采集这一项")
 }

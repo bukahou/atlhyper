@@ -8,14 +8,6 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// snapStore 只给一份快照（其余方法沿用 mockStore 的空实现）
-type snapStore struct {
-	mockStore
-	snap *cluster.ClusterSnapshot
-}
-
-func (s *snapStore) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, nil }
-
 func TestGetPods_SortByMemory(t *testing.T) {
 	pod := func(name, mem string) cluster.Pod {
 		return cluster.Pod{Summary: cluster.PodSummary{Name: name, NodeName: "node-a"}, Status: cluster.PodStatus{MemoryUsage: mem}}

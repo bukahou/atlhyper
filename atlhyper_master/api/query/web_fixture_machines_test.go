@@ -138,3 +138,32 @@ func fixtureGauges() map[string]model.NodeGauges {
 	add("lvm", lvm, nil)
 	return out
 }
+
+// graphOfShops 样例里几个应用的依赖图（服务页那边算的）
+func graphOfShops(t *testing.T, trouble bool) *model.ServiceMapView {
+	t.Helper()
+	snap, engine, colors := shops(t, trouble)
+	q := NewServicesQuery(&snapStore{snap: snap}, engine)
+	q.colors = colors
+	graph, err := q.GetServiceMap(t.Context(), "c1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return graph
+}
+
+func homeAppsOf(t *testing.T, graph *model.ServiceMapView) *model.HomeApps {
+	t.Helper()
+	out, err := (&HomeQuery{graph: homeStub{graph: graph}}).GetHomeApps(t.Context(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestWebFixtures_Machines(t *testing.T) {
+	checkWebFixtures(t, map[string]any{
+		"machine-gauges": fixtureGauges(), "machine-rows": fixtureRows(t), "machine-volumes": fixtureVolumes(),
+		"home-apps": homeAppsOf(t, graphOfShops(t, false)), "home-apps-trouble": homeAppsOf(t, graphOfShops(t, true)),
+	})
+}

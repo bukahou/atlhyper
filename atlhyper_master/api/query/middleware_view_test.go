@@ -28,7 +28,7 @@ func middlewareIncident(id, name string, resolved *time.Time) *aiops.Incident {
 // 页面直接照着画的几样都给得出来：一共用了多少、清单上写哪一个数、结论、出过的事
 func TestListMiddleware_View(t *testing.T) {
 	resolved := time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)
-	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"cache-1"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+fullReport+`}`)
+	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"cache-1"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+middlewareReport+`}`)
 	q.engine = incidentsEngine{list: []*aiops.Incident{
 		middlewareIncident("inc-1", "redis/cache", nil),
 		{ID: "inc-2", SubjectType: "deployment", SubjectNamespace: "shop", SubjectName: "redis/cache"},
@@ -60,7 +60,7 @@ func TestListMiddleware_View(t *testing.T) {
 
 // 事件没有查成时是 null，不是没有出过事；别的照给
 func TestListMiddleware_IncidentsUnread(t *testing.T) {
-	q := reported(t, `{"middleware":`+fullReport+`}`)
+	q := reported(t, `{"middleware":`+middlewareReport+`}`)
 	q.engine = incidentsEngine{err: errors.New("库读不了")}
 	got, err := q.ListMiddleware(t.Context(), "c1")
 	if err != nil || len(got.Systems) == 0 {
@@ -68,19 +68,5 @@ func TestListMiddleware_IncidentsUnread(t *testing.T) {
 	}
 	if in := got.Systems[0].Incidents; in != nil {
 		t.Errorf("%+v", in)
-	}
-}
-
-// 按名字、种类都搜得到，指到清单里的编号
-func TestSearchSnapshot_Middleware(t *testing.T) {
-	snap := reported(t, `{"middleware":`+fullReport+`}`).store.(*snapStore).snap
-	var found []string
-	searchSnapshot(snap, func(name string, h model.SearchHit) {
-		if h.Kind == model.SearchMiddleware {
-			found = append(found, name+" "+h.Entity.ID+" "+h.Tone)
-		}
-	})
-	if want := []string{"cache redis/shop/cache warn", "redis redis/shop/cache warn", "main tidb/data/main ", "tidb tidb/data/main "}; !slices.Equal(found[:min(len(want), len(found))], want) {
-		t.Errorf("%q", found)
 	}
 }

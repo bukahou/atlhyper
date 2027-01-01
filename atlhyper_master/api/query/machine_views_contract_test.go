@@ -1,14 +1,11 @@
 package query
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
@@ -40,20 +37,4 @@ func TestMachineViews_SparseDataMatchesSpec(t *testing.T) {
 		}
 		contract.AssertValid(t, http.MethodGet, path, http.StatusOK, body)
 	}
-}
-
-func TestNodePods_MatchesSpec(t *testing.T) {
-	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
-		nodePod("limited", "Running", "40m", "100Mi", "1000m", "200Mi"),
-		nodePod("done", "Succeeded", "", "", "", ""),
-	}}
-	out, err := NewK8sQuery(&snapStore{snap: snap}).GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortCPUPct)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := json.Marshal(map[string]any{"message": "ok", "data": out, "collection": convert.ListCollectionOf(snap, cluster.StaleKindPods, time.Now())})
-	if err != nil {
-		t.Fatal(err)
-	}
-	contract.AssertValid(t, http.MethodGet, "/api/v2/pods/on-node", http.StatusOK, body)
 }

@@ -33,7 +33,7 @@ func TestServiceApps_SameAsHome(t *testing.T) {
 		if count != len(f.list.Items) {
 			t.Errorf("块里一共 %d 个，清单 %d 个", count, len(f.list.Items))
 		}
-		for _, h := range homeAppsOf(t, f).Apps {
+		for _, h := range homeApps(f.graph) {
 			if len(h.Services) == 1 {
 				continue
 			}

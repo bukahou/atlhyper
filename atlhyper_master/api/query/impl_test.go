@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -9,31 +10,10 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model/agent"
-	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
 )
 
 // ==================== Minimal Mocks ====================
-
-// --- datahub.Store ---
-type mockStore struct{}
-
-func (m *mockStore) SetSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error {
-	return nil
-}
-func (m *mockStore) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) { return nil, nil }
-func (m *mockStore) UpdateHeartbeat(clusterID, version string) error                { return nil }
-func (m *mockStore) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
-	return nil, nil
-}
-func (m *mockStore) ListAgents() ([]agentmodel.AgentInfo, error)         { return nil, nil }
-func (m *mockStore) GetEvents(clusterID string) ([]cluster.Event, error) { return nil, nil }
-func (m *mockStore) GetOTelTimeline(clusterID string, since time.Time) ([]cluster.OTelEntry, error) {
-	return nil, nil
-}
-func (m *mockStore) Start() error { return nil }
-func (m *mockStore) Stop() error  { return nil }
 
 var _ datahub.Store = (*mockStore)(nil)
 
@@ -76,94 +56,6 @@ func (m *mockEventRepo) CountByHourAndKind(ctx context.Context, clusterID string
 }
 
 var _ database.ClusterEventRepository = (*mockEventRepo)(nil)
-
-// --- aiops.Engine ---
-type mockAIOpsEngine struct{}
-
-func (m *mockAIOpsEngine) OnSnapshot(clusterID string)                      {}
-func (m *mockAIOpsEngine) GetGraph(clusterID string) *aiops.DependencyGraph { return nil }
-func (m *mockAIOpsEngine) GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline {
-	return nil
-}
-func (m *mockAIOpsEngine) GetClusterRisk(clusterID string) *aiops.ClusterRisk { return nil }
-func (m *mockAIOpsEngine) GetEntityRisks(clusterID, sortBy string, limit int) []*aiops.EntityRisk {
-	return nil
-}
-func (m *mockAIOpsEngine) GetEntityRisk(clusterID, entityKey string) *aiops.EntityRiskDetail {
-	return nil
-}
-func (m *mockAIOpsEngine) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-	return nil, 0, nil
-}
-func (m *mockAIOpsEngine) OpenIncidents(context.Context) ([]*aiops.Incident, error) { return nil, nil }
-func (m *mockAIOpsEngine) ExpectInterruption(context.Context, aiops.InterruptionQuery) (*aiops.ExpectedInterruption, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) ReviewInterruption(context.Context, string, aiops.InterruptionQuery) aiops.InterruptionReview {
-	return aiops.InterruptionReview{}
-}
-func (m *mockAIOpsEngine) NoteOtherSignal(string)            {}
-func (m *mockAIOpsEngine) ExpectedState(string) (bool, bool) { return false, false }
-func (m *mockAIOpsEngine) CouldNotTell(string) bool          { return false }
-func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) IncidentSegments(context.Context, string) ([]aiops.IncidentSegment, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *aiops.IncidentStats {
-	return nil
-}
-func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition))  {}
-func (m *mockAIOpsEngine) MemoryFillingNow(string, string) *aiops.MemoryFilling { return nil }
-func (m *mockAIOpsEngine) MemoryNearLimit(string) []aiops.MemoryNearLimit       { return nil }
-func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
-	return time.Time{}, false
-}
-
-func (m *mockAIOpsEngine) IncidentRecoveryStartedAt(context.Context, string) (time.Time, bool) {
-	return time.Time{}, false
-}
-
-func (m *mockAIOpsEngine) AcceptNewUsual(context.Context, string, string, []aiops.NewUsualKey) error {
-	return nil
-}
-func (m *mockAIOpsEngine) UndoNewUsual(context.Context, string, string) error { return nil }
-func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
-}
-func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {}
-func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {}
-func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold                { return aiops.CoGroupHold{} }
-func (m *mockAIOpsEngine) LinkedRoot(string) string                            { return "" }
-func (m *mockAIOpsEngine) SetProbeFailures(aiops.ProbeFailureSource)           {}
-func (m *mockAIOpsEngine) SetServiceHours(aiops.ServiceHourReader)             {}
-func (m *mockAIOpsEngine) SetEntryComponents(aiops.EntryComponentSource)       {}
-func (m *mockAIOpsEngine) SetConditionClearing(aiops.ClearingSource)           {}
-func (m *mockAIOpsEngine) SubscribeImpacts(func(aiops.IncidentAffectedUpdate)) {}
-func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.IncidentAffected {
-	return nil
-}
-func (m *mockAIOpsEngine) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
-func (m *mockAIOpsEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {
-	return nil
-}
-func (m *mockAIOpsEngine) IncidentsHavingTimeline(context.Context, []string, string) (map[string]bool, error) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) IncidentK8sEvents(context.Context, string) []aiops.IncidentK8sEvent {
-	return nil
-}
-func (m *mockAIOpsEngine) IncidentLinks(context.Context, string, string) (*aiops.IncidentLinkRef, []aiops.IncidentLinkRef) {
-	return nil, nil
-}
-func (m *mockAIOpsEngine) Start(ctx context.Context) error { return nil }
-func (m *mockAIOpsEngine) Stop() error                     { return nil }
 
 var _ aiops.Engine = (*mockAIOpsEngine)(nil)
 
@@ -295,6 +187,12 @@ func (m *mockAIReportRepo) ReplaceTrigger(context.Context, int64, string, string
 
 // ==================== 测试用例 ====================
 
+// injected 小服务里叫 field 的那一项是不是 want：小服务在各自的包里，字段不公开，从反射里读
+func injected(service any, field string, want any) bool {
+	v := reflect.ValueOf(service).Elem().FieldByName(field)
+	return v.IsValid() && !v.IsNil() && v.Elem().Type() == reflect.TypeOf(want) && v.Elem().Pointer() == reflect.ValueOf(want).Pointer()
+}
+
 func TestNewQueryService_AllDeps(t *testing.T) {
 	store := &mockStore{}
 	bus := &mockBus{}
@@ -325,22 +223,22 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 		},
 	})
 
-	// 每个功能域小服务都拿到了自己的依赖（在 package query 内部可访问未导出字段）
+	// 每个功能域小服务都拿到了自己的依赖
 	checks := map[string]bool{
-		"K8sQuery.store":            svc.K8sQuery.store == store,
-		"OTelQuery.store":           svc.OTelQuery.store == store,
+		"K8sQuery.store":            injected(svc.K8sQuery, "store", store),
+		"OTelQuery.store":           injected(svc.OTelQuery, "store", store),
 		"SLOQuery.sloRepo":          svc.SLOQuery.sloRepo == sloRepo,
-		"AIOpsQuery.store":          svc.AIOpsQuery.store == store,
-		"AIOpsQuery.aiopsEngine":    svc.AIOpsQuery.aiopsEngine == engine,
-		"AIOpsQuery.aiReportRepo":   svc.AIOpsQuery.aiReportRepo == aiReportRepo,
+		"AIOpsQuery.store":          injected(svc.AIOpsQuery, "store", store),
+		"AIOpsQuery.aiopsEngine":    injected(svc.AIOpsQuery, "aiopsEngine", engine),
+		"AIOpsQuery.aiReportRepo":   injected(svc.AIOpsQuery, "aiReportRepo", aiReportRepo),
 		"OverviewQuery.store":       svc.OverviewQuery.store == store,
 		"OverviewQuery.bus":         svc.OverviewQuery.bus == bus,
 		"OverviewQuery.eventRepo":   svc.OverviewQuery.eventRepo == eventRepo,
-		"AdminQuery.eventRepo":      svc.AdminQuery.eventRepo == eventRepo,
-		"AdminQuery.auditRepo":      svc.AdminQuery.auditRepo == auditRepo,
-		"AdminQuery.aiProviderRepo": svc.AdminQuery.aiProviderRepo == aiProviderRepo,
-		"AdminQuery.aiModelRepo":    svc.AdminQuery.aiModelRepo == aiModelRepo,
-		"AdminQuery.aiBudgetRepo":   svc.AdminQuery.aiBudgetRepo == aiBudgetRepo,
+		"AdminQuery.eventRepo":      injected(svc.AdminQuery, "eventRepo", eventRepo),
+		"AdminQuery.auditRepo":      injected(svc.AdminQuery, "auditRepo", auditRepo),
+		"AdminQuery.aiProviderRepo": injected(svc.AdminQuery, "aiProviderRepo", aiProviderRepo),
+		"AdminQuery.aiModelRepo":    injected(svc.AdminQuery, "aiModelRepo", aiModelRepo),
+		"AdminQuery.aiBudgetRepo":   injected(svc.AdminQuery, "aiBudgetRepo", aiBudgetRepo),
 	}
 	for name, ok := range checks {
 		if !ok {
@@ -380,16 +278,16 @@ func TestNewQueryService_OptionalNil(t *testing.T) {
 	})
 
 	// 必需依赖正确注入
-	if svc.K8sQuery.store != store || svc.OverviewQuery.bus != bus || svc.OverviewQuery.eventRepo != eventRepo ||
+	if !injected(svc.K8sQuery, "store", store) || svc.OverviewQuery.bus != bus || svc.OverviewQuery.eventRepo != eventRepo ||
 		svc.SLOQuery.sloRepo != sloRepo {
 		t.Error("必需依赖没有注入")
 	}
 
 	// 可选依赖为 nil，不 panic
-	if svc.AIOpsQuery.aiopsEngine != nil {
+	if !reflect.ValueOf(svc.AIOpsQuery).Elem().FieldByName("aiopsEngine").IsNil() {
 		t.Error("aiopsEngine should be nil when not provided")
 	}
-	if svc.AIOpsQuery.aiopsAI != nil {
+	if !reflect.ValueOf(svc.AIOpsQuery).Elem().FieldByName("aiopsAI").IsNil() {
 		t.Error("aiopsAI should be nil when not provided")
 	}
 }

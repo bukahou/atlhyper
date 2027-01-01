@@ -14,14 +14,6 @@ type gapState struct{ telemetrygap.State }
 
 func (g gapState) Current(string) (telemetrygap.State, bool) { return g.State, true }
 
-func unread(last time.Time, unavailable bool) *cluster.OTelSnapshot {
-	otel := &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{}}
-	for _, kind := range []string{cluster.OTelSignalNodeMetrics, cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalIngressSLO} {
-		otel.StaleSignals = append(otel.StaleSignals, cluster.StaleKind{Kind: kind, LastSuccessAt: last, Unavailable: unavailable})
-	}
-	return otel
-}
-
 // 存储查不了：是断了，不是从来没有过数据（页面对后者说的是怎么接入）。
 // 刚失败一两轮、手里还有上一份的不急着说断；还没就绪过的当场就说，知道最后一条在什么时候的写上
 func TestGetSignalFreshness_StoreCannotBeQueried(t *testing.T) {

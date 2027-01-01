@@ -6,56 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	agentmodel "AtlHyper/model/agent"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
 	"AtlHyper/model/kube"
-	"AtlHyper/model/metrics"
-
-	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master/store/database"
 )
-
-// ==================== Mock: datahub.Store (overview 专用) ====================
-
-type mockStoreForOverview struct {
-	snapshots     map[string]*cluster.ClusterSnapshot
-	agents        []agentmodel.AgentInfo
-	events        map[string][]cluster.Event
-	agentStatuses map[string]*agentmodel.AgentStatus
-	otelTimeline  []cluster.OTelEntry
-}
-
-func (m *mockStoreForOverview) SetSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error {
-	return nil
-}
-func (m *mockStoreForOverview) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
-	if m.snapshots != nil {
-		return m.snapshots[clusterID], nil
-	}
-	return nil, nil
-}
-func (m *mockStoreForOverview) UpdateHeartbeat(clusterID, version string) error { return nil }
-func (m *mockStoreForOverview) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
-	if m.agentStatuses != nil {
-		return m.agentStatuses[clusterID], nil
-	}
-	return nil, nil
-}
-func (m *mockStoreForOverview) ListAgents() ([]agentmodel.AgentInfo, error) {
-	return m.agents, nil
-}
-func (m *mockStoreForOverview) GetEvents(clusterID string) ([]cluster.Event, error) {
-	if m.events != nil {
-		return m.events[clusterID], nil
-	}
-	return nil, nil
-}
-func (m *mockStoreForOverview) GetOTelTimeline(clusterID string, since time.Time) ([]cluster.OTelEntry, error) {
-	return m.otelTimeline, nil
-}
-func (m *mockStoreForOverview) Start() error { return nil }
-func (m *mockStoreForOverview) Stop() error  { return nil }
 
 // ==================== Mock: mq.Producer (overview 专用) ====================
 
@@ -866,108 +823,6 @@ func TestGetOverview_NilEventRepo(t *testing.T) {
 	// AlertTrend 仍有 24 个点（空时间线）
 	if len(overview.Alerts.Trend) != 24 {
 		t.Errorf("expected 24 trend points even with nil eventRepo, got %d", len(overview.Alerts.Trend))
-	}
-}
-
-// ==================== OTel 查询测试（otel.go） ====================
-
-func TestGetOTelSnapshot_Found(t *testing.T) {
-	otel := &cluster.OTelSnapshot{
-		MetricsNodes: make([]metrics.NodeMetrics, 5),
-	}
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
-			"cluster-1": {OTel: otel},
-		},
-	}
-	svc := &OTelQuery{store: store}
-
-	result, err := svc.GetOTelSnapshot(context.Background(), "cluster-1")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result == nil {
-		t.Fatal("expected OTelSnapshot, got nil")
-	}
-	if result != otel {
-		t.Error("expected exact same OTelSnapshot pointer from snapshot")
-	}
-	if len(result.MetricsNodes) != 5 {
-		t.Errorf("expected 5 nodes, got %d", len(result.MetricsNodes))
-	}
-}
-
-func TestGetOTelSnapshot_NoOTel(t *testing.T) {
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
-			"cluster-1": {
-				// OTel = nil
-				Nodes: []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}}},
-			},
-		},
-	}
-	svc := &OTelQuery{store: store}
-
-	result, err := svc.GetOTelSnapshot(context.Background(), "cluster-1")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != nil {
-		t.Errorf("expected nil when OTel is nil, got %+v", result)
-	}
-}
-
-func TestGetOTelSnapshot_NoSnapshot(t *testing.T) {
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{}}
-	svc := &OTelQuery{store: store}
-
-	result, err := svc.GetOTelSnapshot(context.Background(), "unknown-cluster")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != nil {
-		t.Errorf("expected nil for no-snapshot, got %+v", result)
-	}
-}
-
-func TestGetOTelTimeline_Delegate(t *testing.T) {
-	now := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
-	entries := []cluster.OTelEntry{
-		{
-			Timestamp: now,
-			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 3)},
-		},
-		{
-			Timestamp: now.Add(-5 * time.Minute),
-			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 2)},
-		},
-	}
-	store := &mockStoreForOverview{otelTimeline: entries}
-	svc := &OTelQuery{store: store}
-
-	result, err := svc.GetOTelTimeline(context.Background(), "cluster-1", now.Add(-10*time.Minute))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result) != 2 {
-		t.Fatalf("expected 2 entries, got %d", len(result))
-	}
-	if len(result[0].Snapshot.MetricsNodes) != 3 {
-		t.Errorf("expected first entry to have 3 nodes, got %d", len(result[0].Snapshot.MetricsNodes))
-	}
-}
-
-func TestGetOTelTimeline_Empty(t *testing.T) {
-	store := &mockStoreForOverview{otelTimeline: nil}
-	svc := &OTelQuery{store: store}
-
-	result, err := svc.GetOTelTimeline(context.Background(), "cluster-1", time.Now().Add(-1*time.Hour))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	// 透传 store 返回的 nil
-	if result != nil {
-		t.Errorf("expected nil for empty timeline, got %d entries", len(result))
 	}
 }
 

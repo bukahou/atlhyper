@@ -182,7 +182,7 @@ func TestGetHardwareHealth_MachinesListedApart(t *testing.T) {
 	ctx := context.Background()
 	nodes := []metrics.NodeMetrics{reading("node-1", 3, 28, 61), reading("node-2", 3, 28, 61)}
 	health := func(outside ...metrics.NodeMetrics) *model.HardwareHealthResponse {
-		q := NewQueryService(QueryServiceDeps{Store: &machineStore{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{MetricsNodes: nodes, Machines: outside}}}})
+		q := NewOTelQuery(&machineStore{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{MetricsNodes: nodes, Machines: outside}}}, nil)
 		out, err := q.GetHardwareHealth(ctx, "c1")
 		if err != nil {
 			t.Fatal(err)

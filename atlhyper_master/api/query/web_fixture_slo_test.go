@@ -183,3 +183,9 @@ func fixtureSLO(t *testing.T, trouble bool) (*model.SLODomainsResponseV2, *model
 func (f fixtureSLOSource) GetSLOEntryHistory(context.Context, string) (*slo.EntryHistory, error) {
 	return nil, errors.New("都是 7 天以内的，不该来读更长的历史")
 }
+
+func TestWebFixtures_SLO(t *testing.T) {
+	sloPage, sloLine := fixtureSLO(t, true)
+	sloCalm, sloCalmLine := fixtureSLO(t, false)
+	checkWebFixtures(t, map[string]any{"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine})
+}

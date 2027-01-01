@@ -95,7 +95,7 @@ func TestGetOverviewSignals_WholeHourFromFirstSnapshot(t *testing.T) {
 	if err := store.SetSnapshot("demo", &cluster.ClusterSnapshot{ClusterID: "demo", FetchedAt: now, OTel: otel}); err != nil {
 		t.Fatal(err)
 	}
-	q := NewQueryService(QueryServiceDeps{Store: store})
+	q := NewOTelQuery(store, nil)
 	sig, err := q.GetOverviewSignals(t.Context(), "demo")
 	if err != nil {
 		t.Fatal(err)

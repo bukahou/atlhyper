@@ -7,38 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	agentmodel "AtlHyper/model/agent"
 	"AtlHyper/model/cluster"
 )
-
-// ==================== Mock: datahub.Store (k8s 专用，最小实现) ====================
-
-type mockStoreForK8s struct {
-	snapshots map[string]*cluster.ClusterSnapshot
-}
-
-func (m *mockStoreForK8s) SetSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error {
-	return nil
-}
-func (m *mockStoreForK8s) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
-	if m.snapshots != nil {
-		return m.snapshots[clusterID], nil
-	}
-	return nil, nil
-}
-func (m *mockStoreForK8s) UpdateHeartbeat(clusterID, version string) error { return nil }
-func (m *mockStoreForK8s) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
-	return nil, nil
-}
-func (m *mockStoreForK8s) ListAgents() ([]agentmodel.AgentInfo, error) { return nil, nil }
-func (m *mockStoreForK8s) GetEvents(clusterID string) ([]cluster.Event, error) {
-	return nil, nil
-}
-func (m *mockStoreForK8s) GetOTelTimeline(clusterID string, since time.Time) ([]cluster.OTelEntry, error) {
-	return nil, nil
-}
-func (m *mockStoreForK8s) Start() error { return nil }
-func (m *mockStoreForK8s) Stop() error  { return nil }
 
 // ==================== Phase 1: 透传方法测试 ====================
 

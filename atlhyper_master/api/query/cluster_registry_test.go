@@ -45,12 +45,8 @@ func (f fakeAuthStatus) IsAuthenticated(clusterID string) (authenticated, known 
 	return authenticated, known
 }
 
-func newRegistryQueryService(registry *fakeClusterRegistry, agents []agentmodel.AgentInfo, auth ClusterAuthStatus) *QueryService {
-	return NewQueryService(QueryServiceDeps{
-		Store:             &mockStoreForOverview{agents: agents},
-		ClusterRepo:       registry,
-		ClusterAuthStatus: auth,
-	})
+func newRegistryQueryService(registry *fakeClusterRegistry, agents []agentmodel.AgentInfo, auth ClusterAuthStatus) *ClusterRegistryQuery {
+	return NewClusterRegistryQuery(&mockStoreForOverview{agents: agents}, registry, auth, nil)
 }
 
 func TestListClusterRegistry_MergesRegistryPresenceAndAuth(t *testing.T) {
@@ -187,13 +183,9 @@ func (f fakeProtocolStatus) AgentProtocol(clusterID string) (int, *agentproto.Re
 func TestClusterRegistryItem_AgentProtocol(t *testing.T) {
 	rejectedAt := time.Date(2026, 11, 14, 10, 6, 0, 0, time.UTC)
 	registry := &fakeClusterRegistry{clusters: []*database.Cluster{{ClusterID: "cluster-a"}, {ClusterID: "cluster-b"}, {ClusterID: "cluster-c"}}}
-	q := NewQueryService(QueryServiceDeps{
-		Store:       &mockStoreForOverview{},
-		ClusterRepo: registry,
-		ClusterProtocol: fakeProtocolStatus{
-			"cluster-a": {version: 1},
-			"cluster-b": {version: 1, rejected: &agentproto.Rejection{Code: agentproto.CodeTooOld, AgentVersion: 1, MinVersion: 2, MasterVersion: 2}, at: rejectedAt},
-		},
+	q := NewClusterRegistryQuery(&mockStoreForOverview{}, registry, nil, fakeProtocolStatus{
+		"cluster-a": {version: 1},
+		"cluster-b": {version: 1, rejected: &agentproto.Rejection{Code: agentproto.CodeTooOld, AgentVersion: 1, MinVersion: 2, MasterVersion: 2}, at: rejectedAt},
 	})
 	items, err := q.ListClusterRegistry(context.Background())
 	if err != nil || len(items) != 3 {

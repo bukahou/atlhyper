@@ -12,16 +12,6 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-type incidentsEngine struct {
-	aiops.Engine
-	list []*aiops.Incident
-	err  error
-}
-
-func (e incidentsEngine) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
-	return e.list, len(e.list), e.err
-}
-
 type fixedColors map[servicenaming.ColorKey]int
 
 func (c fixedColors) Of(string) map[servicenaming.ColorKey]int { return c }

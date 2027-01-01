@@ -278,3 +278,7 @@ func TestNotifyOutline_QuietAndLast(t *testing.T) {
 		t.Errorf("最近一次 %+v", o.LastDelivery)
 	}
 }
+
+func TestWebFixtures_NotifyOutline(t *testing.T) {
+	checkWebFixtures(t, map[string]any{"../../../src/mock/notify/outline": fixtureNotifyOutline(t)})
+}

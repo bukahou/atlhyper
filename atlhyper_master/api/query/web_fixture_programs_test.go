@@ -2,6 +2,7 @@ package query
 
 import (
 	"math"
+	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
@@ -95,4 +96,8 @@ func fixtureIncidentPrograms() map[string]model.IncidentPrograms {
 		"machine": {Items: []model.IncidentUsage{say("backup-01", true, metrics.ProgramWrite, model.UsageBefore, &machine)}},
 		"unknown": {Items: []model.IncidentUsage{say("node-2", false, metrics.ProgramCPU, model.UsageAtPeak, &model.MachinePrograms{State: model.ProgramsAgentOld}), say("node-2", false, metrics.ProgramMemory, model.UsageAtPeak, nil)}},
 	}
+}
+
+func TestWebFixtures_Programs(t *testing.T) {
+	checkWebFixtures(t, map[string]any{"machine-programs": fixturePrograms(), "incident-programs": fixtureIncidentPrograms()})
 }

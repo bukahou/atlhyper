@@ -18,7 +18,7 @@ import (
 var notifyQueryNow = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 
 // newNotifyQueryService 接在真实 SQLite（临时文件）上的查询服务，只装配通知相关的仓库
-func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
+func newNotifyQueryService(t *testing.T) (*NotifyQuery, *database.DB) {
 	t.Helper()
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
@@ -26,10 +26,10 @@ func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
-	q := NewQueryService(QueryServiceDeps{NotifyRepos: NotifyRepos{
+	q := NewNotifyQuery(NotifyRepos{
 		Policy: db.NotifyPolicy, Deliveries: db.NotifyDelivery,
 		Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-	}})
+	}, nil)
 	q.now = func() time.Time { return notifyQueryNow }
 	return q, db
 }

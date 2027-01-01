@@ -45,7 +45,7 @@ func appNames(v *model.HomeApps) []string {
 
 // 一个应用在一组环境里一行：正式的在前；有问题的最前，不管是哪个环境的
 func TestHomeApps_Order(t *testing.T) {
-	calm, _ := (&HomeQuery{graph: homeStub{graph: fixtureViews(t, false).graph}}).GetHomeApps(context.Background(), "c1")
+	calm, _ := (&HomeQuery{graph: homeStub{graph: graphOfShops(t, false)}}).GetHomeApps(context.Background(), "c1")
 	names := appNames(calm)
 	if at := slices.IndexFunc(calm.Apps, func(a model.HomeApp) bool { return a.EnvGroup != "production" }); at < 0 || slices.ContainsFunc(calm.Apps[at:], func(a model.HomeApp) bool { return a.EnvGroup == "production" }) {
 		t.Errorf("正式的不在前：%v", names)
@@ -53,7 +53,7 @@ func TestHomeApps_Order(t *testing.T) {
 	if !slices.Contains(names, "shop@production") || !slices.Contains(names, "shop@dev") {
 		t.Errorf("正式与开发要各一行：%v", names)
 	}
-	trouble, _ := (&HomeQuery{graph: homeStub{graph: fixtureViews(t, true).graph}}).GetHomeApps(context.Background(), "c1")
+	trouble, _ := (&HomeQuery{graph: homeStub{graph: graphOfShops(t, true)}}).GetHomeApps(context.Background(), "c1")
 	if trouble.Fine == 0 || trouble.Fine >= calm.Fine {
 		t.Errorf("正常的几个：%d，出事之前 %d", trouble.Fine, calm.Fine)
 	}
@@ -64,26 +64,11 @@ func TestHomeApps_Order(t *testing.T) {
 
 // 每秒请求与 P95 只算从外面进来的：网关收的，不把它再调别人的加进去
 func TestHomeApps_CountsWhatComesIn(t *testing.T) {
-	v, _ := (&HomeQuery{graph: homeStub{graph: fixtureViews(t, false).graph}}).GetHomeApps(context.Background(), "c1")
+	v, _ := (&HomeQuery{graph: homeStub{graph: graphOfShops(t, false)}}).GetHomeApps(context.Background(), "c1")
 	at := slices.IndexFunc(v.Apps, func(a model.HomeApp) bool { return a.App == "shop" && a.EnvGroup == "dev" })
 	shop := v.Apps[at]
 	if shop.RPS != 3.4 || shop.P95Ms != 69 || !slices.Equal(shop.Entries, []string{"shop-gateway-dev"}) || len(shop.Services) != 7 || shop.Services[0].Name != "shop-gateway-dev" {
 		t.Errorf("%+v", shop)
-	}
-}
-
-// 互相调成一圈、分不出谁收外面的：取最忙的那个；全都还说不准的不写成正常
-func TestHomeApps_Loop(t *testing.T) {
-	node := func(id string, rps float64) model.ServiceMapNode {
-		return model.ServiceMapNode{ID: id, Kind: "service", Name: id, RPS: rps, P95Ms: rps * 10, Status: model.ViewStatus{Tone: model.ToneUnknown}}
-	}
-	m := &model.ServiceMapView{Nodes: []model.ServiceMapNode{node("a", 1), node("b", 4), node("guest", 9), {ID: "db", Kind: "database", RPS: 50}},
-		Boxes: []model.ServiceMapBox{{Title: "ring", EnvGroup: "production", Tiles: []model.ServiceMapTile{{Key: "a", NodeID: "a"}, {Key: "b", NodeID: "b"}, {Key: "guest", NodeID: "guest", Guest: true}, {Key: "db", NodeID: "db"}},
-			Links: []model.ServiceMapBoxed{{Source: "a", Target: "b"}, {Source: "b", Target: "a"}, {Source: "a", Target: "db"}}},
-			{Title: "only-db", Tiles: []model.ServiceMapTile{{Key: "db", NodeID: "db"}}}}}
-	apps := homeApps(m)
-	if len(apps) != 1 || apps[0].RPS != 4 || apps[0].P95Ms != 40 || len(apps[0].Services) != 2 || apps[0].Tone != model.ToneUnknown || apps[0].Unknown != 2 {
-		t.Errorf("%+v", apps)
 	}
 }
 

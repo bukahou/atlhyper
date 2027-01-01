@@ -105,10 +105,3 @@ func TestLastResolved_CountsRecovering(t *testing.T) {
 		t.Errorf("进行中的事件不算结束：%v", *got)
 	}
 }
-
-func deref(s *string) string {
-	if s == nil {
-		return "<nil>"
-	}
-	return *s
-}

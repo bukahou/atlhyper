@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
-// 首页与侧栏的数、近 7 天的起数、反复出问题的对象、服务页与依赖图的源头：计划内的中断都不算，另给一个数；转成正常故障后全都算
+// 首页与侧栏的数、近 7 天的起数、反复出问题的对象：计划内的中断都不算，另给一个数；转成正常故障后全都算
 func TestExpected_NotCounted(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
@@ -48,9 +48,6 @@ func TestExpected_NotCounted(t *testing.T) {
 		}
 		if c.All != normal || c.Active != normal || c.Unowned != normal || c.Expected != planned {
 			t.Errorf("%s 筛选的个数：%+v", step, c)
-		}
-		if roots := activeIncidentRoots(ctx, engine, "c1"); len(roots) != normal {
-			t.Errorf("%s 标源头的：%d 起，要 %d", step, len(roots), normal)
 		}
 	}
 	check("计划内", 1, 1)
@@ -116,25 +113,6 @@ func TestExpected_OwnerStatus(t *testing.T) {
 	for i, inc := range list {
 		if inc.OwnerStatus != want[i] {
 			t.Errorf("%s：%q，要 %q", inc.ID, inc.OwnerStatus, want[i])
-		}
-	}
-}
-
-// 搜索结果：进行中的计划内中断不标红、副标题里带「计划内」；转成正常故障后与别的事件一样
-func TestExpected_SearchTone(t *testing.T) {
-	overdue := time.Date(2026, 1, 5, 3, 12, 0, 0, time.UTC)
-	for name, c := range map[string]struct {
-		expected *aiops.IncidentExpected
-		tone     string
-		planned  string
-	}{
-		"正常故障":   {nil, "crit", "false"},
-		"计划内":    {&aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout}, "", "true"},
-		"转成正常故障": {&aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, OverdueAt: &overdue}, "crit", "false"},
-	} {
-		h := incidentHit(&aiops.Incident{ID: "inc-1", State: aiops.StateIncident, Severity: "critical", SubjectName: "web", Expected: c.expected})
-		if h.Tone != c.tone || h.Subtitle.Params["expected"] != c.planned {
-			t.Errorf("%s：颜色 %q、计划内 %q，要 %q、%q", name, h.Tone, h.Subtitle.Params["expected"], c.tone, c.planned)
 		}
 	}
 }
