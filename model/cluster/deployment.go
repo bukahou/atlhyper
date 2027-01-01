@@ -13,7 +13,6 @@ type Deployment struct {
 	Spec        DeploymentSpec    `json:"spec"`
 	Template    PodTemplate       `json:"template"`
 	Status      DeploymentStatus  `json:"status"`
-	ReplicaSets []ReplicaSetBrief `json:"replicaSets,omitempty"`
 	Annotations map[string]string `json:"annotations,omitempty"`
 	Labels      map[string]string `json:"labels,omitempty"`
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
@@ -76,19 +75,6 @@ type DeploymentCondition struct {
 	Message            string    `json:"message,omitempty"`
 	LastUpdateTime     time.Time `json:"lastUpdateTime,omitempty"`
 	LastTransitionTime time.Time `json:"lastTransitionTime,omitempty"`
-}
-
-// ReplicaSetBrief ReplicaSet 简要信息
-type ReplicaSetBrief struct {
-	Name      string    `json:"name"`
-	Namespace string    `json:"namespace"`
-	Revision  string    `json:"revision,omitempty"`
-	Replicas  int32     `json:"replicas"`
-	Ready     int32     `json:"ready"`
-	Available int32     `json:"available"`
-	Image     string    `json:"image,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
-	Age       string    `json:"age"`
 }
 
 // ReplicaSet K8s ReplicaSet 完整模型

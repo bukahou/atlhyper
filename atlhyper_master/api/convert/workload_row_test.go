@@ -28,24 +28,30 @@ func TestWorkloadStatus(t *testing.T) {
 
 func TestDeploymentItemAt_UpdatedAtAndReady(t *testing.T) {
 	created := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-	rsAt := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	done := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	rollout := time.Date(2026, 11, 29, 9, 0, 0, 0, time.FixedZone("JST", 9*3600))
 	three := int32(3)
 	d := &cluster.Deployment{
-		Summary:     cluster.DeploymentSummary{Name: "checkout", Namespace: "shop", Replicas: 3, Ready: 3, Updated: 3, CreatedAt: created},
-		Spec:        cluster.DeploymentSpec{Replicas: &three},
-		ReplicaSets: []cluster.ReplicaSetBrief{{CreatedAt: created}, {CreatedAt: rsAt}},
+		Summary: cluster.DeploymentSummary{Name: "checkout", Namespace: "shop", Replicas: 3, Ready: 3, Updated: 3, CreatedAt: created},
+		Spec:    cluster.DeploymentSpec{Replicas: &three},
+		Status: cluster.DeploymentStatus{Conditions: []cluster.DeploymentCondition{
+			{Type: "Available", Status: "True", LastUpdateTime: done.Add(time.Hour)}, {Type: "Progressing", Status: "True", Reason: "NewReplicaSetAvailable", LastUpdateTime: done}}},
 	}
 	got := DeploymentItemAt(d, map[string]time.Time{"shop/deployment/checkout": rollout})
 	if got.UpdatedAt != "2026-11-29T00:00:00Z" || got.ReadyText != "3 / 3" || got.Status.Code != model.WorkloadReady {
 		t.Errorf("有发布记录：%+v", got)
 	}
 	if got := DeploymentItemAt(d, nil); got.UpdatedAt != "2026-11-20T00:00:00Z" {
-		t.Errorf("没有记录时取最新 ReplicaSet：%s", got.UpdatedAt)
+		t.Errorf("没有记录时取 K8s 记的最近一次发布有进展的时刻：%s", got.UpdatedAt)
 	}
-	d.ReplicaSets = nil
-	if got := DeploymentItemAt(d, nil); got.UpdatedAt != "2026-10-01T00:00:00Z" {
-		t.Errorf("再没有就取创建时间：%s", got.UpdatedAt)
+	for name, conditions := range map[string][]cluster.DeploymentCondition{
+		"没有发布进度（没有设时限）": nil,
+		"那一刻是暂停，不是发布":   {{Type: "Progressing", Status: "Unknown", Reason: "DeploymentPaused", LastUpdateTime: done}},
+	} {
+		d.Status.Conditions = conditions
+		if got := DeploymentItemAt(d, nil); got.UpdatedAt != "2026-10-01T00:00:00Z" {
+			t.Errorf("%s：取创建时间：%s", name, got.UpdatedAt)
+		}
 	}
 }
 

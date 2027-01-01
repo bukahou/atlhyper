@@ -27,14 +27,18 @@ func DeploymentItemAt(src *cluster.Deployment, latest map[string]time.Time) mode
 		AnnoCount:  len(src.Annotations),
 		CreatedAt:  src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		ReadyText:  readyText(src.Summary.Ready, DeploymentCounts(src).Desired),
-		UpdatedAt:  updatedAt(latest, aiops.EntityKey(src.Summary.Namespace, "deployment", src.Summary.Name), newestReplicaSetOr(src)),
+		UpdatedAt:  updatedAt(latest, aiops.EntityKey(src.Summary.Namespace, "deployment", src.Summary.Name), lastRollout(src)),
 		Status:     DeploymentCounts(src).Status,
 	}
 }
 
-func newestReplicaSetOr(src *cluster.Deployment) time.Time {
-	if t := newestReplicaSet(src.ReplicaSets); !t.IsZero() {
-		return t
+// lastRollout 最近一次发布：K8s 在 Progressing 里记的最近一次有进展的时刻，换完之后停在换完的那一刻（扩缩容不动它，回滚会动）。
+// 没有这一条（没有设发布时限），或记的是暂停、继续的时刻时，取创建时间
+func lastRollout(src *cluster.Deployment) time.Time {
+	for _, c := range src.Status.Conditions {
+		if c.Type == "Progressing" && c.Reason != "DeploymentPaused" && c.Reason != "DeploymentResumed" && !c.LastUpdateTime.IsZero() {
+			return c.LastUpdateTime
+		}
 	}
 	return src.Summary.CreatedAt
 }

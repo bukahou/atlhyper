@@ -419,16 +419,6 @@ snapshot.deployments[].fieldManagers[].subresource: 字符串（空则不带）
 snapshot.deployments[].fieldManagers[].time: 时刻?（空则不带）
 snapshot.deployments[].fieldManagers[]: 对象（空则不带）
 snapshot.deployments[].labels{}: 字符串（空则不带）
-snapshot.deployments[].replicaSets[].age: 字符串
-snapshot.deployments[].replicaSets[].available: int32
-snapshot.deployments[].replicaSets[].createdAt: 时刻
-snapshot.deployments[].replicaSets[].image: 字符串（空则不带）
-snapshot.deployments[].replicaSets[].name: 字符串
-snapshot.deployments[].replicaSets[].namespace: 字符串
-snapshot.deployments[].replicaSets[].ready: int32
-snapshot.deployments[].replicaSets[].replicas: int32
-snapshot.deployments[].replicaSets[].revision: 字符串（空则不带）
-snapshot.deployments[].replicaSets[]: 对象（空则不带）
 snapshot.deployments[].spec.progressDeadlineSeconds: int32?（空则不带）
 snapshot.deployments[].spec.replicas: int32?（空则不带）
 snapshot.deployments[].spec.selector.matchExpressions[].key: 字符串
