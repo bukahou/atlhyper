@@ -47,7 +47,7 @@ export const activeIncident = incident(ACTIVE_INCIDENT, "checkout", 41 * MINUTE,
 /** 列表里的那一行：牵连的合成一行，点开逐条列 */
 const activeRow: Incident = {
   ...activeIncident,
-  folded: [{ ...link(ACTIVE_INCIDENT, "service", "shop", "checkout", "incident"), startedAt: activeIncident.startedAt, what: activeIncident.what, afterSeconds: 0, source: true }, { ...activeIncident.impacted[0], afterSeconds: (3 * MINUTE) / 1000, source: false }],
+  folded: [{ ...link(ACTIVE_INCIDENT, "service", "shop", "checkout", "incident"), startedAt: activeIncident.startedAt, what: activeIncident.what, afterSeconds: 0, source: true }, { ...activeIncident.impacted[0], afterSeconds: 3 * MINUTE, source: false }],
 };
 
 export const plannedIncident = incident("inc-1010", "cart", 6 * HOUR, 7 * MINUTE, {
