@@ -197,6 +197,11 @@ const maxFinishedPlans = 10
 // plansUnreadNote 方案没读到时给模型的说明（与「没有方案」分开）
 const plansUnreadNote = "没读到（读库失败）：不能据此说这起事件没有方案，也不能说没有人批准过改动。"
 
+// PlanLister 挂在一起事件上的方案（actions.Planner 满足）
+type PlanLister interface {
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
+}
+
 // readPlans 这起事件的方案，连同同一对象上一起事件留下、没有改回的
 func (e *Enricher) readPlans(ctx context.Context, incident *database.AIOpsIncident) planEvidence {
 	if e.planSource == nil {

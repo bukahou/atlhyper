@@ -1,3 +1,4 @@
+// 初步看法的提示词限在上限以内：超了先逐档截断（buildPromptWithTruncation，档位见 evidence_truncate.go）；
 // 各档截断都用完仍超出上限时（方案、归并关系、节点资源这些不参与分档的节太长）：逐节按行缩短到上限以内，缩过的写明
 package investigation
 
@@ -8,6 +9,38 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/common/truncate"
 )
+
+// Token 预估常量
+const (
+	MaxPromptChars = 18000 // Prompt 最大字节数（~4500 tokens）；其中约 2000 是外来的文字那一段说明与各节的界线，不算材料
+)
+
+// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence_truncate.go truncLevels）；各档都用完仍超的，逐节按行缩短（fitSections），
+// 返回的总在上限以内
+func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
+	size := func(p *prompts.PromptPair) int { return len(p.System) + len(p.User) }
+	prompt := prompts.BuildBackgroundPrompt(ev.promptContext(0))
+	full := size(prompt)
+	if full > MaxPromptChars*3/4 {
+		log.Warn("Prompt 较长", "chars", full, "max", MaxPromptChars)
+	}
+	if full <= MaxPromptChars {
+		return prompt
+	}
+	var pc *prompts.IncidentPromptContext
+	for level := 1; level < len(truncLevels); level++ {
+		pc = ev.promptContext(level)
+		capLongSections(pc)
+		prompt = prompts.BuildBackgroundPrompt(pc)
+		if size(prompt) <= MaxPromptChars {
+			log.Info("Prompt 截断成功", "chars", size(prompt), "full", full, "level", level)
+			return prompt
+		}
+	}
+	prompt = fitSections(pc, size)
+	log.Warn("Prompt 逐节缩短后才在上限以内", "chars", size(prompt), "full", full, "max", MaxPromptChars)
+	return prompt
+}
 
 // longSection 开始截断后，不参与分档的节各自最多多少字节：一节太长时先缩它自己，不拿时间线与实体去让
 const longSection = 3000

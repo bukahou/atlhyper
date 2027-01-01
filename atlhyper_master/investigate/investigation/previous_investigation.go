@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	incidentpkg "AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
@@ -133,9 +134,9 @@ func (e *Enricher) investigationOf(ctx context.Context, inc *database.AIOpsIncid
 }
 
 // analysisContext 深度分析的上下文：这起事件自己早先查过的，带那一次查到哪了（比以前别的几起更近）；
-// 带着处理人说明的重新调查另有一节写上一次的结论，不重复
-func (e *Enricher) analysisContext(ctx context.Context, ev *incidentEvidence, req AnalysisRequest) *prompts.IncidentPromptContext {
-	if req.Note == "" && e.reportRepo != nil {
+// 带着处理人说明（note）的重新调查另有一节写上一次的结论，不重复
+func (e *Enricher) analysisContext(ctx context.Context, ev *incidentEvidence, note string) *prompts.IncidentPromptContext {
+	if note == "" && e.reportRepo != nil {
 		reports, err := e.reportRepo.ListByIncident(ctx, ev.incident.ID)
 		if err != nil {
 			log.Warn("读这起事件早先的调查失败，上下文里不带", "incident", ev.incident.ID, "err", err)
@@ -148,6 +149,20 @@ func (e *Enricher) analysisContext(ctx context.Context, ev *incidentEvidence, re
 		}
 	}
 	return ev.promptContext(0)
+}
+
+// asOfNote 把一份以前的结论写给模型时附的一句：按几点的情况查的；那之后又开始了新的一轮、或事件已恢复的写明，不让它冒充现在的
+func asOfNote(rep *database.AIReport, inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, loc *time.Location) string {
+	asOf := rep.AsOf()
+	note := "按 " + modeltime.Stamp(asOf, loc) + " 的情况查的"
+	round := roundStart(inc, timeline)
+	if fromEarlierRound(asOf, round) || rep.Outdated == model.ReportOutdatedRecurred {
+		return note + "；那之后事件恢复过、" + modeltime.Stamp(round, loc) + " 又开始了新的一轮：这是上一轮的结论，只供参考，不能当成这一轮的原因"
+	}
+	if end, ended := incident.ActiveWindow(timeline); recovered(inc) && ((ended && asOf.Before(end)) || rep.Outdated == model.ReportOutdatedRecovered) {
+		return note + "；那之后事件已恢复"
+	}
+	return note
 }
 
 func rootClear(f model.InvestigationFindings) bool {

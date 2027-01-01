@@ -28,18 +28,6 @@ type SummarizeResponse struct {
 	FromCache bool   `json:"fromCache"`
 }
 
-// SimilarMatch 相似事件匹配
-type SimilarMatch struct {
-	IncidentID string `json:"incidentId"`
-	RootCause  string `json:"rootCause"`
-	OccurredAt string `json:"occurredAt"`
-}
-
-// Token 预估常量
-const (
-	MaxPromptChars = 18000 // Prompt 最大字节数（~4500 tokens）；其中约 2000 是外来的文字那一段说明与各节的界线，不算材料
-)
-
 // ==================== Summarize（background 角色）====================
 
 // Summarize 生成事件 AI 摘要（用户手动触发）：这一轮里已有摘要时直接给那一份，还没有、或已有的是上一轮的才调 LLM
@@ -155,33 +143,6 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 }
 
 // ==================== Prompt 构建 ====================
-
-// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）；各档都用完仍超的，逐节按行缩短（fitSections），
-// 返回的总在上限以内
-func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
-	size := func(p *prompts.PromptPair) int { return len(p.System) + len(p.User) }
-	prompt := prompts.BuildBackgroundPrompt(ev.promptContext(0))
-	full := size(prompt)
-	if full > MaxPromptChars*3/4 {
-		log.Warn("Prompt 较长", "chars", full, "max", MaxPromptChars)
-	}
-	if full <= MaxPromptChars {
-		return prompt
-	}
-	var pc *prompts.IncidentPromptContext
-	for level := 1; level < len(truncLevels); level++ {
-		pc = ev.promptContext(level)
-		capLongSections(pc)
-		prompt = prompts.BuildBackgroundPrompt(pc)
-		if size(prompt) <= MaxPromptChars {
-			log.Info("Prompt 截断成功", "chars", size(prompt), "full", full, "level", level)
-			return prompt
-		}
-	}
-	prompt = fitSections(pc, size)
-	log.Warn("Prompt 逐节缩短后才在上限以内", "chars", size(prompt), "full", full, "max", MaxPromptChars)
-	return prompt
-}
 
 // ==================== 报告持久化 ====================
 

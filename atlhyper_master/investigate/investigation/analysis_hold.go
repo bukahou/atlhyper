@@ -13,11 +13,6 @@ import (
 	"AtlHyper/common/logger"
 )
 
-// IncidentDetailReader 事件详情，与事件页同一份（进行中、风险已回落在确认的带 Clearing，累计异常只算到回落）；aiops.Engine 满足
-type IncidentDetailReader interface {
-	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
-}
-
 // SetIncidentDetails 接上事件详情：自动深度分析到点时据此判断很快自己恢复（不接时不等，开立后马上判断）
 func (e *Enricher) SetIncidentDetails(r IncidentDetailReader) { e.details = r }
 

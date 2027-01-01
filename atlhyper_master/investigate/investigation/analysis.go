@@ -137,7 +137,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		return err
 	}
 	incident := ev.incident
-	incidentCtx := e.analysisContext(ctx, ev, req)
+	incidentCtx := e.analysisContext(ctx, ev, req.Note)
 	userPrompt := prompts.BuildAnalysisUserPrompt(incidentCtx)
 	if req.Note != "" {
 		prev, err := e.previousConclusion(ctx, ev)

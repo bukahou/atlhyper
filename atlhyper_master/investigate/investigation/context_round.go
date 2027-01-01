@@ -109,6 +109,16 @@ func roundStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentT
 	return roundOf(inc, timeline).start
 }
 
+// fromEarlierRound 按 asOf 的情况查的结论是不是上一轮的：早于这一轮的起点（起点不知道时不说是）
+func fromEarlierRound(asOf, roundStart time.Time) bool {
+	return aiops.IncidentEpisodes{RoundStartedAt: roundStart}.BeforeRound(asOf)
+}
+
+// recovered 事件已进入恢复观察或已关闭
+func recovered(inc *database.AIOpsIncident) bool {
+	return inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
+}
+
 // incidentRound 这一轮：起点，与是不是复发后另起的一轮（不是从事件开始算的）。零值 = 起点未知
 type incidentRound struct {
 	start    time.Time

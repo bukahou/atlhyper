@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+// SimilarMatch 相似事件匹配
+type SimilarMatch struct {
+	IncidentID string `json:"incidentId"`
+	RootCause  string `json:"rootCause"`
+	OccurredAt string `json:"occurredAt"`
+}
+
 // buildSimilarMatches 从历史事件构建相似事件列表
 func buildSimilarMatches(historical []*database.AIOpsIncident) []SimilarMatch {
 	if len(historical) == 0 {

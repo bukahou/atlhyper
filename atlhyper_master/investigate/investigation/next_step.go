@@ -9,6 +9,11 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
+// IncidentDetailReader 事件详情，与事件页同一份（进行中、风险已回落在确认的带 Clearing，累计异常只算到回落）；aiops.Engine 满足
+type IncidentDetailReader interface {
+	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
+}
+
 // nextStepEvidence 这起事件现在在哪一步（与事件页同一份）；拿不到事件页那一份时按库里的状态写规则，回落的进度写明没读到
 type nextStepEvidence struct {
 	incident    *aiops.Incident
