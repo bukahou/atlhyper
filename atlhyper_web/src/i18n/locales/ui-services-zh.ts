@@ -177,7 +177,7 @@ export const servicesZh = {
       unresolved: "另有 {peers} 个认不出是哪个服务的对端（{calls} 次调用，错误 {err}%），不在上面。",
       truncated: "调用关系太多，这一轮只取了调用次数多的那些。",
     },
-    operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", few: "只有 {n} 次", fewWhy: "请求太少，P95 差不多就是最慢的那一两次，所以排在后面", all: "全部 {count} 个", slowest: "最慢的", failing: "失败最多的", name: "接口", requests: "几次", failed: "失败几次", empty: "这段时间没有接口数据。" },
+    operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", few: "只有 {n} 次", fewWhy: "请求太少，P95 差不多就是最慢的那一两次，所以排在后面", all: "全部 {count} 个", slowest: "最慢的", failing: "失败最多的", name: "接口", requests: "几次", failed: "失败几次", unread: "这一次没查到接口的数。", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
     changesWindow: "最近 30 天",

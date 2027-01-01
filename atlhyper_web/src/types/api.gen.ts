@@ -14321,6 +14321,8 @@ export interface components {
             release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
             window: components["schemas"]["DataWindow"];
+            /** @description 接口统计从来没查到过；为 true 时 operations 空着不等于没有接口 */
+            operationsUnread: boolean;
             /**
              * Format: date-time
              * @description 接口与调用（operations、failingOperations、callers、callees）从哪一刻起才有数：所选时段更早，那之前只留着服务的统计（service、series），两边加起来对不上，页面要写明。都有数时为 null

@@ -88,3 +88,9 @@ func (m *ServiceMapView) Within(group string) *ServiceMapView {
 	}
 	return &out
 }
+
+// RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位
+type RandomDatabase struct {
+	System string `json:"system"`
+	Short  string `json:"short"`
+}

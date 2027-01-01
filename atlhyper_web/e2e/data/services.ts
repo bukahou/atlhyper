@@ -66,6 +66,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
     { name: "GET /healthz", requests: 8640, failed: 0, rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4, fewRequests: false },
     { name: "GET /api/v1/today", requests: 1, failed: 0, rps: 0, errorPct: 0, p50Ms: 345, p95Ms: 345, p99Ms: 345, fewRequests: true },
   ],
+  operationsUnread: false,
   failingOperations: [
     { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100, fewRequests: false },
     { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160, fewRequests: false },

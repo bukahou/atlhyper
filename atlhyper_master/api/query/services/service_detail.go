@@ -46,6 +46,9 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
+	if out != nil {
+		out.OperationsUnread = apmUnread(live, win, cluster.OTelSignalAPMOperations)
+	}
 	if out != nil && !out.EnvironmentRequired {
 		out.Service = withIncident(out.Service, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).idOf(live, namespace, name, detailEnv(out.Service, env)))
 		if out.Service.Traced {

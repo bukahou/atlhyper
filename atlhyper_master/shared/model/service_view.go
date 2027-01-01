@@ -105,6 +105,8 @@ type ServiceDetailView struct {
 	Series   ServiceDetailSeries `json:"series"`
 	// Operations 接口，按 P95 从慢到快（与链路页的接口清单同一份统计）
 	Operations []ServiceOperation `json:"operations"`
+	// OperationsUnread 接口统计从来没查到过：operations 空着不等于没有接口
+	OperationsUnread bool `json:"operationsUnread"`
 	// FailingOperations 失败次数最多的几个接口，多的在前；没有失败的为空数组
 	FailingOperations []ServiceOperation `json:"failingOperations"`
 	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
@@ -320,12 +322,6 @@ type ServiceMapNode struct {
 	Mark string `json:"mark"`
 	// Middleware 数据库节点是哪一套，同 ServiceCall.Middleware
 	Middleware []MiddlewareRef `json:"middleware,omitempty"`
-}
-
-// RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位
-type RandomDatabase struct {
-	System string `json:"system"`
-	Short  string `json:"short"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）

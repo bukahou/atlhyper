@@ -125,7 +125,7 @@ export function ServiceDetailPage() {
         onChange={(next) => router.replace(paths.service(ns, name, next, env), { scroll: false })}
         tabs={[
           { value: "overview", label: d.tabs.overview },
-          { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
+          { value: "operations", label: d.tabs.operations, count: detail?.operationsUnread ? undefined : detail?.operations.length },
           { value: "runtime", label: d.tabs.runtime },
           // 抓剖析、K8s 事件、配置都要有 Pod 与工作负载：跑在外面的机器上的没有
           ...(isOutside(shownNs)
@@ -165,7 +165,7 @@ export function ServiceDetailPage() {
 function ServiceBody({ detail: v, tab, env, range }: { detail: ServiceDetailView; tab: ServiceTab; /** 地址里带的环境 */ env: string | undefined; range: LongUiRange }) {
   const ns = v.service.namespace;
   const { color } = useIdentity()(v.service);
-  if (tab === "operations") return <><WeekOnly detail={v} range={range} of="operations" /><ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} /></>;
+  if (tab === "operations") return <><WeekOnly detail={v} range={range} of="operations" /><ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} unread={v.operationsUnread} /></>;
   if (tab === "runtime") return <><WeekOnly detail={v} range={range} of="runtime" /><ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} color={color} /></>;
   if (!v.service.outside && tab === "events") return <ServiceEvents detail={v} />;
   if (!v.service.outside && tab === "config") return <ServiceConfig detail={v} />;
@@ -201,7 +201,7 @@ function Overview({ detail: v, range, operationsHref }: { detail: ServiceDetailV
       )}
       <WeekOnly detail={v} range={range} of="overview" />
       {calls && <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />}
-      {traced && <TopOperations service={{ name, namespace: ns, env }} operations={v.operations} failing={v.failingOperations} href={operationsHref} className={calls ? "c7" : "c12"} />}
+      {traced && <TopOperations service={{ name, namespace: ns, env }} operations={v.operations} unread={v.operationsUnread} failing={v.failingOperations} href={operationsHref} className={calls ? "c7" : "c12"} />}
       {workload && (
         <Card title={d.changes} aside={<span>{d.changesWindow}</span>} className={traced ? "c5" : "c12"}>
           <RecentChanges entity={workload.entity} inCard />
