@@ -217,7 +217,7 @@ func (r *Router) registerRoutes() {
 
 	r.registerEnvironmentRoutes()
 	r.registerMachineRoutes(nodeMetricsH)
-	probesH := handler.NewProbesHandler(r.probes)
+	probesH := sloHandler.NewProbesHandler(r.probes)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
 	r.agentRoute(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)

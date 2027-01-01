@@ -1,4 +1,4 @@
-package handler
+package slo
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -28,14 +29,14 @@ func NewProbesHandler(svc probes.Probes) *ProbesHandler {
 
 func (h *ProbesHandler) ready(w http.ResponseWriter) bool {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "外部探测没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "外部探测没有接上")
 		return false
 	}
 	return true
 }
 
 func clusterParam(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id, ok := RequireClusterID(w, r)
+	id, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return "", false
 	}
@@ -56,7 +57,7 @@ func (h *ProbesHandler) Series(w http.ResponseWriter, r *http.Request) {
 		writeProbeError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Config GET /api/v2/probes/config?cluster_id
@@ -73,7 +74,7 @@ func (h *ProbesHandler) Config(w http.ResponseWriter, r *http.Request) {
 		writeProbeError(w, err)
 		return
 	}
-	if out != nil && !CanSeeOperators(r) {
+	if out != nil && !handler.CanSeeOperators(r) {
 		cp := *out
 		cp.Items = make([]model.ProbeTargetView, len(out.Items))
 		for i, it := range out.Items {
@@ -82,7 +83,7 @@ func (h *ProbesHandler) Config(w http.ResponseWriter, r *http.Request) {
 		}
 		out = &cp
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // SetConfig PUT /api/v2/probes/config/{host}（改的人取自登录主体）
@@ -94,16 +95,16 @@ func (h *ProbesHandler) SetConfig(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxProbeConfigBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格")
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	out, err := h.svc.SetConfig(r.Context(), r.PathValue("host"), in, ActorOf(r))
+	out, err := h.svc.SetConfig(r.Context(), r.PathValue("host"), in, handler.ActorOf(r))
 	if err != nil {
 		writeProbeError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // ConfirmOutside PUT /api/v2/probes/outside/{host}：从外面打开试过、打得开（reachable 为假是撤回）；确认的人取自登录主体
@@ -115,11 +116,11 @@ func (h *ProbesHandler) ConfirmOutside(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxProbeConfigBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil || in.Reachable == nil || in.ClusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId 与 reachable 都要给")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId 与 reachable 都要给")
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	if err := h.svc.ConfirmOutside(r.Context(), in.ClusterID, r.PathValue("host"), *in.Reachable, ActorOf(r)); err != nil {
+	if err := h.svc.ConfirmOutside(r.Context(), in.ClusterID, r.PathValue("host"), *in.Reachable, handler.ActorOf(r)); err != nil {
 		writeProbeError(w, err)
 		return
 	}
@@ -132,23 +133,23 @@ func writeProbeError(w http.ResponseWriter, err error) {
 	var problem *probe.TargetProblem
 	switch {
 	case errors.As(err, &problem):
-		WriteFieldProblem(w, problem.Field, problem.Problem, problem.Params, "探测配置不合格")
+		handler.WriteFieldProblem(w, problem.Field, problem.Problem, problem.Params, "探测配置不合格")
 	case errors.Is(err, probes.ErrInvalidParams):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrProbeHostUnknown):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
+		handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.As(err, &agentErr):
 		switch agentErr.Code {
 		case command.CodeTimeout:
-			WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "查询超时")
+			handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "查询超时")
 		default:
-			WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "暂时查不到探测结果")
+			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时查不到探测结果")
 		}
 	default:
-		WriteError(w, http.StatusInternalServerError, "读取外部探测失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取外部探测失败")
 	}
 }
