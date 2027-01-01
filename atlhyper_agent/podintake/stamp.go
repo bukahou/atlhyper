@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/ptrace"
 
-	"AtlHyper/atlhyper_agent/podintake/sender"
+	"AtlHyper/common/collectorconfig"
 )
 
 // errNoOrigin 不会发生：每条连接都经过 gate。真有的话不收，不当成机器自己的
@@ -25,13 +25,13 @@ func stamp(ctx context.Context, resources func(func(pcommon.Resource))) error {
 	if !ok {
 		return errNoOrigin
 	}
-	createdBefore := time.Now().Add(sender.ClockSlack).UTC().Format(sender.TimeLayout)
+	createdBefore := time.Now().Add(collectorconfig.SenderClockSlack).UTC().Format(collectorconfig.SenderTimeLayout)
 	resources(func(r pcommon.Resource) {
 		attributes := r.Attributes()
-		attributes.RemoveIf(func(key string, _ pcommon.Value) bool { return strings.HasPrefix(key, sender.Prefix) })
+		attributes.RemoveIf(func(key string, _ pcommon.Value) bool { return strings.HasPrefix(key, collectorconfig.SenderPrefix) })
 		if from.isPod {
-			attributes.PutStr(sender.PodIP, from.address.String())
-			attributes.PutStr(sender.CreatedBefore, createdBefore)
+			attributes.PutStr(collectorconfig.SenderPodIP, from.address.String())
+			attributes.PutStr(collectorconfig.SenderCreatedBefore, createdBefore)
 		}
 	})
 	return nil

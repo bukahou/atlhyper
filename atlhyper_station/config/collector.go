@@ -8,7 +8,7 @@ import (
 	"time"
 
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/envkeys"
 
 	"github.com/caarlos0/env/v11"

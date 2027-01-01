@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/envkeys"
 
 	"github.com/caarlos0/env/v11"

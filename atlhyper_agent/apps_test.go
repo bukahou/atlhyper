@@ -25,7 +25,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"AtlHyper/atlhyper_agent/embedded"
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/norace"
 )

@@ -2,8 +2,6 @@ package collectorconfig
 
 import (
 	"strconv"
-
-	"AtlHyper/atlhyper_agent/podintake/sender"
 )
 
 // forwarded.go 数据不是应用自己连过来的两种。
@@ -22,7 +20,7 @@ const (
 	processorAfterPodInfo  = "transform/after_pod_info"
 
 	// 中间用的几个属性，补完就去掉
-	scratch          = sender.Prefix
+	scratch          = SenderPrefix
 	scratchUnplaced  = scratch + "unplaced"  // 数据自己没说是哪个 Pod 的
 	scratchForwarded = scratch + "forwarded" // 认出来的 Pod 是一个采集器，或不是当时送来的那一个
 	scratchImage     = scratch + "image"     // 数据自己带的镜像名
@@ -76,7 +74,7 @@ func rememberOwnPlace() transform {
 	for i, key := range placedAttributes {
 		statements = append(statements, `set(`+attribute(scratchOwn+strconv.Itoa(i))+`, `+attribute(key)+`) where `+attribute(scratchUnplaced)+` != nil`)
 	}
-	return everySignal(append(statements, `set(`+attribute("k8s.pod.ip")+`, `+attribute(sender.PodIP)+`) where `+attribute(scratchUnplaced)+` != nil`))
+	return everySignal(append(statements, `set(`+attribute("k8s.pod.ip")+`, `+attribute(SenderPodIP)+`) where `+attribute(scratchUnplaced)+` != nil`))
 }
 
 // dropForwarderPlace 认完 Pod 之后：来的是一个采集器就把补上的拿掉，放回数据自己带着的。
@@ -89,7 +87,7 @@ func dropForwarderPlace() transform {
 		statements = append(statements, `set(`+attribute(scratchForwarded)+`, "yes")`+unplaced+`IsMatch(`+attribute(scratchLabel+strconv.Itoa(i))+`, "`+forwarderLabel+`")`)
 	}
 	started := attribute("k8s.pod.start_time")
-	statements = append(statements, `set(`+attribute(scratchForwarded)+`, "yes")`+unplaced+started+` > `+attribute(sender.CreatedBefore)+` and IsMatch(`+started+`, "Z$")`)
+	statements = append(statements, `set(`+attribute(scratchForwarded)+`, "yes")`+unplaced+started+` > `+attribute(SenderCreatedBefore)+` and IsMatch(`+started+`, "Z$")`)
 	forwarded := ` where ` + attribute(scratchForwarded) + ` != nil`
 	for _, key := range append([]string{"k8s.pod.name", "k8s.pod.uid", "k8s.pod.start_time"}, placedAttributes...) {
 		statements = append(statements, `delete_key(attributes, "`+key+`")`+forwarded)

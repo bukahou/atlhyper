@@ -10,8 +10,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/yaml"
 
-	"AtlHyper/atlhyper_station/collectorconfig"
 	stationconfig "AtlHyper/atlhyper_station/config"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model_v3/apm"
 )

@@ -22,7 +22,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/model_v3/machine"
 )

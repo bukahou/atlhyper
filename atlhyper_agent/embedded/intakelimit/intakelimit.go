@@ -25,7 +25,7 @@ import (
 
 var extensionType = component.MustNewType("intake_limit")
 
-// Config 由 atlhyper_agent/machineconfig 与 atlhyper_station/collectorconfig 生成
+// Config 由 atlhyper_agent/machineconfig 与 common/collectorconfig 生成
 type Config struct {
 	MaxRequests int `mapstructure:"max_requests"`
 	// RefuseAboveMiB 程序的内存（Go 的堆）用到这么多就先不收；不写就不看

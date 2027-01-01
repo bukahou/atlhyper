@@ -29,8 +29,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	"AtlHyper/atlhyper_agent/embedded/intakelimit"
-	"AtlHyper/atlhyper_agent/podintake/sender"
 	"AtlHyper/atlhyper_agent/samenode"
+	"AtlHyper/common/collectorconfig"
 )
 
 // everyone 来的都当成从这一处来的
@@ -132,7 +132,7 @@ func (s tracesTo) ConsumeTraces(ctx context.Context, td ptrace.Traces) error {
 }
 
 // 应用自己写了 Pod 的地址，还写了我们自己用的那一项
-var claims = map[string]any{"service.name": "checkout", "k8s.pod.ip": "10.9.9.9", sender.PodIP: "10.8.8.8", sender.Prefix + "x": "y"}
+var claims = map[string]any{"service.name": "checkout", "k8s.pod.ip": "10.9.9.9", collectorconfig.SenderPodIP: "10.8.8.8", collectorconfig.SenderPrefix + "x": "y"}
 
 func someTraces(t *testing.T) ptrace.Traces {
 	t.Helper()
@@ -214,12 +214,12 @@ func TestIntake_StampsTheSender(t *testing.T) {
 			t.Fatalf("收到 %d 份资源，要 6 份", len(got))
 		}
 		for _, attributes := range got {
-			ip, _ := attributes[sender.PodIP].(string)
-			before, _ := attributes[sender.CreatedBefore].(string)
-			if ip != wantIP || (before != "") != (wantIP != "") || attributes["k8s.pod.ip"] != "10.9.9.9" || attributes[sender.Prefix+"x"] != nil {
+			ip, _ := attributes[collectorconfig.SenderPodIP].(string)
+			before, _ := attributes[collectorconfig.SenderCreatedBefore].(string)
+			if ip != wantIP || (before != "") != (wantIP != "") || attributes["k8s.pod.ip"] != "10.9.9.9" || attributes[collectorconfig.SenderPrefix+"x"] != nil {
 				t.Errorf("从 %d 来的：%v", where, attributes)
 			}
-			if at, err := time.Parse(time.RFC3339, before); before != "" && (err != nil || time.Until(at) < sender.ClockSlack-3*time.Second || time.Until(at) > sender.ClockSlack) {
+			if at, err := time.Parse(time.RFC3339, before); before != "" && (err != nil || time.Until(at) < collectorconfig.SenderClockSlack-3*time.Second || time.Until(at) > collectorconfig.SenderClockSlack) {
 				t.Errorf("在什么之前 %q", before)
 			}
 		}

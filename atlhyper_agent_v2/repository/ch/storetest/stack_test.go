@@ -20,7 +20,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	chclient "AtlHyper/atlhyper_agent_v2/sdk/impl/clickhouse"
-	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/collectorconfig"
 )
 
 // 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次）
