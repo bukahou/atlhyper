@@ -11,6 +11,7 @@ const ENGLISH: Record<string, string> = {
   "OpenAI 予備": "OpenAI backup",
   本番環境用: "For production",
   バックアップ用: "For backup",
+  "Ollama (本地部署)": "Ollama (self-hosted)",
 };
 
 /** 同一份数据每次给同一个对象：页面拿它当依赖时不会每次渲染都变 */
