@@ -6,7 +6,7 @@
  */
 import { useRef, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";

@@ -1,7 +1,7 @@
 "use client";
 
 /** 这条请求经过了谁：从左到右按调用的先后；线越粗等得越久。最慢的那一块黄框，出错的红框 */
-import type { TraceFlow } from "@/types/model/apm";
+import type { TraceFlow } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { useMeasuredWidth } from "@/ui/charts/useMeasuredWidth";
 import { msText } from "@/lib/format/number";

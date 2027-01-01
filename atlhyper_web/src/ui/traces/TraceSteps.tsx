@@ -6,7 +6,7 @@
  * 点一行，详情在它下面当场展开（renderDetail 给了才有）。onlySlowPath：先只画最费时的那条路（事件页）。
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import type { TraceFlow, TraceStep } from "@/types/model/apm";
+import type { TraceFlow, TraceStep } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";

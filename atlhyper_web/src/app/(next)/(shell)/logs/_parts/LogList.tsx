@@ -12,7 +12,7 @@ import { ServiceName } from "@/ui/identity/ServiceName";
 import { useState, type CSSProperties } from "react";
 import { rowTime } from "@/lib/format/time";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
-import type { LogEntry, LogQueryResult } from "@/types/model/log";
+import type { LogEntry, LogQueryResult } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/lib/format/template";

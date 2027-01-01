@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
 import { logPagesQuery } from "@/queries/observe-logs";
-import type { LogQueryResult } from "@/types/model/log";
+import type { LogQueryResult } from "@/types/observe";
 import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin } from "./log-pause";
 
 // 新条件的结果一直没回来（请求挂着）

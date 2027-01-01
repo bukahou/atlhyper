@@ -3,7 +3,7 @@
 /**
  * 瀑布图里点开的一步：同一次调用在两边各记了一段的，先说两边各自花了多久、差在哪；下面是这一段的全部字段（后端解析好的，这里只排版）。
  */
-import type { Span, TraceStep } from "@/types/model/apm";
+import type { Span, TraceStep } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";

@@ -2,7 +2,7 @@
  * 一条链路的各步 → 画哪几行（纯函数）：同一种小调用收成一行，点开的列全、前面留一行可以收回去；
  * 只看最费时的那条路时，别的步先不画。
  */
-import type { TraceFlow, TraceStep } from "@/types/model/apm";
+import type { TraceFlow, TraceStep } from "@/types/observe";
 
 type Run = TraceFlow["runs"][number];
 

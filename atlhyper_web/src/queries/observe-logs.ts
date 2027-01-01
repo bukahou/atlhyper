@@ -7,7 +7,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
-import type { LogQueryResult } from "@/types/model/log";
+import type { LogQueryResult } from "@/types/observe";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
 

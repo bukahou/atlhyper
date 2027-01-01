@@ -3,7 +3,7 @@
  * 这里不判断权限：日志正文需要 logs.read，由查询工厂的 enabled 把关（没有权限就不发请求）。
  */
 import * as observeApi from "@/api/observe-logs";
-import type { LogQueryResult, LogHistogramResult } from "@/types/model/log";
+import type { LogQueryResult, LogHistogramResult } from "@/types/observe";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 import { listField } from "@/lib/unreadable";
 

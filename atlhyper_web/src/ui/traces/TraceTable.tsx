@@ -3,7 +3,7 @@
 /**
  * 请求清单（服务详情的慢请求与事件的依据共用；顺序是后端给的：按耗时倒序）。耗时条的长短相对这一页最慢的一条（只是显示比例）。
  */
-import type { TraceSummary } from "@/types/model/apm";
+import type { TraceSummary } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";

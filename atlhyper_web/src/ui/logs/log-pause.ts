@@ -6,7 +6,7 @@
  * 之后再展开一行或往前翻时，按这份结果的时间窗固定。
  * 地址里带了一段时间（从别的页跳过来）时列表就看那一段：时间窗本来就是固定的，不刷新、也没有暂停与「回到最新」。
  */
-import type { LogQueryResult } from "@/types/model/log";
+import type { LogQueryResult } from "@/types/observe";
 
 export type LogWindow = { from: string; to: string };
 

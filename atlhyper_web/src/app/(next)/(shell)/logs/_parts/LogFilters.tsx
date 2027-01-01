@@ -4,7 +4,7 @@
  * 日志页最上面：标题与搜索框一行（右边是让 AtlHyper 帮着找），下面是能点的级别条数、正筛着的条件、看集群还是外面的机器。
  */
 import type { ReactNode } from "react";
-import type { LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { AskButton } from "@/ui/ask/AskButton";
 import { grouped } from "@/lib/format/number";

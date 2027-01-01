@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TraceFlow, TraceStep } from "@/types/model/apm";
+import type { TraceFlow, TraceStep } from "@/types/observe";
 import { rowsOf } from "./step-rows";
 
 const step = (id: string, onSlowPath = false): TraceStep => ({ id, callerId: "", depth: 1, kind: "database", service: 0, target: "mysql", mark: "DB", text: id, fullText: id, offsetMs: 0, durationMs: 1, calleeMs: null, failed: false, slowest: false, onSlowPath });
