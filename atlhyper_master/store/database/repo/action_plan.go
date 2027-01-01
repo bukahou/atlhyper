@@ -91,45 +91,17 @@ func (r *actionPlanRepo) Leftovers(ctx context.Context, query database.ActionPla
 }
 
 func (r *actionPlanRepo) scanPlans(ctx context.Context, q string, args []any) ([]*database.ActionPlan, error) {
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ActionPlan{}
-	for rows.Next() {
-		p, err := r.dialect.ScanPlan(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanPlan), q, args...)
 }
 
 func (r *actionPlanRepo) Count(ctx context.Context, query database.ActionPlanQuery) (int, error) {
 	q, args := r.dialect.Count(query)
-	var n int
-	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
-	return n, err
+	return countRows[int](ctx, r.db, q, args...)
 }
 
 func (r *actionPlanRepo) Steps(ctx context.Context, planID string) ([]database.ActionPlanStep, error) {
 	q, args := r.dialect.SelectSteps(planID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.ActionPlanStep{}
-	for rows.Next() {
-		s, err := r.dialect.ScanStep(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanStep, q, args...)
 }
 
 func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
@@ -247,7 +219,7 @@ func (r *actionPlanRepo) Verify(ctx context.Context, p *database.ActionPlan, ste
 	}
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
 	q, args := r.dialect.ClearNeedsVerification(p)
-	cleared, err := changedRow(tx.ExecContext(ctx, q, args...))
+	cleared, err := execChanged(ctx, tx, q, args...)
 	if err != nil || !cleared {
 		return false, err
 	}
@@ -270,7 +242,7 @@ func (r *actionPlanRepo) Withdraw(ctx context.Context, p *database.ActionPlan, f
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
 	// 先写指令那一行：与 Agent 取走（Claim）竞争它，只有一个会成
 	q, args := r.commands.Revoke(cmdID, reason, step.At)
-	revoked, err := changedRow(tx.ExecContext(ctx, q, args...))
+	revoked, err := execChanged(ctx, tx, q, args...)
 	if err != nil {
 		return database.PlanStateMoved, fmt.Errorf("撤回指令 %s: %w", cmdID, err)
 	}
@@ -314,9 +286,7 @@ func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey s
 		return 0, nil
 	}
 	q, args := r.dialect.CountActive(clusterID, targetKey, statuses)
-	var n int
-	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
-	return n, err
+	return countRows[int](ctx, r.db, q, args...)
 }
 
 func (r *actionPlanRepo) DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error) {
@@ -367,24 +337,15 @@ func (r *actionPlanRepo) StepsBetween(ctx context.Context, q database.ActionPlan
 }
 
 func (r *actionPlanRepo) PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error) {
-	out := map[string]bool{}
 	if len(commandIDs) == 0 {
-		return out, nil
+		return map[string]bool{}, nil
 	}
 	q, args := r.dialect.SelectPlanCommandIDs(commandIDs)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("查方案下发的指令: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
+	return collectMap(rows, scanMember[string])
 }
 
 var _ database.ActionPlanRepository = (*actionPlanRepo)(nil)

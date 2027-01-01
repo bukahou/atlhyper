@@ -104,31 +104,10 @@ func (n planReceipts) planOf(ctx context.Context, tx *sql.Tx, cmdID string) (*da
 
 func (n planReceipts) steps(ctx context.Context, tx *sql.Tx, planID string) ([]database.ActionPlanStep, error) {
 	q, args := n.plans.SelectSteps(planID)
-	rows, err := tx.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []database.ActionPlanStep
-	for rows.Next() {
-		st, err := n.plans.ScanStep(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, st)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, tx, n.plans.ScanStep, q, args...)
 }
 
 func (n planReceipts) command(ctx context.Context, tx *sql.Tx, cmdID string) (*database.CommandHistory, error) {
 	q, args := n.commands.SelectByCommandID(cmdID)
-	rows, err := tx.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return nil, rows.Err()
-	}
-	return n.commands.ScanRow(rows)
+	return queryRowOrNil(ctx, tx, n.commands.ScanRow, q, args...)
 }

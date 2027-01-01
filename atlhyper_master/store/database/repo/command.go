@@ -47,7 +47,7 @@ func (r *commandRepo) RecordResult(ctx context.Context, rec database.ResultRecor
 	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
 	// 事务的第一条是写：先拿到写锁再读（见 authSessionRepo.UseRefreshToken），与方案写结论的事务排出先后
 	q, args := r.dialect.UpdateFrom(row, awaitingResult)
-	stored, err := changedRow(tx.ExecContext(ctx, q, args...))
+	stored, err := execChanged(ctx, tx, q, args...)
 	if err != nil {
 		return database.ResultNoRecord, fmt.Errorf("更新指令历史 %s: %w", rec.CommandID, err)
 	}
@@ -88,7 +88,7 @@ func (r *commandRepo) keepIfContrary(ctx context.Context, tx *sql.Tx, rec databa
 		return database.ResultDuplicate, nil
 	}
 	q, args := r.dialect.KeepConflict(rec.CommandID, rec.ResultJSON, rec.At)
-	kept, err := changedRow(tx.ExecContext(ctx, q, args...))
+	kept, err := execChanged(ctx, tx, q, args...)
 	if err != nil || !kept {
 		return database.ResultDuplicate, err
 	}
@@ -108,12 +108,12 @@ func (r *commandRepo) Create(ctx context.Context, cmd *database.CommandHistory) 
 
 func (r *commandRepo) UpdateFrom(ctx context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
 	query, args := r.dialect.UpdateFrom(cmd, from)
-	return changedRow(r.db.ExecContext(ctx, query, args...))
+	return execChanged(ctx, r.db, query, args...)
 }
 
 func (r *commandRepo) Claim(ctx context.Context, cmdID string, at time.Time) (database.CommandClaim, error) {
 	query, args := r.dialect.Claim(cmdID, at)
-	won, err := changedRow(r.db.ExecContext(ctx, query, args...))
+	won, err := execChanged(ctx, r.db, query, args...)
 	if err != nil {
 		return database.CommandClaimLost, err
 	}
@@ -132,16 +132,7 @@ func (r *commandRepo) Claim(ctx context.Context, cmdID string, at time.Time) (da
 
 func (r *commandRepo) Revoke(ctx context.Context, cmdID, reason string, at time.Time) (bool, error) {
 	query, args := r.dialect.Revoke(cmdID, reason, at)
-	return changedRow(r.db.ExecContext(ctx, query, args...))
-}
-
-// changedRow 一条 UPDATE 有没有改到行
-func changedRow(res sql.Result, err error) (bool, error) {
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, query, args...)
 }
 
 func (r *commandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {
@@ -156,11 +147,7 @@ func (r *commandRepo) List(ctx context.Context, opts database.CommandQueryOpts) 
 
 func (r *commandRepo) DeleteBefore(ctx context.Context, before time.Time, keepPlanStatuses []string) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before, keepPlanStatuses)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }
 
 func (r *commandRepo) Count(ctx context.Context, opts database.CommandQueryOpts) (int64, error) {
@@ -174,32 +161,9 @@ func (r *commandRepo) Count(ctx context.Context, opts database.CommandQueryOpts)
 }
 
 func (r *commandRepo) queryOne(ctx context.Context, query string, args ...any) (*database.CommandHistory, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *commandRepo) queryAll(ctx context.Context, query string, args ...any) ([]*database.CommandHistory, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var cmds []*database.CommandHistory
-	for rows.Next() {
-		cmd, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		cmds = append(cmds, cmd)
-	}
-	return cmds, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
