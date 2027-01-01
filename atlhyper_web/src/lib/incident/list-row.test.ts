@@ -12,6 +12,7 @@ const copy = zh.ui.incidentList;
 const u = zh.ui.incidents.duration;
 const what = (kind: string, over: Partial<IncidentWhat> = {}) => ({ kind, signal: "", reason: "", host: "", number: null, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: "", ...over }) as IncidentWhat;
 const incident = (over: Partial<Incident>) => ({ id: "inc-1", subject: "shop/service/checkout", subjectType: "service", subjectName: "checkout", startedAt: "2026-01-08T03:00:00Z", impacted: [], coGroup: null, what: null, ...over }) as Incident;
+const folded = (id: string, name: string, afterSeconds: number, over: object = {}) => ({ incidentId: id, subject: `shop/service/${name}`, subjectType: "service", subjectNamespace: "shop", subjectName: name, state: "stable", severity: "high", startedAt: "", what: null, afterSeconds, source: false, ...over }) as NonNullable<Incident["folded"]>[number];
 const member = (id: string, name: string, startedAt: string, w: IncidentWhat | null = null) => ({ incidentId: id, subject: `shop/service/${name}`, subjectType: "service", subjectName: name, state: "stable", severity: "high", startedAt, what: w });
 
 describe("事件列表的一行", () => {
@@ -22,17 +23,18 @@ describe("事件列表的一行", () => {
       coGroup: { id: "inc-1", representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [member("inc-1", "a", "2026-01-08T03:00:00Z", down("a.example.com")), member("inc-3", "c", "2026-01-08T03:00:30Z", down("c.example.com")), member("inc-2", "b", "2026-01-08T03:00:00Z", down("b.example.com"))] } as Incident["coGroup"],
     });
     expect(rowText(x, false, texts).title).toBe("3 个网址从外面打不开");
-    expect(foldMembers(x, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["a.example.com", ""], ["b.example.com", "同一刻"], ["c.example.com", "晚 30 秒"]]);
+    const rows = [folded("inc-1", "a", 0, { what: down("a.example.com") }), folded("inc-2", "b", 0, { what: down("b.example.com") }), folded("inc-3", "c", 30, { what: down("c.example.com") })];
+    expect(foldMembers({ id: "inc-1", folded: rows }, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["a.example.com", ""], ["b.example.com", "同一刻"], ["c.example.com", "晚 30 秒"]]);
   });
   it("没有网址的带上命名空间：两个命名空间里同名的分得开", () => {
-    const m = (id: string, ns: string) => ({ ...member(id, "web", "2026-01-08T03:00:00Z"), subject: `${ns}/ingress/web`, subjectNamespace: ns, subjectType: "ingress" });
-    const x = incident({ what: what("unreachable"), coGroup: { id: "inc-1", representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [m("inc-2", "shop"), m("inc-3", "shop-staging")] } as unknown as Incident["coGroup"] });
-    expect(foldMembers(x, texts, copy, u).slice(1).map((r) => r.who)).toEqual(["shop/web", "shop-staging/web"]);
+    const at = (id: string, ns: string) => folded(id, "web", 0, { subject: `${ns}/ingress/web`, subjectNamespace: ns, subjectType: "ingress", what: what("unreachable") });
+    expect(foldMembers({ id: "inc-1", folded: [folded("inc-1", "checkout", 0), at("inc-2", "shop"), at("inc-3", "shop-staging")] }, texts, copy, u).slice(1).map((r) => r.who)).toEqual(["shop/web", "shop-staging/web"]);
   });
   it("牵连的写名字，最多三个；源头排第一", () => {
     const x = incident({ what: what("no_requests"), impacted: ["a", "b", "c", "d"].map((n, i) => member(`i-${n}`, n, `2026-01-08T03:0${i + 1}:00Z`)) as Incident["impacted"] });
     expect(rowText(x, false, texts).notes).toContain("牵连 a、b、c 等 4 个");
-    expect(foldMembers(x, texts, copy, u)[0]).toMatchObject({ who: "checkout", when: "源头" });
+    expect(foldMembers({ id: "inc-1", folded: [folded("inc-1", "checkout", 0, { source: true }), folded("i-a", "a", 60)] }, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["shop/checkout", "源头"], ["shop/a", "晚 1 分钟"]]);
+    expect(foldMembers({ id: "inc-1" }, texts, copy, u)).toEqual([]);
   });
   it("同一次发布带出的写是一次发布，断成什么样", () => {
     const x = incident({ what: what("container", { signal: "container_crash", reason: "ImagePullBackOff" }), coGroup: { id: "inc-1", representative: true, size: 7, kind: "release", release: { app: "shop", revision: "abc1234", origin: "argocd" }, windowSeconds: 600, members: [] } as unknown as Incident["coGroup"] });

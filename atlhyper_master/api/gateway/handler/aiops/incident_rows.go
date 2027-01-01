@@ -27,7 +27,7 @@ func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, lis
 		if !handler.CanReadInvestigation(r) {
 			cause = cause.WithoutText()
 		}
-		rows[i] = model.IncidentRow{Incident: inc, Cause: cause, Repeat: inc.Repeat, EnvGroup: envs[inc.ID]}
+		rows[i] = model.IncidentRow{Incident: inc, Cause: cause, Repeat: inc.Repeat, EnvGroup: envs[inc.ID], Folded: model.FoldedOf(inc)}
 	}
 	return rows, nil
 }

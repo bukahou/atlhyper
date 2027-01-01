@@ -7190,6 +7190,8 @@ export interface components {
             cause?: components["schemas"]["IncidentCause"] | null;
             /** @description 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项 */
             envGroup?: string;
+            /** @description 和这一起合成一行的几起（只在事件列表里给）：它自己是第一个，其余早开始的在前；没有别的时没有这一项 */
+            folded?: components["schemas"]["IncidentFoldMember"][];
             /** @description 这个对象的这种事最近 repeatedDays 天一共出过几次（只在 repeated=true 时给） */
             repeat?: {
                 /** @description 各起，加上一起里自己好了又坏过的 */
@@ -7966,6 +7968,34 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
+            /**
+             * Format: date-time
+             * @description 什么时候开始、出了什么事；旧事件没有记下的为 null
+             */
+            startedAt: string;
+            /** @description 出了什么事；旧事件没有记下的为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
+            incidentId: string;
+            /** @description 主体键，如 shop/service/api */
+            subject: string;
+            subjectType: string;
+            /** @description 后端由 subject 解析出的命名空间（集群级对象为空串） */
+            subjectNamespace: string;
+            /** @description 后端由 subject 解析出的名称 */
+            subjectName: string;
+            /** @enum {string} */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /** @enum {string} */
+            severity: "low" | "medium" | "high" | "critical";
+            /** @description 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
+            path?: components["schemas"]["AIOpsLinkPathStep"][];
+            linkedAt?: string | null;
+        };
+        IncidentFoldMember: {
+            /** @description 比这一行的那一起晚开始多久（秒）；同一刻、更早的为 0 */
+            afterSeconds: number;
+            /** @description 它是源头：别的是受它影响，或几个入口都要经过它 */
+            source: boolean;
             /**
              * Format: date-time
              * @description 什么时候开始、出了什么事；旧事件没有记下的为 null

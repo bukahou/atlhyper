@@ -44,6 +44,12 @@ export const activeIncident = incident(ACTIVE_INCIDENT, "checkout", 41 * MINUTE,
   impacted: [link("inc-1002", "service", "shop", "web", "incident")],
 });
 
+/** 列表里的那一行：牵连的合成一行，点开逐条列 */
+const activeRow: Incident = {
+  ...activeIncident,
+  folded: [{ ...link(ACTIVE_INCIDENT, "service", "shop", "checkout", "incident"), startedAt: activeIncident.startedAt, what: activeIncident.what, afterSeconds: 0, source: true }, { ...activeIncident.impacted[0], afterSeconds: (3 * MINUTE) / 1000, source: false }],
+};
+
 export const plannedIncident = incident("inc-1010", "cart", 6 * HOUR, 7 * MINUTE, {
   what: what("container", { signal: "container_crash", reason: "NotReady", replicas: { desired: 1, down: 1 } }),
   severity: "medium", expected: { kind: "window", label: "Storage network maintenance", labelHidden: false, windowId: 2, until: ago(5 * HOUR), overdueAt: null }, ownerStatus: "not_needed", postmortemStatus: "",
@@ -316,8 +322,8 @@ const days = Array.from({ length: 30 }, (_, i) => ago((29 - i) * DAY).slice(0, 1
 
 export const incidentsData = {
   "GET /api/v2/aiops/incidents": ({ query }) => {
-    if (query.get("repeated") === "true") return listOf([{ ...activeIncident, repeat: { times: 23, previousAt: ago(2 * DAY) } }, { ...resolvedIncidents[1], repeat: { times: 3, previousAt: null } }]);
-    return listOf(query.get("expected") === "only" ? [plannedIncident] : [activeIncident, ...resolvedIncidents]);
+    if (query.get("repeated") === "true") return listOf([{ ...activeRow, repeat: { times: 23, previousAt: ago(2 * DAY) } }, { ...resolvedIncidents[1], repeat: { times: 3, previousAt: null } }]);
+    return listOf(query.get("expected") === "only" ? [plannedIncident] : [activeRow, ...resolvedIncidents]);
   },
   "GET /api/v2/aiops/incidents/overview": {
     tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectType: "service", subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectType: "service", subjectName: "checkout", severity: "critical" },

@@ -58,6 +58,31 @@ func TestIncidentConditionSpecificsByLevel(t *testing.T) {
 }
 
 // 维护时段的名字：没有通知设置权限的人在列表与详情（页头、时间线的展示与原文）里都拿不到，只知道是维护时段；2 级拿得到
+// 列表把合成一行的几起一起给；其中条件开的那一起，同样不给没有权限的人看条件的名字与数
+func TestIncidentList_FoldedByLevel(t *testing.T) {
+	const name = "示例条件名"
+	inc := closedWorkloadIncident()
+	inc.Impacted = []aiops.IncidentLinkRef{{IncidentID: "inc-2", SubjectName: "web", StartedAt: inc.StartedAt.Add(time.Minute), What: &aiops.IncidentWhat{Kind: "condition", Condition: &aiops.WhatCondition{Name: name}}}}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{incidents: []*aiops.Incident{&inc}})
+	for _, level := range []int{middleware.RoleMember, middleware.RoleOperator} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents?cluster_id=c1", nil)
+		rec := httptest.NewRecorder()
+		h.List(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
+		var body struct {
+			Data []struct{ Folded []model.IncidentFoldMember }
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Data) != 1 || len(body.Data[0].Folded) != 2 {
+			t.Fatalf("级 %d：%v %s", level, err, rec.Body)
+		}
+		if f := body.Data[0].Folded; f[0].IncidentID != inc.ID || !f[0].Source || f[1].IncidentID != "inc-2" || f[1].AfterSeconds != 60 {
+			t.Errorf("级 %d：合成一行的几起 %+v", level, f)
+		}
+		if strings.Contains(rec.Body.String(), name) != (level >= middleware.RoleOperator) {
+			t.Errorf("级 %d 看到的条件名不对：%s", level, rec.Body)
+		}
+	}
+}
+
 func TestIncidentWindowNameByLevel(t *testing.T) {
 	const name = "示例时段名"
 	inc := closedWorkloadIncident()

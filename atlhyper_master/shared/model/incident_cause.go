@@ -24,6 +24,8 @@ type IncidentRow struct {
 	Repeat *aiops.IncidentRepeat `json:"repeat,omitempty"`
 	// EnvGroup 事件列表里：属于哪一组环境（apm.EnvGroupOf）；节点这类不分环境的不给
 	EnvGroup string `json:"envGroup,omitempty"`
+	// Folded 事件列表里：和这一起合成一行的几起（FoldedOf）；没有别的时不给
+	Folded []IncidentFoldMember `json:"folded,omitempty"`
 }
 
 // WithoutText 看的人没有权限看结论：只留查到哪一步

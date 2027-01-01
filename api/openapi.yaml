@@ -15160,6 +15160,11 @@ components:
         envGroup:
           type: string
           description: 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项
+        folded:
+          type: array
+          description: 和这一起合成一行的几起（只在事件列表里给）：它自己是第一个，其余早开始的在前；没有别的时没有这一项
+          items:
+            $ref: '#/components/schemas/IncidentFoldMember'
         repeat:
           type: object
           additionalProperties: false
@@ -16419,6 +16424,53 @@ components:
       additionalProperties: false
       required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what]
       properties:
+        startedAt:
+          type: string
+          description: 什么时候开始、出了什么事；旧事件没有记下的为 null
+          format: date-time
+        what:
+          description: 出了什么事；旧事件没有记下的为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
+        incidentId:
+          type: string
+        subject:
+          type: string
+          description: 主体键，如 shop/service/api
+        subjectType:
+          type: string
+        subjectNamespace:
+          type: string
+          description: 后端由 subject 解析出的命名空间（集群级对象为空串）
+        subjectName:
+          type: string
+          description: 后端由 subject 解析出的名称
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        path:
+          type: array
+          description: 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串
+          items:
+            $ref: '#/components/schemas/AIOpsLinkPathStep'
+        linkedAt:
+          type: string
+          nullable: true
+    IncidentFoldMember:
+      type: object
+      additionalProperties: false
+      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what, afterSeconds, source]
+      properties:
+        afterSeconds:
+          type: integer
+          description: 比这一行的那一起晚开始多久（秒）；同一刻、更早的为 0
+        source:
+          type: boolean
+          description: 它是源头：别的是受它影响，或几个入口都要经过它
         startedAt:
           type: string
           description: 什么时候开始、出了什么事；旧事件没有记下的为 null
