@@ -25,7 +25,7 @@ const defaultCommandTTL = 2 * time.Minute
 
 // 使用 server.go 中定义的 log 变量
 
-// handleCommands 处理指令轮询（各参数见 model_v3/agentproto）
+// handleCommands 处理指令轮询（各参数见 model/agentproto）
 // GET /agent/commands?cluster_id=xxx&topic=ops[&reads=separate] | topic=ops-reads[&check=1]
 func (s *Server) handleCommands(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {

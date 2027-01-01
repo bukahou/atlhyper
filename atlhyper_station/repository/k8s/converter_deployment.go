@@ -14,7 +14,7 @@ import (
 // Deployment 转换
 // =============================================================================
 
-// ConvertDeployment 转换 K8s Deployment 到 model_v3
+// ConvertDeployment 转换 K8s Deployment 到 model/cluster
 func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 	// 构建 selector 字符串
 	selectorStr := ""

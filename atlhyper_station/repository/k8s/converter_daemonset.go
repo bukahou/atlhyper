@@ -14,7 +14,7 @@ import (
 // DaemonSet 转换
 // =============================================================================
 
-// ConvertDaemonSet 转换 K8s DaemonSet 到 model_v3（嵌套结构）
+// ConvertDaemonSet 转换 K8s DaemonSet 到 model/cluster（嵌套结构）
 func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 	now := time.Now()
 	createdAt := k8sDs.CreationTimestamp.Time

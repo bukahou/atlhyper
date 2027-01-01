@@ -8,7 +8,7 @@ import (
 	"AtlHyper/model/middleware"
 )
 
-// 主控判出来的状态。其余的状态代号就是 Station 报的（model_v3/middleware 的 State*）
+// 主控判出来的状态。其余的状态代号就是 Station 报的（model/middleware 的 State*）
 const (
 	MiddlewareStatusLinkDown            = "link_down"            // 与主之间断了
 	MiddlewareStatusStoresDown          = "stores_down"          // PD 说有存储节点没了

@@ -86,7 +86,7 @@ func LogsSection(logs []logmodel.Entry, err error, allowed bool) model.EvidenceS
 			break
 		}
 		tone := model.ToneOK
-		switch logmodel.LevelOf(l.Severity) { // 什么算错误 / 警告：model_v3/log 的级别类别表（与 Agent 的计数、筛选同一份）
+		switch logmodel.LevelOf(l.Severity) { // 什么算错误 / 警告：model/log 的级别类别表（与 Agent 的计数、筛选同一份）
 		case logmodel.LevelError:
 			tone = model.ToneCrit
 		case logmodel.LevelWarn:

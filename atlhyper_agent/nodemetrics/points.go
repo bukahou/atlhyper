@@ -21,7 +21,7 @@ const labelNodeName = "nodename"
 // addedLabels 抓取给每个目标加的标签；读到的里面有同名的，前面加 exported_（node_uname_info 自己就有 nodename）
 var addedLabels = []string{"instance", "job", labelNodeName}
 
-// unwanted 丢哪些与「抓已有的 node_exporter」那条路用同一份（model_v3/metrics）
+// unwanted 丢哪些与「抓已有的 node_exporter」那条路用同一份（model/metrics）
 var unwanted = regexp.MustCompile("^(?:" + metrics.NodeExporterContainerNICs + "|" + metrics.NodeExporterEmptyDisks + ")$") // 指标名;device
 
 func setOf(names []string) map[string]bool {

@@ -12,7 +12,7 @@ import (
 // ConfigMap 转换
 // =============================================================================
 
-// ConvertConfigMap 转换 K8s ConfigMap 到 model_v3
+// ConvertConfigMap 转换 K8s ConfigMap 到 model/cluster
 func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 	cm := cluster.ConfigMap{
 		CommonMeta: buildCommonMeta(
@@ -48,7 +48,7 @@ func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 // Secret 转换
 // =============================================================================
 
-// ConvertSecret 转换 K8s Secret 到 model_v3
+// ConvertSecret 转换 K8s Secret 到 model/cluster
 func ConvertSecret(k8sSecret *corev1.Secret) cluster.Secret {
 	secret := cluster.Secret{
 		CommonMeta: buildCommonMeta(

@@ -17,7 +17,7 @@ import (
 // Pod 转换
 // =============================================================================
 
-// ConvertPod 转换 K8s Pod 到 model_v3（嵌套结构）
+// ConvertPod 转换 K8s Pod 到 model/cluster（嵌套结构）
 func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	now := time.Now()
 	createdAt := k8sPod.CreationTimestamp.Time

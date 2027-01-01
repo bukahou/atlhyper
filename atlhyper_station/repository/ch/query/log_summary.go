@@ -24,7 +24,7 @@ const logOfService = "ServiceName != ''"
 // logOfContainer 从容器的标准输出收来的日志：与 logOfService 正好分成两半
 const logOfContainer = "ServiceName = ''"
 
-// logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
+// logErrorCondition 什么算错误：取自 model/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
 
 // logExceptionLevelCondition 记异常的日志认哪些级别：WARN 及以上（约定建议调用一侧的异常记 WARN、服务一侧的记 ERROR）

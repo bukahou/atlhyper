@@ -3,7 +3,7 @@
 // 采集端：common/collectorconfig，由每台节点上的 Agent 采本机的（own_kubelet.go）。Pod 与容器的来自官方的 kubeletstats
 // 接收器，只放行这几个指标（filter/kubeletstats）；存储卷与限流的来自 kubelet 自己的 /metrics 与 /metrics/cadvisor，
 // 改成这里的名字再入库（kubelet_volumes.go、kubelet_throttling.go）。
-// 查询端（atlhyper_agent_v2/repository/ch/query）：容量查询（capacity.go）、Pod 曲线（metrics_pod.go）与限流（container_throttling.go）只认这里的常量；采集器那边改名时只改这一处。
+// 查询端（atlhyper_station/repository/ch/query）：容量查询（capacity.go）、Pod 曲线（metrics_pod.go）与限流（container_throttling.go）只认这里的常量；采集器那边改名时只改这一处。
 // 自检：VerifyKubeletStatsCollected（kubelet_contract.go）核对 ClickHouse 里采到了没有。
 
 package metricnames

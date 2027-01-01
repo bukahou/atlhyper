@@ -14,7 +14,7 @@ import (
 // Job 转换
 // =============================================================================
 
-// ConvertJob 转换 K8s Job 到 model_v3
+// ConvertJob 转换 K8s Job 到 model/cluster
 func ConvertJob(k8sJob *batchv1.Job) cluster.Job {
 	job := cluster.Job{
 		CommonMeta: buildCommonMeta(
@@ -74,7 +74,7 @@ func ConvertJob(k8sJob *batchv1.Job) cluster.Job {
 // CronJob 转换
 // =============================================================================
 
-// ConvertCronJob 转换 K8s CronJob 到 model_v3
+// ConvertCronJob 转换 K8s CronJob 到 model/cluster
 func ConvertCronJob(k8sCj *batchv1.CronJob) cluster.CronJob {
 	cj := cluster.CronJob{
 		CommonMeta: buildCommonMeta(

@@ -3,7 +3,7 @@ package tools
 import "AtlHyper/atlhyper_master/investigate/ai/toolkit"
 
 // query_cluster 能做的动作：允许名单，只在这里定义一份。能查的资源类型与系统命名空间是 Master 与 Agent 共用的那一份
-// （model_v3/command/aiscope.go）。发给模型的 schema 枚举来自这里，服务端按同一份 schema 校验 ⇒ 名单外的一律在执行前拦下。
+// （model/command/aiscope.go）。发给模型的 schema 枚举来自这里，服务端按同一份 schema 校验 ⇒ 名单外的一律在执行前拦下。
 var queryClusterActions = []string{"get", "list", "describe", "get_logs", "get_events", "get_configmap", actionUsage}
 
 // 给 AI 的容器日志行数：不填为 defaultTailLines，最多 maxTailLines（网页看 Pod 日志另有自己的上限）

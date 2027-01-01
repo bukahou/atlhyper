@@ -8,7 +8,7 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// 规格里采集情况的状态与原因，与 model_v3/cluster 的常量是同一组（前端与模型据它判，两边不能各写一份）
+// 规格里采集情况的状态与原因，与 model/cluster 的常量是同一组（前端与模型据它判，两边不能各写一份）
 func TestListCollectionSpecEnums(t *testing.T) {
 	doc, err := contract.Spec()
 	if err != nil {

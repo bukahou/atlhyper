@@ -1,6 +1,6 @@
 // ingress.go 入口流量的统一指标名：几种入口的采集各自换成它们再入库，查询只认它们 —— 采集与查询两端的对齐点。
 //
-// 采集端：common/collectorconfig（ingress.go）；查询端：atlhyper_agent_v2/repository/ch/query（slo_ingress_query.go）。
+// 采集端：common/collectorconfig（ingress.go）；查询端：atlhyper_station/repository/ch/query（slo_ingress_query.go）。
 
 package metricnames
 

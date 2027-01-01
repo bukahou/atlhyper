@@ -13,7 +13,7 @@ import (
 	"AtlHyper/model/apm"
 )
 
-// 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）。指标名只认 model_v3/apm 的统一名清单。
+// 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）。指标名只认 model/apm 的统一名清单。
 
 const (
 	// runtimeBuckets 一段时间分成大约多少个点

@@ -15,7 +15,7 @@ import (
 // Node 转换
 // =============================================================================
 
-// ConvertNode 转换 K8s Node 到 model_v3
+// ConvertNode 转换 K8s Node 到 model/cluster
 func ConvertNode(k8sNode *corev1.Node) cluster.Node {
 	// 解析角色
 	var roles []string

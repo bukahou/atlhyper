@@ -12,7 +12,7 @@ import (
 // PV/PVC 转换
 // =============================================================================
 
-// ConvertPersistentVolume 转换 K8s PV 到 model_v3
+// ConvertPersistentVolume 转换 K8s PV 到 model/cluster
 func ConvertPersistentVolume(k8sPv *corev1.PersistentVolume) cluster.PersistentVolume {
 	pv := cluster.PersistentVolume{
 		CommonMeta: buildCommonMeta(
@@ -75,7 +75,7 @@ func detectVolumeSourceType(src corev1.PersistentVolumeSource) string {
 	}
 }
 
-// ConvertPersistentVolumeClaim 转换 K8s PVC 到 model_v3
+// ConvertPersistentVolumeClaim 转换 K8s PVC 到 model/cluster
 func ConvertPersistentVolumeClaim(k8sPvc *corev1.PersistentVolumeClaim) cluster.PersistentVolumeClaim {
 	pvc := cluster.PersistentVolumeClaim{
 		CommonMeta: buildCommonMeta(

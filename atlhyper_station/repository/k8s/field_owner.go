@@ -28,7 +28,7 @@ func (s fieldSet) child(key string) fieldSet {
 	return nil // 没有这一层，或不是一层（格式变了）：当作不管着
 }
 
-// ownedPlanFields 从字段集合里挑出会被方案改的那几种（写法见 model_v3/cluster/field_owner.go）
+// ownedPlanFields 从字段集合里挑出会被方案改的那几种（写法见 model/cluster/field_owner.go）
 func ownedPlanFields(fields *metav1.FieldsV1) []string {
 	if fields == nil {
 		return nil

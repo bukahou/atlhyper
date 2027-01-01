@@ -12,7 +12,7 @@ type MiddlewareAccess struct {
 	Steps     []MiddlewareAccessStep `json:"steps"` // 照先后
 }
 
-// MiddlewareAccessKey 在 Secret 里的一份：键的前半段，与已经放了的哪里不对（model_v3/middleware 的 Account*），没有不对为空串。
+// MiddlewareAccessKey 在 Secret 里的一份：键的前半段，与已经放了的哪里不对（model/middleware 的 Account*），没有不对为空串。
 // 主从是两个工作负载的一套有两份
 type MiddlewareAccessKey struct {
 	Key     string `json:"key"`

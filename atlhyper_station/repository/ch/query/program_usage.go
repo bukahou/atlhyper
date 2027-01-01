@@ -1,4 +1,4 @@
-// program_usage.go 一台机器一段时间里每个程序用了多少（Agent 送的见 model_v3/metrics/program_usage.go）。
+// program_usage.go 一台机器一段时间里每个程序用了多少（Agent 送的见 model/metrics/program_usage.go）。
 //
 // Agent 只送用得多的几个，与整台的合计：一格里的平均 = 这一格里它的数加起来，除以整台的读过几次；没有送它的那几次当 0。
 

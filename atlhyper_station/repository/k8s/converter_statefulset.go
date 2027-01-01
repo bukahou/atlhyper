@@ -14,7 +14,7 @@ import (
 // StatefulSet 转换
 // =============================================================================
 
-// ConvertStatefulSet 转换 K8s StatefulSet 到 model_v3（嵌套结构）
+// ConvertStatefulSet 转换 K8s StatefulSet 到 model/cluster（嵌套结构）
 func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 	now := time.Now()
 	createdAt := k8sSts.CreationTimestamp.Time

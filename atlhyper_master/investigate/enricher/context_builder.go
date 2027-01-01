@@ -207,7 +207,7 @@ func buildSLOContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncid
 	return strings.Join(lines, "\n")
 }
 
-// affectedServiceKeys 事件里的服务与入口实体 → 入口数据的服务标识集合（model_v3/slo.ServiceKey）
+// affectedServiceKeys 事件里的服务与入口实体 → 入口数据的服务标识集合（model/slo.ServiceKey）
 func affectedServiceKeys(entities []*database.AIOpsIncidentEntity) map[string]bool {
 	keys := make(map[string]bool)
 	for _, e := range entities {

@@ -54,7 +54,7 @@ export interface ConfigMapDTO {
   dataKeys?: string[]; // 只有键名，不含值
 }
 
-// Secret DTO - 匹配后端 model_v3.Secret
+// Secret DTO - 匹配后端 model/cluster.Secret
 export interface SecretDTO {
   name: string;
   namespace: string;

@@ -1,5 +1,5 @@
 /**
- * APM 数据模型 — 对齐 model_v3/apm（trace.go / service.go / topology.go / series.go）
+ * APM 数据模型 — 对齐 model/apm（trace.go / service.go / topology.go / series.go）
  *
  * 数据源: ClickHouse otel_traces 表
  * JSON tag 统一 camelCase，前端直接使用后端字段名。
@@ -146,7 +146,7 @@ export interface TraceDetailView extends TraceDetail {
 }
 
 // ============================================================
-// Correlations — 相关性分析（对齐 model_v3/apm/correlation.go）
+// Correlations — 相关性分析（对齐 model/apm/correlation.go）
 // ============================================================
 
 export type CorrelationMode = "latency" | "failure";

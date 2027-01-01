@@ -16,7 +16,7 @@ import (
 	"AtlHyper/model/command"
 )
 
-// 调用大模型的链路查询。属性名只认 model_v3/apm 里登记的大模型约定（约定改名只改那里）。
+// 调用大模型的链路查询。属性名只认 model/apm 里登记的大模型约定（约定改名只改那里）。
 //
 // 「一次调用」= 同一条链路里同一个服务的段。用量只加问模型那几段（chat / text_completion /
 // generate_content）：外层 invoke_agent 也可能带用量，加进来会重复计数（约定里专门提醒的坑）。

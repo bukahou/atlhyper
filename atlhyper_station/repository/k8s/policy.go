@@ -161,7 +161,7 @@ func formatAge(t time.Time) string {
 // 转换函数
 // =============================================================================
 
-// ConvertResourceQuota 转换 K8s ResourceQuota 到 model_v3
+// ConvertResourceQuota 转换 K8s ResourceQuota 到 model/cluster
 func ConvertResourceQuota(k8sRQ *corev1.ResourceQuota) cluster.ResourceQuota {
 	rq := cluster.ResourceQuota{
 		Name:        k8sRQ.Name,
@@ -196,7 +196,7 @@ func ConvertResourceQuota(k8sRQ *corev1.ResourceQuota) cluster.ResourceQuota {
 	return rq
 }
 
-// ConvertLimitRange 转换 K8s LimitRange 到 model_v3
+// ConvertLimitRange 转换 K8s LimitRange 到 model/cluster
 func ConvertLimitRange(k8sLR *corev1.LimitRange) cluster.LimitRange {
 	lr := cluster.LimitRange{
 		Name:        k8sLR.Name,
@@ -259,7 +259,7 @@ func ConvertLimitRange(k8sLR *corev1.LimitRange) cluster.LimitRange {
 	return lr
 }
 
-// ConvertNetworkPolicy 转换 K8s NetworkPolicy 到 model_v3
+// ConvertNetworkPolicy 转换 K8s NetworkPolicy 到 model/cluster
 func ConvertNetworkPolicy(k8sNP *networkingv1.NetworkPolicy) cluster.NetworkPolicy {
 	np := cluster.NetworkPolicy{
 		Name:             k8sNP.Name,
@@ -367,7 +367,7 @@ func convertNetworkPolicyPort(port networkingv1.NetworkPolicyPort) cluster.Netwo
 	return p
 }
 
-// ConvertServiceAccount 转换 K8s ServiceAccount 到 model_v3
+// ConvertServiceAccount 转换 K8s ServiceAccount 到 model/cluster
 func ConvertServiceAccount(k8sSA *corev1.ServiceAccount) cluster.ServiceAccount {
 	sa := cluster.ServiceAccount{
 		Name:                         k8sSA.Name,

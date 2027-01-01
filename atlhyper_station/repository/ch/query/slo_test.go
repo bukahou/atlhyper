@@ -76,7 +76,7 @@ func TestIngressSQL_UsesContractNames(t *testing.T) {
 // serviceKey
 // ──────────────────────────────────────────────────────────────
 
-// 服务标识的格式与测试在 model_v3/slo（ServiceKey），Agent 与 Master 共用。
+// 服务标识的格式与测试在 model/slo（ServiceKey），Agent 与 Master 共用。
 
 // ──────────────────────────────────────────────────────────────
 // 单位：契约桶为毫秒，P*Ms 字段直接取用，不得二次换算

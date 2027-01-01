@@ -9,7 +9,7 @@ import (
 )
 
 // ListCollection 一类资源这一轮的采集情况。列表为空时据它分「集群里没有」与「没采到」，⛔ 不从说法里猜。
-// 取值与判断在 model_v3/cluster（CollectionOf），这里只是对外的形状
+// 取值与判断在 model/cluster（CollectionOf），这里只是对外的形状
 type ListCollection struct {
 	// State collected 这一轮采到 / reused 沿用上次采到的 / not_collected 没采到、也没有可沿用的（空不代表没有）
 	State string `json:"state"`

@@ -12,7 +12,7 @@ import (
 // ReplicaSet 转换
 // =============================================================================
 
-// ConvertReplicaSet 转换 K8s ReplicaSet 到 model_v3
+// ConvertReplicaSet 转换 K8s ReplicaSet 到 model/cluster
 func ConvertReplicaSet(k8sRs *appsv1.ReplicaSet) cluster.ReplicaSet {
 	rs := cluster.ReplicaSet{
 		CommonMeta: buildCommonMeta(

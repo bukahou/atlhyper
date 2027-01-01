@@ -1,4 +1,4 @@
-// Package atlhyper_agent_v2 Agent V2 核心包
+// Package atlhyper_station Agent V2 核心包
 //
 // 本包提供 Agent 的启动器，负责:
 //   - 初始化所有依赖 (SDK, Gateway, Repository, Service, Scheduler)
@@ -8,7 +8,7 @@
 // 使用方式:
 //
 //	config.LoadConfig()
-//	agent, err := atlhyper_agent_v2.New()
+//	agent, err := atlhyper_station.New()
 //	agent.Run(ctx)
 package atlhyper_station
 

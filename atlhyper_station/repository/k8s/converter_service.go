@@ -12,7 +12,7 @@ import (
 // Service 转换
 // =============================================================================
 
-// ConvertService 转换 K8s Service 到 model_v3（嵌套结构）
+// ConvertService 转换 K8s Service 到 model/cluster（嵌套结构）
 func ConvertService(k8sSvc *corev1.Service) cluster.Service {
 	svcType := string(k8sSvc.Spec.Type)
 	if svcType == "" {

@@ -1,6 +1,6 @@
 package machine
 
-// 站点把外面机器的数据交给同一个 Pod 里的采集器：交的一方是 atlhyper_agent_v2/service/machineintake，
+// 站点把外面机器的数据交给同一个 Pod 里的采集器：交的一方是 atlhyper_station/service/machineintake，
 // 收的一方是采集器的配置（common/collectorconfig 的 machines.go、machine_apps.go）。
 
 // CollectorAddress 采集器收机器数据的口：只听本机，Pod 外面连不到

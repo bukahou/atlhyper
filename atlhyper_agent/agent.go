@@ -2,7 +2,7 @@
 // 读容器的标准输出，推给 Station。里面是官方采集器的库（embedded），做哪些事由 common/collectorconfig 按环境变量生成的配置定。
 // 不在 K8s 里的机器上是同一个程序的另一种跑法，见 outside。
 //
-// 和 atlhyper_agent_v2 不是一回事：那是 Station 的壳，查 ClickHouse、把结果送给 Master。
+// 和 atlhyper_station 不是一回事：那是 Station 的壳，查 ClickHouse、把结果送给 Master。
 package agent
 
 import (

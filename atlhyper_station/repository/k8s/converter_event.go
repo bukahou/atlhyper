@@ -15,7 +15,7 @@ import (
 // Event 转换
 // =============================================================================
 
-// ConvertEvent 转换 K8s Event 到 model_v3
+// ConvertEvent 转换 K8s Event 到 model/cluster
 func ConvertEvent(k8sEvent *corev1.Event) cluster.Event {
 	event := cluster.Event{
 		CommonMeta: buildCommonMeta(

@@ -10,7 +10,7 @@
 //	atlhyper-agent node-disks  同样的事，在集群的节点上：一个要特权的容器，每小时一遍
 //	atlhyper-agent version  是哪一版
 //
-// 和 atlhyper_agent_v2 不是一回事：那是 Station 的壳。
+// 和 atlhyper_station 不是一回事：那是 Station 的壳。
 package main
 
 import (

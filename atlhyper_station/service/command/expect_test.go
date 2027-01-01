@@ -46,7 +46,7 @@ func TestExecute_WritesCarryGuard(t *testing.T) {
 }
 
 // 期望用在核对不了的对象类型上：不执行。旧版 Master 的写指令没有期望：照常执行。
-// 新版 Master 的指令交给旧版 Agent 的那一侧见 model_v3/command 的 TestCommandExpect_BothDirections
+// 新版 Master 的指令交给旧版 Agent 的那一侧见 model/command 的 TestCommandExpect_BothDirections
 func TestExecute_ExpectOnUnsupportedKindRejected(t *testing.T) {
 	repo := &mock.GenericRepository{}
 	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: repo}

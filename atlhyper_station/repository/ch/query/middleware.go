@@ -1,4 +1,4 @@
-// middleware.go 采集器收来的中间件指标：每个 Pod 每条序列最后是多少、这几分钟涨了多少。收哪几个见 model_v3/middleware/metrics.go。
+// middleware.go 采集器收来的中间件指标：每个 Pod 每条序列最后是多少、这几分钟涨了多少。收哪几个见 model/middleware/metrics.go。
 
 package query
 

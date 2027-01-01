@@ -14,7 +14,7 @@ import (
 // Namespace 转换
 // =============================================================================
 
-// ConvertNamespace 转换 K8s Namespace 到 model_v3
+// ConvertNamespace 转换 K8s Namespace 到 model/cluster
 //
 // 转换基本信息和状态，Resources 字段将在
 // snapshotService.calculateNamespaceResources 中填充。

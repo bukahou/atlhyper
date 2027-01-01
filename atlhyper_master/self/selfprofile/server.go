@@ -47,7 +47,7 @@ func (s *Server) Start() error {
 	if err != nil {
 		return fmt.Errorf("剖析端口 %d 监听失败: %w", s.port, err)
 	}
-	// CPU 剖析最长 30 秒（model_v3/command.ProfileCPUSeconds），写超时留余量
+	// CPU 剖析最长 30 秒（model/command.ProfileCPUSeconds），写超时留余量
 	s.srv = &http.Server{Handler: Handler(), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 45 * time.Second}
 	go func() {
 		if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

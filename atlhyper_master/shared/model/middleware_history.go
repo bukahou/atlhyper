@@ -16,7 +16,7 @@ type MiddlewareHistory struct {
 	Curves []MiddlewareCurve `json:"curves"`
 }
 
-// MiddlewareCurve 一条曲线：Key 见 model_v3/middleware 的 Curve*；Pod 是哪一个实例，说的是整套的为空串
+// MiddlewareCurve 一条曲线：Key 见 model/middleware 的 Curve*；Pod 是哪一个实例，说的是整套的为空串
 type MiddlewareCurve struct {
 	Pod    string            `json:"pod"`
 	Role   string            `json:"role"`

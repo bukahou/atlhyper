@@ -22,7 +22,7 @@ const (
 	MiddlewareGaugeCache      MiddlewareGaugeNote = "cache"   // 放的是缓存，用满是正常的
 )
 
-// MiddlewareGauge 一套的一个仪表。Key 与曲线同一个叫法（model_v3/middleware 的 Curve*）
+// MiddlewareGauge 一套的一个仪表。Key 与曲线同一个叫法（model/middleware 的 Curve*）
 type MiddlewareGauge struct {
 	Key string `json:"key"`
 	// Pod 是哪个实例的：几个里占得最满的、命中率最低的那一个；说的是整套的为空串

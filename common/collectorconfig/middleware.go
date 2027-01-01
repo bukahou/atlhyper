@@ -9,7 +9,7 @@ import (
 
 // 中间件自己的状态：按容器镜像认出 TiDB 一家与 Redis，各起一份接收器去收，装了新的自己加上，没有的不占资源。
 //
-// 只留点名的几个（model_v3/middleware/metrics.go）。TiDB 一家在抓的那一刻就丢掉不要的：一次有十几万行，不能先收进来。
+// 只留点名的几个（model/middleware/metrics.go）。TiDB 一家在抓的那一刻就丢掉不要的：一次有十几万行，不能先收进来。
 // 要账号的（PostgreSQL、MySQL、设了密码的 Redis）给了账号才收，见 middleware_accounts.go。
 // 没有给密码的 Redis 照样会起一份，每次都收不到、在采集器的日志里记一行；为什么没有由 Station 自己去问（service/middleware）。
 const (

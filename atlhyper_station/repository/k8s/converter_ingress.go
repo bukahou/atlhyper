@@ -14,7 +14,7 @@ import (
 // Ingress 转换
 // =============================================================================
 
-// ConvertIngress 转换 K8s Ingress 到 model_v3（嵌套结构）
+// ConvertIngress 转换 K8s Ingress 到 model/cluster（嵌套结构）
 func ConvertIngress(k8sIng *networkingv1.Ingress) cluster.Ingress {
 	now := time.Now()
 	createdAt := k8sIng.CreationTimestamp.Time
