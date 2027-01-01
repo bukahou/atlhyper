@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_station/config"
+	"AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/common/collectorconfig"
 )
 

@@ -11,7 +11,7 @@ import (
 	"AtlHyper/common/secretdir"
 	"AtlHyper/model_v3/middleware"
 
-	"AtlHyper/atlhyper_station/config"
+	"AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/common/collectorconfig"
 )
 

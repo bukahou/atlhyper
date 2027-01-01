@@ -1,4 +1,5 @@
-// Package config 读 Station 自己的环境变量。壳就是现有的 Agent，它的变量在 atlhyper_agent_v2/config，这里不重复
+// collector.go Station 里那一个采集器要的环境变量。同一个 Pod 里干活的程序自己的在 types.go
+
 package config
 
 import (
@@ -7,7 +8,6 @@ import (
 	"os"
 	"time"
 
-	agentconfig "AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/envkeys"
 
@@ -17,8 +17,8 @@ import (
 // collectorEnv 生成采集器配置要的环境变量。集群标识、ClickHouse 的地址与库名和壳用的是同一组变量：
 // 采集器写进哪里、壳就从哪里读，写成两组会有一天对不上
 type collectorEnv struct {
-	Agent      agentconfig.AgentConfig
-	ClickHouse agentconfig.ClickHouseConfig
+	Agent      AgentConfig
+	ClickHouse ClickHouseConfig
 
 	Retention      time.Duration `env:"STATION_DATA_RETENTION,required,notEmpty"`             // 链路、日志、指标留多久，如 168h
 	MemoryLimitMiB int           `env:"STATION_COLLECTOR_MEMORY_LIMIT_MIB,required,notEmpty"` // 采集器自己限的内存，比容器的上限低
@@ -34,7 +34,7 @@ type collectorEnv struct {
 	ScrapeIngress     bool `env:"STATION_SCRAPE_INGRESS" envDefault:"true"`
 	ScrapeCiliumEnvoy bool `env:"STATION_SCRAPE_CILIUM_ENVOY" envDefault:"true"`
 	ScrapeCiliumDrops bool `env:"STATION_SCRAPE_CILIUM_DROPS" envDefault:"true"`
-	// 与壳用的是同一个变量（atlhyper_agent_v2/config）：采集器不收时，壳要说是关着的
+	// 与壳用的是同一个变量（types.go）：采集器不收时，壳要说是关着的
 	ScrapeMiddleware bool `env:"STATION_SCRAPE_MIDDLEWARE" envDefault:"true"`
 }
 

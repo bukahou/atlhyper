@@ -20,7 +20,7 @@
 //	check-clickhouse-cpu --image <镜像>
 //	    ClickHouse 启动之前跑一次：这台机器的 CPU 跑不了这一版时退出码是 1，写清换哪个镜像。
 //
-// 采集器要的环境变量见 atlhyper_station/config 的 collector.go。每台机器上的那一个采集器是单独的程序（cmd/atlhyper_agent）。
+// 采集器要的环境变量见 atlhyper_agent_v2/config 的 collector.go。每台机器上的那一个采集器是单独的程序（cmd/atlhyper_agent）。
 package main
 
 import (
