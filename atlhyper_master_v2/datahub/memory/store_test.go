@@ -24,7 +24,7 @@ func makeSnapshotWithOTel(clusterID string, fetchedAt time.Time, totalServices i
 		ClusterID: clusterID,
 		FetchedAt: fetchedAt,
 		OTel: &cluster.OTelSnapshot{
-			TotalServices: totalServices,
+			MetricsNodes: make([]metrics.NodeMetrics, totalServices),
 		},
 	}
 }
@@ -129,8 +129,8 @@ func TestSetSnapshot_WithOTel(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("OTel timeline entries = %d, want 1", len(entries))
 	}
-	if entries[0].Snapshot.TotalServices != 5 {
-		t.Fatalf("TotalServices = %d, want 5", entries[0].Snapshot.TotalServices)
+	if len(entries[0].Snapshot.MetricsNodes) != 5 {
+		t.Fatalf("nodes = %d, want 5", len(entries[0].Snapshot.MetricsNodes))
 	}
 }
 
@@ -387,8 +387,8 @@ func TestGetOTelTimeline_SinceFilter(t *testing.T) {
 	if len(entries) != 2 {
 		t.Fatalf("filtered entries = %d, want 2", len(entries))
 	}
-	if entries[0].Snapshot.TotalServices != 4 {
-		t.Fatalf("first filtered TotalServices = %d, want 4", entries[0].Snapshot.TotalServices)
+	if len(entries[0].Snapshot.MetricsNodes) != 4 {
+		t.Fatalf("first filtered nodes = %d, want 4", len(entries[0].Snapshot.MetricsNodes))
 	}
 }
 
@@ -401,7 +401,7 @@ func TestGetOTelTimeline_LightweightCopy(t *testing.T) {
 		ClusterID: "cluster-a",
 		FetchedAt: now,
 		OTel: &cluster.OTelSnapshot{
-			TotalServices: 42,
+			MetricsNodes: make([]metrics.NodeMetrics, 42),
 			// 这些大字段不应出现在时间线中
 			MetricsSummary: &metrics.Summary{TotalNodes: 10},
 			APMTopology:    &apm.Topology{Nodes: []apm.TopologyNode{{Name: "svc-a"}}},
@@ -415,9 +415,9 @@ func TestGetOTelTimeline_LightweightCopy(t *testing.T) {
 	}
 
 	entry := entries[0]
-	// 标量字段应保留
-	if entry.Snapshot.TotalServices != 42 {
-		t.Fatalf("TotalServices = %d, want 42", entry.Snapshot.TotalServices)
+	// 节点清单应保留
+	if len(entry.Snapshot.MetricsNodes) != 42 {
+		t.Fatalf("nodes = %d, want 42", len(entry.Snapshot.MetricsNodes))
 	}
 	// 大字段应被剥离（lightweightOTelCopy 不复制）
 	if entry.Snapshot.MetricsSummary != nil {

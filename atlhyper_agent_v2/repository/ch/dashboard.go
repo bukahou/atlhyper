@@ -43,10 +43,6 @@ func NewDashboardRepository(
 	return &dashboardRepository{metrics: m, trace: t, slo: s, log: l, freshness: f}
 }
 
-func (r *dashboardRepository) GetMetricsSummary(ctx context.Context) (*metrics.Summary, error) {
-	return r.metrics.GetMetricsSummary(ctx)
-}
-
 func (r *dashboardRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error) {
 	return r.metrics.ListAllNodeMetrics(ctx)
 }

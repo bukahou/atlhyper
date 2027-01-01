@@ -12,34 +12,6 @@ import (
 	"AtlHyper/model_v3/slo"
 )
 
-// OTelSummaryRepository mock
-type OTelSummaryRepository struct {
-	GetAPMSummaryFn     func(ctx context.Context) (totalServices, healthyServices int, totalRPS, avgSuccessRate, avgP99Ms float64, err error)
-	GetSLOSummaryFn     func(ctx context.Context) (int, float64, error)
-	GetMetricsSummaryFn func(ctx context.Context) (monitoredNodes int, avgCPUPct, avgMemPct, maxCPUPct, maxMemPct float64, err error)
-}
-
-func (m *OTelSummaryRepository) GetAPMSummary(ctx context.Context) (totalServices, healthyServices int, totalRPS, avgSuccessRate, avgP99Ms float64, err error) {
-	if m.GetAPMSummaryFn != nil {
-		return m.GetAPMSummaryFn(ctx)
-	}
-	return 0, 0, 0, 0, 0, nil
-}
-
-func (m *OTelSummaryRepository) GetSLOSummary(ctx context.Context) (ingressServices int, ingressAvgRPS float64, err error) {
-	if m.GetSLOSummaryFn != nil {
-		return m.GetSLOSummaryFn(ctx)
-	}
-	return 0, 0, nil
-}
-
-func (m *OTelSummaryRepository) GetMetricsSummary(ctx context.Context) (monitoredNodes int, avgCPUPct, avgMemPct, maxCPUPct, maxMemPct float64, err error) {
-	if m.GetMetricsSummaryFn != nil {
-		return m.GetMetricsSummaryFn(ctx)
-	}
-	return 0, 0, 0, 0, 0, nil
-}
-
 // TraceQueryRepository mock
 type TraceQueryRepository struct {
 	ListTracesFn             func(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)

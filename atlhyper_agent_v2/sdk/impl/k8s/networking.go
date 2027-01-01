@@ -32,10 +32,6 @@ func (c *Client) ListIngresses(ctx context.Context, namespace string, opts sdk.L
 	return list.Items, nil
 }
 
-func (c *Client) GetIngress(ctx context.Context, namespace, name string) (*networkingv1.Ingress, error) {
-	return c.clientset.NetworkingV1().Ingresses(namespace).Get(ctx, name, metav1.GetOptions{})
-}
-
 // =============================================================================
 // NetworkPolicy 操作
 // =============================================================================

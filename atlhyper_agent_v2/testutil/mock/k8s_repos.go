@@ -13,19 +13,11 @@ import (
 
 type NodeRepository struct {
 	ListFn func(ctx context.Context, opts model.ListOptions) ([]cluster.Node, error)
-	GetFn  func(ctx context.Context, name string) (*cluster.Node, error)
 }
 
 func (m *NodeRepository) List(ctx context.Context, opts model.ListOptions) ([]cluster.Node, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, opts)
-	}
-	return nil, nil
-}
-
-func (m *NodeRepository) Get(ctx context.Context, name string) (*cluster.Node, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, name)
 	}
 	return nil, nil
 }
@@ -36,19 +28,11 @@ func (m *NodeRepository) Get(ctx context.Context, name string) (*cluster.Node, e
 
 type DeploymentRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Deployment, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.Deployment, error)
 }
 
 func (m *DeploymentRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Deployment, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *DeploymentRepository) Get(ctx context.Context, namespace, name string) (*cluster.Deployment, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -59,19 +43,11 @@ func (m *DeploymentRepository) Get(ctx context.Context, namespace, name string) 
 
 type StatefulSetRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.StatefulSet, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.StatefulSet, error)
 }
 
 func (m *StatefulSetRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.StatefulSet, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *StatefulSetRepository) Get(ctx context.Context, namespace, name string) (*cluster.StatefulSet, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -82,19 +58,11 @@ func (m *StatefulSetRepository) Get(ctx context.Context, namespace, name string)
 
 type DaemonSetRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.DaemonSet, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.DaemonSet, error)
 }
 
 func (m *DaemonSetRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.DaemonSet, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *DaemonSetRepository) Get(ctx context.Context, namespace, name string) (*cluster.DaemonSet, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -120,19 +88,11 @@ func (m *ReplicaSetRepository) List(ctx context.Context, namespace string, opts 
 
 type ServiceRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Service, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.Service, error)
 }
 
 func (m *ServiceRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Service, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *ServiceRepository) Get(ctx context.Context, namespace, name string) (*cluster.Service, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -143,19 +103,11 @@ func (m *ServiceRepository) Get(ctx context.Context, namespace, name string) (*c
 
 type IngressRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Ingress, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.Ingress, error)
 }
 
 func (m *IngressRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Ingress, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *IngressRepository) Get(ctx context.Context, namespace, name string) (*cluster.Ingress, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -166,19 +118,11 @@ func (m *IngressRepository) Get(ctx context.Context, namespace, name string) (*c
 
 type ConfigMapRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.ConfigMap, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.ConfigMap, error)
 }
 
 func (m *ConfigMapRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.ConfigMap, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *ConfigMapRepository) Get(ctx context.Context, namespace, name string) (*cluster.ConfigMap, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -189,19 +133,11 @@ func (m *ConfigMapRepository) Get(ctx context.Context, namespace, name string) (
 
 type SecretRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Secret, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.Secret, error)
 }
 
 func (m *SecretRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Secret, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *SecretRepository) Get(ctx context.Context, namespace, name string) (*cluster.Secret, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -212,19 +148,11 @@ func (m *SecretRepository) Get(ctx context.Context, namespace, name string) (*cl
 
 type NamespaceRepository struct {
 	ListFn func(ctx context.Context, opts model.ListOptions) ([]cluster.Namespace, error)
-	GetFn  func(ctx context.Context, name string) (*cluster.Namespace, error)
 }
 
 func (m *NamespaceRepository) List(ctx context.Context, opts model.ListOptions) ([]cluster.Namespace, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, opts)
-	}
-	return nil, nil
-}
-
-func (m *NamespaceRepository) Get(ctx context.Context, name string) (*cluster.Namespace, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, name)
 	}
 	return nil, nil
 }
@@ -250,19 +178,11 @@ func (m *EventRepository) List(ctx context.Context, namespace string, opts model
 
 type JobRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Job, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.Job, error)
 }
 
 func (m *JobRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Job, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *JobRepository) Get(ctx context.Context, namespace, name string) (*cluster.Job, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }
@@ -273,19 +193,11 @@ func (m *JobRepository) Get(ctx context.Context, namespace, name string) (*clust
 
 type CronJobRepository struct {
 	ListFn func(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.CronJob, error)
-	GetFn  func(ctx context.Context, namespace, name string) (*cluster.CronJob, error)
 }
 
 func (m *CronJobRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.CronJob, error) {
 	if m.ListFn != nil {
 		return m.ListFn(ctx, namespace, opts)
-	}
-	return nil, nil
-}
-
-func (m *CronJobRepository) Get(ctx context.Context, namespace, name string) (*cluster.CronJob, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, namespace, name)
 	}
 	return nil, nil
 }

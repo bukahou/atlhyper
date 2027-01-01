@@ -103,13 +103,7 @@ type BackendEndpoint struct {
 
 func (s *Service) GetName() string      { return s.Summary.Name }
 func (s *Service) GetNamespace() string { return s.Summary.Namespace }
-func (s *Service) GetType() string      { return s.Summary.Type }
-func (s *Service) IsClusterIP() bool    { return s.Summary.Type == "ClusterIP" }
-func (s *Service) IsNodePort() bool     { return s.Summary.Type == "NodePort" }
-func (s *Service) IsLoadBalancer() bool { return s.Summary.Type == "LoadBalancer" }
 func (s *Service) IsExternalName() bool { return s.Summary.Type == "ExternalName" }
-func (s *Service) IsHeadless() bool     { return s.Summary.ClusterIP == "None" }
-func (s *Service) HasEndpoints() bool   { return s.Backends != nil && s.Backends.Summary.Total > 0 }
 
 // ============================================================
 // Ingress 模型
@@ -184,5 +178,3 @@ type IngressTLS struct {
 
 func (i *Ingress) GetName() string      { return i.Summary.Name }
 func (i *Ingress) GetNamespace() string { return i.Summary.Namespace }
-func (i *Ingress) GetHosts() []string   { return i.Summary.Hosts }
-func (i *Ingress) HasTLS() bool         { return i.Summary.TLSEnabled }

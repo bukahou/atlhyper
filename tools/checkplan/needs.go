@@ -31,7 +31,7 @@ var farFromSimulations = []string{
 // farFromPages 浏览器测试碰不到的：页面要的接口数据都由假后端给，主控只给网页本身。
 // 主控的其余部分改了也要能启动，那由启动这一层（主控根目录、cmd、config）的改动来触发；没写的一律当成有关
 var farFromPages = []string{
-	"atlhyper_agent", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_agent_v2", "cmd/atlhyper_station", "model_v3", "atlhyper_master_v2/gateway/handler",
+	"atlhyper_agent", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_station", "model_v3", "atlhyper_master_v2/gateway/handler",
 	"tools", "deploy", "docs", ".github", ".gitignore", "common/norace",
 }
 

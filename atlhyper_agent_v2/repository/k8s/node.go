@@ -64,16 +64,6 @@ func (r *nodeRepository) List(ctx context.Context, opts model.ListOptions) ([]cl
 	return nodes, nil
 }
 
-// Get 获取单个 Node
-func (r *nodeRepository) Get(ctx context.Context, name string) (*cluster.Node, error) {
-	k8sNode, err := r.client.GetNode(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	node := ConvertNode(k8sNode)
-	return &node, nil
-}
-
 // nodeResourceMetric 节点一项资源的用量与占可分配的百分比；用量或可分配量的写法认不出时不带用量（与没有 metrics 一样），不报 0%
 func nodeResourceMetric(usage, allocatable, capacity string, parse func(string) (int64, bool)) cluster.NodeResourceMetric {
 	m := cluster.NodeResourceMetric{Allocatable: allocatable, Capacity: capacity}

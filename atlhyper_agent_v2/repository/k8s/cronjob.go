@@ -36,13 +36,3 @@ func (r *cronJobRepository) List(ctx context.Context, namespace string, opts mod
 	}
 	return cronJobs, nil
 }
-
-// Get 获取单个 CronJob
-func (r *cronJobRepository) Get(ctx context.Context, namespace, name string) (*cluster.CronJob, error) {
-	k8sCronJob, err := r.client.GetCronJob(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	cronJob := ConvertCronJob(k8sCronJob)
-	return &cronJob, nil
-}

@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 type fakeConformanceRepo struct {
@@ -93,12 +94,12 @@ func TestConformanceChecker_AttachFullOnlyWhenChangedOrResend(t *testing.T) {
 func TestCollect_ConformanceOnCopy(t *testing.T) {
 	clock := &stepClock{t: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)}
 	c := NewConformanceChecker(&fakeConformanceRepo{}, clock.now)
-	shared := &cluster.OTelSnapshot{TotalServices: 3}
+	shared := &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 3)}
 	s := &snapshotService{conformance: c}
 	s.otelLatest.Store(shared)
 	snap := &cluster.ClusterSnapshot{}
 	s.attachOTel(snap)
-	if snap.OTel == shared || snap.OTel.Conformance == nil || snap.OTel.TotalServices != 3 {
+	if snap.OTel == shared || snap.OTel.Conformance == nil || len(snap.OTel.MetricsNodes) != 3 {
 		t.Fatalf("要附在副本上：%+v", snap.OTel)
 	}
 	if shared.Conformance != nil {

@@ -10,6 +10,7 @@ import (
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -477,10 +478,8 @@ func TestGetOverview_BasicCards(t *testing.T) {
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{
-					TotalNodes:  2,
-					ReadyNodes:  1,
-					TotalPods:   3,
-					RunningPods: 2,
+					TotalNodes: 2,
+					ReadyNodes: 1,
 				},
 				Nodes: []cluster.Node{
 					{
@@ -543,7 +542,7 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 5, RunningPods: 3},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}, Allocatable: cluster.NodeResources{CPU: "4", Memory: "8Gi"}}},
 				Deployments: []cluster.Deployment{
 					{Summary: cluster.DeploymentSummary{Name: "dep-1", Namespace: "default", Replicas: 3, Ready: 3}}, // healthy
@@ -646,7 +645,7 @@ func TestGetOverview_NodeUsageAndPeak(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 2, ReadyNodes: 2, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 2, ReadyNodes: 2},
 				Nodes: []cluster.Node{
 					{
 						Summary:     cluster.NodeSummary{Name: "node-1"},
@@ -722,7 +721,7 @@ func TestGetOverview_NoMetrics(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes: []cluster.Node{
 					{
 						Summary:     cluster.NodeSummary{Name: "node-1"},
@@ -792,7 +791,7 @@ func TestGetOverview_AlertsFromDB(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
 				Pods:    []cluster.Pod{{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}}},
 			},
@@ -843,7 +842,7 @@ func TestGetOverview_NilEventRepo(t *testing.T) {
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
-				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1, TotalPods: 1, RunningPods: 1},
+				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
 				Pods:    []cluster.Pod{{Summary: cluster.PodSummary{Name: "p1"}, Status: cluster.PodStatus{Phase: "Running"}}},
 			},
@@ -880,9 +879,7 @@ func TestGetOverview_NilEventRepo(t *testing.T) {
 
 func TestGetOTelSnapshot_Found(t *testing.T) {
 	otel := &cluster.OTelSnapshot{
-		TotalServices:   5,
-		HealthyServices: 4,
-		TotalRPS:        120.5,
+		MetricsNodes: make([]metrics.NodeMetrics, 5),
 	}
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
@@ -901,8 +898,8 @@ func TestGetOTelSnapshot_Found(t *testing.T) {
 	if result != otel {
 		t.Error("expected exact same OTelSnapshot pointer from snapshot")
 	}
-	if result.TotalServices != 5 {
-		t.Errorf("expected TotalServices=5, got %d", result.TotalServices)
+	if len(result.MetricsNodes) != 5 {
+		t.Errorf("expected 5 nodes, got %d", len(result.MetricsNodes))
 	}
 }
 
@@ -944,11 +941,11 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 	entries := []cluster.OTelEntry{
 		{
 			Timestamp: now,
-			Snapshot:  &cluster.OTelSnapshot{TotalServices: 3},
+			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 3)},
 		},
 		{
 			Timestamp: now.Add(-5 * time.Minute),
-			Snapshot:  &cluster.OTelSnapshot{TotalServices: 2},
+			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 2)},
 		},
 	}
 	store := &mockStoreForOverview{otelTimeline: entries}
@@ -961,8 +958,8 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 	if len(result) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(result))
 	}
-	if result[0].Snapshot.TotalServices != 3 {
-		t.Errorf("expected first entry TotalServices=3, got %d", result[0].Snapshot.TotalServices)
+	if len(result[0].Snapshot.MetricsNodes) != 3 {
+		t.Errorf("expected first entry to have 3 nodes, got %d", len(result[0].Snapshot.MetricsNodes))
 	}
 }
 

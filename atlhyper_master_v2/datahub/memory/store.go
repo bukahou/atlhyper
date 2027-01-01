@@ -200,27 +200,13 @@ func lightweightOTelCopy(src *cluster.OTelSnapshot) *cluster.OTelSnapshot {
 		return nil
 	}
 	return &cluster.OTelSnapshot{
-		// 标量摘要（小，保留）
-		TotalServices:   src.TotalServices,
-		HealthyServices: src.HealthyServices,
-		TotalRPS:        src.TotalRPS,
-		AvgSuccessRate:  src.AvgSuccessRate,
-		AvgP99Ms:        src.AvgP99Ms,
-		IngressServices: src.IngressServices,
-		IngressAvgRPS:   src.IngressAvgRPS,
-		MonitoredNodes:  src.MonitoredNodes,
-		AvgCPUPct:       src.AvgCPUPct,
-		AvgMemPct:       src.AvgMemPct,
-		MaxCPUPct:       src.MaxCPUPct,
-		MaxMemPct:       src.MaxMemPct,
-
 		// Dashboard 列表（timeline 查询需要）
 		MetricsNodes: src.MetricsNodes,
 		APMServices:  apm.FreshServices(src.APMServices), // 与上一次是同一批请求的不进时间线
 		SLOIngress:   src.SLOIngress,
 
 		// 以下字段不复制（仅从最新快照读取）:
-		// MetricsSummary, APMTopology, SLOSummary,
+		// MetricsSummary, APMTopology,
 		// APMOperations, RecentTraces, RecentLogs, LogsSummary,
 		// SLOWindows,
 		// NodeMetricsSeries, SLOTimeSeries, APMTimeSeries

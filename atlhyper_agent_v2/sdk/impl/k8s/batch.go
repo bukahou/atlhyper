@@ -33,10 +33,6 @@ func (c *Client) ListJobs(ctx context.Context, namespace string, opts sdk.ListOp
 	return list.Items, nil
 }
 
-func (c *Client) GetJob(ctx context.Context, namespace, name string) (*batchv1.Job, error) {
-	return c.clientset.BatchV1().Jobs(namespace).Get(ctx, name, metav1.GetOptions{})
-}
-
 // =============================================================================
 // CronJob 操作
 // =============================================================================
@@ -52,8 +48,4 @@ func (c *Client) ListCronJobs(ctx context.Context, namespace string, opts sdk.Li
 		return nil, err
 	}
 	return list.Items, nil
-}
-
-func (c *Client) GetCronJob(ctx context.Context, namespace, name string) (*batchv1.CronJob, error) {
-	return c.clientset.BatchV1().CronJobs(namespace).Get(ctx, name, metav1.GetOptions{})
 }

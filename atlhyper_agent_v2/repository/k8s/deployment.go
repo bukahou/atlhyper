@@ -36,13 +36,3 @@ func (r *deploymentRepository) List(ctx context.Context, namespace string, opts 
 	}
 	return deployments, nil
 }
-
-// Get 获取单个 Deployment
-func (r *deploymentRepository) Get(ctx context.Context, namespace, name string) (*cluster.Deployment, error) {
-	k8sDeployment, err := r.client.GetDeployment(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	deployment := ConvertDeployment(k8sDeployment)
-	return &deployment, nil
-}

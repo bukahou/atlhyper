@@ -1,13 +1,12 @@
 // Package snapshot OTel 数据采集
 //
 // 本文件实现 OTel 快照的缓存与聚合逻辑：
-//   - 标量摘要（TTL=AGENT_OTEL_CACHE_TTL，默认 10s）：TotalServices / RPS / CPU / Mem 等慢变化指标
 //   - Dashboard 列表（TTL=AGENT_OTEL_DASHBOARD_TTL，默认 30s）：Services / Topology / Logs 等需要新鲜度的数据
 //   - Concentrator 时序摄入与输出
 //
 // ⚠️ 每次 Dashboard 刷新对 ClickHouse 是一次全节点扫描（8 节点 × 17 条 SQL）。
-// MetricsSummary / SLOSummary 必须从本周期取回的列表派生（model_v3 的 Summarize*），
-// ⛔ 不得再单独调 GetMetricsSummary / GetSLOSummary —— 它们内部就是同一次扫描，
+// MetricsSummary 必须从本周期取回的列表派生（metrics.SummarizeNodes），
+// ⛔ 不得再单独调 GetMetricsSummary —— 它内部就是同一次扫描，
 // 2026-09-11 前正是这样跑了两遍，占单 agent 查询量 48%。
 package snapshot
 
@@ -36,13 +35,10 @@ func dashboardTTLOrDefault() time.Duration {
 	return 30 * time.Second
 }
 
-// getOTelSnapshot 获取 OTel 快照（分离缓存 TTL）
-//
-// 标量摘要（变化慢）与 Dashboard 列表（需要新鲜度）各有独立 TTL。
 // Concentrator 在每次 Dashboard 数据刷新时摄入数据并输出预聚合时序。
 // RefreshOTel 刷新 OTel 概览并留给 Collect 使用
 func (s *snapshotService) RefreshOTel(ctx context.Context) {
-	if s.otelSummaryRepo == nil && s.dashboardRepo == nil {
+	if s.dashboardRepo == nil {
 		return
 	}
 	if s.store != nil && !s.store.Ready(ctx) {
@@ -56,7 +52,7 @@ func (s *snapshotService) RefreshOTel(ctx context.Context) {
 	}
 }
 
-// otelQueryTimeout 概览与列表查询的预算（沿用快照采集超时，默认 30 秒）
+// otelQueryTimeout 列表查询的预算（沿用快照采集超时，默认 30 秒）
 func otelQueryTimeout() time.Duration {
 	if d := config.GlobalConfig.Timeout.SnapshotCollect; d > 0 {
 		return d
@@ -65,14 +61,10 @@ func otelQueryTimeout() time.Duration {
 }
 
 // getOTelSnapshot 获取 OTel 快照。ctx 由调用方给出（Agent 关停时取消）；
-// 概览、新鲜度、各 SLO 窗口各自从它派生自己的超时预算，互不挤占。
+// 列表、新鲜度、各 SLO 窗口各自从它派生自己的超时预算，互不挤占。
 func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTelSnapshot {
 	ctx, cancelQueries := context.WithTimeout(rootCtx, otelQueryTimeout())
 	defer cancelQueries()
-	summaryTTL := config.GlobalConfig.Scheduler.OTelCacheTTL
-	if summaryTTL <= 0 {
-		summaryTTL = 5 * time.Minute
-	}
 	dashboardTTL := dashboardTTLOrDefault()
 
 	snapshot := &cluster.OTelSnapshot{}
@@ -80,88 +72,12 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	var hasError bool
-
-	setError := func() {
-		mu.Lock()
-		hasError = true
-		mu.Unlock()
-	}
 	// 列表各路这一轮查询失败的（OTelSignal*）：补回上一份之后据此标出沿用 / 没有可沿用的
 	failed := map[string]bool{}
 	markFailed := func(signal string) {
 		mu.Lock()
 		failed[signal] = true
 		mu.Unlock()
-	}
-
-	// ===== 标量摘要（TTL = 5min，变化慢） =====
-
-	summaryFresh := s.otelCache != nil && now.Sub(s.otelCacheTime) < summaryTTL
-	if summaryFresh {
-		// 复用缓存中的标量
-		snapshot.TotalServices = s.otelCache.TotalServices
-		snapshot.HealthyServices = s.otelCache.HealthyServices
-		snapshot.TotalRPS = s.otelCache.TotalRPS
-		snapshot.AvgSuccessRate = s.otelCache.AvgSuccessRate
-		snapshot.AvgP99Ms = s.otelCache.AvgP99Ms
-		snapshot.IngressServices = s.otelCache.IngressServices
-		snapshot.IngressAvgRPS = s.otelCache.IngressAvgRPS
-		snapshot.MonitoredNodes = s.otelCache.MonitoredNodes
-		snapshot.AvgCPUPct = s.otelCache.AvgCPUPct
-		snapshot.AvgMemPct = s.otelCache.AvgMemPct
-		snapshot.MaxCPUPct = s.otelCache.MaxCPUPct
-		snapshot.MaxMemPct = s.otelCache.MaxMemPct
-	} else if s.otelSummaryRepo != nil {
-		wg.Add(3)
-
-		go func() {
-			defer wg.Done()
-			totalSvc, healthySvc, totalRPS, avgSuccRate, avgP99, err := s.otelSummaryRepo.GetAPMSummary(ctx)
-			if err != nil {
-				log.Warn("OTel APM 概览查询失败", "err", err)
-				setError()
-				return
-			}
-			mu.Lock()
-			snapshot.TotalServices = totalSvc
-			snapshot.HealthyServices = healthySvc
-			snapshot.TotalRPS = totalRPS
-			snapshot.AvgSuccessRate = avgSuccRate
-			snapshot.AvgP99Ms = avgP99
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			ingressSvc, ingressRPS, err := s.otelSummaryRepo.GetSLOSummary(ctx)
-			if err != nil {
-				log.Warn("OTel SLO 概览查询失败", "err", err)
-				setError()
-				return
-			}
-			mu.Lock()
-			snapshot.IngressServices = ingressSvc
-			snapshot.IngressAvgRPS = ingressRPS
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			nodes, avgCPU, avgMem, maxCPU, maxMem, err := s.otelSummaryRepo.GetMetricsSummary(ctx)
-			if err != nil {
-				log.Warn("OTel Metrics 概览查询失败", "err", err)
-				setError()
-				return
-			}
-			mu.Lock()
-			snapshot.MonitoredNodes = nodes
-			snapshot.AvgCPUPct = avgCPU
-			snapshot.AvgMemPct = avgMem
-			snapshot.MaxCPUPct = maxCPU
-			snapshot.MaxMemPct = maxMem
-			mu.Unlock()
-		}()
 	}
 
 	// ===== Dashboard 列表（TTL = 30s，需要新鲜度给 Concentrator） =====
@@ -173,9 +89,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		defaultSince := slo.IngressRecentWindow
 
 		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
-		// SLOIngress(+Summary) / RecentTraces / LogsSummary。
+		// SLOIngress / RecentTraces / LogsSummary。
 		// RecentLogs 已移除(走 Command 按需查询); SLOServices/SLOEdges 已移除(SLO 去 mesh);
-		// MetricsSummary / SLOSummary 不再单独查（见文件头）。
+		// MetricsSummary 不再单独查（见文件头）。
 		wg.Add(7)
 
 		go func() {
@@ -242,7 +158,6 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			mu.Lock()
 			s.applyRouteHostnames(ctx, result)
 			snapshot.SLOIngress = ingressOrUnknown(result, coverage)
-			snapshot.SLOSummary = slo.SummarizeIngress(result) // 同一份数据派生，不再二次查询
 			mu.Unlock()
 		}()
 
@@ -284,7 +199,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	// 必须在下面的 early return 之前采集：它是元信息，与其他查询的成败无关，
 	// 而且查询失败时更需要它 —— 那种情况下上报的是旧缓存，用户必须知道数据有多旧。
 	if s.dashboardRepo != nil {
-		// 独立预算（从 rootCtx 派生）：走到这里时概览查询的预算可能已经耗尽，
+		// 独立预算（从 rootCtx 派生）：走到这里时列表查询的预算可能已经耗尽，
 		// 实测三张表的 max() 合计约 2 秒
 		freshCtx, cancelFresh := context.WithTimeout(rootCtx, 10*time.Second)
 		defer cancelFresh()
@@ -311,18 +226,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	snapshot.NodeAgentsInstalled = s.nodeAgents
 	// 查到了、一台都没有（nil 是没查到）
 	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && chquery.NodeMetricsDue(s.nodeAgentsSince, now)
-	if hasError {
-		// 新鲜度必须反映本轮实测 —— 否则页面拿着旧数据却显示「数据正常」，自相矛盾。
-		log.Warn("OTel 概览查询有失败，相关信号已沿用上一份",
-			"freshnessAttached", snapshot.Freshness != nil)
-	}
-
 	snapshot.PackMinutes()
 
 	// 更新缓存
-	if !summaryFresh {
-		s.otelCacheTime = now
-	}
 	if !dashboardFresh {
 		s.otelDashboardCache = &dashboardCacheData{snapshot: snapshot}
 		s.otelDashboardCacheTime = now
@@ -353,14 +259,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		if len(ingestNodes) > 0 {
 			s.backfillNodes(rootCtx, ingestNodes)
 		}
-		if snapshot.APMTopology != nil && !failed[cluster.OTelSignalTopology] {
-			s.conc.IngestEdges(snapshot.APMTopology.Edges, now)
-		}
 		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()
 		snapshot.SLOTimeSeries = s.conc.FlushSLOSeries()
 		snapshot.SLOSiteSeries = s.conc.FlushSiteSeries()
 		snapshot.APMTimeSeries = s.conc.FlushAPMSeries()
-		snapshot.APMEdgeSeries = s.conc.FlushEdgeSeries()
 	}
 
 	// 多窗口 SLO 数据采集（带独立 TTL 缓存）

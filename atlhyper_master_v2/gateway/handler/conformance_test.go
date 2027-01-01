@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // fakeConformance 按给定的 OTel 走真的判定与裁剪
@@ -78,7 +79,7 @@ func TestConformance_UnrecognizedByPermission(t *testing.T) {
 
 // 旧版 Agent：不显示成全部缺（状态 unsupported、没有检查项）；一览同样
 func TestConformance_OldAgentNotAllMissing(t *testing.T) {
-	old := &cluster.OTelSnapshot{TotalServices: 2}
+	old := &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 2)}
 	var v model.ConformanceView
 	rec := serveConformance(t, old, middleware.RoleViewer, "/api/v2/observe/services/shop/checkout/conformance?cluster_id=c1")
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &v) != nil {

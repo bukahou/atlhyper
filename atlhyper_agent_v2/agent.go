@@ -102,7 +102,6 @@ func New() (*Agent, error) {
 	}
 
 	// 3.1 初始化 ClickHouse 客户端（可选）
-	var otelSummaryRepo repository.OTelSummaryRepository
 	var traceQueryRepo repository.TraceQueryRepository
 	var logQueryRepo repository.LogQueryRepository
 	var metricsQueryRepo repository.MetricsQueryRepository
@@ -133,7 +132,6 @@ func New() (*Agent, error) {
 			chClient = opened
 			memory = memorytables.NewKeeper(opened, cfg.ClickHouse.HoldInMemory())
 			store = chquery.NewStoreGate(chClient)
-			otelSummaryRepo = chrepo.NewOTelSummaryRepository(chClient)
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
@@ -183,7 +181,6 @@ func New() (*Agent, error) {
 		repos.resourceQuota, repos.limitRange,
 		repos.networkPolicy, repos.serviceAccount,
 		routeRepo,
-		otelSummaryRepo,
 		dashboardRepo,
 		conc,
 		probeQueryRepo, // SLO 扣掉自己的外部探测

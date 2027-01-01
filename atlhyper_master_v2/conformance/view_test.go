@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 var checkedAt = time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
@@ -53,7 +54,7 @@ func TestServiceView_States(t *testing.T) {
 		status string
 	}{
 		{"没有 OTel", nil, nil, model.ConformanceStatusNoOTel},
-		{"旧版 Agent", &cluster.OTelSnapshot{TotalServices: 3}, nil, model.ConformanceStatusUnsupported},
+		{"旧版 Agent", &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 3)}, nil, model.ConformanceStatusUnsupported},
 		{"支持但还没查完", &cluster.OTelSnapshot{Conformance: &apm.ConformanceReport{WindowMinutes: 15}}, nil, model.ConformanceStatusPending},
 		{"只有摘要、主控手里没有完整结果", &cluster.OTelSnapshot{Conformance: &apm.ConformanceReport{CheckedAt: checkedAt, Digest: "abc", WindowMinutes: 15}}, nil, model.ConformanceStatusPending},
 		{"时间窗里没见到", &cluster.OTelSnapshot{Conformance: fullReport()}, nil, model.ConformanceStatusNotSeen},

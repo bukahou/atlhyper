@@ -66,24 +66,6 @@ type StatusCodeCount struct {
 // ============================================================
 
 // ============================================================
-// SLO 时序数据
-// ============================================================
-
-type DataPoint struct {
-	Timestamp   time.Time `json:"timestamp"`
-	RPS         float64   `json:"rps"`
-	SuccessRate float64   `json:"successRate"`
-	P50Ms       float64   `json:"p50Ms"`
-	P99Ms       float64   `json:"p99Ms"`
-}
-
-type TimeSeries struct {
-	Namespace string      `json:"namespace,omitempty"`
-	Name      string      `json:"name"`
-	Points    []DataPoint `json:"points"`
-}
-
-// ============================================================
 // SLO 多窗口数据（1d/7d/30d 预聚合）
 // ============================================================
 
@@ -127,18 +109,4 @@ type SLOHistoryPoint struct {
 	ClientErrors int64 `json:"clientErrors,omitempty"`
 	// LatencyBuckets 这一段的延迟桶：Agent 组装时用（扣掉探测后重算 P95 / P99），不上报
 	LatencyBuckets []LatencyBucket `json:"-"`
-}
-
-// ============================================================
-// SLOSummary — 仪表盘摘要
-// ============================================================
-
-type SLOSummary struct {
-	TotalServices    int     `json:"totalServices"`
-	HealthyServices  int     `json:"healthyServices"`
-	WarningServices  int     `json:"warningServices"`
-	CriticalServices int     `json:"criticalServices"`
-	AvgSuccessRate   float64 `json:"avgSuccessRate"`
-	TotalRPS         float64 `json:"totalRps"`
-	AvgP99Ms         float64 `json:"avgP99Ms"`
 }

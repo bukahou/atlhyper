@@ -31,11 +31,11 @@ func imageDataDir(t *testing.T) (workdir, dataDir string) {
 	return workdir, dataDir
 }
 
-// 主控与 Agent 的镜像用普通用户运行（写数字：K8s 的 runAsNonRoot 认不出名字是不是 root）；
+// 主控与 Station 的镜像用普通用户运行（写数字：K8s 的 runAsNonRoot 认不出名字是不是 root）；
 // 主控的数据目录归这个用户，否则写不了库
 func TestImages_RunAsNonRoot(t *testing.T) {
 	const user = "10001:10001"
-	for _, name := range []string{"Dockerfile.controller", "Dockerfile.agent"} {
+	for _, name := range []string{"Dockerfile.controller", "Dockerfile.station"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "docker", name))
 		if err != nil {
 			t.Fatal(err)

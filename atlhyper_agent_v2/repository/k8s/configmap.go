@@ -36,13 +36,3 @@ func (r *configMapRepository) List(ctx context.Context, namespace string, opts m
 	}
 	return configMaps, nil
 }
-
-// Get 获取单个 ConfigMap
-func (r *configMapRepository) Get(ctx context.Context, namespace, name string) (*cluster.ConfigMap, error) {
-	k8sConfigMap, err := r.client.GetConfigMap(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	configMap := ConvertConfigMap(k8sConfigMap)
-	return &configMap, nil
-}

@@ -63,13 +63,3 @@ func (r *serviceRepository) warnSlices(err error) {
 		serviceLog.Warn("读 EndpointSlice 失败，Service 的后端留空（检查 Station 是否有 discovery.k8s.io endpointslices 的 list 权限）", "err", err)
 	}
 }
-
-// Get 获取单个 Service
-func (r *serviceRepository) Get(ctx context.Context, namespace, name string) (*cluster.Service, error) {
-	k8sService, err := r.client.GetService(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	service := ConvertService(k8sService)
-	return &service, nil
-}

@@ -75,10 +75,6 @@ func TestGetOTelSnapshot_SummariesDerivedFromLists(t *testing.T) {
 	if snap.MetricsSummary == nil || *snap.MetricsSummary != *wantM {
 		t.Errorf("MetricsSummary 应从列表派生 %+v，得到 %+v", wantM, snap.MetricsSummary)
 	}
-	wantS := slo.SummarizeIngress(ing)
-	if snap.SLOSummary == nil || *snap.SLOSummary != *wantS {
-		t.Errorf("SLOSummary 应从列表派生 %+v，得到 %+v", wantS, snap.SLOSummary)
-	}
 	if len(snap.MetricsNodes) != 2 || len(snap.SLOIngress) != 2 {
 		t.Errorf("列表本身应照常填充，得到 nodes=%d slo=%d", len(snap.MetricsNodes), len(snap.SLOIngress))
 	}
@@ -90,9 +86,6 @@ func TestGetOTelSnapshot_EmptyListsStillYieldSummaries(t *testing.T) {
 	snap := svc.getOTelSnapshot(context.Background())
 	if snap.MetricsSummary == nil || snap.MetricsSummary.TotalNodes != 0 {
 		t.Errorf("空列表应得到全零概览而不是 nil，得到 %+v", snap.MetricsSummary)
-	}
-	if snap.SLOSummary == nil || snap.SLOSummary.TotalServices != 0 {
-		t.Errorf("空列表应得到全零 SLO 概览而不是 nil，得到 %+v", snap.SLOSummary)
 	}
 }
 

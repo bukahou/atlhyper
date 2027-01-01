@@ -29,7 +29,6 @@ func TestIngressSQL_NoVendorNames(t *testing.T) {
 		"count":   buildIngressCountQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE"),
 		"latency": buildIngressLatencyQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE", 60),
 		"history": buildIngressHistoryQuery("AND TimeUnix > now() - INTERVAL 1 DAY", 300),
-		"summary": buildIngressTotalsQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE"),
 	}
 	for name, q := range queries {
 		lower := strings.ToLower(q)

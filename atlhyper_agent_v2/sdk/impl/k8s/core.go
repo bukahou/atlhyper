@@ -127,10 +127,6 @@ func (c *Client) ListServices(ctx context.Context, namespace string, opts sdk.Li
 	return list.Items, nil
 }
 
-func (c *Client) GetService(ctx context.Context, namespace, name string) (*corev1.Service, error) {
-	return c.clientset.CoreV1().Services(namespace).Get(ctx, name, metav1.GetOptions{})
-}
-
 func (c *Client) ListEndpointSlices(ctx context.Context, namespace string) ([]discoveryv1.EndpointSlice, error) {
 	list, err := c.clientset.DiscoveryV1().EndpointSlices(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {

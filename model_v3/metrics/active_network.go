@@ -13,15 +13,3 @@ func (m *NodeMetrics) ActiveBytesPerSec() (rx, tx float64) {
 	}
 	return rx, tx
 }
-
-func (m *NodeMetrics) GetPrimaryNetwork() *NodeNetwork {
-	for i := range m.Networks {
-		if m.Networks[i].Active() {
-			return &m.Networks[i]
-		}
-	}
-	if len(m.Networks) > 0 {
-		return &m.Networks[0]
-	}
-	return nil
-}

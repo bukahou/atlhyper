@@ -36,13 +36,3 @@ func (r *daemonSetRepository) List(ctx context.Context, namespace string, opts m
 	}
 	return daemonSets, nil
 }
-
-// Get 获取单个 DaemonSet
-func (r *daemonSetRepository) Get(ctx context.Context, namespace, name string) (*cluster.DaemonSet, error) {
-	k8sDaemonSet, err := r.client.GetDaemonSet(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	daemonSet := ConvertDaemonSet(k8sDaemonSet)
-	return &daemonSet, nil
-}

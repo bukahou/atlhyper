@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // helper: 创建带标识的 OTelSnapshot
 func makeOTelSnapshot(totalServices int) *cluster.OTelSnapshot {
 	return &cluster.OTelSnapshot{
-		TotalServices: totalServices,
+		MetricsNodes: make([]metrics.NodeMetrics, totalServices),
 	}
 }
 
@@ -54,8 +55,8 @@ func TestOTelRing_Latest_NonEmpty(t *testing.T) {
 	if snap == nil {
 		t.Fatal("Latest snapshot is nil")
 	}
-	if snap.TotalServices != 30 {
-		t.Fatalf("Latest TotalServices = %d, want 30", snap.TotalServices)
+	if len(snap.MetricsNodes) != 30 {
+		t.Fatalf("Latest nodes = %d, want 30", len(snap.MetricsNodes))
 	}
 	if !ts.Equal(now.Add(2 * time.Second)) {
 		t.Fatalf("Latest timestamp = %v, want %v", ts, now.Add(2*time.Second))
@@ -79,8 +80,8 @@ func TestOTelRing_CircularOverwrite(t *testing.T) {
 
 	// Latest 应该是最后写入的（500）
 	snap, _ := ring.Latest()
-	if snap == nil || snap.TotalServices != 500 {
-		t.Fatalf("Latest TotalServices = %v, want 500", snap)
+	if snap == nil || len(snap.MetricsNodes) != 500 {
+		t.Fatalf("Latest nodes = %v, want 500", snap)
 	}
 
 	// Since(zero) 应返回 3 条，且是最近的 300/400/500
@@ -90,8 +91,8 @@ func TestOTelRing_CircularOverwrite(t *testing.T) {
 	}
 	expected := []int{300, 400, 500}
 	for i, s := range snaps {
-		if s.TotalServices != expected[i] {
-			t.Fatalf("Since[%d] TotalServices = %d, want %d", i, s.TotalServices, expected[i])
+		if len(s.MetricsNodes) != expected[i] {
+			t.Fatalf("Since[%d] nodes = %d, want %d", i, len(s.MetricsNodes), expected[i])
 		}
 	}
 }
@@ -112,9 +113,9 @@ func TestOTelRing_Since_FilterByTime(t *testing.T) {
 	if len(snaps) != 2 {
 		t.Fatalf("Since returned %d entries, want 2", len(snaps))
 	}
-	if snaps[0].TotalServices != 4 || snaps[1].TotalServices != 5 {
+	if len(snaps[0].MetricsNodes) != 4 || len(snaps[1].MetricsNodes) != 5 {
 		t.Fatalf("Since values = [%d, %d], want [4, 5]",
-			snaps[0].TotalServices, snaps[1].TotalServices)
+			len(snaps[0].MetricsNodes), len(snaps[1].MetricsNodes))
 	}
 	if !timestamps[0].Equal(base.Add(30 * time.Second)) {
 		t.Fatalf("Since timestamps[0] = %v, want %v", timestamps[0], base.Add(30*time.Second))

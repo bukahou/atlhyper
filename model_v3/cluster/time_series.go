@@ -91,22 +91,6 @@ type APMServiceTimeSeries struct {
 	Points      []APMTimePoint `json:"points"`
 }
 
-// APMEdgeTimeSeries 一条调用关系最近 1h 的每分钟点（与服务拓扑同一个 15 分钟滚动窗口，每分钟采一次）
-type APMEdgeTimeSeries struct {
-	Source string         `json:"source"` // 调用方：命名空间/服务名
-	Target string         `json:"target"` // 下游：服务为 命名空间/服务名，数据库为 系统:库名
-	Points []APMEdgePoint `json:"points"`
-}
-
-// APMEdgePoint 调用关系时序的一点
-type APMEdgePoint struct {
-	Timestamp time.Time `json:"timestamp"`
-	RPS       float64   `json:"rps"`
-	AvgMs     float64   `json:"avgMs"`
-	P95Ms     float64   `json:"p95Ms"`
-	ErrorRate float64   `json:"errorRate"` // 0–1
-}
-
 // APMTimePoint APM 时序数据点（1 分钟粒度）
 type APMTimePoint struct {
 	Timestamp   time.Time `json:"timestamp"`

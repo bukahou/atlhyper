@@ -23,8 +23,7 @@ const (
 // Build 有 services 个服务在报链路时的遥测：服务统计、操作、拓扑、各条曲线、节点指标
 func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
 	names := w.ServiceNames(services)
-	out := &cluster.OTelSnapshot{TotalServices: len(names), HealthyServices: len(names), AvgSuccessRate: 0.999, MonitoredNodes: w.Size.Nodes,
-		APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true}, Freshness: &cluster.SignalFreshness{MetricsAt: now, TracesAt: now, LogsAt: now}}
+	out := &cluster.OTelSnapshot{APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true}, Freshness: &cluster.SignalFreshness{MetricsAt: now, TracesAt: now, LogsAt: now}}
 	id := func(s world.ServiceName) string { return s.Namespace + "/" + s.Name + "@" + environment }
 	for i, s := range names {
 		load := wave(i, now)
@@ -49,11 +48,6 @@ func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
 			}
 			out.APMTopology.Edges = append(out.APMTopology.Edges, apm.TopologyEdge{Source: id(s), Target: id(callee), CallCount: 6000, RPS: 6.5 * load, AvgMs: 11.5 * load, P95Ms: 38.25 * load, ErrorRate: 0.0005, TimeSharePct: 22.5})
 			out.APMTopology.CallerEdges = append(out.APMTopology.CallerEdges, apm.CallerEdge{Namespace: s.Namespace, Service: s.Name, Environment: environment, K8sNamespace: s.Namespace, PeerHost: callee.Name + "." + callee.Namespace + ".svc.cluster.local", Calls: 6000, Errors: 3})
-			edge := cluster.APMEdgeTimeSeries{Source: id(s), Target: id(callee)}
-			for _, p := range series.Points {
-				edge.Points = append(edge.Points, cluster.APMEdgePoint{Timestamp: p.Timestamp, RPS: p.RPS / 3, AvgMs: p.AvgMs, P95Ms: p.P95Ms, ErrorRate: 0.0005})
-			}
-			out.APMEdgeSeries = append(out.APMEdgeSeries, edge)
 		}
 	}
 	for i := range w.Size.Nodes {

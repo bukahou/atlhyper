@@ -229,12 +229,6 @@ type Point struct {
 	Value     float64   `json:"value"`
 }
 
-type Series struct {
-	Metric string            `json:"metric"`
-	Labels map[string]string `json:"labels,omitempty"`
-	Points []Point           `json:"points"`
-}
-
 // Summary 集群节点指标概览
 type Summary struct {
 	TotalNodes  int     `json:"totalNodes"`

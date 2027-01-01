@@ -44,9 +44,7 @@ type NamespaceResources struct {
 	PVCs            int `json:"pvcs"`
 }
 
-func (n *Namespace) GetName() string     { return n.Summary.Name }
-func (n *Namespace) IsActive() bool      { return n.Status.Phase == "Active" }
-func (n *Namespace) IsTerminating() bool { return n.Status.Phase == "Terminating" }
+func (n *Namespace) GetName() string { return n.Summary.Name }
 
 // ConfigMap K8s ConfigMap（只存 Key，不存 Value）
 type ConfigMap struct {
@@ -62,8 +60,6 @@ type ConfigMap struct {
 	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
-func (c *ConfigMap) KeyCount() int { return len(c.DataKeys) }
-
 // Secret K8s Secret（只存 Key 和类型，不存 Value）
 type Secret struct {
 	model_v3.CommonMeta
@@ -74,7 +70,3 @@ type Secret struct {
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
 	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
-
-func (s *Secret) KeyCount() int              { return len(s.DataKeys) }
-func (s *Secret) IsTLSSecret() bool          { return s.Type == "kubernetes.io/tls" }
-func (s *Secret) IsDockerConfigSecret() bool { return s.Type == "kubernetes.io/dockerconfigjson" }

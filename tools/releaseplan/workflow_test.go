@@ -229,7 +229,7 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 		}
 	}
 	for component, paths := range map[string][]string{
-		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**", "cmd/atlhyper_agent_v2/**"},
+		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**"},
 		"controller": {"atlhyper_master_v2/**", "cmd/atlhyper_master_v2/**", "atlhyper_web/**"}, // 页面编在主控里
 	} {
 		for _, path := range paths {
