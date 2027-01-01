@@ -63,3 +63,33 @@ func TestCheck(t *testing.T) {
 		t.Errorf("不一样时要写清哪一份、差在哪、怎么重写：%v", f.said)
 	}
 }
+
+func TestText(t *testing.T) {
+	source := "第一句。第二句；还有\n\n只有一句。\n没有句号"
+	got := Text(source)
+	if want := "| 第一句。\n  第二句；\n  还有\n| \n| 只有一句。\n| 没有句号\n"; got != want {
+		t.Errorf("写成了：\n%s", got)
+	}
+	var back strings.Builder
+	for i, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if strings.HasPrefix(line, "| ") && i > 0 {
+			back.WriteString("\n")
+		}
+		back.WriteString(line[len("| "):])
+	}
+	if back.String() != source {
+		t.Errorf("拼不回原样：%q", back.String())
+	}
+	if got := JSON([]byte(`{"b":1,"a":[2]}`)); got != "{\n  \"b\": 1,\n  \"a\": [\n    2\n  ]\n}\n" {
+		t.Errorf("JSON 写成了：%s", got)
+	}
+}
+
+func TestToolList(t *testing.T) {
+	look := Tool{Name: "look", Description: "看。", Parameters: []byte(`{}`)}
+	got := ToolList("1 级", []Tool{look, {Name: "ask", Description: "问", Note: "（strict）", Parameters: []byte(`{"type":"object"}`)}}, []Tool{look})
+	want := "=== 1 级的工具，2 个 ===\nlook\nask\n\n--- 1 级的 ask ---\n| 问\n参数（strict）：\n{\n  \"type\": \"object\"\n}\n\n"
+	if got != want {
+		t.Errorf("写成了：\n%s", got)
+	}
+}
