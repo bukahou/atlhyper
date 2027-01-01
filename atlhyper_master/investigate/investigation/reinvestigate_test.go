@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -87,7 +88,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, RequestedBy: "alice", Note: note}); err != nil {
 		t.Fatal(err)
 	}
-	if svc.req.System(nil) != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName, codeReading(true), nil) {
+	if svc.req.System(nil) != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, codeReading(true), nil) {
 		t.Error("系统提示词不能因为说明而变")
 	}
 	for _, want := range []string{note, "alice", "内存上限 16Mi 不够", "88%", "定时占内存的命令像是故意的", "没有给出能直接执行的改动"} {

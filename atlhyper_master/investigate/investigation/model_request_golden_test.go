@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -79,7 +80,7 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	analysisTools := investigate("深入调查", analysis.req)
-	section("深入调查的系统提示词里「查代码」一段，没有接 GitHub 时", goldenfile.Text(codeReading(true).Render(func(name string) bool { return name == CodeFindingsToolName })))
+	section("深入调查的系统提示词里「查代码」一段，没有接 GitHub 时", goldenfile.Text(codeReading(true).Render(func(name string) bool { return name == report.CodeFindingsToolName })))
 
 	draft := &recordingPostmortemAI{mockAIService: newMockAIService("")}
 	e = NewEnricher(sandboxIncident(), &historyReportRepo{}, draft)

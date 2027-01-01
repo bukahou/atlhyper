@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -36,14 +36,14 @@ func seenWith(refs ...[2]string) *aitools.SeenCode {
 	return s
 }
 
-func knownCode() reportCode {
-	return reportCode{seen: seenWith([2]string{"example-org/example-repo", reporttest.CodeSHA}), host: codeHost{}}
+func knownCode() ReportCode {
+	return ReportCode{Seen: seenWith([2]string{"example-org/example-repo", reporttest.CodeSHA}), Host: codeHost{}}
 }
 
 // findingsKeys 存进 ai_reports.findings 的 JSON：顶层有哪些键
-func findingsKeys(t *testing.T, r *report) map[string]json.RawMessage {
+func findingsKeys(t *testing.T, r *Report) map[string]json.RawMessage {
 	t.Helper()
-	findings, _, err := storedReport(r)
+	findings, _, err := StoredReport(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,30 +58,30 @@ func findingsKeys(t *testing.T, r *report) map[string]json.RawMessage {
 func TestCodeFindings_AcceptsAndFills(t *testing.T) {
 	origin := &model.InvestigationCodeOrigin{Fingerprint: "0123456789abcdef", Origin: model.CodeOrigin{Verdict: "introduced", Reasons: []string{}}}
 	code := knownCode()
-	code.origin = origin
-	box := &reportBox{}
+	code.Origin = origin
+	box := &ReportBox{}
 	// 交报告的参数里没有新旧判断与代码两栏：写了按结构不合退回
 	withOrigin := strings.Replace(reporttest.GoodReport, `"open": []`, `"open": [], "codeOrigin": {"fingerprint": "ffffffffffffffff", "origin": {"verdict": "preexisting"}}`, 1)
 	withCode := strings.Replace(reporttest.GoodReport, `"open": []`, `"open": [], "codeLocations": [`+reporttest.GoodLocation+`], "codeFixes": []`, 1)
 	for name, raw := range map[string]string{"新旧判断": withOrigin, "代码两栏": withCode} {
-		if _, err := newReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
+		if _, err := NewReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
 			t.Errorf("交报告时写了%s：%v", name, err)
 		}
 	}
-	out, err := newCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix)))
+	out, err := NewCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "代码位置 1 处、修改建议 1 条") {
 		t.Errorf("回执：%s", out)
 	}
-	if box.take() != nil {
+	if box.Take() != nil {
 		t.Fatal("只交代码两栏不算交报告")
 	}
-	if _, err := newReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := NewReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {
 		t.Fatal(err)
 	}
-	r := box.take()
+	r := box.Take()
 	l, f := r.CodeLocations[0], r.CodeFixes[0]
 	if l.Repo != "example-org/example-repo" || l.Revision != reporttest.CodeSHA || !strings.HasSuffix(l.URL, "/blob/"+reporttest.CodeSHA+"/internal/checkout/api.go#L180-L190") {
 		t.Errorf("位置：%+v", l)
@@ -94,7 +94,7 @@ func TestCodeFindings_AcceptsAndFills(t *testing.T) {
 	}
 	// 位置的 revision、建议的写法可以不给（这个工具不开 strict）
 	optional := reporttest.CodeColumnsJSON(strings.Replace(reporttest.GoodLocation, `"revision": "", `, "", 1), strings.Replace(reporttest.GoodFix, `, "suggestion": "if cart == nil {\n\treturn ErrEmptyCart\n}"`, "", 1))
-	if _, err := newCodeFindingsTool(&reportBox{}, code).Call(context.Background(), "c1", allowAll, []byte(optional)); err != nil {
+	if _, err := NewCodeFindingsTool(&ReportBox{}, code).Call(context.Background(), "c1", allowAll, []byte(optional)); err != nil {
 		t.Errorf("不给 revision 与写法：%v", err)
 	}
 }
@@ -103,7 +103,7 @@ func TestCodeFindings_AcceptsAndFills(t *testing.T) {
 func TestCodeFindings_Rejections(t *testing.T) {
 	many := strings.TrimSuffix(strings.Repeat(reporttest.GoodLocation+",", maxCodeLocations+1), ",")
 	manyFixes := strings.TrimSuffix(strings.Repeat(reporttest.GoodFix+",", maxCodeFixes+1), ",")
-	longSuggestion := strings.Replace(reporttest.GoodFix, `if cart == nil {\n\treturn ErrEmptyCart\n}`, strings.Repeat(`x\n`, maxSuggestionLines+1), 1)
+	longSuggestion := strings.Replace(reporttest.GoodFix, `if cart == nil {\n\treturn ErrEmptyCart\n}`, strings.Repeat(`x\n`, MaxSuggestionLines+1), 1)
 	for name, c := range map[string]struct {
 		locs, fixes         string
 		field, section, cat string
@@ -124,8 +124,8 @@ func TestCodeFindings_Rejections(t *testing.T) {
 		"建议没有标识":   {"", strings.Replace(reporttest.GoodFix, `"key": "nil-check"`, `"key": ""`, 1), "codeFixes[0].key", SectionCodeFixes, toolkit.IssueEmpty},
 		"建议的理由是空的": {"", strings.Replace(reporttest.GoodFix, "空购物车时会走到这里", "", 1), "codeFixes[0].rationale", SectionCodeFixes, toolkit.IssueEmpty},
 	} {
-		box := &reportBox{}
-		_, err := newCodeFindingsTool(box, knownCode()).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(c.locs, c.fixes)))
+		box := &ReportBox{}
+		_, err := NewCodeFindingsTool(box, knownCode()).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(c.locs, c.fixes)))
 		issues := toolkit.Issues(err)
 		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) == 0 || issues[0].Field != c.field || issues[0].Section != c.section || issues[0].Category != c.cat {
 			t.Errorf("%s：应退回 %s / %s / %s，得到 %+v", name, c.section, c.field, c.cat, issues)
@@ -136,10 +136,10 @@ func TestCodeFindings_Rejections(t *testing.T) {
 		}
 	}
 	// 这一次没有对到也没读过代码：写了位置就退回；阳性对照：两栏都是空的照收
-	if _, err := newCodeFindingsTool(&reportBox{}, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, ""))); !errors.Is(err, toolkit.ErrInvalidParams) {
+	if _, err := NewCodeFindingsTool(&ReportBox{}, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, ""))); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("没读过代码却写了位置：%v", err)
 	}
-	if _, err := newCodeFindingsTool(&reportBox{}, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON("", ""))); err != nil {
+	if _, err := NewCodeFindingsTool(&ReportBox{}, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON("", ""))); err != nil {
 		t.Errorf("两栏都是空的：%v", err)
 	}
 }
@@ -162,8 +162,8 @@ func TestCodeFindings_StructureRejections(t *testing.T) {
 		"建议带了提交号":  {reporttest.CodeColumnsJSON("", strings.Replace(reporttest.GoodFix, `"key": "nil-check"`, `"key": "nil-check", "revision": "3333333"`, 1)), "codeFixes[0].revision", SectionCodeFixes, "不认识这一项"},
 		"多出一栏":     {`{"codeLocations": [], "codeFixes": [], "codeOrigin": {}}`, "codeOrigin", SectionStructure, "不认识这一项"},
 	} {
-		box := &reportBox{}
-		_, err := newCodeFindingsTool(box, knownCode()).Call(context.Background(), "c1", allowAll, []byte(c.raw))
+		box := &ReportBox{}
+		_, err := NewCodeFindingsTool(box, knownCode()).Call(context.Background(), "c1", allowAll, []byte(c.raw))
 		issues := toolkit.Issues(err)
 		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 {
 			t.Errorf("%s：应退回一处，得到 %+v（%v）", name, issues, err)
@@ -186,14 +186,14 @@ func TestCodeFindings_StructureRejections(t *testing.T) {
 func TestCodeFindings_OrderWithReport(t *testing.T) {
 	origin := &model.InvestigationCodeOrigin{Fingerprint: "0123456789abcdef", Origin: model.CodeOrigin{Verdict: "introduced", Reasons: []string{}}}
 	code := knownCode()
-	code.origin = origin
-	submit := func(box *reportBox, tool string, raw string) {
+	code.Origin = origin
+	submit := func(box *ReportBox, tool string, raw string) {
 		t.Helper()
 		var err error
 		if tool == ReportName {
-			_, err = newReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(raw))
+			_, err = NewReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(raw))
 		} else {
-			_, err = newCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(raw))
+			_, err = NewCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(raw))
 		}
 		if err != nil {
 			t.Fatalf("%s：%v", tool, err)
@@ -201,40 +201,40 @@ func TestCodeFindings_OrderWithReport(t *testing.T) {
 	}
 
 	// 先交两栏再交报告：三栏都在
-	box := &reportBox{}
+	box := &ReportBox{}
 	submit(box, CodeFindingsToolName, reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix))
 	submit(box, ReportName, reporttest.GoodReport)
-	keys := findingsKeys(t, box.take())
+	keys := findingsKeys(t, box.Take())
 	if keys[fieldCodeLocations] == nil || keys[fieldCodeFixes] == nil || keys["codeOrigin"] == nil {
 		t.Errorf("先交两栏再交报告：%v", keys)
 	}
 
 	// 只交报告：没有代码两栏的键（与以前的报告一样不画），新旧判断照旧由后端存
-	box = &reportBox{}
+	box = &ReportBox{}
 	submit(box, ReportName, reporttest.GoodReport)
-	keys = findingsKeys(t, box.take())
+	keys = findingsKeys(t, box.Take())
 	if keys[fieldCodeLocations] != nil || keys[fieldCodeFixes] != nil || keys["codeOrigin"] == nil {
 		t.Errorf("只交报告：%v", keys)
 	}
 
 	// 交报告之后再交两栏（循环里不会执行；直接调也不改已经收下的报告）
-	box = &reportBox{}
+	box = &ReportBox{}
 	submit(box, ReportName, reporttest.GoodReport)
 	submit(box, CodeFindingsToolName, reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix))
-	keys = findingsKeys(t, box.take())
+	keys = findingsKeys(t, box.Take())
 	if keys[fieldCodeLocations] != nil || keys[fieldCodeFixes] != nil {
 		t.Errorf("交报告之后再交两栏：%v", keys)
 	}
 
 	// 交了两次：后一次整个替换前一次；被退回的那次不动已收下的
-	box = &reportBox{}
+	box = &ReportBox{}
 	submit(box, CodeFindingsToolName, reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix))
 	submit(box, CodeFindingsToolName, reporttest.CodeColumnsJSON(reporttest.GoodLocation, ""))
-	if _, err := newCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON("", "\"先判空\""))); !errors.Is(err, toolkit.ErrInvalidParams) {
+	if _, err := NewCodeFindingsTool(box, code).Call(context.Background(), "c1", allowAll, []byte(reporttest.CodeColumnsJSON("", "\"先判空\""))); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Fatalf("第三次应退回：%v", err)
 	}
 	submit(box, ReportName, reporttest.GoodReport)
-	r := box.take()
+	r := box.Take()
 	if len(r.CodeLocations) != 1 || len(r.CodeFixes) != 0 {
 		t.Errorf("以最后收下的为准：位置 %d 处、建议 %d 条", len(r.CodeLocations), len(r.CodeFixes))
 	}
@@ -258,7 +258,7 @@ func TestReportCode_OldReportUnchanged(t *testing.T) {
 
 // 交代码两栏的 schema：两栏必给、只认数组；后端补的几项与新旧判断不给模型
 func TestCodeFindings_SchemaHidesBackendFields(t *testing.T) {
-	tool := newCodeFindingsTool(&reportBox{}, reportCode{})
+	tool := NewCodeFindingsTool(&ReportBox{}, ReportCode{})
 	schema := string(tool.InputSchema())
 	for _, hidden := range []string{"codeOrigin", `"url"`} {
 		if strings.Contains(schema, hidden) {

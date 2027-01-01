@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -17,8 +17,8 @@ import (
 func allowAll(string) bool { return true }
 
 func TestReportTool_ValidatesAndKeeps(t *testing.T) {
-	box := &reportBox{}
-	tool := newReportTool(box, "", nil, reportCode{})
+	box := &ReportBox{}
+	tool := NewReportTool(box, "", nil, ReportCode{})
 	if tool.Name() != ReportName || !strings.Contains(string(tool.InputSchema()), `"causes"`) {
 		t.Fatalf("schema：%s", tool.InputSchema())
 	}
@@ -32,29 +32,29 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 			t.Errorf("%s：应退回，得到 %v", name, err)
 		}
 	}
-	if box.take() != nil {
+	if box.Take() != nil {
 		t.Fatal("不合格的报告不该收下")
 	}
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {
 		t.Fatal(err)
 	}
-	r := box.take()
+	r := box.Take()
 	if r == nil || r.RootCause.EntityKey != "data/statefulset/inventory-db" || r.Confidence != 0.8 || len(r.Confirmed) != 1 || len(r.Proposals) != 1 {
 		t.Fatalf("收下的报告：%+v", r)
 	}
-	findings, proposals, err := storedReport(r)
+	findings, proposals, err := StoredReport(r)
 	if err != nil || !strings.Contains(findings, `"ruledOut":[{"statement":"不是发布引起的"`) || !strings.HasPrefix(proposals, `[{"title":"内存上限调到 1Gi"`) {
 		t.Errorf("存库形态：%s / %s / %v", findings, proposals, err)
 	}
-	if s := reportAsSummary(r); s.RootCauseAnalysis != "直接原因：容器内存超限被终止。根本原因：内存上限 512Mi 不够用。" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
+	if s := ReportAsSummary(r); s.RootCauseAnalysis != "直接原因：容器内存超限被终止。根本原因：内存上限 512Mi 不够用。" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
 		t.Errorf("旧三列：%+v", s)
 	}
 }
 
 // 建议里的改动按执行前同一套规则校验：不合格的退回
 func TestReportTool_ValidatesChange(t *testing.T) {
-	box := &reportBox{}
-	tool := newReportTool(box, "", nil, reportCode{})
+	box := &ReportBox{}
+	tool := NewReportTool(box, "", nil, ReportCode{})
 	bad := strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "lots"}}`, 1)
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(bad)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("数量写错的改动要退回：%v", err)
@@ -63,7 +63,7 @@ func TestReportTool_ValidatesChange(t *testing.T) {
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(good)); err != nil {
 		t.Fatal(err)
 	}
-	if r := box.take(); r == nil || r.Proposals[0].Change == nil || r.Proposals[0].Change.Limits["memory"] != "1Gi" {
+	if r := box.Take(); r == nil || r.Proposals[0].Change == nil || r.Proposals[0].Change.Limits["memory"] != "1Gi" {
 		t.Errorf("收下的改动：%+v", r)
 	}
 	if !strings.Contains(string(tool.InputSchema()), `"set_resources"`) {
@@ -76,7 +76,7 @@ func TestReportTool_ValidatesChange(t *testing.T) {
 // 长度、条数、取值范围这些 strict 会去掉的约束不放在结构里，写进说明（模型看得到）、由服务端逐处检查
 func TestReportTool_SchemaSurvivesStrict(t *testing.T) {
 	var schema map[string]any
-	if err := json.Unmarshal(newReportTool(&reportBox{}, "", nil, reportCode{}).InputSchema(), &schema); err != nil {
+	if err := json.Unmarshal(NewReportTool(&ReportBox{}, "", nil, ReportCode{}).InputSchema(), &schema); err != nil {
 		t.Fatal(err)
 	}
 	var walk func(path string, node map[string]any)
@@ -143,8 +143,8 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		"把握超出范围":    {strings.Replace(reporttest.GoodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "causes.root.confidence", toolkit.IssueOutOfRange},
 		"改资源没写改成多少": {strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
 	} {
-		box := &reportBox{}
-		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(c.raw))
+		box := &ReportBox{}
+		_, err := NewReportTool(box, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(c.raw))
 		issues := toolkit.Issues(err)
 		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 || issues[0].Field != c.field || issues[0].Category != c.cat {
 			t.Errorf("%s：应退回 %s / %s，得到 %+v（%v）", name, c.field, c.cat, issues, err)
@@ -153,7 +153,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		if strings.Contains(err.Error(), long) {
 			t.Errorf("%s：退回的话不带报告原文", name)
 		}
-		if box.take() != nil {
+		if box.Take() != nil {
 			t.Errorf("%s：不合格的报告不该收下", name)
 		}
 	}
@@ -162,7 +162,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 // 字数超了：退回的话给出留了余量的目标字数（模型数不准字数，只说「改短」常常改完还超、反复重交）
 func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 	raw := strings.Replace(reporttest.GoodReport, "比 checkout 早 1 分钟", strings.Repeat("长", maxBasis+40), 1)
-	_, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw))
+	_, err := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw))
 	issues := toolkit.Issues(err)
 	if len(issues) != 1 || !strings.Contains(issues[0].Detail, fmt.Sprintf("删到 %d 字以内", maxBasis*4/5)) {
 		t.Errorf("退回的话：%+v", issues)
@@ -171,8 +171,8 @@ func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 
 // 正文里出现工具名（名字来自注册表）：退回，说清是哪一栏、哪个名字，让模型改写成查的是什么
 func TestReportTool_RejectsToolNamesInText(t *testing.T) {
-	box := &reportBox{}
-	tool := newReportTool(box, "", nil, reportCode{}, "query_logs", "query_traces")
+	box := &ReportBox{}
+	tool := NewReportTool(box, "", nil, ReportCode{}, "query_logs", "query_traces")
 	raw := strings.Replace(reporttest.GoodReport, "最近 24 小时没有变更", "query_logs 在该时段没有任何日志", 1)
 	_, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw))
 	var issues *toolkit.ParamIssuesError
@@ -182,7 +182,7 @@ func TestReportTool_RejectsToolNamesInText(t *testing.T) {
 	if got := issues.Issues[0]; got.Field != "ruledOut[0].basis" || got.Section != SectionRuledOut || got.Category != toolkit.IssueInvalidValue || got.Value != "query_logs" || !strings.Contains(got.Detail, "query_logs") {
 		t.Errorf("退回的那一处：%+v", got)
 	}
-	if box.take() != nil {
+	if box.Take() != nil {
 		t.Fatal("不收")
 	}
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {

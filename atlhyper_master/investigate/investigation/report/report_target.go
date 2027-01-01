@@ -2,7 +2,7 @@
 // 名字合法但集群里没有时退回，说明里写清交上来的值与集群里实际有的（容器名、同类的对象名），让模型改一次就能交上；
 // 回到上一次的镜像定不出镜像（不是第一个容器、名下没有别的镜像）时也退回，不等到建方案时才跳过；
 // 核对不了（没有快照、这一类这一轮没采到、快照读不到）时放行并记日志
-package investigation
+package report
 
 import (
 	"fmt"
@@ -10,7 +10,11 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/common/logger"
 )
+
+// log 与事件调查（investigation）的日志记在同一个模块名下
+var log = logger.Module("AIOps-Enricher")
 
 // TargetChecker 改动的对象与容器在不在集群里（actions.Planner 满足）
 type TargetChecker interface {
@@ -28,7 +32,7 @@ type reportTargets struct {
 	incidentID string
 	checker    TargetChecker
 	toolNames  []string // 正文里不许出现的工具名（来自注册表，含交报告工具自己）
-	code       reportCode
+	code       ReportCode
 }
 
 // withTargetIssues 在一条改动格式上不合格的各处（issues，prefix 是这条改动在报告里的位置）之外，补上对象或容器不在集群里的那一处。

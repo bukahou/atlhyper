@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -19,15 +20,15 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 	submitted := `{"summary":"正文不该出现在改动里","rootCause":{"statement":"上限太小"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.9,
 		"proposals":[{"title":"先看看","rationale":"r"},{"title":"调大上限","rationale":"r","change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"shop-dev","name":"plan-sandbox"},"container":"web","limits":{"memory":"64MiB"}}}]}`
 	job := investigation.AnalysisJob{IncidentID: "inc-1", State: investigation.JobFailed, ErrorCode: ai.CodeReportRejected, StartedAt: time.Date(2026, 12, 4, 13, 21, 0, 0, time.UTC),
-		RequestedBy: "bob", Note: "dd 是故意的", ReportRejections: 6, RejectedParts: []string{investigation.SectionChange},
+		RequestedBy: "bob", Note: "dd 是故意的", ReportRejections: 6, RejectedParts: []string{report.SectionChange},
 		Steps: []ai.AnalyzeStep{
 			{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events", Params: `{"namespace":"shop-dev","name":"plan-sandbox"}`, ResultSummary: "OOMKilled"}}},
-			{Round: 7, ToolCalls: []ai.ToolCallRecord{{Tool: investigation.ReportName, Params: submitted, ResultSummary: "执行失败: 参数不合法：…",
-				Issues: []toolkit.ParamIssue{{Field: "proposals[1].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: investigation.SectionChange, Value: "64MiB",
+			{Round: 7, ToolCalls: []ai.ToolCallRecord{{Tool: report.ReportName, Params: submitted, ResultSummary: "执行失败: 参数不合法：…",
+				Issues: []toolkit.ParamIssue{{Field: "proposals[1].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: report.SectionChange, Value: "64MiB",
 					Detail: `写成 "64MiB"，不是 K8s 的数量写法；K8s 的写法是 64Mi`}}}}},
 		}}
 	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: investigation.TriggerManual,
-		ErrorCode: ai.CodeReportRejected, StartedAt: job.StartedAt, ReportRejections: 6, RejectedParts: []string{investigation.SectionChange}}, RequestedBy: "bob", Note: "dd 是故意的"}
+		ErrorCode: ai.CodeReportRejected, StartedAt: job.StartedAt, ReportRejections: 6, RejectedParts: []string{report.SectionChange}}, RequestedBy: "bob", Note: "dd 是故意的"}
 	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job, failed: failed}}
 	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {

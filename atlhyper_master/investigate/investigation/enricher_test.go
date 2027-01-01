@@ -19,6 +19,8 @@ import (
 
 // ==================== Mock 实现 ====================
 
+func allowAll(string) bool { return true }
+
 // mockIncidentRepo 模拟事件仓库
 type mockIncidentRepo struct {
 	incident *database.AIOpsIncident

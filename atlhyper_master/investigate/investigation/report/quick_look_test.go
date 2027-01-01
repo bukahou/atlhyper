@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"encoding/json"
@@ -26,7 +26,7 @@ func TestClipToSentence(t *testing.T) {
 
 // 按 strict 发给厂商的参数结构：每个字段都必填，verdict 是枚举，上限写在字段说明里（strict 会去掉长度约束）
 func TestQuickLookTool_WireSchema(t *testing.T) {
-	raw := claudeWireSchema(t, newQuickLookTool(&quickLookBox{}, internalWords{}).Definition())
+	raw := claudeWireSchema(t, NewQuickLookTool(&QuickLookBox{}, InternalWords{}).Definition())
 	var got struct {
 		Required   []string `json:"required"`
 		Properties map[string]struct {

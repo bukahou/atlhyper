@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -18,14 +19,14 @@ import (
 type rejectingAI struct{ failingAI }
 
 func (rejectingAI) Analyze(_ context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	last := []toolkit.ParamIssue{{Field: "confirmed[0].basis", Category: toolkit.IssueTooLong, Section: investigation.SectionConfirmed, Detail: "超过 300 字（有 410 字）"}}
+	last := []toolkit.ParamIssue{{Field: "confirmed[0].basis", Category: toolkit.IssueTooLong, Section: report.SectionConfirmed, Detail: "超过 300 字（有 410 字）"}}
 	req.OnStep(ai.AnalyzeStep{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events", Params: `{}`, ResultSummary: "3 条",
 		Access: &toolkit.Access{Permission: "events.read", Sensitivity: toolkit.S0Shape}}}})
-	req.OnStep(ai.AnalyzeStep{Round: 2, ToolCalls: []ai.ToolCallRecord{{Tool: investigation.ReportName, Params: `{}`, ResultSummary: "执行失败",
+	req.OnStep(ai.AnalyzeStep{Round: 2, ToolCalls: []ai.ToolCallRecord{{Tool: report.ReportName, Params: `{}`, ResultSummary: "执行失败",
 		Access: &toolkit.Access{Sensitivity: toolkit.S0Shape}, Issues: []toolkit.ParamIssue{
-			{Field: "proposals[0].change.image", Category: toolkit.IssueInvalidValue, Section: investigation.SectionChange, Value: "shop/web:latest", Detail: "写成 shop/web:latest，镜像要带明确的版本"},
-			{Field: "rootCause.statement", Category: toolkit.IssueEmpty, Section: investigation.SectionRootCause, Detail: "不能为空"}}}}})
-	req.OnStep(ai.AnalyzeStep{Round: 3, ToolCalls: []ai.ToolCallRecord{{Tool: investigation.ReportName, Params: `{}`, ResultSummary: "执行失败",
+			{Field: "proposals[0].change.image", Category: toolkit.IssueInvalidValue, Section: report.SectionChange, Value: "shop/web:latest", Detail: "写成 shop/web:latest，镜像要带明确的版本"},
+			{Field: "rootCause.statement", Category: toolkit.IssueEmpty, Section: report.SectionRootCause, Detail: "不能为空"}}}}})
+	req.OnStep(ai.AnalyzeStep{Round: 3, ToolCalls: []ai.ToolCallRecord{{Tool: report.ReportName, Params: `{}`, ResultSummary: "执行失败",
 		Access: &toolkit.Access{Sensitivity: toolkit.S0Shape}, Issues: last}}})
 	return &ai.AnalyzeResult{End: ai.EndReportRejected, ReportRejections: 2, LastReportIssues: last}, nil
 }
@@ -49,9 +50,9 @@ func rejectOnce(t *testing.T, db *database.DB, id string) *investigation.Enriche
 }
 
 var wantRejected = []aiops.InvestigationRejectedPoint{
-	{Round: 2, Field: "proposals[0].change.image", Section: investigation.SectionChange, Category: toolkit.IssueInvalidValue, Detail: "写成 shop/web:latest，镜像要带明确的版本"},
-	{Round: 2, Field: "rootCause.statement", Section: investigation.SectionRootCause, Category: toolkit.IssueEmpty, Detail: "不能为空"},
-	{Round: 3, Field: "confirmed[0].basis", Section: investigation.SectionConfirmed, Category: toolkit.IssueTooLong, Detail: "超过 300 字（有 410 字）"},
+	{Round: 2, Field: "proposals[0].change.image", Section: report.SectionChange, Category: toolkit.IssueInvalidValue, Detail: "写成 shop/web:latest，镜像要带明确的版本"},
+	{Round: 2, Field: "rootCause.statement", Section: report.SectionRootCause, Category: toolkit.IssueEmpty, Detail: "不能为空"},
+	{Round: 3, Field: "confirmed[0].basis", Section: report.SectionConfirmed, Category: toolkit.IssueTooLong, Detail: "超过 300 字（有 410 字）"},
 }
 
 func samePoints(got []aiops.InvestigationRejectedPoint, want []aiops.InvestigationRejectedPoint, withDetail bool) error {

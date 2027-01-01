@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/modeltime"
 
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
@@ -45,7 +46,7 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
 		inc.ClusterID,
 		describeStart(inc, timeline),
 		describeActivePeriod(inc, timeline),
-		peakRiskText(inc), inc.Recurrence, describeFailing(inc),
+		peakRiskText(inc), inc.Recurrence, report.DescribeFailing(inc),
 	)
 }
 

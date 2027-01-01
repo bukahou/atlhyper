@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -30,17 +30,17 @@ func TestReportTool_FailureExtent(t *testing.T) {
 		{"说的是变慢，不核对", slow, extentAll, ""},
 		{"以前的事件没有记下", &database.AIOpsIncident{ID: "inc-3"}, extentAll, ""},
 	} {
-		box := &reportBox{failing: failingPercentOf(c.inc)}
-		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(strings.Replace(reporttest.GoodReport, `"failureExtent": "none"`, `"failureExtent": "`+c.said+`"`, 1)))
+		box := &ReportBox{Failing: FailingPercentOf(c.inc)}
+		_, err := NewReportTool(box, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(strings.Replace(reporttest.GoodReport, `"failureExtent": "none"`, `"failureExtent": "`+c.said+`"`, 1)))
 		issues := toolkit.Issues(err)
 		switch {
-		case c.back == "" && (err != nil || box.take() == nil):
+		case c.back == "" && (err != nil || box.Take() == nil):
 			t.Errorf("%s：该收下，%v", c.name, err)
-		case c.back != "" && (len(issues) != 1 || issues[0].Field != fieldFailureExtent || !strings.Contains(issues[0].Detail, c.back) || box.take() != nil):
+		case c.back != "" && (len(issues) != 1 || issues[0].Field != fieldFailureExtent || !strings.Contains(issues[0].Detail, c.back) || box.Take() != nil):
 			t.Errorf("%s：该退回并写明「%s」：%+v", c.name, c.back, issues)
 		}
 	}
-	if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(strings.Replace(reporttest.GoodReport, `"failureExtent": "none"`, `"failureExtent": "每次"`, 1))); err == nil {
+	if _, err := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(strings.Replace(reporttest.GoodReport, `"failureExtent": "none"`, `"failureExtent": "每次"`, 1))); err == nil {
 		t.Error("只收三种写法")
 	}
 }

@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -25,12 +25,12 @@ func causeJSON(statement string, confidence float64) string {
 }
 
 // submitCauses 交一份报告，收下时返回它
-func submitCauses(t *testing.T, box *reportBox, raw string) *report {
+func submitCauses(t *testing.T, box *ReportBox, raw string) *Report {
 	t.Helper()
-	if _, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw)); err != nil {
+	if _, err := NewReportTool(box, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw)); err != nil {
 		t.Fatalf("应收下：%v", err)
 	}
-	return box.take()
+	return box.Take()
 }
 
 // 查清了、只查清直接原因、都没查清、什么都说不出：都收得下，各自查清没有、只放得下一句时给哪一样、拼成的那段话
@@ -52,7 +52,7 @@ func TestReportCauses_AcceptedKinds(t *testing.T) {
 		"什么都说不出": {causeJSON("", 0), causeJSON("", 0), "这段时间没有链路和日志",
 			model.InvestigationStateUnclear, model.CauseKindUnclear, "", "直接原因还不确定。根本原因还不确定。还差：这段时间没有链路和日志。"},
 	} {
-		r := submitCauses(t, &reportBox{}, reportWithCauses(c.direct, c.root, c.gap))
+		r := submitCauses(t, &ReportBox{}, reportWithCauses(c.direct, c.root, c.gap))
 		if got := r.Conclusion(true); got != c.conclusion {
 			t.Errorf("%s：查清没有 %q，要 %q", name, got, c.conclusion)
 		}
@@ -83,13 +83,13 @@ func TestReportCauses_Rejections(t *testing.T) {
 		"差什么里写了工具名":   {reportWithCauses(causeJSON("接口慢", 0.9), causeJSON("", 0.3), "query_logs 没有结果"), "causes.gap", SectionCauseGap, toolkit.IssueInvalidValue},
 		"没查清的猜测写了工具名": {reportWithCauses(causeJSON("接口慢", 0.9), causeJSON("query_logs 说存储慢", 0.3), "差指标"), "causes.root.statement", SectionRootCause, toolkit.IssueInvalidValue},
 	} {
-		box := &reportBox{}
-		_, err := newReportTool(box, "", nil, reportCode{}, "query_logs").Call(context.Background(), "c1", allowAll, []byte(c.raw))
+		box := &ReportBox{}
+		_, err := NewReportTool(box, "", nil, ReportCode{}, "query_logs").Call(context.Background(), "c1", allowAll, []byte(c.raw))
 		issues := toolkit.Issues(err)
 		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 || issues[0].Field != c.field || issues[0].Section != c.section || issues[0].Category != c.cat {
 			t.Errorf("%s：应退回 %s / %s / %s，得到 %+v（%v）", name, c.field, c.section, c.cat, issues, err)
 		}
-		if box.take() != nil {
+		if box.Take() != nil {
 			t.Errorf("%s：不该收下", name)
 		}
 	}
@@ -106,7 +106,7 @@ func TestReportCauses_BackendFieldsNotAccepted(t *testing.T) {
 		if raw == good {
 			t.Fatalf("%s：样例没改到", name)
 		}
-		if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
+		if _, err := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
 			t.Errorf("%s由模型交：应退回，得到 %v", name, err)
 		}
 	}
@@ -114,8 +114,8 @@ func TestReportCauses_BackendFieldsNotAccepted(t *testing.T) {
 
 // 存库的形态：两样各带查清没有；拼好的那段话与总的把握照旧在，只认它们的地方读得到
 func TestReportCauses_Stored(t *testing.T) {
-	r := submitCauses(t, &reportBox{}, reportWithCauses(`{"statement": "接口慢", "entityKey": "shop/service/checkout", "confidence": 0.9}`, causeJSON("", 0.4), "差存储的指标"))
-	findings, _, err := storedReport(r)
+	r := submitCauses(t, &ReportBox{}, reportWithCauses(`{"statement": "接口慢", "entityKey": "shop/service/checkout", "confidence": 0.9}`, causeJSON("", 0.4), "差存储的指标"))
+	findings, _, err := StoredReport(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,16 +141,16 @@ func TestCombinedCause_WritingLanguages(t *testing.T) {
 		if !ok || w.direct == "" || w.directUnclear == "" || w.root == "" || w.rootUnclear == "" || w.gap == "" || strings.Count(w.likely, "%s") != 1 {
 			t.Errorf("%s 没有说法或缺一项：%+v", lang, w)
 		}
-		got := combinedCause(c, lang)
+		got := CombinedCause(c, lang)
 		if seen[got] {
 			t.Errorf("%s 与别的语言写得一样：%s", lang, got)
 		}
 		seen[got] = true
 	}
-	if combinedCause(c, "") != combinedCause(c, prompts.DefaultWritingLanguage) {
+	if CombinedCause(c, "") != CombinedCause(c, prompts.DefaultWritingLanguage) {
 		t.Error("没给语言时按默认的写")
 	}
-	box := &reportBox{lang: "ja"}
+	box := &ReportBox{Lang: "ja"}
 	r := submitCauses(t, box, reportWithCauses(causeJSON("照会が遅い", 0.9), causeJSON("", 0.2), "指標がない"))
 	if want := "直接の原因：照会が遅い。根本原因はまだ不明。足りない情報：指標がない。"; r.RootCause.Statement != want {
 		t.Errorf("日文报告：%s", r.RootCause.Statement)
@@ -159,13 +159,13 @@ func TestCombinedCause_WritingLanguages(t *testing.T) {
 
 // 带进提示词的几处（再次调查、复盘起草、受影响的一起看源头）：两样都写、各写各的把握，不重复说「根因」；以前只有一句的照旧
 func TestCauseForModel(t *testing.T) {
-	r := submitCauses(t, &reportBox{}, reportWithCauses(causeJSON("查询接口变慢", 0.9), causeJSON("存储慢", 0.4), "看不到存储自己的指标"))
+	r := submitCauses(t, &ReportBox{}, reportWithCauses(causeJSON("查询接口变慢", 0.9), causeJSON("存储慢", 0.4), "看不到存储自己的指标"))
 	want := "直接原因：查询接口变慢。根本原因还不确定（最可能：存储慢）。还差：看不到存储自己的指标（把握：直接原因 90%，根本原因 40%）"
-	if got := causeLineForModel(r.InvestigationFindings); got != want {
+	if got := CauseLineForModel(r.InvestigationFindings); got != want {
 		t.Errorf("分两栏的：%s", got)
 	}
 	old := model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "内存上限 16Mi 不够"}, Confidence: 0.88}
-	if got := causeLineForModel(old); got != "根因：内存上限 16Mi 不够（把握 88%）" {
+	if got := CauseLineForModel(old); got != "根因：内存上限 16Mi 不够（把握 88%）" {
 		t.Errorf("以前只有一句的：%s", got)
 	}
 }
@@ -183,7 +183,7 @@ func TestReportCauses_WellFoundedLooksAtRoot(t *testing.T) {
 		"根本原因到了门槛":        {0.9, 0.85, "", true},
 	} {
 		raw := strings.Replace(reportWithCauses(causeJSON("内存超限被终止", c.direct), causeJSON("上限太小", c.root), c.gap), `"confirmed": []`, point, 1)
-		if got := submitCauses(t, &reportBox{}, raw).WellFounded(); got != c.want {
+		if got := submitCauses(t, &ReportBox{}, raw).WellFounded(); got != c.want {
 			t.Errorf("%s：%v，要 %v", name, got, c.want)
 		}
 	}

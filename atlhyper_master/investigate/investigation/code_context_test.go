@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -134,8 +135,8 @@ func TestCodeContext_InUserMessageNotSystem(t *testing.T) {
 	if !strings.Contains(prompts.BuildAnalysisUserPrompt(pc), prompts.CodeSection) {
 		t.Error("深度分析的用户消息里没有这一节")
 	}
-	a := prompts.BuildAnalysisPrompt(5, ReportName, codeReading(true), nil)
-	if a != prompts.BuildAnalysisPrompt(5, ReportName, codeReading(true), nil) {
+	a := prompts.BuildAnalysisPrompt(5, report.ReportName, codeReading(true), nil)
+	if a != prompts.BuildAnalysisPrompt(5, report.ReportName, codeReading(true), nil) {
 		t.Error("同一份清单两次渲染不同")
 	}
 }

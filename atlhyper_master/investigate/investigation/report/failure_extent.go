@@ -1,5 +1,5 @@
 // failure_extent.go 请求失败了几成由程序给：同一个数写进材料，也拿来核对交上来的报告说的是全部还是一部分
-package investigation
+package report
 
 import (
 	"fmt"
@@ -27,9 +27,9 @@ const (
 	someFailingUpTo = 99.5
 )
 
-// failingPercentOf 这起事件的请求失败了百分之几：与标题、列表、通知写的是同一个数（事件记着的「出了什么事」）；
+// FailingPercentOf 这起事件的请求失败了百分之几：与标题、列表、通知写的是同一个数（事件记着的「出了什么事」）；
 // 说的不是请求失败、没有数的为 nil
-func failingPercentOf(inc *database.AIOpsIncident) *float64 {
+func FailingPercentOf(inc *database.AIOpsIncident) *float64 {
 	latest := aiops.ParseHappenedRecord(inc.HappenedJSON).Latest
 	if latest == nil || latest.Problem == nil {
 		return nil
@@ -44,9 +44,9 @@ func failingPercentOf(inc *database.AIOpsIncident) *float64 {
 	return nil
 }
 
-// describeFailing 事件概要里的一行；说不出几成的为空串
-func describeFailing(inc *database.AIOpsIncident) string {
-	pct := failingPercentOf(inc)
+// DescribeFailing 事件概要里的一行；说不出几成的为空串
+func DescribeFailing(inc *database.AIOpsIncident) string {
+	pct := FailingPercentOf(inc)
 	if pct == nil {
 		return ""
 	}

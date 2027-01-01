@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -28,17 +28,17 @@ const (
 	maxCodeLocations   = 8
 	maxCodeFixes       = 5
 	maxCodeSpan        = 200 // 一处位置最多跨几行
-	maxSuggestionLines = 40  // 建议的写法最多几行
+	MaxSuggestionLines = 40  // 建议的写法最多几行
 	maxSuggestionRunes = 4000
 	// reportCodeCalls 核对代码位置时最多调几次代码托管（目录树与文件大多已在缓存里）
 	reportCodeCalls = 30
 )
 
-// reportCode 交报告时核对代码两栏要的：这一次调查认得的仓库与提交、代码托管（nil = 不核对路径与行）、后端定位的新旧判断
-type reportCode struct {
-	seen   *aitools.SeenCode
-	host   codehost.CodeHost
-	origin *model.InvestigationCodeOrigin
+// ReportCode 交报告时核对代码两栏要的：这一次调查认得的仓库与提交、代码托管（nil = 不核对路径与行）、后端定位的新旧判断
+type ReportCode struct {
+	Seen   *aitools.SeenCode
+	Host   codehost.CodeHost
+	Origin *model.InvestigationCodeOrigin
 }
 
 // resolvedRef 一处位置核对后用的仓库与完整提交号
@@ -46,7 +46,7 @@ type resolvedRef struct{ repo, sha string }
 
 // checkCode 两栏逐处检查：仓库与提交认不认得、路径在不在那个提交里、行号在不在文件里、角色、条数、长度、正文不出现工具名；
 // 通过的补上完整提交号与链接（模型交的 url、revision 不用）。代码托管出错时不据此退回（核对不了 ≠ 不合格）
-func (c reportCode) checkCode(ctx context.Context, r *model.InvestigationCodeColumns, text func(section, field, v string, n int), add func(section, field, cat, detail, value string)) {
+func (c ReportCode) checkCode(ctx context.Context, r *model.InvestigationCodeColumns, text func(section, field, v string, n int), add func(section, field, cat, detail, value string)) {
 	if len(r.CodeLocations) > maxCodeLocations {
 		add(fieldCodeLocations, fieldCodeLocations, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 处（有 %d 处），挑最要紧的", maxCodeLocations, len(r.CodeLocations)), strconv.Itoa(len(r.CodeLocations)))
 	}
@@ -78,8 +78,8 @@ func (c reportCode) checkCode(ctx context.Context, r *model.InvestigationCodeCol
 		}
 		switch lines := strings.Count(strings.TrimRight(f.Suggestion, "\n"), "\n") + 1; {
 		case f.Suggestion == "":
-		case lines > maxSuggestionLines:
-			add(fieldCodeFixes, at+".suggestion", toolkit.IssueTooLong, fmt.Sprintf("建议的写法最多 %d 行（有 %d 行）：只写要改的那几行", maxSuggestionLines, lines), "")
+		case lines > MaxSuggestionLines:
+			add(fieldCodeFixes, at+".suggestion", toolkit.IssueTooLong, fmt.Sprintf("建议的写法最多 %d 行（有 %d 行）：只写要改的那几行", MaxSuggestionLines, lines), "")
 		case utf8.RuneCountInString(f.Suggestion) > maxSuggestionRunes:
 			add(fieldCodeFixes, at+".suggestion", toolkit.IssueTooLong, fmt.Sprintf("建议的写法超过 %d 个字符", maxSuggestionRunes), "")
 		}
@@ -90,12 +90,12 @@ func (c reportCode) checkCode(ctx context.Context, r *model.InvestigationCodeCol
 }
 
 // place 一处位置：仓库认不认得、用哪个提交、路径在不在、行号在不在文件里；不合格时 add 并返回 ok = false
-func (c reportCode) place(ctx context.Context, section, at, repo, revision, path string, from, to int, add func(section, field, cat, detail, value string)) (resolvedRef, bool) {
-	if c.seen == nil {
+func (c ReportCode) place(ctx context.Context, section, at, repo, revision, path string, from, to int, add func(section, field, cat, detail, value string)) (resolvedRef, bool) {
+	if c.Seen == nil {
 		add(section, at+".repo", toolkit.IssueInvalidValue, "这一次调查没有对到也没有读过任何代码：没有代码位置时不交代码两栏", toolkit.ClipValue(repo))
 		return resolvedRef{}, false
 	}
-	name, commits, known := c.seen.Repo(repo)
+	name, commits, known := c.Seen.Repo(repo)
 	if !known {
 		add(section, at+".repo", toolkit.IssueInvalidValue, "不是这起事件里服务的代码来源、也不是这一次调查读过的仓库：只能写上下文给的或读过的仓库", toolkit.ClipValue(repo))
 		return resolvedRef{}, false
@@ -129,14 +129,14 @@ func (c reportCode) place(ctx context.Context, section, at, repo, revision, path
 		return resolvedRef{}, false
 	}
 	ref := resolvedRef{repo: name, sha: sha}
-	if c.host == nil {
+	if c.Host == nil {
 		return ref, true
 	}
-	if tree, err := c.host.Tree(ctx, name, sha); err == nil && !tree.Truncated && !slices.Contains(tree.Paths, clean) {
+	if tree, err := c.Host.Tree(ctx, name, sha); err == nil && !tree.Truncated && !slices.Contains(tree.Paths, clean) {
 		add(section, at+".path", toolkit.IssueInvalidValue, fmt.Sprintf("提交 %s 里没有这个文件", sha[:7]), toolkit.ClipValue(clean))
 		return resolvedRef{}, false
 	}
-	f, err := c.host.ReadFile(ctx, name, clean, sha)
+	f, err := c.Host.ReadFile(ctx, name, clean, sha)
 	switch {
 	case errors.Is(err, codehost.ErrNotFound):
 		add(section, at+".path", toolkit.IssueInvalidValue, fmt.Sprintf("提交 %s 里没有这个文件", sha[:7]), toolkit.ClipValue(clean))
@@ -184,7 +184,7 @@ func refineCodeColumns(s *jsonschema.Schema) {
 	describeTextLimit(fixes.Items, "key", maxPointKey)
 	describeTextLimit(fixes.Items, "title", maxStatement)
 	describeTextLimit(fixes.Items, "rationale", maxBasis)
-	fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试）", maxSuggestionLines)
+	fixes.Items.Properties["suggestion"].Description += fmt.Sprintf("（最多 %d 行；是建议，没编译也没测试）", MaxSuggestionLines)
 }
 
 // arrayOnly 数组参数只认数组（Go 的切片推出来是「数组或 null」）
@@ -203,9 +203,9 @@ func codeSection(field string) string {
 	return SectionStructure
 }
 
-// newCodeFindingsTool 只给这一次深度分析用的交代码两栏工具：逐处核对（与交报告同一套写法），收下的放进 box，交报告时并进报告。
+// NewCodeFindingsTool 只给这一次深度分析用的交代码两栏工具：逐处核对（与交报告同一套写法），收下的放进 box，交报告时并进报告。
 // 结构不合（对象写成字符串、缺字段、类型不对）时按栏与位置逐处退回；toolNames 同交报告（正文里出现就退回）
-func newCodeFindingsTool(box *reportBox, code reportCode, toolNames ...string) *toolkit.Tool {
+func NewCodeFindingsTool(box *ReportBox, code ReportCode, toolNames ...string) *toolkit.Tool {
 	names := append(slices.Clone(toolNames), ReportName, CodeFindingsToolName)
 	return toolkit.MustDefine(toolkit.Spec[model.InvestigationCodeColumns]{
 		Name: CodeFindingsToolName,

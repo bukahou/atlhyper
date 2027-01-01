@@ -37,6 +37,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/notify/source"
@@ -518,7 +519,7 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	if req.Finish.Name() != investigation.ReportName {
+	if req.Finish.Name() != report.ReportName {
 		return nil, fmt.Errorf("不起草复盘")
 	}
 	proposals := make([]string, len(plan.changes))

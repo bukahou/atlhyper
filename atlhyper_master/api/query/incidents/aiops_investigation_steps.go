@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
@@ -132,8 +133,8 @@ func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.Inves
 			}
 			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: v.targetOf(c.Params), Summary: string(summary), Withheld: withheld,
 				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}, Redacted: scrub.Total(c.Redactions), Narrowed: c.Narrowed}
-			if c.Tool == investigation.ReportName {
-				step.Changes = investigation.SubmittedChanges(c.Params)
+			if c.Tool == report.ReportName {
+				step.Changes = report.SubmittedChanges(c.Params)
 			}
 			for _, is := range c.Issues {
 				step.Rejections = append(step.Rejections, model.InvestigationRejection{Field: is.Field, Category: is.Category, Detail: is.Detail})

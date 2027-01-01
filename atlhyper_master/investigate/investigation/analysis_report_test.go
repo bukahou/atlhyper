@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -47,10 +48,10 @@ func TestRunAnalysis_CodeFindingsSavedWithReport(t *testing.T) {
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(svc.parts, ",") != CodeFindingsToolName {
+	if strings.Join(svc.parts, ",") != report.CodeFindingsToolName {
 		t.Errorf("先交的部分：%v", svc.parts)
 	}
-	if !strings.Contains(svc.system, "用 "+CodeFindingsToolName+" 交，先交它再交报告") {
+	if !strings.Contains(svc.system, "用 "+report.CodeFindingsToolName+" 交，先交它再交报告") {
 		t.Errorf("系统提示词要点名交代码两栏的工具：\n%s", svc.system)
 	}
 	if len(reports.saved) != 1 {

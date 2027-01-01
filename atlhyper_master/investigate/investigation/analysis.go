@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -145,8 +146,8 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
-	box := &reportBox{lang: e.writingLanguage(ctx), failing: failingPercentOf(incident)}
-	userPrompt = e.forModel(userPrompt + prompts.WritingLanguageLine(box.lang))
+	box := &report.ReportBox{Lang: e.writingLanguage(ctx), Failing: report.FailingPercentOf(incident)}
+	userPrompt = e.forModel(userPrompt + prompts.WritingLanguageLine(box.Lang))
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	run, code := e.reportCodeFor(ev)
@@ -156,7 +157,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Agent:      apm.GenAIAgentIncidentAnalysis,
 		IncidentID: incident.ID,
 		SystemPromptFor: func(offered func(string) bool) string {
-			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName, codeReading(true), offered)
+			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, codeReading(true), offered)
 		},
 		UserPrompt: userPrompt,
 		Allow:      e.analysisAllow,
@@ -164,9 +165,9 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Actor:      e.requester(req.Requester),
 		Via:        toolbase.ViaIncident(incident.ID),
 		TimeZone:   e.displayZone(),
-		Finish:     newReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
+		Finish:     report.NewReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
 		// 代码两栏另用一个不开 strict 的工具先交：并进交报告的 strict 结构时厂商编出的语法太大、整次调用被拒
-		ReportParts: []*toolkit.Tool{newCodeFindingsTool(box, code, e.aiService.Tools().Names()...)},
+		ReportParts: []*toolkit.Tool{report.NewCodeFindingsTool(box, code, e.aiService.Tools().Names()...)},
 		Run:         run,
 		OnStep:      func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
@@ -181,7 +182,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 			"toolCalls", result.ToolCalls, "requested", result.RequestedCalls, "hasText", result.Response != "")
 		return err
 	}
-	rep := box.take()
+	rep := box.Take()
 	if rep == nil {
 		return fmt.Errorf("%w：结束原因 %s 却没收到报告", ai.ErrNoReport, result.End)
 	}
@@ -200,18 +201,18 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 // saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告。
 // 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案；查的时候事件已恢复或又开始新的一轮的只存报告（标明，见 createReport）
-func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report) error {
+func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report.Report) error {
 	if e.reportRepo == nil {
 		return nil
 	}
 	incident := ev.incident
 	incidentID := req.IncidentID
 
-	findings, proposals, err := storedReport(rep)
+	findings, proposals, err := report.StoredReport(rep)
 	if err != nil {
 		return err
 	}
-	parsed := reportAsSummary(rep)
+	parsed := report.ReportAsSummary(rep)
 
 	recsJSON, err := json.Marshal(parsed.Recommendations)
 	if err != nil {
@@ -298,7 +299,7 @@ func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence)
 	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
 		return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
 	}
-	prev.Cause = causeLineForModel(f)
+	prev.Cause = report.CauseLineForModel(f)
 	for _, p := range f.Open {
 		prev.Open = append(prev.Open, p.Statement)
 	}

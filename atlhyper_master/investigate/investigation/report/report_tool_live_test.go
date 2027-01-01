@@ -2,11 +2,11 @@
 
 // 真实调用 Claude 的交报告工具复现（默认不编译、不进 CI）：
 //
-//	ANTHROPIC_API_KEY=... go test -tags liveapi ./atlhyper_master/investigate/investigation/ -run TestLiveReportToolChange -count=1 -v
+//	ANTHROPIC_API_KEY=... go test -tags liveapi ./atlhyper_master/investigate/investigation/report/ -run TestLiveReportToolChange -count=1 -v
 //
 // 发的是与线上同一份工具定义（strict）、同一个适配层；提示词只有合成的测试内容。
 // LIVE_STRICT=0 时不带 strict（对照用）。每跑一次是一次计费调用
-package investigation
+package report
 
 import (
 	"context"
@@ -37,7 +37,7 @@ func TestLiveReportToolChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def := newReportTool(&reportBox{}, "", nil, reportCode{}).Definition()
+	def := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Definition()
 	def.Strict = os.Getenv("LIVE_STRICT") != "0"
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -80,7 +80,7 @@ func TestLiveReportToolChange(t *testing.T) {
 	for i, p := range got.Proposals {
 		t.Logf("proposals[%d].change = %s", i, p.Change)
 	}
-	if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(ctx, "", func(string) bool { return true }, []byte(params)); err != nil {
+	if _, err := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Call(ctx, "", func(string) bool { return true }, []byte(params)); err != nil {
 		t.Errorf("交报告被退回：%v", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/model/apm"
@@ -31,14 +32,14 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err != nil {
 		return nil, err
 	}
-	box := &postmortemBox{}
+	box := &report.PostmortemBox{}
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:  ev.incident.ClusterID,
 		Role:       ai.RoleAnalysis,
 		Agent:      apm.GenAIAgentPostmortem,
 		IncidentID: incidentID,
 		SystemPromptFor: func(offered func(string) bool) string {
-			return prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName, codeReading(false), offered)
+			return prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, report.PostmortemToolName, codeReading(false), offered)
 		},
 		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), e.postmortemTimes(times, ev.incident.State), findings, e.notifyPolicyLines(ctx, ev.incident.ClusterID, ev.incident.Severity)) +
 			e.writingLanguageLine(ctx)),
@@ -48,7 +49,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		Actor:     e.requester(by),
 		Via:       toolbase.ViaIncident(incidentID),
 		TimeZone:  e.displayZone(),
-		Finish:    newPostmortemTool(box, e.aiService.Tools().Names()...),
+		Finish:    report.NewPostmortemTool(box, e.aiService.Tools().Names()...),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("起草复盘: %w", err)
@@ -56,11 +57,11 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	if err := result.EndError(); err != nil {
 		return nil, fmt.Errorf("起草复盘没有交上（%s）: %w", result.End, err)
 	}
-	got := box.take()
+	got := box.Take()
 	if got == nil {
 		return nil, fmt.Errorf("%w：结束原因 %s 却没收到复盘稿", ai.ErrNoReport, result.End)
 	}
-	out := &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model, EvidenceAt: ev.readAt}
+	out := &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.Items(), Model: result.Model, EvidenceAt: ev.readAt}
 	if basis != nil {
 		out.ReportID = basis.ID
 	}
@@ -125,7 +126,7 @@ func findingsText(f model.InvestigationFindings) string {
 	if f.Summary != "" {
 		fmt.Fprintf(&b, "- 总结：%s\n", f.Summary)
 	}
-	fmt.Fprintf(&b, "- %s\n", causeLineForModel(f))
+	fmt.Fprintf(&b, "- %s\n", report.CauseLineForModel(f))
 	for _, group := range []struct {
 		label  string
 		points []model.InvestigationPoint

@@ -1,5 +1,5 @@
 // 交复盘稿的工具：模型按结构交，服务端用与人改复盘同一套规则检查，不合格的逐处退回
-package investigation
+package report
 
 import (
 	"context"
@@ -25,19 +25,19 @@ type postmortemParams struct {
 	ActionItems []postmortemItem         `json:"actionItems" jsonschema:"后续要做的，按重要性排"`
 }
 
-type postmortemBox struct {
+type PostmortemBox struct {
 	mu  sync.Mutex
 	got *postmortemParams
 }
 
-func (b *postmortemBox) take() *postmortemParams {
+func (b *PostmortemBox) Take() *postmortemParams {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.got
 }
 
-// newPostmortemTool 交复盘稿的工具；toolNames 工具注册表里的名字（正文里出现就退回）
-func newPostmortemTool(box *postmortemBox, toolNames ...string) *toolkit.Tool {
+// NewPostmortemTool 交复盘稿的工具；toolNames 工具注册表里的名字（正文里出现就退回）
+func NewPostmortemTool(box *PostmortemBox, toolNames ...string) *toolkit.Tool {
 	names := append(slices.Clone(toolNames), PostmortemToolName)
 	return toolkit.MustDefine(toolkit.Spec[postmortemParams]{
 		Name:        PostmortemToolName,
@@ -60,7 +60,7 @@ func newPostmortemTool(box *postmortemBox, toolNames ...string) *toolkit.Tool {
 			if err := p.Sections.Validate(); err != nil {
 				return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
 			}
-			if err := model.ValidateActionItems(p.items()); err != nil {
+			if err := model.ValidateActionItems(p.Items()); err != nil {
 				return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
 			}
 			if issues := p.toolNameIssues(names); len(issues) > 0 {
@@ -96,7 +96,7 @@ func (p *postmortemParams) toolNameIssues(names []string) []toolkit.ParamIssue {
 	return out
 }
 
-func (p *postmortemParams) items() []model.PostmortemActionItem {
+func (p *postmortemParams) Items() []model.PostmortemActionItem {
 	out := make([]model.PostmortemActionItem, len(p.ActionItems))
 	for i, it := range p.ActionItems {
 		out[i] = model.PostmortemActionItem{Text: it.Text}

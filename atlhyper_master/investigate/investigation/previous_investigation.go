@@ -14,6 +14,7 @@ import (
 	incidentpkg "AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
@@ -200,11 +201,11 @@ func (p *previousInvestigation) render(loc *time.Location) string {
 func (p *previousInvestigation) causeAndGap() (cause, gap string) {
 	f := p.findings
 	if f.Causes == nil {
-		return causeForModel(f), ""
+		return report.CauseForModel(f), ""
 	}
 	c := *f.Causes
-	gap, c.Gap = trimSentence(c.Gap), ""
-	return fmt.Sprintf("%s（把握：直接原因 %d%%，根本原因 %d%%）", trimSentence(combinedCause(c, prompts.DefaultWritingLanguage)),
+	gap, c.Gap = report.TrimSentence(c.Gap), ""
+	return fmt.Sprintf("%s（把握：直接原因 %d%%，根本原因 %d%%）", report.TrimSentence(report.CombinedCause(c, prompts.DefaultWritingLanguage)),
 		int(math.Round(c.Direct.Confidence*100)), int(math.Round(c.Root.Confidence*100))), gap
 }
 

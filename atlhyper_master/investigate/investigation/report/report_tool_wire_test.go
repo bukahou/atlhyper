@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"bytes"
@@ -179,7 +179,7 @@ $.proposals[].change.limits.cpu "string"
 $.proposals[].change.limits.memory "string"`
 
 func TestReportTool_ClaudeWireSchema(t *testing.T) {
-	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil, reportCode{}).Definition())); got != reportWireOutline {
+	if got := schemaOutline(t, claudeWireSchema(t, NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Definition())); got != reportWireOutline {
 		t.Errorf("交报告工具发给 Claude 的结构变了：\n%s\n\n要：\n%s", got, reportWireOutline)
 	}
 }
@@ -198,7 +198,7 @@ $.actionItems[].text "string"`
 
 // 复盘稿：字段按结构体顺序；strict 去掉的字数、条数上限写进说明（模型看得到，服务端照常校验）
 func TestPostmortemTool_ClaudeWireSchema(t *testing.T) {
-	raw := claudeWireSchema(t, newPostmortemTool(&postmortemBox{}).Definition())
+	raw := claudeWireSchema(t, NewPostmortemTool(&PostmortemBox{}).Definition())
 	if got := schemaOutline(t, raw); got != postmortemWireOutline {
 		t.Errorf("复盘工具发给 Claude 的结构变了：\n%s\n\n要：\n%s", got, postmortemWireOutline)
 	}

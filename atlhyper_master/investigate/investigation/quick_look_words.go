@@ -1,21 +1,25 @@
 // 交初步看法时不许出现的内部叫法，从这一次的证据里取
 package investigation
 
-import "slices"
+import (
+	"slices"
+
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
+)
 
 // internalWordsOf 从证据里取；toolName 是交结果的工具自己的名字
-func internalWordsOf(ev *incidentEvidence, toolName string) internalWords {
-	w := internalWords{words: []string{toolName, ev.incident.ID}}
+func internalWordsOf(ev *incidentEvidence, toolName string) report.InternalWords {
+	w := report.InternalWords{Words: []string{toolName, ev.incident.ID}}
 	for _, list := range [][]string{{ev.incident.Subject, ev.incident.RootCause}, entityKeysOf(ev)} {
 		for _, key := range list {
-			if key != "" && !slices.Contains(w.keys, key) {
-				w.keys = append(w.keys, key)
+			if key != "" && !slices.Contains(w.Keys, key) {
+				w.Keys = append(w.Keys, key)
 			}
 		}
 	}
-	slices.SortFunc(w.keys, func(a, b string) int { return len(b) - len(a) }) // 长的先换：短的可能是它的一段
+	slices.SortFunc(w.Keys, func(a, b string) int { return len(b) - len(a) }) // 长的先换：短的可能是它的一段
 	for _, list := range [][]string{fingerprintsOf(ev), incidentIDsOf(ev)} {
-		w.words = append(w.words, list...)
+		w.Words = append(w.Words, list...)
 	}
 	return w
 }

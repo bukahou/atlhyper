@@ -1,5 +1,5 @@
 // quick_look.go 交初步看法的工具：模型按结构交，服务端逐处检查；第一次不合格的退回去改，之后还不合格、能修的由后端修好收下
-package investigation
+package report
 
 import (
 	"context"
@@ -30,29 +30,29 @@ const (
 	sectionQuickMissing = "missing"
 )
 
-// quickLookBox 收下一次交的初步看法
-type quickLookBox struct {
+// QuickLookBox 收下一次交的初步看法
+type QuickLookBox struct {
 	mu    sync.Mutex
 	tries int
 	got   *model.QuickLookFindings
 }
 
-func (b *quickLookBox) take() *model.QuickLookFindings {
+func (b *QuickLookBox) Take() *model.QuickLookFindings {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.got
 }
 
 // receive 收一次：第一次有不合格的逐处退回；之后再交的先修（mendQuickLook），修不了的才退回
-func (b *quickLookBox) receive(f model.QuickLookFindings, internal internalWords) error {
+func (b *QuickLookBox) receive(f model.QuickLookFindings, internal InternalWords) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.tries++
 	f = internal.named(f)
-	err := checkQuickLook(f, internal.words)
+	err := checkQuickLook(f, internal.Words)
 	if err != nil && b.tries > 1 {
-		f = mendQuickLook(f, internal.words)
-		err = checkQuickLook(f, internal.words)
+		f = mendQuickLook(f, internal.Words)
+		err = checkQuickLook(f, internal.Words)
 	}
 	if err != nil {
 		return err
@@ -61,8 +61,8 @@ func (b *quickLookBox) receive(f model.QuickLookFindings, internal internalWords
 	return nil
 }
 
-// newQuickLookTool 只给这一次摘要用的工具；交成功的放进 box
-func newQuickLookTool(box *quickLookBox, internal internalWords) *toolkit.Tool {
+// NewQuickLookTool 只给这一次摘要用的工具；交成功的放进 box
+func NewQuickLookTool(box *QuickLookBox, internal InternalWords) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[model.QuickLookFindings]{
 		Name:        prompts.QuickLookTool,
 		Description: "交这起事件的初步看法。各字段的字数、条数上限写在字段说明里，超了会退回；用与提示词相同的语言写。",
@@ -169,16 +169,16 @@ func clipToSentence(v string, n int) string {
 	return head + "…"
 }
 
-// internalWords 这一次的材料里，读的人看不懂的内部叫法：实体键能换成「类型 名字」（keys），其余（错误指纹、事件编号）只能不写（words）
-type internalWords struct {
-	keys  []string
-	words []string
+// InternalWords 这一次的材料里，读的人看不懂的内部叫法：实体键能换成「类型 名字」（Keys），其余（错误指纹、事件编号）只能不写（Words）
+type InternalWords struct {
+	Keys  []string
+	Words []string
 }
 
 // named 实体键换成「类型 名字」
-func (w internalWords) named(f model.QuickLookFindings) model.QuickLookFindings {
-	pairs := make([]string, 0, len(w.keys)*2)
-	for _, key := range w.keys {
+func (w InternalWords) named(f model.QuickLookFindings) model.QuickLookFindings {
+	pairs := make([]string, 0, len(w.Keys)*2)
+	for _, key := range w.Keys {
 		if name := aiops.DescribeEntity(key); name != key {
 			pairs = append(pairs, key, name)
 		}

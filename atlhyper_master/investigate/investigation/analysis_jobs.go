@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 )
 
 // 分析状态
@@ -151,7 +152,7 @@ func rejectedParts(issues []toolkit.ParamIssue) []string {
 	for _, is := range issues {
 		part := is.Section
 		if part == "" {
-			part = SectionStructure
+			part = report.SectionStructure
 		}
 		if !slices.Contains(parts, part) {
 			parts = append(parts, part)

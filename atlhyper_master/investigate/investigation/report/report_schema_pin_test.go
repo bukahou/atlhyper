@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"bytes"
@@ -37,7 +37,7 @@ func TestReportTool_SchemaPinned(t *testing.T) {
 	if err := json.Unmarshal(want, &pinned); err != nil || pinned.Properties["summary"] == nil || pinned.Properties["proposals"] == nil {
 		t.Fatalf("%s 不是交报告的结构：%v", submitReportSchemaFile, err)
 	}
-	def := newReportTool(&reportBox{}, "", nil, reportCode{}, "query_logs").Definition()
+	def := NewReportTool(&ReportBox{}, "", nil, ReportCode{}, "query_logs").Definition()
 	if !bytes.Equal(def.Parameters, want) {
 		t.Errorf("交报告工具的参数结构变了（%d 字节，钉住的 %d 字节）：结构变了要真调验证，验过再更新 %s\n现在的：\n%s",
 			len(def.Parameters), len(want), submitReportSchemaFile, def.Parameters)
@@ -88,7 +88,7 @@ func grammarSizeOf(t *testing.T, raw json.RawMessage) grammarSize {
 // 交报告的参数结构离被拒的大小还有多远。上限没有公布，只知道在收下的与被拒的之间：
 // 最贵的两样（可不给的、类型或 null）不超过收下过的那一版，字段个数停在两者之间靠收下的那一边（不过三分之一）
 func TestReportTool_GrammarHeadroom(t *testing.T) {
-	now := grammarSizeOf(t, newReportTool(&reportBox{}, "", nil, reportCode{}).Definition().Parameters)
+	now := grammarSizeOf(t, NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Definition().Parameters)
 	accepted, rejected := grammarSizeOf(t, readSchema(t, submitReportAcceptedFile)), grammarSizeOf(t, readSchema(t, submitReportRejectedFile))
 	if want := (grammarSize{nodes: 50, optional: 14, union: 2}); accepted != want {
 		t.Fatalf("收下过的那一版量出来是 %+v，要 %+v：量法或文件不对", accepted, want)
