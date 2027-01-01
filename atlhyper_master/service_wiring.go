@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/services/runtimeview"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // serviceParts 页面、MCP 与 AI 工具读写数据的那一层
@@ -110,7 +111,7 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 	// 组合统一 Service
 	svc := service.NewService(q, modules.commands, modules.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := watchReleases(modules.changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
+	releaseWatch := wiring.WatchReleases(modules.changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
 
 	return serviceParts{query: q, members: userOps, facade: svc, releaseWatch: releaseWatch}
 }

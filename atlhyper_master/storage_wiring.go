@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // storageParts 收下的快照、发给 Station 的指令与库放在哪
@@ -65,7 +66,7 @@ func newAccess(cfg *config.AppConfig, data storageParts) (accessParts, error) {
 	if err != nil {
 		return accessParts{}, err
 	}
-	outside, err := newMachines(context.Background(), data.db, data.store)
+	outside, err := wiring.NewMachines(context.Background(), data.db, data.store)
 	if err != nil {
 		return accessParts{}, err
 	}

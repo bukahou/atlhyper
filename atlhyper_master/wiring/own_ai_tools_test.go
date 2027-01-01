@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"slices"
@@ -14,7 +14,7 @@ func TestOwnAITools(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 	cfg := &config.AppConfig{Telemetry: config.TelemetryConfig{ServiceName: "atlhyper-controller", PodNamespace: "atlhyper-dev"}}
 	names := append(mcpserver.ExposedToolNames(), "draw_figure")
-	own := ownAITools(cfg, names, true, nil)
+	own := OwnAITools(cfg, names, true, nil)
 	if own.Self != (model.ServiceIdentity{Name: "atlhyper-controller", Namespace: "atlhyper-dev", Environment: "dev"}) {
 		t.Errorf("自己的身份：%+v", own.Self)
 	}
@@ -25,7 +25,7 @@ func TestOwnAITools(t *testing.T) {
 	if len(byName) != len(names)+4 || !byName["query_cluster"].MCP || byName["draw_figure"].MCP || !byName["submit_report"].Report || byName["submit_report"].MCP {
 		t.Errorf("清单：%+v", own.Tools)
 	}
-	if off := ownAITools(cfg, names, false, nil); slices.ContainsFunc(off.Tools, func(x model.GenAIOwnTool) bool { return x.MCP }) {
+	if off := OwnAITools(cfg, names, false, nil); slices.ContainsFunc(off.Tools, func(x model.GenAIOwnTool) bool { return x.MCP }) {
 		t.Errorf("没开 MCP 入口：%+v", off.Tools)
 	}
 }

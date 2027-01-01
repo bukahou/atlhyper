@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// newMachines 不在 K8s 里的机器：登记着的从库里读回，读不出来就启动失败
-func newMachines(ctx context.Context, db *database.DB, store datahub.Store) (*machines.Service, error) {
+// NewMachines 不在 K8s 里的机器：登记着的从库里读回，读不出来就启动失败
+func NewMachines(ctx context.Context, db *database.DB, store datahub.Store) (*machines.Service, error) {
 	svc, err := machines.NewMachineService(ctx, db.Machine, db.MachineItem, db.MachineUpdate, machineClusters{registered: db.Cluster, store: store}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("不在 K8s 里的机器: %w", err)

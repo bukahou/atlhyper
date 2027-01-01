@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/onboard/envcheck"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // newGitHubReads 读 GitHub 的客户端，与经它读仓库的那一层；没配或没连上时各自为 nil，用到代码的功能不可用
@@ -70,7 +71,7 @@ type aiToolParts struct {
 // newAITools 工具先登记进 AI 服务的注册表，再造底座，底座接回给对话与调查
 func newAITools(cfg *config.AppConfig, modules moduleParts, services serviceParts, codeHost codehost.CodeHost) (aiToolParts, error) {
 	// 注册 AI 工具（定义都在 investigate/ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
-	environmentCheck := newEnvironmentCheck(modules.db, modules.store, services.query, modules.probes, modules.machines) // 页面与 AI 的 query_environment 同一份
+	environmentCheck := wiring.NewEnvironmentCheck(modules.db, modules.store, services.query, modules.probes, modules.machines) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
 		EntryPaths:  modules.entryPaths,
 		Clusters:    services.facade,
