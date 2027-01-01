@@ -90,25 +90,7 @@ func (r *Router) registerRoutes() {
 
 	// 创建 Handlers — K8s 资源 (package k8s)
 	podH := k8sHandler.NewPodHandler(r.service)
-	deploymentH := k8sHandler.NewDeploymentHandler(r.service)
-	daemonsetH := k8sHandler.NewDaemonSetHandler(r.service)
-	statefulsetH := k8sHandler.NewStatefulSetHandler(r.service)
-	serviceH := k8sHandler.NewServiceHandler(r.service)
-	ingressH := k8sHandler.NewIngressHandler(r.service)
-	configmapH := k8sHandler.NewConfigMapHandler(r.service)
-	secretH := k8sHandler.NewSecretHandler(r.service)
 	namespaceH := k8sHandler.NewNamespaceHandler(r.service)
-	jobH := k8sHandler.NewJobHandler(r.service)
-	cronjobH := k8sHandler.NewCronJobHandler(r.service)
-	pvH := k8sHandler.NewPVHandler(r.service)
-	pvcH := k8sHandler.NewPVCHandler(r.service)
-	networkPolicyH := k8sHandler.NewNetworkPolicyHandler(r.service)
-	hpaH := k8sHandler.NewHPAHandler(r.service)
-	httpRouteH := k8sHandler.NewHTTPRouteHandler(r.service)
-	gatewayH := k8sHandler.NewGatewayHandler(r.service)
-	resourceQuotaH := k8sHandler.NewResourceQuotaHandler(r.service)
-	limitRangeH := k8sHandler.NewLimitRangeHandler(r.service)
-	serviceAccountH := k8sHandler.NewServiceAccountHandler(r.service)
 
 	// 创建 Handlers — 可观测性 (package observe)
 	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service, r.service)
@@ -168,23 +150,23 @@ func (r *Router) registerRoutes() {
 		// 资源列表
 		"/api/v2/pods":             podH.List,
 		"/api/v2/pods/on-node":     podH.OnNode, // 节点详情的 Pod 表
-		"/api/v2/deployments":      deploymentH.List,
-		"/api/v2/daemonsets":       daemonsetH.List,
-		"/api/v2/statefulsets":     statefulsetH.List,
-		"/api/v2/services":         serviceH.List,
-		"/api/v2/ingresses":        ingressH.List,
-		"/api/v2/jobs":             jobH.List,
-		"/api/v2/cronjobs":         cronjobH.List,
-		"/api/v2/pvs":              pvH.List,
-		"/api/v2/pvcs":             pvcH.List,
-		"/api/v2/network-policies": networkPolicyH.List,
-		"/api/v2/hpas":             hpaH.List,
-		"/api/v2/httproutes":       httpRouteH.List,
-		"/api/v2/gateways":         gatewayH.List,
-		"/api/v2/resource-quotas":  resourceQuotaH.List,
-		"/api/v2/limit-ranges":     limitRangeH.List,
-		"/api/v2/service-accounts": serviceAccountH.List,
-		"/api/v2/configmaps":       configmapH.List, // 仅列表（名字与键数），详情见 2 级
+		"/api/v2/deployments":      k8sHandler.ListHandler(r.service, cluster.StaleKindDeployments),
+		"/api/v2/daemonsets":       k8sHandler.ListHandler(r.service, cluster.StaleKindDaemonSets),
+		"/api/v2/statefulsets":     k8sHandler.ListHandler(r.service, cluster.StaleKindStatefulSets),
+		"/api/v2/services":         k8sHandler.ListHandler(r.service, cluster.StaleKindServices),
+		"/api/v2/ingresses":        k8sHandler.ListHandler(r.service, cluster.StaleKindIngresses),
+		"/api/v2/jobs":             k8sHandler.ListHandler(r.service, cluster.StaleKindJobs),
+		"/api/v2/cronjobs":         k8sHandler.ListHandler(r.service, cluster.StaleKindCronJobs),
+		"/api/v2/pvs":              k8sHandler.ListHandler(r.service, cluster.StaleKindPersistentVolumes),
+		"/api/v2/pvcs":             k8sHandler.ListHandler(r.service, cluster.StaleKindPersistentVolumeClaims),
+		"/api/v2/network-policies": k8sHandler.ListHandler(r.service, cluster.StaleKindNetworkPolicies),
+		"/api/v2/hpas":             k8sHandler.ListHandler(r.service, cluster.StaleKindHPAs),
+		"/api/v2/httproutes":       k8sHandler.ListHandler(r.service, cluster.StaleKindHTTPRoutes),
+		"/api/v2/gateways":         k8sHandler.ListHandler(r.service, cluster.StaleKindGateways),
+		"/api/v2/resource-quotas":  k8sHandler.ListHandler(r.service, cluster.StaleKindResourceQuotas),
+		"/api/v2/limit-ranges":     k8sHandler.ListHandler(r.service, cluster.StaleKindLimitRanges),
+		"/api/v2/service-accounts": k8sHandler.ListHandler(r.service, cluster.StaleKindServiceAccounts),
+		"/api/v2/configmaps":       k8sHandler.ListHandler(r.service, cluster.StaleKindConfigMaps), // 仅列表（名字与键数），详情见 2 级
 		"/api/v2/namespaces":       namespaceH.List,
 		// 资源抽屉：单个对象的详情（各类一个接口）
 		"/api/v2/deployments/detail":      k8sHandler.DetailHandler(r.service, true, cluster.StaleKindDeployments, r.service.GetDeploymentDetail),
@@ -322,7 +304,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 2 级：写操作与可能带凭据的内容；Secret 的内容 3 级（写与敏感读一律审计，含权限不足的失败尝试）
 	// ================================================================
-	r.route(mGet, pSecretRead, "/api/v2/secrets", secretH.List)
+	r.route(mGet, pSecretRead, "/api/v2/secrets", k8sHandler.ListHandler(r.service, cluster.StaleKindSecrets))
 	r.route(mGet, pSecretRead, "/api/v2/secrets/detail", k8sHandler.DetailHandler(r.service, true, cluster.StaleKindSecrets, r.service.GetSecretDetail)) // 同 Secret 清单：2 级
 	r.routeAudited(mPost, pSecretRead, "/api/v2/ops/configmaps/data", "read", "configmap", opsH.ConfigMapData)
 	r.routeAudited(mPost, pSecretContent, "/api/v2/ops/secrets/data", "read", "secret", opsH.SecretData)

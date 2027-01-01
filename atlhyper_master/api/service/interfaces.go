@@ -31,28 +31,6 @@ type QueryK8s interface {
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
 	// GetNodePods 节点详情的 Pod 表（没结束的与已结束的分两组，按 sortKey 排）；还没有快照时返回 (nil, nil)
 	GetNodePods(ctx context.Context, clusterID, nodeName, sortKey string) (*model.NodePods, error)
-	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)
-	GetServices(ctx context.Context, clusterID string, namespace string) ([]cluster.Service, error)
-	GetIngresses(ctx context.Context, clusterID string, namespace string) ([]cluster.Ingress, error)
-	GetConfigMaps(ctx context.Context, clusterID string, namespace string) ([]cluster.ConfigMap, error)
-	GetSecrets(ctx context.Context, clusterID string, namespace string) ([]cluster.Secret, error)
-	GetNamespaces(ctx context.Context, clusterID string) ([]cluster.Namespace, error)
-	GetDaemonSets(ctx context.Context, clusterID string, namespace string) ([]cluster.DaemonSet, error)
-	GetStatefulSets(ctx context.Context, clusterID string, namespace string) ([]cluster.StatefulSet, error)
-	GetJobs(ctx context.Context, clusterID string, namespace string) ([]cluster.Job, error)
-	GetCronJobs(ctx context.Context, clusterID string, namespace string) ([]cluster.CronJob, error)
-	GetPersistentVolumes(ctx context.Context, clusterID string) ([]cluster.PersistentVolume, error)
-	GetPersistentVolumeClaims(ctx context.Context, clusterID string, namespace string) ([]cluster.PersistentVolumeClaim, error)
-	GetNetworkPolicies(ctx context.Context, clusterID string, namespace string) ([]cluster.NetworkPolicy, error)
-	// GetHPAs 快照里的 HPA（namespace 为空 = 全部）
-	GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error)
-	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
-	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
-	// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
-	GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, error)
-	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
-	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
-	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)
 }
 
 // QueryOTel OTel 快照/时间线查询

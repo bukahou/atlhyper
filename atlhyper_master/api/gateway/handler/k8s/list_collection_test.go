@@ -13,43 +13,6 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// collectionStub 各类列表的数据照 moreStub，快照可换（看这一类这一轮采没采到）
-type collectionStub struct {
-	moreStub
-	snap *cluster.ClusterSnapshot
-}
-
-func (s collectionStub) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
-	return s.snap, nil
-}
-
-// 每个资源列表接口与它对应的采集器类别
-var listKinds = []struct {
-	path, staleKind string
-	list            func(service.Query) http.HandlerFunc
-}{
-	{"/api/v2/pods", cluster.StaleKindPods, func(s service.Query) http.HandlerFunc { return NewPodHandler(s).List }},
-	{"/api/v2/deployments", cluster.StaleKindDeployments, func(s service.Query) http.HandlerFunc { return NewDeploymentHandler(s).List }},
-	{"/api/v2/statefulsets", cluster.StaleKindStatefulSets, func(s service.Query) http.HandlerFunc { return NewStatefulSetHandler(s).List }},
-	{"/api/v2/daemonsets", cluster.StaleKindDaemonSets, func(s service.Query) http.HandlerFunc { return NewDaemonSetHandler(s).List }},
-	{"/api/v2/jobs", cluster.StaleKindJobs, func(s service.Query) http.HandlerFunc { return NewJobHandler(s).List }},
-	{"/api/v2/cronjobs", cluster.StaleKindCronJobs, func(s service.Query) http.HandlerFunc { return NewCronJobHandler(s).List }},
-	{"/api/v2/hpas", cluster.StaleKindHPAs, func(s service.Query) http.HandlerFunc { return NewHPAHandler(s).List }},
-	{"/api/v2/services", cluster.StaleKindServices, func(s service.Query) http.HandlerFunc { return NewServiceHandler(s).List }},
-	{"/api/v2/ingresses", cluster.StaleKindIngresses, func(s service.Query) http.HandlerFunc { return NewIngressHandler(s).List }},
-	{"/api/v2/httproutes", cluster.StaleKindHTTPRoutes, func(s service.Query) http.HandlerFunc { return NewHTTPRouteHandler(s).List }},
-	{"/api/v2/gateways", cluster.StaleKindGateways, func(s service.Query) http.HandlerFunc { return NewGatewayHandler(s).List }},
-	{"/api/v2/network-policies", cluster.StaleKindNetworkPolicies, func(s service.Query) http.HandlerFunc { return NewNetworkPolicyHandler(s).List }},
-	{"/api/v2/pvs", cluster.StaleKindPersistentVolumes, func(s service.Query) http.HandlerFunc { return NewPVHandler(s).List }},
-	{"/api/v2/pvcs", cluster.StaleKindPersistentVolumeClaims, func(s service.Query) http.HandlerFunc { return NewPVCHandler(s).List }},
-	{"/api/v2/configmaps", cluster.StaleKindConfigMaps, func(s service.Query) http.HandlerFunc { return NewConfigMapHandler(s).List }},
-	{"/api/v2/secrets", cluster.StaleKindSecrets, func(s service.Query) http.HandlerFunc { return NewSecretHandler(s).List }},
-	{"/api/v2/service-accounts", cluster.StaleKindServiceAccounts, func(s service.Query) http.HandlerFunc { return NewServiceAccountHandler(s).List }},
-	{"/api/v2/resource-quotas", cluster.StaleKindResourceQuotas, func(s service.Query) http.HandlerFunc { return NewResourceQuotaHandler(s).List }},
-	{"/api/v2/limit-ranges", cluster.StaleKindLimitRanges, func(s service.Query) http.HandlerFunc { return NewLimitRangeHandler(s).List }},
-	{"/api/v2/namespaces", cluster.StaleKindNamespaces, func(s service.Query) http.HandlerFunc { return NewNamespaceHandler(s).List }},
-}
-
 type listWithCollection struct {
 	Data       []json.RawMessage `json:"data"`
 	Total      int               `json:"total"`
@@ -76,7 +39,7 @@ func TestK8sLists_NotCollectedKind(t *testing.T) {
 	for _, k := range listKinds {
 		snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{},
 			StaleKinds: []cluster.StaleKind{{Kind: k.staleKind, LastSuccessAt: last, Unavailable: true}}}
-		got := decodeList(t, k.list(collectionStub{snap: snap}), k.path)
+		got := decodeList(t, listOf(listStub{snap: snap}, k.staleKind), k.path)
 		if got.Collection.State != "not_collected" || got.Collection.LastSuccessAt == nil || *got.Collection.LastSuccessAt != last.Format(time.RFC3339) {
 			t.Errorf("%s：%+v", k.path, got.Collection)
 		}
@@ -93,7 +56,7 @@ func TestK8sLists_ReusedKind(t *testing.T) {
 	for _, k := range listKinds {
 		snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{},
 			StaleKinds: []cluster.StaleKind{{Kind: k.staleKind, LastSuccessAt: last}}}
-		got := decodeList(t, k.list(collectionStub{snap: snap}), k.path)
+		got := decodeList(t, listOf(listStub{snap: snap}, k.staleKind), k.path)
 		if got.Collection.State != "reused" || got.Collection.LastSuccessAt == nil || *got.Collection.LastSuccessAt != last.Format(time.RFC3339) {
 			t.Errorf("%s：%+v", k.path, got.Collection)
 		}
@@ -107,7 +70,7 @@ func TestK8sLists_CollectedEmptyStaysCollected(t *testing.T) {
 		other := cluster.StaleKindEvents
 		snap := &cluster.ClusterSnapshot{FetchedAt: fetched, HPAs: []cluster.HorizontalPodAutoscaler{},
 			StaleKinds: []cluster.StaleKind{{Kind: other, Unavailable: true}}}
-		got := decodeList(t, k.list(collectionStub{snap: snap}), k.path)
+		got := decodeList(t, listOf(listStub{snap: snap}, k.staleKind), k.path)
 		if got.Collection.State != "collected" || got.Total != 0 || got.Collection.Reason != nil ||
 			got.Collection.LastSuccessAt == nil || *got.Collection.LastSuccessAt != fetched.Format(time.RFC3339) {
 			t.Errorf("%s：%+v total=%d", k.path, got.Collection, got.Total)
@@ -117,9 +80,8 @@ func TestK8sLists_CollectedEmptyStaysCollected(t *testing.T) {
 
 // 阳性对照：这一轮采到、有对象 → 「采到」
 func TestK8sLists_CollectedWithItems(t *testing.T) {
-	stub := collectionStub{snap: &cluster.ClusterSnapshot{FetchedAt: time.Now()}}
-	stub.deployments = make([]cluster.Deployment, 2)
-	got := decodeList(t, NewDeploymentHandler(stub).List, "/api/v2/deployments")
+	stub := listStub{snap: &cluster.ClusterSnapshot{FetchedAt: time.Now(), Deployments: make([]cluster.Deployment, 2)}}
+	got := decodeList(t, ListHandler(stub, cluster.StaleKindDeployments), "/api/v2/deployments")
 	if got.Collection.State != "collected" || got.Total != 2 {
 		t.Errorf("%+v total=%d", got.Collection, got.Total)
 	}
@@ -127,8 +89,8 @@ func TestK8sLists_CollectedWithItems(t *testing.T) {
 
 // Gateway 没有读权限：没采到、原因是没权限（原来另带的 notCollected 并进同一个结构）
 func TestGatewayList_NoPermission(t *testing.T) {
-	stub := collectionStub{snap: &cluster.ClusterSnapshot{FetchedAt: time.Now(), GatewaysNotCollected: true}}
-	got := decodeList(t, NewGatewayHandler(stub).List, "/api/v2/gateways")
+	stub := listStub{snap: &cluster.ClusterSnapshot{FetchedAt: time.Now(), GatewaysNotCollected: true}}
+	got := decodeList(t, ListHandler(stub, cluster.StaleKindGateways), "/api/v2/gateways")
 	if got.Collection.State != "not_collected" || got.Collection.Reason == nil || *got.Collection.Reason != "no_permission" {
 		t.Errorf("%+v", got.Collection)
 	}
@@ -142,9 +104,6 @@ type storeQuery struct {
 
 func (s storeQuery) GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error) {
 	return s.k8s.GetSnapshot(ctx, clusterID)
-}
-func (s storeQuery) GetDeployments(ctx context.Context, clusterID, namespace string) ([]cluster.Deployment, error) {
-	return s.k8s.GetDeployments(ctx, clusterID, namespace)
 }
 func (storeQuery) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {
 	return map[string]time.Time{}, nil
@@ -176,7 +135,7 @@ func TestDeploymentList_FromStoredSnapshot(t *testing.T) {
 		if err := store.SetSnapshot("c1", &snap); err != nil {
 			t.Fatal(err)
 		}
-		got := decodeList(t, NewDeploymentHandler(q).List, "/api/v2/deployments")
+		got := decodeList(t, ListHandler(q, cluster.StaleKindDeployments), "/api/v2/deployments")
 		if got.Collection.State != s.state || got.Total != s.total {
 			t.Errorf("%s：%s，%d 个；要 %s，%d 个", s.name, got.Collection.State, got.Total, s.state, s.total)
 		}
@@ -206,8 +165,8 @@ func TestNamespaceList_PodCountCollection(t *testing.T) {
 		{"命名空间没采到不影响 Pod 个数的状态", "collected", "not_collected", []cluster.StaleKind{{Kind: cluster.StaleKindNamespaces, Unavailable: true}}},
 	}
 	for _, c := range cases {
-		stub := collectionStub{snap: &cluster.ClusterSnapshot{FetchedAt: fetched, StaleKinds: c.stale}}
-		stub.namespaces = []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "shop"}}}
+		stub := listStub{snap: &cluster.ClusterSnapshot{FetchedAt: fetched, StaleKinds: c.stale,
+			Namespaces: []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "shop"}}}}}
 		var got body
 		if err := json.Unmarshal(listBody(t, NewNamespaceHandler(stub).List, "/api/v2/namespaces"), &got); err != nil {
 			t.Fatal(err)
