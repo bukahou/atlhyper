@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/cluster_registry.go
 // 集群注册表（集群管理页）的请求与响应模型
 package model
 

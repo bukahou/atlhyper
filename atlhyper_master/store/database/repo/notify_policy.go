@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_policy.go
 // NotifyPolicyRepository 实现（全局通知策略，单行）
 package repo
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/aiops.go
 // AIOps 查询实现
 package query
 
@@ -10,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/alertcond"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -188,7 +187,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentStats(ctx context.Context, clusterID string
 }
 
 // SummarizeIncident AI 增强：生成事件摘要
-func (q *AIOpsQuery) SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error) {
+func (q *AIOpsQuery) SummarizeIncident(ctx context.Context, incidentID string) (*investigation.SummarizeResponse, error) {
 	if q.aiopsAI == nil {
 		return nil, fmt.Errorf("AI 增强服务未启用")
 	}

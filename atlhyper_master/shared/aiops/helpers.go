@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/helpers.go
 // AIOps 工具函数
 package aiops
 

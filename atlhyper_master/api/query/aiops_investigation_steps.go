@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
@@ -52,7 +52,7 @@ type stepCall struct {
 }
 
 // runningRounds 进行中的分析已完成的各轮
-func runningRounds(job enricher.AnalysisJob) []stepRound {
+func runningRounds(job investigation.AnalysisJob) []stepRound {
 	rounds := make([]stepRound, 0, len(job.Steps))
 	for _, st := range job.Steps {
 		r := stepRound{Round: st.Round}
@@ -132,8 +132,8 @@ func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.Inves
 			}
 			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: v.targetOf(c.Params), Summary: string(summary), Withheld: withheld,
 				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}, Redacted: scrub.Total(c.Redactions), Narrowed: c.Narrowed}
-			if c.Tool == enricher.ReportName {
-				step.Changes = enricher.SubmittedChanges(c.Params)
+			if c.Tool == investigation.ReportName {
+				step.Changes = investigation.SubmittedChanges(c.Params)
 			}
 			for _, is := range c.Issues {
 				step.Rejections = append(step.Rejections, model.InvestigationRejection{Field: is.Field, Category: is.Category, Detail: is.Detail})

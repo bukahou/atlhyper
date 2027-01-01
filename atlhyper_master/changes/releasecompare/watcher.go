@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -142,7 +142,7 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 	if !snap.FetchedAt.IsZero() {
 		now = snap.FetchedAt.UTC()
 	}
-	rows, err := w.d.Releases.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: now.Add(-FollowFor), Kinds: []string{changes.KindRollout}, Limit: maxFollowed})
+	rows, err := w.d.Releases.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: now.Add(-FollowFor), Kinds: []string{record.KindRollout}, Limit: maxFollowed})
 	if err != nil {
 		return err
 	}

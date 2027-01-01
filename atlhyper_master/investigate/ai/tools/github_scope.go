@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/github_scope.go
 // AI 的 GitHub 工具能读哪些仓库
 //
 // GitHub App 的安装范围可能包含私有仓库（例如放着部署清单与凭据的配置仓库），

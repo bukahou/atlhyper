@@ -4,7 +4,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -125,9 +125,9 @@ func findNode(snap *cluster.ClusterSnapshot, name string) *cluster.Node {
 
 // podDeletion Pod 正在被删除：发起删除的时刻、宽限多久、什么时候到期（到期仍未结束会被强制结束）。
 // 放在最前：这一环的没就绪、容器被结束要先对照删除
-// podImageDrift 容器现在的 spec 镜像与模板不一致（与变更记录同一条规则 changes.PodImageDrifts）；都一致或比不了模板时为 nil
+// podImageDrift 容器现在的 spec 镜像与模板不一致（与变更记录同一条规则 record.PodImageDrifts）；都一致或比不了模板时为 nil
 func podImageDrift(snap *cluster.ClusterSnapshot, pod *cluster.Pod) *model.EvidenceSection {
-	drifts := changes.PodImageDrifts(snap, pod)
+	drifts := record.PodImageDrifts(snap, pod)
 	if len(drifts) == 0 {
 		return nil
 	}

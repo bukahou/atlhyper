@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/write_metrics.go
 // 事件写入队列与复发日志的指标：积压看得见（最老一步等了多久、最终丢了几步、重启补写了几次）
 package incident
 

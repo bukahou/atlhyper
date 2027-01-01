@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/interfaces_auth_session.go
 // 网页登录的会话与刷新令牌：类型、Repository 与 Dialect 接口
 package database
 

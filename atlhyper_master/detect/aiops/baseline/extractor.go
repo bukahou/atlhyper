@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/extractor.go
 // 从 ClusterSnapshot 和 OTelSnapshot 提取指标数据点
 package baseline
 
@@ -382,7 +381,7 @@ func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.An
 // evidenceOnlyReasons 只当证据、不单独打分的 critical 事件原因。
 // Unhealthy = kubelet 每失败一次探针就发一条，此时 Pod 往往仍然 Ready（还没到 failureThreshold）。
 // 真正的影响（摘流量 / 重启）由 classifyContainerAnomaly 从 Pod 实时状态判定（NotReady / RecentCrash）；
-// 事件本身照常持久化，并进入 AI 分析上下文（enricher 直接读 cluster_events）。
+// 事件本身照常持久化，并进入 AI 分析上下文（investigation 直接读 cluster_events）。
 var evidenceOnlyReasons = map[string]bool{
 	"Unhealthy": true,
 }

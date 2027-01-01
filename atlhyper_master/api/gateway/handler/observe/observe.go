@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/observe.go
 // 可观测性查询 Handler — 共用结构体、缓存、执行方法
 //
 // 各信号域 Handler 方法分布在:

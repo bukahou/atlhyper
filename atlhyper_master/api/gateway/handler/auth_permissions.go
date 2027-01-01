@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/auth_permissions.go
 // 完整权限表（角色说明页用；权限表本身不含任何集群数据，0 级可见）
 package handler
 

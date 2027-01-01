@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/store.go
 // 事件存储: 封装 Repository，提供事件的查询；事件变化的落库见 transition.go
 package incident
 

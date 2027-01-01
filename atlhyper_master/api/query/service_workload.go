@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_workload.go
 // 服务详情里 K8s 那一侧：背后的工作负载、它名下对象的事件、Pod 的用量
 package query
 

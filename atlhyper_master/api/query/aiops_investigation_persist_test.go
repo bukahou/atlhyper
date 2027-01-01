@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -38,16 +38,16 @@ func openInvestigationDB(t *testing.T) *database.DB {
 }
 
 // failOnce 用一个新的 Enricher 发起一次必然失败的深度分析，等它结束
-func failOnce(t *testing.T, db *database.DB, err error, req enricher.AnalysisRequest) {
+func failOnce(t *testing.T, db *database.DB, err error, req investigation.AnalysisRequest) {
 	t.Helper()
-	e := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{err: err})
+	e := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{err: err})
 	if !e.TriggerAnalysis(req) {
 		t.Fatal("应启动")
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		job, ok := e.AnalysisStatus(req.IncidentID)
-		if ok && job.State != enricher.JobRunning {
+		if ok && job.State != investigation.JobRunning {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -59,7 +59,7 @@ func failOnce(t *testing.T, db *database.DB, err error, req enricher.AnalysisReq
 
 // restartedQuery 主控重启后的读法：新的 Enricher（内存里什么也没有）+ 同一个库
 func restartedQuery(db *database.DB) *AIOpsQuery {
-	return NewAIOpsQuery(nil, nil, enricher.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{}), db.AIReport)
+	return NewAIOpsQuery(nil, nil, investigation.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{}), db.AIReport)
 }
 
 func failedRows(t *testing.T, db *database.DB, id string) []aiops.InvestigationFailedDetail {
@@ -93,7 +93,7 @@ func createIncident(t *testing.T, db *database.DB, id string) {
 
 func createConclusion(t *testing.T, db *database.DB, id string, at time.Time, rootCause string) int64 {
 	t.Helper()
-	r := &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: "analysis", Trigger: enricher.TriggerManual, RequestedBy: "alice",
+	r := &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: "analysis", Trigger: investigation.TriggerManual, RequestedBy: "alice",
 		Findings: fmt.Sprintf(`{"summary":"s","rootCause":{"statement":%q},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.8}`, rootCause), Proposals: "[]", CreatedAt: at}
 	if err := db.AIReport.Create(context.Background(), r); err != nil {
 		t.Fatal(err)
@@ -109,14 +109,14 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 	createIncident(t, db, "inc-1")
 	first := createConclusion(t, db, "inc-1", time.Now().UTC().Add(-30*time.Minute), "隧道断了")
 
-	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual,
+	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual,
 		RequestedBy: "bob", Note: "看一下 DNS"})
 
 	rows := failedRows(t, db, "inc-1")
 	if len(rows) != 1 {
 		t.Fatalf("时间线应有一条 investigation_failed：%+v", rows)
 	}
-	if d := rows[0]; d.ErrorCode != ai.CodeBudgetExhausted || d.RequestedBy != "bob" || d.Note != "看一下 DNS" || d.Auto || d.Trigger != enricher.TriggerManual ||
+	if d := rows[0]; d.ErrorCode != ai.CodeBudgetExhausted || d.RequestedBy != "bob" || d.Note != "看一下 DNS" || d.Auto || d.Trigger != investigation.TriggerManual ||
 		d.Role != aiops.InvestigationRoleAnalysis || d.StartedAt.IsZero() {
 		t.Fatalf("那一条的内容：%+v", d)
 	}
@@ -134,7 +134,7 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 	}
 
 	// 再失败一次：各记一条，不合并；lastFailure 是最近那一次
-	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "carol"})
+	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual, RequestedBy: "carol"})
 	if n := len(failedRows(t, db, "inc-1")); n != 2 {
 		t.Fatalf("连着失败两次记两条（%d 条）", n)
 	}
@@ -157,15 +157,15 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 func TestInvestigationFailure_FirstRunFailedSurvivesRestart(t *testing.T) {
 	db := openInvestigationDB(t)
 	createIncident(t, db, "inc-2")
-	rejected := &ai.ReportRejectedError{Rejections: 3, Issues: []toolkit.ParamIssue{{Field: "proposals[0].change", Category: toolkit.IssueInvalidValue, Section: enricher.SectionChange}}}
-	failOnce(t, db, rejected, enricher.AnalysisRequest{IncidentID: "inc-2", Trigger: enricher.TriggerManual, RequestedBy: "bob", Note: "dd 是故意的"})
+	rejected := &ai.ReportRejectedError{Rejections: 3, Issues: []toolkit.ParamIssue{{Field: "proposals[0].change", Category: toolkit.IssueInvalidValue, Section: investigation.SectionChange}}}
+	failOnce(t, db, rejected, investigation.AnalysisRequest{IncidentID: "inc-2", Trigger: investigation.TriggerManual, RequestedBy: "bob", Note: "dd 是故意的"})
 
 	got, err := restartedQuery(db).GetIncidentInvestigation(context.Background(), "inc-2", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != model.InvestigationFailed || got.ErrorCode != ai.CodeReportRejected || got.ReportRejections != 3 ||
-		!reflect.DeepEqual(got.RejectedParts, []string{enricher.SectionChange}) || got.RequestedBy != "bob" || got.Note != "dd 是故意的" || got.StartedAt == "" {
+		!reflect.DeepEqual(got.RejectedParts, []string{investigation.SectionChange}) || got.RequestedBy != "bob" || got.Note != "dd 是故意的" || got.StartedAt == "" {
 		t.Fatalf("重启后仍是 failed：%+v", got)
 	}
 	if got.Steps == nil || got.LastFailure != nil {

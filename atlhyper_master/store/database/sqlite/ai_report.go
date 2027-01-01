@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/ai_report.go
 // AIReport SQLite Dialect 实现
 package sqlite
 

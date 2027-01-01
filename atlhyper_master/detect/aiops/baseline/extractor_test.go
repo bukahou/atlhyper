@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/extractor_test.go
 // 容器级指标提取 + 确定性异常直注 + Event 关联信号 测试
 package baseline
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/cluster.go
 // SQLite ClusterDialect 实现（集群注册表）
 package sqlite
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/command.go
 // 指令下发 API Handler
 // 创建指令通过 CommandService，查询状态通过 Query
 package admin

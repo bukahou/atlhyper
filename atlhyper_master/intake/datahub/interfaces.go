@@ -1,4 +1,3 @@
-// atlhyper_master_v2/datahub/interfaces.go
 // Store 接口定义
 // Store 负责快照存储、Agent 状态和 Event 查询
 package datahub

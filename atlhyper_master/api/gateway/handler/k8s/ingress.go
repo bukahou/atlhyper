@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/ingress.go
 // Ingress 查询 Handler
 package k8s
 

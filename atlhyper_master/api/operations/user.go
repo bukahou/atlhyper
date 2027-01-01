@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/user.go
 // OpsUser 实现 — 成员管理的写入
 //
 // 密码只归本人，管理员看不到、设不了、改不了。几件能变成别人、或多出一个管理员的事一起守：

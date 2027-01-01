@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/temporal.go
 // Stage 2: 时序权重
 // W_time(entity) = floor + (1 − floor) × (1 − exp(−Δt / τ))，τ 是指数增长的时间常数
 package risk

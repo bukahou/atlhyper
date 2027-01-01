@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/confirmed.go
 // 送来之前就已经连续确认过的风险（aiops.SubjectRisk.Confirmed）：不再等保持期
 package statemachine
 

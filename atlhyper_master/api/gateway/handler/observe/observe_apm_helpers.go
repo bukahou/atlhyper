@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/observe_apm_helpers.go
 // APM 时序辅助函数（从 observe_timeline.go 拆分）
 package observe
 

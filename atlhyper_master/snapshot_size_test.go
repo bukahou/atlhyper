@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/intake/datahub"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/processor"
-	eventsync "AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
@@ -27,8 +27,8 @@ func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 	db := sqlitetest.OpenAt(t, filepath.Join(t.TempDir(), "main.db"))
 	repo.Init(db, sqlite.NewDialect())
 	store := datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
-	recorder := changes.NewChangeRecorder(store, db.ChangeEvents)
-	events := eventsync.NewEventPersistService(store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
+	recorder := record.NewChangeRecorder(store, db.ChangeEvents)
+	events := persist.NewEventPersistService(store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident,
 		NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder)})
 	proc := processor.NewProcessor(processor.Config{Store: store, OnSnapshotReceived: func(clusterID string) {

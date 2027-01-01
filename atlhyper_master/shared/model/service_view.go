@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/service_view.go
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 

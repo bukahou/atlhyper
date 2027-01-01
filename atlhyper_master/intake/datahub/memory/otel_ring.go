@@ -1,4 +1,3 @@
-// atlhyper_master_v2/datahub/memory/otel_ring.go
 // OTel 时间线环形缓冲区
 // 每个集群维护一个固定容量的 Ring Buffer，保存 OTel 快照历史
 package memory

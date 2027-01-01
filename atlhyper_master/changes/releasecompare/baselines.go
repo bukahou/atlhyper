@@ -3,7 +3,7 @@ package releasecompare
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
@@ -14,14 +14,14 @@ type UsualRanges interface {
 	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)
 }
 
-// ReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（changes.ReleaseBaselines 的实现）：
+// ReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（record.ReleaseBaselines 的实现）：
 // 判变坏比哪几项（verdictMetrics）只在本包定义一处，记的与判的是同一份
 type ReleaseBaselines struct {
 	snapshots SnapshotReader
 	ranges    UsualRanges
 }
 
-var _ changes.ReleaseBaselines = (*ReleaseBaselines)(nil)
+var _ record.ReleaseBaselines = (*ReleaseBaselines)(nil)
 
 // NewReleaseBaselines 创建；snapshots 认工作负载背后的服务，ranges 取它们现在（即发布那一刻）平时的范围
 func NewReleaseBaselines(snapshots SnapshotReader, ranges UsualRanges) *ReleaseBaselines {

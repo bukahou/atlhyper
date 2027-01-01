@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -32,7 +32,7 @@ func TestWithNICDropsNear(t *testing.T) {
 	const s = time.Second
 	recorded := func(name string, times int, d time.Duration) model.ChangeItem {
 		detail, _ := json.Marshal(map[string]any{"nic": "eno1", "times": times})
-		return model.ChangeItem{Kind: changes.KindNodeNICDown, At: at(d), Entity: model.ChangeEntity{Key: aiops.EntityKey("", "node", name), Kind: "node", Name: name}, Detail: detail}
+		return model.ChangeItem{Kind: record.KindNodeNICDown, At: at(d), Entity: model.ChangeEntity{Key: aiops.EntityKey("", "node", name), Kind: "node", Name: name}, Detail: detail}
 	}
 	for name, c := range map[string]struct {
 		nodes []metrics.NodeMetrics

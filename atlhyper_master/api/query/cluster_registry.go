@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/cluster_registry.go
 // QueryClusterRegistry 实现 — 集群管理页的列表：注册表 + 在线状态 + 认证状态
 package query
 

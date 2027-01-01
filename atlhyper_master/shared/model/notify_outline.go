@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/notify_outline.go
 // 通知设置的「现在会通知什么」：每一类事现在发不发、发到哪里
 package model
 

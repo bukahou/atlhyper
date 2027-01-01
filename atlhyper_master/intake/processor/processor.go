@@ -1,4 +1,3 @@
-// atlhyper_master_v2/processor/processor.go
 // Processor 数据处理层
 // 负责接收 AgentSDK 传来的数据，进行校验，写入 DataHub
 package processor
@@ -42,7 +41,7 @@ type SnapshotProcessor interface {
 	Stop()
 }
 
-// SnapshotEnricher 快照写入 DataHub 之前补上 Agent 没带全的信息（serviceworkload.Memory：Master 记下的链路服务名对应）。
+// SnapshotEnricher 快照写入 DataHub 之前补上 Agent 没带全的信息（servicememory.Memory：Master 记下的链路服务名对应）。
 // 实现方自己负责持久化，Processor 不碰数据库
 type SnapshotEnricher interface {
 	EnrichSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot)

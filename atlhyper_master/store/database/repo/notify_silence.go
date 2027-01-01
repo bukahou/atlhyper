@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_silence.go
 // NotifySilenceRepository 实现
 package repo
 

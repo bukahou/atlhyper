@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/aiops_investigation.go
 // 事件的调查结果（GET /api/v2/aiops/incidents/{id}/investigation）。
 // 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
 package model
@@ -176,7 +175,7 @@ type IncidentInvestigation struct {
 	History []InvestigationHistoryItem `json:"history"`
 	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0）
 	ReportRejections int `json:"reportRejections"`
-	// RejectedParts 最后一次被退回时不合格的栏（enricher 的 Section*）；其余为空数组
+	// RejectedParts 最后一次被退回时不合格的栏（investigation 的 Section*）；其余为空数组
 	RejectedParts []string `json:"rejectedParts"`
 	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
 	LastFailure *InvestigationFailure `json:"lastFailure"`

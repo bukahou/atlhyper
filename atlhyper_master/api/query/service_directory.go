@@ -3,14 +3,14 @@ package query
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// ServiceColorReader 记下的服务颜色（serviceidentity.Colors 满足）
+// ServiceColorReader 记下的服务颜色（servicenaming.Colors 满足）
 type ServiceColorReader interface {
-	Of(clusterID string) map[serviceidentity.ColorKey]int
+	Of(clusterID string) map[servicenaming.ColorKey]int
 }
 
 // maxOpenIncidents 数没好的事件时最多看几起
@@ -22,7 +22,7 @@ func (q *ServicesQuery) GetServiceDirectory(ctx context.Context, clusterID strin
 	if err != nil || snap == nil {
 		return nil, err
 	}
-	out := serviceidentity.Directory(snap, q.colorsOf(clusterID))
+	out := servicenaming.Directory(snap, q.colorsOf(clusterID))
 	if q.aiopsEngine == nil {
 		return out, nil
 	}
@@ -31,7 +31,7 @@ func (q *ServicesQuery) GetServiceDirectory(ctx context.Context, clusterID strin
 		return nil, err // 不当成「哪个环境都没有事件」
 	}
 	count := map[string]int{}
-	for _, g := range envGroupsOfIncidents(serviceidentity.NewEnvIndex(serviceidentity.SeenIn(snap)), open) {
+	for _, g := range envGroupsOfIncidents(servicenaming.NewEnvIndex(servicenaming.SeenIn(snap)), open) {
 		count[g]++
 	}
 	for i := range out.Environments {
@@ -40,7 +40,7 @@ func (q *ServicesQuery) GetServiceDirectory(ctx context.Context, clusterID strin
 	return out, nil
 }
 
-func (q *ServicesQuery) colorsOf(clusterID string) map[serviceidentity.ColorKey]int {
+func (q *ServicesQuery) colorsOf(clusterID string) map[servicenaming.ColorKey]int {
 	if q.colors == nil {
 		return nil
 	}
@@ -53,10 +53,10 @@ func (q *ServicesQuery) IncidentEnvGroups(_ context.Context, clusterID string, l
 	if err != nil {
 		return nil, err
 	}
-	return envGroupsOfIncidents(serviceidentity.NewEnvIndex(serviceidentity.SeenIn(snap)), list), nil
+	return envGroupsOfIncidents(servicenaming.NewEnvIndex(servicenaming.SeenIn(snap)), list), nil
 }
 
-func envGroupsOfIncidents(index serviceidentity.EnvIndex, list []*aiops.Incident) map[string]string {
+func envGroupsOfIncidents(index servicenaming.EnvIndex, list []*aiops.Incident) map[string]string {
 	out := make(map[string]string, len(list))
 	for _, inc := range list {
 		if g := index.OfIncident(inc); g != "" {

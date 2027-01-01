@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
-	"AtlHyper/atlhyper_master/notify/notifier"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
-	"AtlHyper/atlhyper_master/notify/notifier/channel/channeltest"
+	"AtlHyper/atlhyper_master/notify"
+	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -141,7 +141,7 @@ func TestDeployedMailServer_SendsEverything(t *testing.T) {
 	r.tab().startPassword("alice@example.com").want("网页上什么都没配，照样能要码", 202, "")
 	r.settle()
 
-	alerts, err := notifier.NewAlertManager(notifierConfig(r.config, r.db, nil, nil, nil, nil, nil, nil, nil, time.UTC, writinglang.NewWritingLanguageSettings(r.db.Settings)))
+	alerts, err := notify.NewAlertManager(notifierConfig(r.config, r.db, nil, nil, nil, nil, nil, nil, nil, time.UTC, writinglang.NewWritingLanguageSettings(r.db.Settings)))
 	if err != nil {
 		t.Fatal(err)
 	}

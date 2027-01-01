@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/slo.go
 // SLO API 类型定义
 package model
 

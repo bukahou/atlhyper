@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/openai/client.go
 // OpenAI LLM 客户端实现
 package openai
 

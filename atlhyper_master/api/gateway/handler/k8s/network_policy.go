@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/network_policy.go
 // NetworkPolicy 查询 Handler
 package k8s
 

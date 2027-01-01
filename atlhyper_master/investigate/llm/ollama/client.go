@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/ollama/client.go
 // Ollama LLM 客户端（原生 /api/chat 端点）
 // 使用 Ollama 原生 API 而非 OpenAI 兼容层，避免兼容性问题
 package ollama

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/resource_quota.go
 // cluster.ResourceQuota → model.ResourceQuotaItem 转换函数
 package convert
 

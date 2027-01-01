@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/slo_targets.go
 // SLO 目标写入 Handler 方法
 package slo
 

@@ -11,14 +11,14 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
-	"AtlHyper/atlhyper_master/notify/notifier/source"
+	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -93,8 +93,8 @@ func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Serv
 }
 
 // newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
-func newDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detector.SwitchService, error) {
-	s := detector.NewSwitchService(repo, detectorParams(heartbeatExpire))
+func newDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detectorswitch.SwitchService, error) {
+	s := detectorswitch.NewSwitchService(repo, detectorParams(heartbeatExpire))
 	if err := s.Load(ctx); err != nil {
 		return nil, err
 	}

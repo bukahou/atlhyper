@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
+	"AtlHyper/atlhyper_master/intake/agentquery/agentquerytest"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
@@ -44,7 +44,7 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 		_ = json.Unmarshal([]byte(body), &out)
 		return out.Data.Total, out.Data.ContainerLogs != nil && *out.Data.ContainerLogs == 1
 	}
-	const query = "cluster_id=c1&since=1h&query=" + logstation.Word
+	const query = "cluster_id=c1&since=1h&query=" + agentquerytest.Word
 	entries := []struct {
 		name, method, path, body string
 		count                    func(string) (int64, bool) // 几条；另说没给的容器日志写明了没有
@@ -52,14 +52,14 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 		denied int
 	}{
 		{"日志列表", http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h"}`, list, http.StatusForbidden},
-		{"日志列表按关键词", http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h","query":"` + logstation.Word + `"}`, list, http.StatusForbidden},
+		{"日志列表按关键词", http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h","query":"` + agentquerytest.Word + `"}`, list, http.StatusForbidden},
 		{"柱图按关键词", http.MethodGet, "/api/v2/observe/logs/histogram?" + query, "", list, http.StatusForbidden},
 		{"柱图", http.MethodGet, "/api/v2/observe/logs/histogram?cluster_id=c1&since=1h", "", list, 0},
 	}
 	for _, e := range entries {
 		for level := middleware.RoleMember; level <= middleware.RoleAdmin; level++ {
 			_, h, svc := testRouterWithStub(t)
-			svc.logs = &logstation.Station{}
+			svc.logs = &agentquerytest.Station{}
 			req := httptest.NewRequest(e.method, e.path, strings.NewReader(e.body))
 			req.Header.Set("Authorization", testBearer(int64(level+1)))
 			rec := httptest.NewRecorder()
@@ -85,7 +85,7 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 			if total != want {
 				t.Errorf("%s %d 级：%d 条，want %d：%s", e.name, level, total, want, body)
 			}
-			if want == 1 && strings.Contains(body, logstation.ContainerBody) {
+			if want == 1 && strings.Contains(body, agentquerytest.ContainerBody) {
 				t.Errorf("%s %d 级：看到了容器日志的正文", e.name, level)
 			}
 		}
@@ -95,10 +95,10 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 // 访客（没登录）与 0 级同样进不来
 func TestLogText_GuestDenied(t *testing.T) {
 	_, h, svc := testRouterWithStub(t)
-	svc.logs = &logstation.Station{}
+	svc.logs = &agentquerytest.Station{}
 	for method, path := range map[string]string{
 		http.MethodPost: "/api/v2/observe/logs/query",
-		http.MethodGet:  "/api/v2/observe/logs/histogram?cluster_id=c1&since=1h&query=" + logstation.Word,
+		http.MethodGet:  "/api/v2/observe/logs/histogram?cluster_id=c1&since=1h&query=" + agentquerytest.Word,
 	} {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{"cluster_id":"c1"}`))
 		rec := httptest.NewRecorder()
@@ -113,7 +113,7 @@ func TestLogText_GuestDenied(t *testing.T) {
 func TestLogText_AITools(t *testing.T) {
 	for _, channel := range []toolbase.Channel{toolbase.ChannelChat, toolbase.ChannelAnalysis, toolbase.ChannelPostmortem, toolbase.ChannelMCP} {
 		for level := middleware.RoleMember; level <= middleware.RoleAdmin; level++ {
-			station := &logstation.Station{}
+			station := &agentquerytest.Station{}
 			reg := toolkit.NewRegistry()
 			aitools.Register(reg, aitools.Deps{Commands: station, ToolTimeout: time.Second})
 			base, err := toolbase.NewToolBase(reg, stubAudit{}, toolbase.Options{})
@@ -121,7 +121,7 @@ func TestLogText_AITools(t *testing.T) {
 				t.Fatal(err)
 			}
 			caller := toolbase.Caller{Actor: toolbase.SystemActor(level), Channel: channel, Allow: func(p string) bool { return middleware.Allowed(level, middleware.Permission(p)) }}
-			res, err := base.Invoke(context.Background(), caller, toolbase.Call{ClusterID: "c1", Name: "query_logs", Params: `{"query":"` + logstation.Word + `"}`})
+			res, err := base.Invoke(context.Background(), caller, toolbase.Call{ClusterID: "c1", Name: "query_logs", Params: `{"query":"` + agentquerytest.Word + `"}`})
 			if level == middleware.RoleMember {
 				if !errors.Is(err, toolkit.ErrPermissionDenied) || len(station.Seen()) != 0 {
 					t.Errorf("%s 0 级：%v", channel, err)
@@ -131,10 +131,10 @@ func TestLogText_AITools(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := strings.Contains(res.ForModel, logstation.ContainerBody), level >= middleware.RoleOperator; got != want {
+			if got, want := strings.Contains(res.ForModel, agentquerytest.ContainerBody), level >= middleware.RoleOperator; got != want {
 				t.Errorf("%s %d 级：看得到容器日志的正文 = %v，want %v：%s", channel, level, got, want, res.ForModel)
 			}
-			if strings.Contains(res.ToStore, logstation.ContainerBody) || level >= middleware.RoleOperator && res.ToStore == "" {
+			if strings.Contains(res.ToStore, agentquerytest.ContainerBody) || level >= middleware.RoleOperator && res.ToStore == "" {
 				t.Errorf("%s %d 级：容器日志的正文不落库：%q", channel, level, res.ToStore)
 			}
 		}

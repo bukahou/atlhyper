@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/user.go
 // 成员管理：名单。能不能做由 service 判（operations/user*.go），出错怎么回答在 account.WriteFailure。
 // 加成员、改邮箱见 user_roster.go，给注册链接与解锁见 user_setup_code.go，改等级、启停、删除见 user_account_change.go
 package admin

@@ -10,7 +10,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 
-	"AtlHyper/atlhyper_master/notify/notifier/channel/channeltest"
+	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"

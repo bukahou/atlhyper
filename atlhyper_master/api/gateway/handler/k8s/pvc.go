@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/pvc.go
 // PersistentVolumeClaim 查询 Handler
 package k8s
 

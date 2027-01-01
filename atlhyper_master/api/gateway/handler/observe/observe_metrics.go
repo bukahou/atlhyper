@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/observe_metrics.go
 // Metrics 信号域 Handler 方法
 package observe
 

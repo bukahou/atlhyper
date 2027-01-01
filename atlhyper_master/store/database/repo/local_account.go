@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/local_account.go
 // LocalAccountRepository 实现（users 表里 kind = local 的行；口令在身份内核的表里）
 package repo
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/admin.go
 // AdminService — 管理写入操作（模型与各用途的预算；模型密钥在 ai_key.go）
 package operations
 

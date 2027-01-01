@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/auth.go
 // Agent 身份认证：由请求携带的集群令牌确定它属于哪个集群
 package agentsdk
 

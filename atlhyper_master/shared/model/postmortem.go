@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/postmortem.go
 // 复盘（A4）：事件恢复后，四个时间 + 发生了什么、影响、根因、怎么恢复的、可以更好的、后续要做的
 package model
 

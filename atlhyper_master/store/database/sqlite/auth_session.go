@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/auth_session.go
 // SQLite AuthSessionDialect 实现（网页登录的会话与刷新令牌）
 package sqlite
 

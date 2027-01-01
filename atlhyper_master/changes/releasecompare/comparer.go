@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -117,11 +117,11 @@ func (c *Comparer) rollouts(ctx context.Context, clusterID, namespace, name stri
 	}
 	workload := aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) // 工作负载在落点的 K8s 命名空间里
 	resp, err := c.d.Changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to.Add(time.Second),
-		EntityKey: workload, Kinds: []string{changes.KindRollout}, Limit: maxReleases})
+		EntityKey: workload, Kinds: []string{record.KindRollout}, Limit: maxReleases})
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("读发布: %w", err)
 	}
-	items := changes.MergeRollouts(resp.Items)
+	items := record.MergeRollouts(resp.Items)
 	sort.SliceStable(items, func(i, j int) bool { return items[i].At > items[j].At })
 	return snap, workload, items, nil
 }
@@ -239,7 +239,7 @@ func usualAtRelease(detail json.RawMessage, names ...string) (map[string]model.R
 	if json.Unmarshal(detail, &fields) != nil {
 		return nil, false
 	}
-	raw, ok := fields[changes.DetailUsualAtRelease]
+	raw, ok := fields[record.DetailUsualAtRelease]
 	if !ok {
 		return nil, false
 	}

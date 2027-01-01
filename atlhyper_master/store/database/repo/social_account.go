@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/social_account.go
 // SocialAccountRepository 实现（users 表里 kind = social 的行，与它们的外部身份）
 package repo
 

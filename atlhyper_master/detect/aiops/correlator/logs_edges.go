@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/correlator/logs_edges.go
 // 日志汇总节点（logs/global）到「此刻错误日志明显变多的服务」的边：集群级的错误日志激增经它们沿依赖方向走到源头
 package correlator
 

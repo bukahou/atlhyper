@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/capacity_forecast.go
 // 容量：什么东西多久会用完（PVC、节点、集群的预测）
 
 package model

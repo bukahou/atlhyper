@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/user.go
 // UserRepository 实现
 package repo
 

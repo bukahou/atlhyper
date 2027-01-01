@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -43,7 +43,7 @@ type releaseWord struct {
 }
 
 // watchScene 留着各段请求的集群，照 NewMaster 接上「每次发布之后有没有变差」
-func watchScene(probed probes.CommandRunner, m *flowMaster, rec *changes.ChangeRecorder) *releasecompare.Watcher {
+func watchScene(probed probes.CommandRunner, m *flowMaster, rec *record.ChangeRecorder) *releasecompare.Watcher {
 	w, ok := probed.(*sceneWorld)
 	if !ok || !w.ships {
 		return nil
@@ -262,7 +262,7 @@ func (r *randomPlay) lookAtReleases(now time.Time) {
 	}
 	ctx := context.Background()
 	r.releases.CheckReleases(ctx)
-	rows, err := r.db.ChangeEvents.List(ctx, database.ChangeEventQuery{ClusterID: r.c.id, Since: r.broke.Add(-time.Hour), Kinds: []string{changes.KindRollout}, Limit: 500})
+	rows, err := r.db.ChangeEvents.List(ctx, database.ChangeEventQuery{ClusterID: r.c.id, Since: r.broke.Add(-time.Hour), Kinds: []string{record.KindRollout}, Limit: 500})
 	r.must(err)
 	if r.truth.releases == nil {
 		r.truth.releases = map[string]*saidRelease{}

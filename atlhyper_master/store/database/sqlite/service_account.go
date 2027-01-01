@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/service_account.go
 // SQLite ServiceAccountDialect 实现：users 表里 kind = service 的行
 //
 // 每条语句都带 kind 条件：拿人的 id 调用等同于不存在。列与行扫描与 user.go 共用。

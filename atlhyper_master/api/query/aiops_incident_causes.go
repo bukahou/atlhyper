@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -32,7 +32,7 @@ func (q *AIOpsQuery) GetIncidentCauses(ctx context.Context, clusterID string, in
 			without = append(without, id)
 		}
 		if q.aiopsAI != nil {
-			if job, known := q.aiopsAI.AnalysisStatus(id); known && job.State == enricher.JobRunning {
+			if job, known := q.aiopsAI.AnalysisStatus(id); known && job.State == investigation.JobRunning {
 				cause = model.IncidentCause{State: model.InvestigationStateRunning}
 			}
 		}

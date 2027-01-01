@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -226,7 +226,7 @@ func spaced(subject string) string {
 	return subject + " "
 }
 
-// changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（changes.Describe）。
+// changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（record.Describe）。
 // 不给种类代码、详情的字段名与来源代码 —— 给了会被原样写进调查与复盘的正文（如「变更记录标注 resourcesChanged」）；
 // 对象写「类型 命名空间/名字」，调别的工具时按类型、命名空间、名字传。scope 是开头那句的对象（已写好的话），空 = 不限对象
 func changesText(scope string, minutes int, out *model.ChangeListResponse, anchor *time.Time) string {
@@ -241,7 +241,7 @@ func changesText(scope string, minutes int, out *model.ChangeListResponse, ancho
 		fmt.Fprintf(&b, "%s最近 %d 分钟的变更共 %d 条（新的在前）：\n", scope, minutes, len(out.Items))
 	}
 	for _, it := range out.Items {
-		title, sub := changes.Describe(it)
+		title, sub := record.Describe(it)
 		if after := releasecompare.DescribeAfter(it, time.Now()); after != "" {
 			sub = append(sub, after)
 		}

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify_receiver.go
 // 通知设置 Handler：接收人（列表、新建、修改、删除、测试发送）
 package admin
 
@@ -9,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
-	"AtlHyper/atlhyper_master/notify/notifier"
+	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -96,27 +95,27 @@ func (h *NotifyHandler) TestReceiver(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		writeNotifyData(w, http.StatusOK, "测试消息已发送", nil)
-	case errors.Is(err, notifier.ErrReceiverNotFound):
+	case errors.Is(err, notify.ErrReceiverNotFound):
 		handler.WriteError(w, http.StatusNotFound, "接收人不存在")
-	case errors.Is(err, notifier.ErrReceiverConfigIncomplete):
+	case errors.Is(err, notify.ErrReceiverConfigIncomplete):
 		handler.WriteFieldProblem(w, "receiver", missingConfigProblem(err), nil, err.Error()) // 只说缺哪一样，不含配置内容
-	case errors.Is(err, notifier.ErrUnsupportedReceiverType):
+	case errors.Is(err, notify.ErrUnsupportedReceiverType):
 		handler.WriteError(w, http.StatusBadRequest, "该接收人类型暂不支持发送")
 	default:
 		// 通知模块保证发送失败的原因里没有 Webhook 地址与密码，可以展示给管理员
 		handler.WriteJSON(w, http.StatusBadGateway, handler.FieldError{Error: "发送失败: " + err.Error(), Code: handler.CodeUpstreamUnavailable, Field: "receiver",
-			Problem: model.ProblemSendFailed + notifier.SendErrorKindOf(err), Params: map[string]any{"detail": err.Error()}})
+			Problem: model.ProblemSendFailed + notify.SendErrorKindOf(err), Params: map[string]any{"detail": err.Error()}})
 	}
 }
 
 // missingConfigProblem 接收人的配置缺哪一样；说不出是哪一样时按没填
 func missingConfigProblem(err error) string {
 	switch {
-	case errors.Is(err, notifier.ErrSMTPNotConfigured):
+	case errors.Is(err, notify.ErrSMTPNotConfigured):
 		return model.ProblemSMTPMissing
-	case errors.Is(err, notifier.ErrWebhookMissing):
+	case errors.Is(err, notify.ErrWebhookMissing):
 		return model.ProblemWebhookMissing
-	case errors.Is(err, notifier.ErrRecipientsMissing):
+	case errors.Is(err, notify.ErrRecipientsMissing):
 		return model.ProblemToMissing
 	}
 	return model.ProblemRequired

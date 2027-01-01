@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/ai.go
 // AI 对话 API Handler
 // 提供会话 CRUD + SSE 流式 Chat
 package aiops

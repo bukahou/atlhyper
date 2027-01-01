@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/scorer_test.go
 // 风险评分引擎测试
 package risk
 

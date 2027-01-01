@@ -1,4 +1,3 @@
-// cmd/atlhyper_master_v2/main.go
 // Master V2 启动入口
 package main
 
@@ -7,8 +6,8 @@ import (
 	"os"
 
 	"AtlHyper/atlhyper_master"
-	"AtlHyper/atlhyper_master/commands/accountcommand"
-	"AtlHyper/atlhyper_master/commands/command"
+	"AtlHyper/atlhyper_master/commands/account"
+	"AtlHyper/atlhyper_master/commands/backup"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/common/logger"
 )
@@ -18,10 +17,10 @@ var log = logger.Module("Master")
 func main() {
 	// 带参数 = 子命令：不启动主控。备份与还原也不需要主控的其他配置
 	if args := os.Args[1:]; len(args) > 0 {
-		if args[0] == accountcommand.ResetPassword {
-			os.Exit(accountcommand.Run(args[1:], os.Stdout, os.Stderr))
+		if args[0] == account.ResetPassword {
+			os.Exit(account.Run(args[1:], os.Stdout, os.Stderr))
 		}
-		os.Exit(command.Run(args, os.Stdout, os.Stderr))
+		os.Exit(backup.Run(args, os.Stdout, os.Stderr))
 	}
 
 	// 加载配置（优先，日志配置也在其中）

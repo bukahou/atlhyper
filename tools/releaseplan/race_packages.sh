@@ -6,9 +6,9 @@ root=AtlHyper/atlhyper_master
 declare -A named=(
   [master]="^${root}\$"
   [storage]="^${root}/(store/database|store/recurjournal|resolve/actions)(/|\$)"
-  [aiops]="^${root}/(shared/aiops|shared/severity|shared/subject|detect/aiops|investigate/enricher|investigate/nextstep|detect/alertcond|intake/hourstats)(/|\$)"
+  [aiops]="^${root}/(shared/aiops|shared/severity|shared/subject|detect/aiops|investigate/investigation|investigate/nextstep|detect/alertcond|intake/hourstats)(/|\$)"
   [agent]="^AtlHyper/atlhyper_(agent|station)(/|\$)"
-  [gateway]="^${root}/(api/gateway|shared/clientip|auth|shared/opaquetoken|commands/accountcommand)(/|\$)"
+  [gateway]="^${root}/(api/gateway|shared/clientip|auth|shared/opaquetoken|commands/account)(/|\$)"
 )
 [ $# -gt 0 ] || { echo "没写哪一份" >&2; exit 1; }
 for part in "$@"; do

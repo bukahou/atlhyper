@@ -13,7 +13,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master/notify/notifier/alert"
+	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )

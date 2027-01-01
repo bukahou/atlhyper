@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/machine_batches.go
 // 不在 K8s 里的机器送来的数据交给 Station：它来取（长轮询），交给自己的采集器之后回一声
 package agentsdk
 

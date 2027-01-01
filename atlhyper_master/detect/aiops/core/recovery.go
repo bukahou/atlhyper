@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/recovery.go
 // 服务恢复时刻在引擎里的一环：事件进入恢复观察时按这时的快照记下（与成员 K8s 事件同一条写入队列），复发时删掉；
 // 事件页头的「服务恢复」优先读记下的，之后主体的 Pod 被换掉也不变
 package core

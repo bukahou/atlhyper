@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/propagation_test.go
 // 图传播：服务调服务时结果与遍历顺序无关
 package risk
 

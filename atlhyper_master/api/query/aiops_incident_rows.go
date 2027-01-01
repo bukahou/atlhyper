@@ -3,7 +3,7 @@
 package query
 
 import (
-	"AtlHyper/atlhyper_master/notify/notifier/alert"
+	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
 	"context"

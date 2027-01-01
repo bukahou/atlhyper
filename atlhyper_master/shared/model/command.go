@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/command.go
 // 指令相关请求/响应模型
 package model
 

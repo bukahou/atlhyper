@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/ai_autonomy.go
 // AtlHyper 能做到哪一步（A2）：0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手
 package model
 

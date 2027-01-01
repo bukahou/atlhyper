@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/analyze_loop.go
 // 调查（深度分析、复盘起草）的工具循环：共同的部分在 tool_loop.go，这里是调查自己的（与 Provider / 预算 / 存储解耦，便于测试）
 package ai
 

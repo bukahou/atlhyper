@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/service.go
 // AIService 实现
 // 提供会话 CRUD + Chat 入口
 package ai

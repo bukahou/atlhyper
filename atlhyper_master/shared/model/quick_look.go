@@ -11,7 +11,7 @@ const (
 	QuickLookUnclear = "unclear" // 手上的数还看不出
 )
 
-// QuickLookFindings 事件一开自动写的初步看法，模型按这个结构交（交的工具见 enricher 的 submit_quick_look，参数 schema 由它生成）。
+// QuickLookFindings 事件一开自动写的初步看法，模型按这个结构交（交的工具见 investigation 的 submit_quick_look，参数 schema 由它生成）。
 // 只看了开事件时手上的数，没有逐条查证，不是调查结论
 type QuickLookFindings struct {
 	Verdict string   `json:"verdict" jsonschema:"材料里看不看得出最可能的原因：likely 看得出，unclear 还看不出"`

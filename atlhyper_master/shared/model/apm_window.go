@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/apm_window.go
 // 顶栏选了别的时间窗时，服务页用的那份链路统计（网关按窗口从 Agent 现查）
 package model
 

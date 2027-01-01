@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/interfaces.go
 // AIOps 引擎对外接口
 package aiops
 

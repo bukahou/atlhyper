@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query_contract.go
 // 编译期核对：每个查询功能域小服务满足对应的子接口，组合后的 *QueryService 满足 Query。
 // 放在 service 包里，因为 query 包不能反向引用 service（会成环）
 package service

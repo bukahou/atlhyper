@@ -1,4 +1,3 @@
-// atlhyper_master_v2/github/interfaces.go
 // GitHub 集成模块 — 接口定义（GitHub App 的身份与安装；读仓库的代码在 codehost）
 package github
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/types.go
 // AIOps 引擎共用的风险评分与状态机类型；依赖图、基线与事件的各个方面在同目录按名字分开的文件里
 package aiops
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/anthropic/stream.go
 // Claude 流式响应 → llm.Chunk
 package anthropic
 

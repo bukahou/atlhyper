@@ -210,7 +210,7 @@ func randomBoard(results []*randomResult, golden bool) string {
 		}
 	}
 	if golden {
-		b.WriteString("随机情形的一小批。门槛在 detection_random_limits_test.go；改了检测之后变了，对着看是变好还是变坏。\n重写：go test ./atlhyper_master_v2 -run TestRandomScenarios -update-detection\n\n")
+		b.WriteString("随机情形的一小批。门槛在 detection_random_limits_test.go；改了检测之后变了，对着看是变好还是变坏。\n重写：go test ./atlhyper_master -run TestRandomScenarios -update-detection\n\n")
 	}
 	fmt.Fprintf(&b, "%d 个种子，%d 个没有不该有的表现；安排了 %d 件故障，其中明显的 %d 处；开了 %d 起，发了 %d 条通知\n", all, clean, faults, obvious, incidents, messages)
 	kinds := []string{wrongFalse, wrongFalseTold, wrongMissed, wrongLate, wrongSilent, wrongToldLate, wrongFalseClear, wrongNoClear, wrongNoisy, wrongSplit, wrongRoot, wrongMerged, wrongStart, wrongLasts, wrongNumber, wrongUnstable}

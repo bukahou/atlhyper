@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_rule.go
 // SQLite NotifyRuleDialect 实现
 package sqlite
 

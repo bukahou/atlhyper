@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/aiops_incident.go
 // AIOps 事件 Repository 实现
 package repo
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/migrate_k8s_event_alerts_test.go
 // 去掉逐条 K8s 事件的通知：库里剩下的告警、规则里的这一种来源、送达记录的标题代码
 package sqlite
 

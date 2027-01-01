@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/machine.go
 // 状态机管理器：以主体为键管理事件的状态，每次变化交给 TransitionHandler
 package statemachine
 

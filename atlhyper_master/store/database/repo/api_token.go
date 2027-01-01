@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/api_token.go
 // APITokenRepository 实现（访问令牌：只存哈希与显示用前缀）
 package repo
 

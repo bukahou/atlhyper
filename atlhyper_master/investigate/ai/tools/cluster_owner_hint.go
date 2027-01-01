@@ -3,7 +3,7 @@ package tools
 import (
 	"fmt"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/testtools"
 )
@@ -17,7 +17,7 @@ func withActualKindHint(err error, snapshots SnapshotReader, clusterID string, p
 	if snap == nil || p.Namespace == "" || p.Name == "" || !hasNamespace(snap, p.Namespace) {
 		return err
 	}
-	scope, ok := changes.PodScopeOf(snap, p.Namespace, p.Name)
+	scope, ok := record.PodScopeOf(snap, p.Namespace, p.Name)
 	if !ok {
 		if hint := nameHint(snap, p.Kind, p.Namespace, p.Name, hidden); hint != "" {
 			return fmt.Errorf("%w（%s）", err, hint)

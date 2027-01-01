@@ -1,4 +1,3 @@
-// atlhyper_master_v2/mq/interfaces.go
 // CommandBus 接口定义
 // 按调用方拆分为 Producer (上层) 和 Consumer (AgentSDK)
 package mq

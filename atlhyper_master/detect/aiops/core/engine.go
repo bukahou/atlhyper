@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/engine.go
 // AIOps 引擎核心: OnSnapshot 编排图更新 + 基线检测 + 风险评分 + 状态机评估
 package core
 
@@ -18,7 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/statemachine"
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -44,7 +43,7 @@ type engine struct {
 	incidentStore  *incident.Store
 	graphRepo      database.AIOpsGraphRepository
 	graphSaver     *graphSnapshotSaver // Start 时创建
-	detectors      detector.Gate       // 自带检测的开关；nil = 全开
+	detectors      detectorswitch.Gate // 自带检测的开关；nil = 全开
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle

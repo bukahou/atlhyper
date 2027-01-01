@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/aiops_chain.go
 // 故障链（GET /api/v2/aiops/incidents/{id}/chain）：一起事件涉及的实体，一环一行，共用时间轴
 package model
 

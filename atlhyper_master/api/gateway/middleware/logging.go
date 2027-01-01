@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/logging.go
 // 日志中间件
 package middleware
 

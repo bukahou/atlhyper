@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/correlator/builder_test.go
 package correlator
 
 import (

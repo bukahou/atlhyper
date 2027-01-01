@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/correlator/serializer.go
 // 依赖图 gzip/JSON 序列化/反序列化
 package correlator
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/key_discard.go
 // 加密密钥与库不匹配：报错带这一次的指纹；显式给出同一个指纹时清掉解不开的凭据、用当前密钥重写校验值
 package repo
 

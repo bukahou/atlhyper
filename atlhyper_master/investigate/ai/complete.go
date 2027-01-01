@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/complete.go
 // 不查东西的一次调用（事件摘要等）：看着给好的材料写一段文字，或用交结果的工具按结构交上来
 package ai
 

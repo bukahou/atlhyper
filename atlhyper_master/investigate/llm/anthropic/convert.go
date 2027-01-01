@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/anthropic/convert.go
 // llm 抽象层 ↔ Claude Messages 接口的请求转换
 package anthropic
 

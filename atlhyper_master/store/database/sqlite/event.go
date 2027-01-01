@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/event.go
 // SQLite EventDialect 实现
 package sqlite
 

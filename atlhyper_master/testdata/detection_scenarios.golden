@@ -1,5 +1,5 @@
 检测情形的分数。答案按值班的人的期望写；改了检测之后分数变了，这份跟着变：对着看是变好还是变坏。
-重写：go test ./atlhyper_master_v2 -run TestDetectionScenarios -update-detection
+重写：go test ./atlhyper_master -run TestDetectionScenarios -update-detection
 
        | 全对      | 该报的报出 | 其中没晚 | 该告诉人的告诉了 | 其中没晚 | 不该开的 | 没好就写已恢复 | 好了没恢复 | 通知太多
 故障   | 64 / 65   | 65 / 65    | 65       | 63 / 63          | 63       | 0 起     | 0              | 0          | 1

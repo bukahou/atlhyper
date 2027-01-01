@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/grouping/grouping.go
 // 拓扑归并：依赖链上同一次故障的活跃事件归为一组，受影响事件挂到源头事件下。
 //
 // 规则：

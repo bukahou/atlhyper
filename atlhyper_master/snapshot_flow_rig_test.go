@@ -19,31 +19,31 @@ import (
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/capacity"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/processor"
-	eventsync "AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/investigate/enricher"
-	"AtlHyper/atlhyper_master/notify/notifier"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
-	"AtlHyper/atlhyper_master/notify/notifier/source"
-	"AtlHyper/atlhyper_master/notify/notifier/template"
+	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/notify"
+	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/source"
+	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
-	"AtlHyper/atlhyper_master/services/serviceworkload"
+	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -98,14 +98,14 @@ type flowMaster struct {
 	journal    database.RecurrenceJournal
 	store      datahub.Store
 	bus        mq.CommandBus
-	events     *eventsync.EventPersistService
-	workloads  serviceworkload.Memory
+	events     *persist.EventPersistService
+	workloads  servicememory.Memory
 	engine     aiops.Engine
 	proc       processor.Processor
-	enricher   *enricher.Enricher
+	enricher   *investigation.Enricher
 	planner    *actions.PlanService
 	postmortem *postmortem.Service
-	notify     *notifier.Manager
+	notify     *notify.Manager
 	server     *agentsdk.Server
 	platform   *platformhealth.Tracker
 	telemetry  *telemetrygap.Memory
@@ -114,7 +114,7 @@ type flowMaster struct {
 	conditions *alertcond.Service      // 没接时为 nil
 	capacity   *capacity.Service       // 同上
 	releases   *releasecompare.Watcher // 只有要看发布之后的情形才接
-	detectors  *detector.SwitchService
+	detectors  *detectorswitch.SwitchService
 	stopped    bool
 }
 
@@ -187,9 +187,9 @@ func (r *flowRig) assemble() {
 	db := m.db
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
-	m.events = eventsync.NewEventPersistService(m.store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
-	routes := eventsync.NewRouteUpdater(db.SLO)
-	recorder := changes.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
+	m.events = persist.NewEventPersistService(m.store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
+	routes := persist.NewRouteUpdater(db.SLO)
+	recorder := record.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 	journal, err := openRecurrenceJournal(r.dbPath)
 	r.must(err)
 	m.journal = journal
@@ -201,7 +201,7 @@ func (r *flowRig) assemble() {
 		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	entryPaths := newEntryPaths(db, m.store, m.engine)
 	m.releases = watchScene(r.probed, m, recorder)
-	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+	m.workloads = servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks, m.nodeAgents), OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {
 			r.t.Logf("事件同步：%v", err)
@@ -230,7 +230,7 @@ func (r *flowRig) assemble() {
 		}
 	}
 	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
-	m.enricher = enricher.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
+	m.enricher = investigation.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
 	m.enricher.SetStore(m.store)
 	m.enricher.SetEventSource(db.Event)
 	m.enricher.SetAnalysisToolPolicy(2, func(string) bool { return true })
@@ -257,7 +257,7 @@ func (r *flowRig) assemble() {
 	if r.remembered != nil {
 		r.remembered.into(&notifyRepos)
 	}
-	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
+	m.notify, err = notify.NewAlertManager(notify.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
 		PipelineTickInterval: 5 * time.Second, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Missed: missedInScene(r.probed), Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
@@ -518,7 +518,7 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	if req.Finish.Name() != enricher.ReportName {
+	if req.Finish.Name() != investigation.ReportName {
 		return nil, fmt.Errorf("不起草复盘")
 	}
 	proposals := make([]string, len(plan.changes))

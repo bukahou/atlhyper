@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agent_entry_settings.go
 // Agent 入口（AgentSDK）的启动配置校验
 package atlhyper_master
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/redact_env.go
 // 资源详情的 env 字面值裁剪（装饰器）
 //
 // 各资源详情的容器结构不统一（Pod 为强类型，工作负载 template 为 interface{}），

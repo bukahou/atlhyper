@@ -1,4 +1,3 @@
-// atlhyper_master_v2/github/types.go
 // GitHub 集成模块 — 类型定义
 package github
 

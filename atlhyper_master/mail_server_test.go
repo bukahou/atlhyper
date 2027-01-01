@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler/account"
-	"AtlHyper/atlhyper_master/notify/notifier/channel/channeltest"
+	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 )
 
 // useServer 用这条登录把发件服务器换成 server

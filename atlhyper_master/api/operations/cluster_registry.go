@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/cluster_registry.go
 // OpsClusterRegistry 实现 — 集群注册表的写入：登记、改显示名与描述、签发令牌、删除登记
 package operations
 

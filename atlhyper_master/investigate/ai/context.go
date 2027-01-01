@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/context.go
 // 上下文管理器
 // 根据 Provider 的 context_window 在发送前裁剪消息，防止静默截断
 package ai

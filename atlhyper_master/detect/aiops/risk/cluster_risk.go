@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/cluster_risk.go
 // ClusterRisk 聚合
 package risk
 

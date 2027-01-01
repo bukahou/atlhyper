@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/k8s_events.go
 // 一起事件进行期间记下的成员 K8s 事件：落库（经写入队列）与读出
 package incident
 

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -14,11 +14,11 @@ const maxDetectorBody = 1 << 10
 
 // DetectorsHandler 通知 · 告警条件页的「系统自带的」检测与开关
 type DetectorsHandler struct {
-	svc detector.Switches // nil = 没有接上（返回 404）
+	svc detectorswitch.Switches // nil = 没有接上（返回 404）
 }
 
 // NewDetectorsHandler 创建自带检测 Handler
-func NewDetectorsHandler(svc detector.Switches) *DetectorsHandler {
+func NewDetectorsHandler(svc detectorswitch.Switches) *DetectorsHandler {
 	return &DetectorsHandler{svc: svc}
 }
 
@@ -46,7 +46,7 @@ func (h *DetectorsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := h.svc.Set(r.Context(), model.DetectorKey(r.PathValue("key")), *body.Enabled)
 	switch {
-	case errors.Is(err, detector.ErrUnknownDetector):
+	case errors.Is(err, detectorswitch.ErrUnknownDetector):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
 	case err != nil:
 		WriteError(w, http.StatusInternalServerError, "保存开关失败")

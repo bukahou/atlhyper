@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
@@ -77,7 +77,7 @@ func SubjectKeys(subject string, snap *cluster.ClusterSnapshot) map[string]bool 
 		return out
 	}
 	if ns, kind, name := aiops.SplitEntityKey(subject); kind == "pod" {
-		if scope, ok := changes.PodScopeOf(snap, ns, name); ok {
+		if scope, ok := record.PodScopeOf(snap, ns, name); ok {
 			for _, k := range scope.Keys {
 				out[k] = true
 			}

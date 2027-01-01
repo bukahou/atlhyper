@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify_rule.go
 // 通知设置 Handler：路由规则（列表、新建、修改、删除、重排、试匹配）
 package admin
 

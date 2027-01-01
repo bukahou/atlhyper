@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/key_check.go
 // 启动时核对配置的凭据加密密钥与库是否匹配
 package repo
 

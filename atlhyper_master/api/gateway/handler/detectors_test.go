@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -69,7 +69,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 }
 
 func TestDetectors_Responses(t *testing.T) {
-	serve := func(svc detector.Switches, method, path, body string) *httptest.ResponseRecorder {
+	serve := func(svc detectorswitch.Switches, method, path, body string) *httptest.ResponseRecorder {
 		h := NewDetectorsHandler(svc)
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /api/v2/notify/detectors", h.List)
@@ -100,7 +100,7 @@ func TestDetectors_Responses(t *testing.T) {
 		contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/detectors/{key}", http.StatusBadRequest, rec.Body.Bytes())
 	}
 
-	rec = serve(&fakeDetectors{err: detector.ErrUnknownDetector}, http.MethodPut, "/api/v2/notify/detectors/node_offline", `{"enabled":false}`)
+	rec = serve(&fakeDetectors{err: detectorswitch.ErrUnknownDetector}, http.MethodPut, "/api/v2/notify/detectors/node_offline", `{"enabled":false}`)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("不认识的项：%d", rec.Code)
 	}

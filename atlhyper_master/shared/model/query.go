@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/query.go
 // 查询选项模型
 package model
 

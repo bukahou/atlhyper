@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify.go
 // 通知设置 Handler：公共部分（依赖、参数解析、错误映射）与策略、当前告警、送达记录三组接口
 //
 // 接收人、路由规则、静默分别在 notify_receiver.go / notify_rule.go / notify_silence.go。

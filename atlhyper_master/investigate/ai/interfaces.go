@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/interfaces.go
 // AIService 对外接口 + 类型定义
 package ai
 

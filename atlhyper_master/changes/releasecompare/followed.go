@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
@@ -38,7 +38,7 @@ func followed(rows []database.ChangeEvent) []*followedRelease {
 	}
 	var out []*followedRelease
 	last := map[string]*followedRelease{} // 对象 → 它目前最晚的一次
-	merged := changes.MergeRollouts(items)
+	merged := record.MergeRollouts(items)
 	for _, it := range merged { // 旧的在前
 		at, err := time.Parse(time.RFC3339, it.At)
 		if err != nil {
@@ -46,7 +46,7 @@ func followed(rows []database.ChangeEvent) []*followedRelease {
 		}
 		r := &followedRelease{workload: it.Entity.Key, detail: it.Detail, at: at.Truncate(time.Minute)}
 		for _, e := range rows {
-			if d := e.At.Sub(at); e.EntityKey == it.Entity.Key && d >= 0 && d <= changes.MergeWithin {
+			if d := e.At.Sub(at); e.EntityKey == it.Entity.Key && d >= 0 && d <= record.MergeWithin {
 				r.ids = append(r.ids, e.ID)
 			}
 		}

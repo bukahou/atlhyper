@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_delivery.go
 // NotifyDeliveryRepository 实现
 package repo
 

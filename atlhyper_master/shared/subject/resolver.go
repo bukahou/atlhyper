@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/subject/resolver.go
 // 主体解析与聚合：状态机与事件以「主体」为单位，有上级工作负载的 Pod 归到工作负载
 package subject
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/code_fix.go
 // 代码修改建议对着原文写成「− / +」（GET /api/v2/aiops/incidents/{id}/code-fixes）
 package model
 

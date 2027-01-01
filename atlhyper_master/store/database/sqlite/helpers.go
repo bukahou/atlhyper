@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/helpers.go
 // SQLite 方言层辅助函数
 package sqlite
 

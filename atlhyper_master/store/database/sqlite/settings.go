@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/settings.go
 // SQLite SettingsDialect 实现
 package sqlite
 

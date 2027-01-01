@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/overview.go
 // 集群概览、Agent 状态、事件、单资源查询实现
 package query
 

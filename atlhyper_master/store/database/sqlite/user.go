@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/user.go
 // SQLite UserDialect 实现
 //
 // 修改、删除、列表作用于人的两种（本地、第三方）；按 id、按用户名读单个账号不分种类。

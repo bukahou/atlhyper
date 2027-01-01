@@ -2,7 +2,7 @@ package atlhyper_master
 
 import (
 	"AtlHyper/atlhyper_master/detect/aiops/expected"
-	"AtlHyper/atlhyper_master/notify/notifier/pipeline"
+	"AtlHyper/atlhyper_master/notify/pipeline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )

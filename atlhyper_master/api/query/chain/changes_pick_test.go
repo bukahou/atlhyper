@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/model/apm"
@@ -29,7 +29,7 @@ func pickedDeploy(t *testing.T, items []model.ChangeItem, related, own map[strin
 // 同一时刻几条时取与主体最近的（主体自己的 > 成员的属主 > 只是同一个命名空间的），再按名字定序
 func TestWithChanges_DeployBeforeOnsetPrefersSubject(t *testing.T) {
 	rollout := func(name string, before time.Duration) model.ChangeItem {
-		return change(changes.KindRollout, "shop", name, t0.Add(-before), "{}")
+		return change(record.KindRollout, "shop", name, t0.Add(-before), "{}")
 	}
 	own := map[string]bool{"shop/deployment/favorite": true}
 	related := map[string]bool{"shop/deployment/favorite": true, "shop/deployment/cart": true}
@@ -51,18 +51,18 @@ func TestWithChanges_DeployBeforeOnsetPrefersSubject(t *testing.T) {
 		t.Errorf("都与事件无关：取最近的，同一时刻按名字定序：%q", got)
 	}
 	// 主体自己的发布在别的 K8s 命名空间里（服务的命名空间与落点不同）也算；别的有关对象在别的命名空间里的照旧不点名
-	elsewhere := []model.ChangeItem{change(changes.KindRollout, "shop-run", "favorite", t0.Add(-2*time.Minute), "{}"), rollout("library", time.Minute)}
+	elsewhere := []model.ChangeItem{change(record.KindRollout, "shop-run", "favorite", t0.Add(-2*time.Minute), "{}"), rollout("library", time.Minute)}
 	if got := pickedDeploy(t, elsewhere, related, map[string]bool{"shop-run/deployment/favorite": true}); got != "favorite" {
 		t.Errorf("主体落在别的 K8s 命名空间：%q", got)
 	}
-	if got := pickedDeploy(t, []model.ChangeItem{change(changes.KindRollout, "edge", "cart", t0.Add(-time.Minute), "{}")}, map[string]bool{"edge/deployment/cart": true}, own); got != "" {
+	if got := pickedDeploy(t, []model.ChangeItem{change(record.KindRollout, "edge", "cart", t0.Add(-time.Minute), "{}")}, map[string]bool{"edge/deployment/cart": true}, own); got != "" {
 		t.Errorf("有关但不是主体自己的、在别的命名空间：%q", got)
 	}
 	// 阳性对照：只有一条同命名空间的发布时照旧点名；别的命名空间的不点名
 	if got := pickedDeploy(t, []model.ChangeItem{rollout("library", 2*time.Minute)}, related, own); got != "library" {
 		t.Errorf("只有一条：%q", got)
 	}
-	if got := pickedDeploy(t, []model.ChangeItem{change(changes.KindRollout, "edge", "gateway", t0.Add(-time.Minute), "{}")}, related, own); got != "" {
+	if got := pickedDeploy(t, []model.ChangeItem{change(record.KindRollout, "edge", "gateway", t0.Add(-time.Minute), "{}")}, related, own); got != "" {
 		t.Errorf("别的命名空间、与事件无关：%q", got)
 	}
 }

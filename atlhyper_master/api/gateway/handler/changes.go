@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -75,7 +75,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	// 单个对象（抽屉、服务详情）不给时间窗时取整个保留期
 	window := changesDefaultWindow
 	if q.Get("entity") != "" {
-		window = changes.Keep
+		window = record.Keep
 	}
 	from, to, err := ParseTimeWindow(r, window, h.now())
 	if err != nil {
@@ -113,7 +113,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	}
 	if s := q.Get("origins"); s != "" {
 		for _, o := range strings.Split(s, ",") {
-			if !slices.Contains(changes.Origins, o) {
+			if !slices.Contains(record.Origins, o) {
 				return in, "origins 里有不认识的来源：" + o
 			}
 			in.Origins = append(in.Origins, o)
@@ -122,7 +122,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	if s := q.Get("kinds"); s != "" {
 		in.Kinds = []string{}
 		for _, k := range strings.Split(s, ",") {
-			if !slices.Contains(changes.Kinds, k) {
+			if !slices.Contains(record.Kinds, k) {
 				return in, "kinds 里有不认识的种类：" + k
 			}
 			in.Kinds = append(in.Kinds, k)

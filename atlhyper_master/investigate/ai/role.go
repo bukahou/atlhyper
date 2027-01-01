@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/role.go
 // AI 角色常量、路由配置与解析
 package ai
 

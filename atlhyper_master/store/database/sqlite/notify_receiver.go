@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_receiver.go
 // SQLite NotifyReceiverDialect 实现。config 列是密文，本层不接触明文配置
 package sqlite
 

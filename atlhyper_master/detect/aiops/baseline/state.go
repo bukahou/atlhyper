@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/state.go
 // 基线状态管理器（内存缓存 + 定期 flush DB + 启动恢复）
 package baseline
 

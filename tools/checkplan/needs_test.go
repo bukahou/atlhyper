@@ -31,7 +31,7 @@ func TestNeedsOf(t *testing.T) {
 		"检测":           {files: []string{"atlhyper_master/detect/aiops/core/risk.go"}, heavy: []string{sim}, race: []string{"./atlhyper_master/detect/aiops/core"}},
 		"别的包自己的测试":     {files: []string{"atlhyper_master/detect/aiops/core/tick_test.go"}, race: []string{"./atlhyper_master/detect/aiops/core"}},
 		"模拟集群的考题与基准":   {files: []string{"atlhyper_master/detection_run_test.go", "atlhyper_master/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
-		"通知的模板":        {files: []string{"atlhyper_master/notify/notifier/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
+		"通知的模板":        {files: []string{"atlhyper_master/notify/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
 		"流量模拟引用的包":     {files: []string{"atlhyper_master/detect/aiops/sustained/x.go"}, heavy: []string{sim, sustain}, race: []string{sustain}},
 		"表结构":          {files: []string{"atlhyper_master/store/database/sqlite/schema/99999_x.sql"}, heavy: []string{sim, sqlite}},
 		"只改接口的处理":      {files: []string{"atlhyper_master/api/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master/api/gateway/handler/observe"}},
@@ -88,8 +88,8 @@ func TestFarFromPages_HasEveryOtherProgram(t *testing.T) {
 
 // 说「模拟集群走不到」的几个目录，检测到通知那条路上的包一个都没有引用。哪天引用了，就要从名单里拿掉
 func TestFarFromSimulations_NotOnThePath(t *testing.T) {
-	path := []string{"intake/processor", "shared/aiops", "shared/severity", "shared/subject", "detect/aiops/...", "investigate/enricher", "investigate/nextstep", "detect/alertcond", "notify/notifier/...", "changes/releasecompare", "changes/changes",
-		"resolve/actions", "intake/datahub/...", "intake/sync", "detect/platformhealth", "detect/datagap/nodeagents", "detect/datagap/telemetrygap"}
+	path := []string{"intake/processor", "shared/aiops", "shared/severity", "shared/subject", "detect/aiops/...", "investigate/investigation", "investigate/nextstep", "detect/alertcond", "notify/...", "changes/releasecompare", "changes/record",
+		"resolve/actions", "intake/datahub/...", "intake/persist", "detect/platformhealth", "detect/datagap/nodeagents", "detect/datagap/telemetrygap"}
 	args := []string{"list", "-deps"}
 	for _, p := range path {
 		args = append(args, "./atlhyper_master/"+p)

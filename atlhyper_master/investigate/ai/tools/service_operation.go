@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
@@ -161,7 +161,7 @@ func queryRelease(ctx context.Context, d Deps, clusterID string, p queryServiceP
 	if got == nil {
 		return "", missing
 	}
-	title, details := changes.Describe(got.Release.Change)
+	title, details := record.Describe(got.Release.Change)
 	span := func(w releasecompare.OperationsWindow) map[string]string {
 		return map[string]string{"from": w.From.UTC().Format(time.RFC3339), "to": w.To.UTC().Format(time.RFC3339)}
 	}

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/local_account.go
 // SQLite LocalAccountDialect 实现：users 表里 kind = local 的行；另只读身份内核的口令表与计数表（表结构见 00110）
 //
 // 读写账号的语句都带 kind 条件：拿第三方账号或服务账号的 id 调用等同于不存在。

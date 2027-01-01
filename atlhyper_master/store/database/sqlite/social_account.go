@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/social_account.go
 // SQLite SocialAccountDialect 实现：users 表里 kind = social 的行，与它们的外部身份
 //
 // 读写账号的语句都带 kind 条件：拿本地账号或服务账号的 id 调用等同于不存在。

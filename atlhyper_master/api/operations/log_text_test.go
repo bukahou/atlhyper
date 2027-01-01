@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
+	"AtlHyper/atlhyper_master/intake/agentquery/agentquerytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/command"
 	logmodel "AtlHyper/model/log"
@@ -52,7 +52,7 @@ func TestCreateCommand_LogTextMustSayWhichKind(t *testing.T) {
 func TestExecuteCommandSync_StationIgnoresLogKind(t *testing.T) {
 	ask := func(p command.QueryLogsParams, old bool) *command.Result {
 		t.Helper()
-		answer, err := (&logstation.Station{Old: old}).ExecuteCommandSync(context.Background(), logCommand(p), 0)
+		answer, err := (&agentquerytest.Station{Old: old}).ExecuteCommandSync(context.Background(), logCommand(p), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,13 +62,13 @@ func TestExecuteCommandSync_StationIgnoresLogKind(t *testing.T) {
 		}
 		return res
 	}
-	list := command.QueryLogsParams{Kind: command.LogKindApp, Query: logstation.Word}
+	list := command.QueryLogsParams{Kind: command.LogKindApp, Query: agentquerytest.Word}
 	res := ask(list, true)
 	var page logmodel.QueryResult
 	if err := json.Unmarshal([]byte(res.Output), &page); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(res.Output, logstation.ContainerBody) || len(page.Logs) != 1 || page.Logs[0].Body != logstation.AppBody || page.Total != 1 {
+	if strings.Contains(res.Output, agentquerytest.ContainerBody) || len(page.Logs) != 1 || page.Logs[0].Body != agentquerytest.AppBody || page.Total != 1 {
 		t.Errorf("列表：%s", res.Output)
 	}
 	count := list
@@ -83,7 +83,7 @@ func TestExecuteCommandSync_StationIgnoresLogKind(t *testing.T) {
 	// 对照：认得的 Station 与两类都要的，结果原样
 	for name, p := range map[string]command.QueryLogsParams{"认得": list, "两类都要": {Kind: command.LogKindAll}} {
 		old := name == "两类都要"
-		want, _ := (&logstation.Station{Old: old}).ExecuteCommandSync(context.Background(), logCommand(p), 0)
+		want, _ := (&agentquerytest.Station{Old: old}).ExecuteCommandSync(context.Background(), logCommand(p), 0)
 		if got := ask(p, old); got.Output != want.Output || !got.Success {
 			t.Errorf("%s：结果应当原样：%s", name, got.Output)
 		}
@@ -125,7 +125,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		}
 		scanned++
 		rel, _ := filepath.Rel(root, path)
-		if rel == "intake/agentquery/logstation/station.go" { // 测试用的替身
+		if rel == "intake/agentquery/agentquerytest/station.go" { // 测试用的替身
 			return nil
 		}
 		if both.Match(src) && rel != "shared/model/log_access.go" {

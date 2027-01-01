@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/machine_test.go
 // 状态机测试：以主体为键的状态转换、观察期、复发、峰值严重度、发生次数、失联关闭
 package statemachine
 

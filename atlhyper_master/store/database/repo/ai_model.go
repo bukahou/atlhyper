@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/ai_model.go
 // AI Provider Model Repository 実装
 package repo
 

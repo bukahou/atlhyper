@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_policy.go
 // SQLite NotifyPolicyDialect 实现（单行表，id 恒为 1）
 package sqlite
 

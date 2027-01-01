@@ -8,20 +8,20 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
+	"AtlHyper/atlhyper_master/intake/agentquery/agentquerytest"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/model/command"
 )
 
-func searchLogs(t *testing.T, allow toolkit.PermissionCheck) (out string, inv *toolkit.Invocation, station *logstation.Station) {
+func searchLogs(t *testing.T, allow toolkit.PermissionCheck) (out string, inv *toolkit.Invocation, station *agentquerytest.Station) {
 	t.Helper()
-	station = &logstation.Station{}
+	station = &agentquerytest.Station{}
 	reg := toolkit.NewRegistry()
 	reg.Register(observeTools(Deps{Commands: station, ToolTimeout: time.Second})...)
 	tool, _ := reg.Lookup("query_logs")
 	inv = testInvocation()
 	inv.Allow, inv.Ceiling = allow, toolkit.S1Content
-	out, err := tool.Call(toolkit.WithInvocation(context.Background(), inv), "c1", allow, []byte(`{"query":"`+logstation.Word+`"}`))
+	out, err := tool.Call(toolkit.WithInvocation(context.Background(), inv), "c1", allow, []byte(`{"query":"`+agentquerytest.Word+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestQueryLogs_ContainerLogsNeedPodLogsRead(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v：%s", err, out)
 	}
-	if strings.Contains(out, logstation.ContainerBody) || !strings.Contains(out, logstation.AppBody) || got.Total != 1 || got.ContainerLogsHidden != 1 {
+	if strings.Contains(out, agentquerytest.ContainerBody) || !strings.Contains(out, agentquerytest.AppBody) || got.Total != 1 || got.ContainerLogsHidden != 1 {
 		t.Errorf("结果：%s", out)
 	}
 	if len(inv.Included()) != 0 {
@@ -61,10 +61,10 @@ func TestQueryLogs_ContainerLogTextNotStored(t *testing.T) {
 	if !ok {
 		t.Fatalf("带容器日志的结果要分成给模型的与存库的两份：%s", out)
 	}
-	if !strings.Contains(forModel, logstation.ContainerBody) || !strings.Contains(forModel, logstation.AppBody) || strings.Contains(forModel, "containerLogsHidden") {
+	if !strings.Contains(forModel, agentquerytest.ContainerBody) || !strings.Contains(forModel, agentquerytest.AppBody) || strings.Contains(forModel, "containerLogsHidden") {
 		t.Errorf("给模型的：%s", forModel)
 	}
-	if strings.Contains(stored, logstation.ContainerBody) || !strings.Contains(stored, logstation.AppBody) || !strings.Contains(stored, logsNotStoredText) || !strings.Contains(stored, "db-0") {
+	if strings.Contains(stored, agentquerytest.ContainerBody) || !strings.Contains(stored, agentquerytest.AppBody) || !strings.Contains(stored, logsNotStoredText) || !strings.Contains(stored, "db-0") {
 		t.Errorf("存库的留着应用日志与是哪个 Pod 打的，去掉容器日志的正文：%s", stored)
 	}
 	if !slices.Contains(inv.Included(), toolkit.LabelContainerLogs) {

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_detail_env.go
 // 服务详情看的是哪个环境
 package query
 

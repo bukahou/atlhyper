@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/cluster_registry.go
 // 集群注册表管理 Handler：列表、登记、改显示名与描述、签发令牌、删除登记
 package admin
 

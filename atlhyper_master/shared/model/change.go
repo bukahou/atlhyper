@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/change.go
 // 变更时间线：快照比对发现的变更 + AtlHyper 下发的写指令
 package model
 
@@ -16,12 +15,12 @@ type ChangeListQuery struct {
 	Kinds     []string  // 空 = 不限
 	// Namespace 只看这个命名空间里的对象（设置的修改不在命名空间里，筛了就不列）；空 = 不限
 	Namespace string
-	// Origins 只看这些来源（changes.Origin*）；空 = 不限
+	// Origins 只看这些来源（record.Origin*）；空 = 不限
 	Origins []string
 	Limit   int
 	// Offset 跳过最新的多少条（翻页：调用方固定时间窗往前取）
 	Offset int
-	// WithoutRoutine 平常事不列（changes.Routine）；条数照样算在总数里
+	// WithoutRoutine 平常事不列（record.Routine）；条数照样算在总数里
 	WithoutRoutine bool
 	// Zone 按天分段用的时区（看的人的）；nil = 不分段
 	Zone *time.Location
@@ -122,7 +121,7 @@ type ChangeItem struct {
 	Detail json.RawMessage `json:"detail"` // 前后差别；不含配置内容
 	Actor  string          `json:"actor"`  // 操作人；K8s 侧发现的、或调用方无权看时为空
 	Source string          `json:"source"` // k8s / atlhyper：记录从哪来
-	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
+	Origin string          `json:"origin"` // 谁做的（record.Origin*）
 	// Version 发布换了镜像时的前后两版；没换镜像、只换了镜像仓库时没有
 	Version *ChangeVersion `json:"version,omitempty"`
 	// SidecarVersion 主容器没换镜像、只有一个 sidecar 换了时才有（那时没有 Version）

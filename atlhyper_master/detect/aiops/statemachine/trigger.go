@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/trigger.go
 // 状态评估 + 转换触发 + 事件变化的组装
 package statemachine
 

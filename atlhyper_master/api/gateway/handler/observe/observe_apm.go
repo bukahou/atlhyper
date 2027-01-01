@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/observe_apm.go
 // APM 信号域 Handler 方法（Traces / Services / Stats / TimeSeries）
 package observe
 

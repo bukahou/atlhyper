@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -32,7 +32,7 @@ var deployActions = map[string]bool{command.ActionUpdateImage: true, command.Act
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
 // related 为与这起事件有关的对象（变更对象键）：有关的进 Changes（默认列出），其余进 OtherChanges（页面折叠）；nil = 都算有关。
 // own 为事件主体自己的对象（SubjectKeys），「先看这次发布」点名哪一次见 pickDeployBeforeOnset。
-// 同一个对象在 changes.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
+// 同一个对象在 record.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
 func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time, related, own map[string]bool) {
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	to, _ := time.Parse(time.RFC3339, c.Window.To)
@@ -70,7 +70,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 			}
 		}
 	}
-	for _, it := range changes.MergeRollouts(listed) {
+	for _, it := range record.MergeRollouts(listed) {
 		if at, err := time.Parse(time.RFC3339, it.At); err == nil && at.Before(startedAt) {
 			secs := int64(startedAt.Sub(at) / time.Second)
 			it.BeforeStartSeconds = &secs
@@ -135,9 +135,9 @@ func WithEntryPath(c *model.IncidentChain, reasons map[string]model.Phrase) {
 // isDeploy 是不是一次发布：K8s 侧的 rollout，或 AtlHyper 下发的换镜像 / 改资源 / 重启
 func isDeploy(it model.ChangeItem) bool {
 	switch it.Kind {
-	case changes.KindRollout:
+	case record.KindRollout:
 		return true
-	case changes.KindCommand:
+	case record.KindCommand:
 		var d struct {
 			Action string `json:"action"`
 		}
@@ -167,7 +167,7 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 		case "pod":
 			out[aiops.EntityKey(e.Namespace, "pod", e.Name)] = true
 			// 按属主链：ReplicaSet → Deployment、StatefulSet、DaemonSet、Job → CronJob
-			if scope, ok := changes.PodScopeOf(snap, e.Namespace, e.Name); ok {
+			if scope, ok := record.PodScopeOf(snap, e.Namespace, e.Name); ok {
 				for _, k := range scope.Keys {
 					out[k] = true
 				}
@@ -215,7 +215,7 @@ func WithUnrecordedOwners(c *model.IncidentChain, snap *cluster.ClusterSnapshot)
 		if e.Kind != "pod" {
 			continue
 		}
-		scope, ok := changes.PodScopeOf(snap, e.Namespace, e.Name)
+		scope, ok := record.PodScopeOf(snap, e.Namespace, e.Name)
 		if !ok || scope.Unrecorded == nil {
 			continue
 		}

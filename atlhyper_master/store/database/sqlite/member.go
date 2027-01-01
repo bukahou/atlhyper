@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/member.go
 // SQLite MemberDialect 实现：成员名单（users 里的人，表结构见 00114），另写身份内核的口令表与码表（00110）
 package sqlite
 

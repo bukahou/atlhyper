@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/service_account_token.go
 // database.User（服务账号）+ database.APIToken → model.ServiceAccountView 转换函数
 package convert
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/settings.go
 // SettingsRepository 实现
 package repo
 

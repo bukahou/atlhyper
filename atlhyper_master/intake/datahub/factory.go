@@ -1,4 +1,3 @@
-// atlhyper_master_v2/datahub/factory.go
 // Store 工厂函数
 package datahub
 

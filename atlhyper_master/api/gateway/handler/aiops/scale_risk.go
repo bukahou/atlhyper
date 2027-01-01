@@ -1,5 +1,3 @@
-// atlhyper_master_v2/gateway/handler/aiops/scale_risk.go
-//
 // 风险分数单位约定（项目全局）:
 //   - AIOps 核心层 (detect/aiops/risk/): [0, 1] 浮点概率（算法友好）
 //   - Gateway / API 层:           [0, 100] 整数（前端友好，已 Scale）

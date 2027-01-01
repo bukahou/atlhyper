@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/action_plan_need.go
 // 方案执行前要齐的几项：自动执行（3 档）缺一项就不执行、方案留在待批准；人批准照常放行，页面标出缺的、批准时记下
 package model
 

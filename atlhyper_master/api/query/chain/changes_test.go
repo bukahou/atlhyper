@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -28,10 +28,10 @@ func TestWithChanges(t *testing.T) {
 	c := &model.IncidentChain{Window: model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}}
 	onset := t0
 	items := []model.ChangeItem{
-		change(changes.KindRollout, "shop", "checkout", t0.Add(-10*time.Minute), "{}"),            // 起点前 10 分钟、同命名空间：点名
-		change(changes.KindScale, "shop", "web", t0.Add(5*time.Minute), "{}"),                     // 窗口内
-		change(changes.KindRollout, "other", "x", t0.Add(-20*time.Hour), "{}"),                    // 24 小时内、别的命名空间
-		change(changes.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
+		change(record.KindRollout, "shop", "checkout", t0.Add(-10*time.Minute), "{}"),            // 起点前 10 分钟、同命名空间：点名
+		change(record.KindScale, "shop", "web", t0.Add(5*time.Minute), "{}"),                     // 窗口内
+		change(record.KindRollout, "other", "x", t0.Add(-20*time.Hour), "{}"),                    // 24 小时内、别的命名空间
+		change(record.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
 	}
 	WithChanges(c, items, &onset, t0, "shop", time.Time{}, nil, nil)
 	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "checkout" || c.Changes[1].BeforeStartSeconds == nil || *c.Changes[1].BeforeStartSeconds != 600 {
@@ -50,7 +50,7 @@ func TestWithChanges(t *testing.T) {
 
 	// 方案换镜像也算发布
 	img := &model.IncidentChain{Window: c.Window}
-	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{}, nil, nil)
+	WithChanges(img, []model.ChangeItem{change(record.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{}, nil, nil)
 	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != phrases.CodeChangesDeployBeforeOnset {
 		t.Errorf("AtlHyper 换镜像：%v", got)
 	}
@@ -77,11 +77,11 @@ func TestWithChanges_RecordingGap(t *testing.T) {
 func TestWithChanges_RelatedAndMerged(t *testing.T) {
 	c := &model.IncidentChain{Window: model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}}
 	items := []model.ChangeItem{
-		change(changes.KindRollout, "shop", "checkout", t0.Add(time.Minute), `{"resourcesChanged":true}`),
-		change(changes.KindRollout, "shop", "checkout", t0.Add(time.Minute+20*time.Second), `{}`),
-		change(changes.KindRollout, "shop", "payment", t0.Add(2*time.Minute), `{"images":[{"container":"a"}]}`),
-		change(changes.KindRollout, "prod", "web", t0.Add(3*time.Minute), `{}`),
-		change(changes.KindScale, "sandbox", "x", t0.Add(4*time.Minute), `{}`),
+		change(record.KindRollout, "shop", "checkout", t0.Add(time.Minute), `{"resourcesChanged":true}`),
+		change(record.KindRollout, "shop", "checkout", t0.Add(time.Minute+20*time.Second), `{}`),
+		change(record.KindRollout, "shop", "payment", t0.Add(2*time.Minute), `{"images":[{"container":"a"}]}`),
+		change(record.KindRollout, "prod", "web", t0.Add(3*time.Minute), `{}`),
+		change(record.KindScale, "sandbox", "x", t0.Add(4*time.Minute), `{}`),
 	}
 	related := map[string]bool{"shop/deployment/checkout": true, "shop/deployment/payment": true}
 	WithChanges(c, items, nil, t0, "shop", time.Time{}, related, nil)
@@ -101,9 +101,9 @@ func TestWithChanges_RelatedAndMerged(t *testing.T) {
 func TestWithChanges_UnrelatedShortlyBeforeFolded(t *testing.T) {
 	c := &model.IncidentChain{Window: model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}}
 	items := []model.ChangeItem{
-		change(changes.KindRollout, "edge", "gateway", t0.Add(-12*time.Minute), "{}"), // 开始前 12 分钟、无关
-		change(changes.KindRollout, "shop", "web", t0.Add(-20*time.Minute), "{}"),     // 开始前 20 分钟、有关
-		change(changes.KindScale, "batch", "worker", t0.Add(-45*time.Minute), "{}"),   // 太早
+		change(record.KindRollout, "edge", "gateway", t0.Add(-12*time.Minute), "{}"), // 开始前 12 分钟、无关
+		change(record.KindRollout, "shop", "web", t0.Add(-20*time.Minute), "{}"),     // 开始前 20 分钟、有关
+		change(record.KindScale, "batch", "worker", t0.Add(-45*time.Minute), "{}"),   // 太早
 	}
 	WithChanges(c, items, nil, t0, "shop", time.Time{}, map[string]bool{"shop/deployment/web": true}, nil)
 	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" || c.Changes[0].BeforeStartSeconds == nil || *c.Changes[0].BeforeStartSeconds != 1200 {
@@ -133,9 +133,9 @@ func TestRelatedKeys_SettingObjects(t *testing.T) {
 func TestWithEntryPath(t *testing.T) {
 	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
 	items := []model.ChangeItem{
-		change(changes.KindRollout, "edge", "tunnel", t0.Add(-2*time.Minute), "{}"), // 隧道：故障前 2 分钟滚动更新
-		change(changes.KindRollout, "shop", "web", t0.Add(time.Minute), "{}"),       // 主体背后的工作负载
-		change(changes.KindScale, "batch", "worker", t0.Add(3*time.Minute), "{}"),   // 无关
+		change(record.KindRollout, "edge", "tunnel", t0.Add(-2*time.Minute), "{}"), // 隧道：故障前 2 分钟滚动更新
+		change(record.KindRollout, "shop", "web", t0.Add(time.Minute), "{}"),       // 主体背后的工作负载
+		change(record.KindScale, "batch", "worker", t0.Add(3*time.Minute), "{}"),   // 无关
 	}
 	related := map[string]bool{"shop/deployment/web": true}
 	declared := model.NewPhrase(phrases.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": "公网流量先经过它"})

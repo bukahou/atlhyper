@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -165,9 +165,9 @@ func (q *ChangeQuery) settingItem(ctx context.Context, row *database.AuditLog, w
 	}
 
 	item := model.ChangeItem{
-		ID: "audit:" + strconv.FormatInt(row.ID, 10), At: database.Stamp(row.Timestamp), Kind: changes.KindSettingChanged,
+		ID: "audit:" + strconv.FormatInt(row.ID, 10), At: database.Stamp(row.Timestamp), Kind: record.KindSettingChanged,
 		Entity: model.ChangeEntity{Key: aiops.EntityKey("", kind.entityKind, entityName), Kind: kind.entityKind, Name: entityName},
-		Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper,
+		Source: record.SourceAtlHyper, Origin: record.OriginAtlHyper,
 	}
 	if withAudit {
 		item.Actor = row.Username

@@ -1,5 +1,5 @@
 平台说得对不对的例子：35 个，其中 3 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
-重写：go test ./atlhyper_master_v2 -run TestClaims -update-detection
+重写：go test ./atlhyper_master -run TestClaims -update-detection
 
 两分钟里三件不相干的：一个内存超限、一个拉不到镜像、一个开始报错
   判定：对

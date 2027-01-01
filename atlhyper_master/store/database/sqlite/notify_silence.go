@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_silence.go
 // SQLite NotifySilenceDialect 实现
 package sqlite
 

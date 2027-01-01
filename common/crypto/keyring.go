@@ -1,4 +1,3 @@
-// common/crypto/keyring.go
 // 密钥环：当前密钥负责加密，旧密钥只用于解密（轮换密钥时，已存数据在重新加密前仍能读出）
 package crypto
 

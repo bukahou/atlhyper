@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/ai_role_budget.go
 // AIRoleBudget Repository 实现
 package repo
 

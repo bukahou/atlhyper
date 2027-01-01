@@ -1,7 +1,7 @@
 package query
 
 import (
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"context"
 	"slices"
 	"sort"
@@ -239,12 +239,12 @@ func TestListChanges_PlanSteps(t *testing.T) {
 		}
 	}
 	first := got.Items[0]
-	if first.Kind != changes.KindPlanRolledBack || first.Entity.Key != "shop/deployment/checkout" {
+	if first.Kind != record.KindPlanRolledBack || first.Entity.Key != "shop/deployment/checkout" {
 		t.Errorf("最新的是改回去：%v", kinds)
 	}
 	var executed *model.ChangeItem
 	for i := range got.Items {
-		if got.Items[i].Kind == changes.KindPlanExecuted {
+		if got.Items[i].Kind == record.KindPlanExecuted {
 			executed = &got.Items[i]
 		}
 	}
@@ -266,7 +266,7 @@ func TestListChanges_PlanKindsFilter(t *testing.T) {
 	}
 	q := NewChangeQuery(events, commands, users)
 	q.plans = plans
-	for kind, want := range map[string]string{changes.KindPlanExecuted: "plan:plan-1:executed", changes.KindPlanRolledBack: "plan:plan-1:rolled_back"} {
+	for kind, want := range map[string]string{record.KindPlanExecuted: "plan:plan-1:executed", record.KindPlanRolledBack: "plan:plan-1:rolled_back"} {
 		got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{kind}})
 		if err != nil {
 			t.Fatal(err)
@@ -296,7 +296,7 @@ func TestListChanges_PlanExecutedSkipsRolloutDone(t *testing.T) {
 	}
 	q := NewChangeQuery(events, commands, users)
 	q.plans = plans
-	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindPlanExecuted}})
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{record.KindPlanExecuted}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestListChanges_RolledBackOnce(t *testing.T) {
 	}
 	q := NewChangeQuery(events, commands, users)
 	q.plans = plans
-	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindPlanRolledBack}})
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{record.KindPlanRolledBack}})
 	if err != nil {
 		t.Fatal(err)
 	}

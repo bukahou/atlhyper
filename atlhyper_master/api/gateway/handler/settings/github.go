@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/settings/github.go
 // GitHub 连接管理 + 仓库管理 Handler
 package settings
 

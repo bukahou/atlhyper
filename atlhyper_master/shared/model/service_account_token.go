@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/service_account_token.go
 // AtlHyper 的服务账号与访问令牌（服务账号管理页）的请求、响应模型与业务参数。
 // 不是 K8s 的 ServiceAccount（那个在 service_account.go）。
 package model

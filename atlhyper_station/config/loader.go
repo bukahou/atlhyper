@@ -1,4 +1,3 @@
-// atlhyper_agent_v2/config/loader.go
 // 配置加载：变量名与默认值见 types.go 的字段标签
 package config
 

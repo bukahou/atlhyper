@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -18,27 +18,27 @@ import (
 type rejectingAI struct{ failingAI }
 
 func (rejectingAI) Analyze(_ context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	last := []toolkit.ParamIssue{{Field: "confirmed[0].basis", Category: toolkit.IssueTooLong, Section: enricher.SectionConfirmed, Detail: "超过 300 字（有 410 字）"}}
+	last := []toolkit.ParamIssue{{Field: "confirmed[0].basis", Category: toolkit.IssueTooLong, Section: investigation.SectionConfirmed, Detail: "超过 300 字（有 410 字）"}}
 	req.OnStep(ai.AnalyzeStep{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events", Params: `{}`, ResultSummary: "3 条",
 		Access: &toolkit.Access{Permission: "events.read", Sensitivity: toolkit.S0Shape}}}})
-	req.OnStep(ai.AnalyzeStep{Round: 2, ToolCalls: []ai.ToolCallRecord{{Tool: enricher.ReportName, Params: `{}`, ResultSummary: "执行失败",
+	req.OnStep(ai.AnalyzeStep{Round: 2, ToolCalls: []ai.ToolCallRecord{{Tool: investigation.ReportName, Params: `{}`, ResultSummary: "执行失败",
 		Access: &toolkit.Access{Sensitivity: toolkit.S0Shape}, Issues: []toolkit.ParamIssue{
-			{Field: "proposals[0].change.image", Category: toolkit.IssueInvalidValue, Section: enricher.SectionChange, Value: "shop/web:latest", Detail: "写成 shop/web:latest，镜像要带明确的版本"},
-			{Field: "rootCause.statement", Category: toolkit.IssueEmpty, Section: enricher.SectionRootCause, Detail: "不能为空"}}}}})
-	req.OnStep(ai.AnalyzeStep{Round: 3, ToolCalls: []ai.ToolCallRecord{{Tool: enricher.ReportName, Params: `{}`, ResultSummary: "执行失败",
+			{Field: "proposals[0].change.image", Category: toolkit.IssueInvalidValue, Section: investigation.SectionChange, Value: "shop/web:latest", Detail: "写成 shop/web:latest，镜像要带明确的版本"},
+			{Field: "rootCause.statement", Category: toolkit.IssueEmpty, Section: investigation.SectionRootCause, Detail: "不能为空"}}}}})
+	req.OnStep(ai.AnalyzeStep{Round: 3, ToolCalls: []ai.ToolCallRecord{{Tool: investigation.ReportName, Params: `{}`, ResultSummary: "执行失败",
 		Access: &toolkit.Access{Sensitivity: toolkit.S0Shape}, Issues: last}}})
 	return &ai.AnalyzeResult{End: ai.EndReportRejected, ReportRejections: 2, LastReportIssues: last}, nil
 }
 
-func rejectOnce(t *testing.T, db *database.DB, id string) *enricher.Enricher {
+func rejectOnce(t *testing.T, db *database.DB, id string) *investigation.Enricher {
 	t.Helper()
-	e := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, rejectingAI{})
-	if !e.TriggerAnalysis(enricher.AnalysisRequest{IncidentID: id, Trigger: enricher.TriggerManual, RequestedBy: "bob"}) {
+	e := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, rejectingAI{})
+	if !e.TriggerAnalysis(investigation.AnalysisRequest{IncidentID: id, Trigger: investigation.TriggerManual, RequestedBy: "bob"}) {
 		t.Fatal("应启动")
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if job, ok := e.AnalysisStatus(id); ok && job.State != enricher.JobRunning {
+		if job, ok := e.AnalysisStatus(id); ok && job.State != investigation.JobRunning {
 			return e
 		}
 		if time.Now().After(deadline) {
@@ -49,9 +49,9 @@ func rejectOnce(t *testing.T, db *database.DB, id string) *enricher.Enricher {
 }
 
 var wantRejected = []aiops.InvestigationRejectedPoint{
-	{Round: 2, Field: "proposals[0].change.image", Section: enricher.SectionChange, Category: toolkit.IssueInvalidValue, Detail: "写成 shop/web:latest，镜像要带明确的版本"},
-	{Round: 2, Field: "rootCause.statement", Section: enricher.SectionRootCause, Category: toolkit.IssueEmpty, Detail: "不能为空"},
-	{Round: 3, Field: "confirmed[0].basis", Section: enricher.SectionConfirmed, Category: toolkit.IssueTooLong, Detail: "超过 300 字（有 410 字）"},
+	{Round: 2, Field: "proposals[0].change.image", Section: investigation.SectionChange, Category: toolkit.IssueInvalidValue, Detail: "写成 shop/web:latest，镜像要带明确的版本"},
+	{Round: 2, Field: "rootCause.statement", Section: investigation.SectionRootCause, Category: toolkit.IssueEmpty, Detail: "不能为空"},
+	{Round: 3, Field: "confirmed[0].basis", Section: investigation.SectionConfirmed, Category: toolkit.IssueTooLong, Detail: "超过 300 字（有 410 字）"},
 }
 
 func samePoints(got []aiops.InvestigationRejectedPoint, want []aiops.InvestigationRejectedPoint, withDetail bool) error {
@@ -118,7 +118,7 @@ func TestInvestigationFailure_RejectionsSurviveRestart(t *testing.T) {
 func TestInvestigationFailure_NothingBelowAfterRestart(t *testing.T) {
 	db := openInvestigationDB(t)
 	createIncident(t, db, "inc-t")
-	failOnce(t, db, fmt.Errorf("调模型: %w", context.DeadlineExceeded), enricher.AnalysisRequest{IncidentID: "inc-t", Trigger: enricher.TriggerManual})
+	failOnce(t, db, fmt.Errorf("调模型: %w", context.DeadlineExceeded), investigation.AnalysisRequest{IncidentID: "inc-t", Trigger: investigation.TriggerManual})
 	got, err := restartedQuery(db).GetIncidentInvestigation(context.Background(), "inc-t", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)

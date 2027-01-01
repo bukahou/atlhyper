@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/aiops_incident_story.go
 // 事件页第一屏要的几样：来龙去脉的时刻、计划内的那次发布、原因查到哪一步、图上的告警线、事件与变更排在一起的时间线
 package query
 
@@ -12,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query/chain"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/aiops/expected"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -50,7 +49,7 @@ func (q *AIOpsQuery) expectedRelease(ctx context.Context, detail *aiops.Incident
 	}
 	workloads := expected.RolloutWorkloads(x.Ref)
 	resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: detail.ClusterID, From: detail.StartedAt.Add(-expectedReleaseBefore), To: detail.StartedAt.Add(time.Minute),
-		Kinds: []string{changes.KindRollout}, Limit: 200})
+		Kinds: []string{record.KindRollout}, Limit: 200})
 	if err != nil {
 		chainLog.Warn("读计划内的那次发布失败", "incident", detail.ID, "err", err)
 		return nil

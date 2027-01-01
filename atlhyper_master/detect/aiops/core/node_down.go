@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/node_down.go
 // 节点不就绪或重启当根因（detect/aiops/nodedown）在引擎里的一环：每份快照按节点的 Ready 条件与变更记录器比出来的重启，
 // 判哪些节点「出事」，把节点那一个主体的风险直接交给状态机（开一起以节点为主体的事件）；
 // 不经风险评分，否则会顺着依赖图传给这台节点上所有的 Pod，健康的 Pod 也开事件。
@@ -17,7 +16,7 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// NodeReboots 变更记录器比出来的最近的节点重启（changes.ChangeRecorder 满足）
+// NodeReboots 变更记录器比出来的最近的节点重启（record.ChangeRecorder 满足）
 type NodeReboots interface {
 	RecentNodeReboots(clusterID string, since time.Time) []aiops.NodeReboot
 }

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/timeline.go
 // 事件时间线操作
 package incident
 

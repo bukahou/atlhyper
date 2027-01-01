@@ -52,7 +52,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/auth/session"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/code/github"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
@@ -64,13 +64,13 @@ import (
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/intake/processor"
-	"AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
-	"AtlHyper/atlhyper_master/investigate/enricher"
-	"AtlHyper/atlhyper_master/notify/notifier"
+	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/self/config"
@@ -79,8 +79,8 @@ import (
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/services/runtimeview"
-	"AtlHyper/atlhyper_master/services/serviceidentity"
-	"AtlHyper/atlhyper_master/services/serviceworkload"
+	"AtlHyper/atlhyper_master/services/servicememory"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -113,11 +113,11 @@ type Master struct {
 	programs      *programaccess.ProgramAccess // 成员连着的外部程序（经 MCP）
 	machines      *machines.Service            // 不在 K8s 里的机器
 	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
-	eventPersist  *sync.EventPersistService
-	alertManager  notifier.AlertManager
+	eventPersist  *persist.EventPersistService
+	alertManager  notify.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
 	aiopsEngine   aiops.Engine
-	aiopsEnricher *enricher.Enricher
+	aiopsEnricher *investigation.Enricher
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	lostResults   *operations.CommandService // 把执行结果没记下来的指令在历史里记为结果未知（启动时与之后每分钟）
@@ -133,7 +133,7 @@ type Master struct {
 	telemetry     *telemetry.Provider
 
 	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
-	serviceWorkloads serviceworkload.Memory
+	serviceWorkloads servicememory.Memory
 
 	// 代码来源：镜像标注的缓存（启动时读回）与后台任务（版本历史、读镜像标注）
 	imageMeta     *imagemeta.Cache
@@ -208,10 +208,10 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 4. 初始化 EventPersistService
-	eventPersist := sync.NewEventPersistService(
+	eventPersist := persist.NewEventPersistService(
 		store,
 		db.Event,
-		sync.EventPersistConfig{
+		persist.EventPersistConfig{
 			RetentionDays:   cfg.Event.RetentionDays,
 			MaxCount:        cfg.Event.MaxCount,
 			CleanupInterval: cfg.Event.CleanupInterval,
@@ -221,7 +221,7 @@ func NewMaster() (*Master, error) {
 	log.Info("事件持久化服务初始化完成")
 
 	// 4.1 初始化 SLO 路由映射更新器（仅保留路由映射写入，时序数据已迁移至 OTelSnapshot + ClickHouse）
-	sloRouteUpdater := sync.NewRouteUpdater(db.SLO)
+	sloRouteUpdater := persist.NewRouteUpdater(db.SLO)
 	log.Info("SLO 路由映射更新器初始化完成")
 
 	// 4.2 自带检测的开关（和平时比、容器出问题、Agent 失联）
@@ -231,7 +231,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
-	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
+	changeRecorder := record.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
 
 	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
 	recurJournal, err := openRecurrenceJournal(dbPath)
@@ -261,13 +261,13 @@ func NewMaster() (*Master, error) {
 	log.Info("AIOps 引擎初始化完成")
 
 	// 4.5 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
-	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+	serviceWorkloads := servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewReportMemory().WithStore(db.ConformanceReport)
 	if err := conformanceMemory.Restore(context.Background()); err != nil {
 		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)
 	}
 	// 每个服务在页面上是第几种颜色：第一次见到时分好、记进库，要排在补上「见过的服务」之后
-	serviceColors := serviceidentity.NewColors(db.ServiceColors)
+	serviceColors := servicenaming.NewColors(db.ServiceColors)
 	if err := serviceColors.Load(context.Background()); err != nil {
 		log.Warn("服务的颜色没读回来，收到快照时再读", "err", err)
 	}
@@ -328,7 +328,7 @@ func NewMaster() (*Master, error) {
 	log.Info("AI 服务初始化完成 (动态配置)")
 
 	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 investigate/llm）
-	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
+	aiopsEnricher := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
 	aiopsEnricher.SetStore(store)              // OTel 上下文丰富：读取 OTelSnapshot
 	aiopsEnricher.SetPodMetrics(podMetrics)    // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
 	aiopsEnricher.SetNodeHistory(agentQueries) // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
@@ -524,7 +524,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
@@ -753,7 +753,7 @@ func NewMaster() (*Master, error) {
 			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: db.AIReport.ClearStepContentBefore},
 			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
-			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
+			{name: "变更记录", keep: record.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 		}...),

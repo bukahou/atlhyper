@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_map_status.go
 // 依赖图上入口与数据库方块的状态
 package query
 

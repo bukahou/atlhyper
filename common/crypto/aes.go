@@ -1,4 +1,3 @@
-// common/crypto/aes.go
 // AES-256-GCM 加解密工具
 // 用于敏感数据（如 API Key）的加密存储
 package crypto

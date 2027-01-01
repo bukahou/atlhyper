@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/event.go
 // Event 查询 API Handler
 // 实时 Events 通过 Query 层查询 DataHub
 // 历史 Events 通过 Query 层查询 Database

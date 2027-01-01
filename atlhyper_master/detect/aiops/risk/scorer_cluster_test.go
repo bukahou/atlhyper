@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/scorer_cluster_test.go
 // 首次异常计时按集群分开：一个集群的上报不改另一个集群的计时
 package risk
 

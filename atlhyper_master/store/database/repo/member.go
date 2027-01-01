@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/member.go
 // MemberRepository 实现（成员名单）
 package repo
 

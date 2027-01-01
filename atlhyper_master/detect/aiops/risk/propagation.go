@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/propagation.go
 // Stage 3: 沿依赖图传播风险
 // 按依赖先后计算: 依赖先算（Node → Pod → Service → Ingress，服务调服务时被调方先算）
 // R_final(v) = α × R_weighted(v) + (1-α) × avg(R_final of dependencies)

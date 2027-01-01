@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/ai_provider.go
 // AI Provider 管理 API Handler
 package admin
 

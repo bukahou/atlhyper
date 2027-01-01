@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/aiops_incident.go
 // AIOps 事件 SQLite 方言实现
 package sqlite
 

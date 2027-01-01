@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/aiops_graph.go
 // AIOps 依赖图快照 SQLite 方言实现
 package sqlite
 

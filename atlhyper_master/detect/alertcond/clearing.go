@@ -1,4 +1,3 @@
-// atlhyper_master_v2/alertcond/clearing.go
 // 条件与自带检测开的事件：进行中、已回到线内、正在等保持期进入恢复观察时，回到线内的时刻与保持到哪一刻
 package alertcond
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/ai_message.go
 // AIMessageRepository 实现
 package repo
 

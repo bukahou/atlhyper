@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -14,13 +14,13 @@ import (
 // 每条变更带来源：快照比对记下的照记录（早于记来源的已由迁移补上）；指令与方案都是 AtlHyper
 func TestListChanges_Origin(t *testing.T) {
 	events, commands, users := changeFixture()
-	events.rows[0].Origin = changes.OriginHPA
-	events.rows[1].Origin = changes.OriginArgoCD
+	events.rows[0].Origin = record.OriginHPA
+	events.rows[1].Origin = record.OriginArgoCD
 	got, err := NewChangeQuery(events, commands, users).ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"e2": changes.OriginHPA, "e1": changes.OriginArgoCD, "cmd:c-1": changes.OriginAtlHyper, "cmd:c-0": changes.OriginAtlHyper}
+	want := map[string]string{"e2": record.OriginHPA, "e1": record.OriginArgoCD, "cmd:c-1": record.OriginAtlHyper, "cmd:c-0": record.OriginAtlHyper}
 	for _, it := range got.Items {
 		if it.Origin != want[it.ID] {
 			t.Errorf("%s 的来源 %q，期望 %q", it.ID, it.Origin, want[it.ID])
@@ -31,7 +31,7 @@ func TestListChanges_Origin(t *testing.T) {
 // 同一次操作只出一行：快照比对认出是哪条指令造成的，那条指令不再另列；操作人取指令的下发人（有权看时）
 func TestListChanges_AbsorbedCommandIsOneRow(t *testing.T) {
 	events, commands, users := changeFixture()
-	events.rows[0].Origin, events.rows[0].CommandID = changes.OriginAtlHyper, "c-1"
+	events.rows[0].Origin, events.rows[0].CommandID = record.OriginAtlHyper, "c-1"
 	commands.byID = map[string]*database.CommandHistory{"c-1": commands.rows[0]}
 	q := NewChangeQuery(events, commands, users)
 	got, _ := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 10, WithActor: true})
@@ -80,7 +80,7 @@ func TestListChanges_NamespaceAndOriginFilters(t *testing.T) {
 	}
 	commands.calls = 0
 	_, _ = q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 5,
-		Origins: []string{changes.OriginArgoCD, changes.OriginUnknown}})
+		Origins: []string{record.OriginArgoCD, record.OriginUnknown}})
 	if commands.calls != 0 {
 		t.Error("来源不含 atlhyper 时不读指令历史")
 	}
@@ -165,7 +165,7 @@ func TestListChanges_SettingsFromAudit(t *testing.T) {
 	}
 	settings := map[string]model.ChangeItem{}
 	for _, it := range got.Items {
-		if it.Kind == changes.KindSettingChanged {
+		if it.Kind == record.KindSettingChanged {
 			settings[it.ID] = it
 		}
 	}
@@ -173,7 +173,7 @@ func TestListChanges_SettingsFromAudit(t *testing.T) {
 		t.Fatalf("c1 时间窗里三条设置修改：%s total %d", itemIDs(got), got.Total)
 	}
 	probe := settings["audit:2"]
-	if probe.Origin != changes.OriginAtlHyper || probe.Actor != "" || probe.Entity.Key != "_cluster/host/shop.example.com" ||
+	if probe.Origin != record.OriginAtlHyper || probe.Actor != "" || probe.Entity.Key != "_cluster/host/shop.example.com" ||
 		string(probe.Detail) != `{"host":"shop.example.com","op":"update","setting":"probe"}` {
 		t.Errorf("访客看探测配置：%+v %s", probe, probe.Detail)
 	}
@@ -211,7 +211,7 @@ func TestListChanges_SettingsFromAudit(t *testing.T) {
 	}
 	// 按命名空间筛时没有设置（设置不在命名空间里）；种类只要设置时不读变更表
 	events.calls = 0
-	got, _ = q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindSettingChanged}})
+	got, _ = q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 20, Kinds: []string{record.KindSettingChanged}})
 	if events.calls != 0 || len(got.Items) != 3 {
 		t.Errorf("只要设置：events %d items %s", events.calls, itemIDs(got))
 	}
@@ -233,7 +233,7 @@ func TestListChanges_WritingLanguageSetting(t *testing.T) {
 		auditRow(1, -time.Hour, database.AuditResourceAIWritingLanguage, "update", "", "", `{"language":"zh"}`),
 		auditRow(2, 5*time.Minute, database.AuditResourceAIWritingLanguage, "update", "", "", `{"language":"ja"}`),
 	}}
-	in := model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindSettingChanged}}
+	in := model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 20, Kinds: []string{record.KindSettingChanged}}
 	got, err := q.ListChanges(context.Background(), in)
 	if err != nil || len(got.Items) != 1 {
 		t.Fatalf("时间窗里一条：%v %s", err, itemIDs(got))

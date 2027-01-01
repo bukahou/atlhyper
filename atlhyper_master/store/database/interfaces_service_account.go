@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/interfaces_service_account.go
 // 服务账号与访问令牌：Repository 与 Dialect 接口
 package database
 

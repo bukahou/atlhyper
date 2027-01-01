@@ -13,7 +13,7 @@ import (
 )
 
 // metricSourceDirs 产出异常指标的代码在这几处
-var metricSourceDirs = []string{".", "../severity", "../subject", "../../detect/aiops", "../../investigate/enricher", "../../investigate/nextstep"}
+var metricSourceDirs = []string{".", "../severity", "../subject", "../../detect/aiops", "../../investigate/investigation", "../../investigate/nextstep"}
 
 // producedMetricNames 扫 metricSourceDirs 下（含子包）的非测试代码：结构体字面量里 MetricName: 给的指标名
 // （字符串字面量，或按名字找得到的字符串常量）；取自别的字段的（如 s.MetricName）是转抄，不是新产出的名字

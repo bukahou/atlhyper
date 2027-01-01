@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/capacity.go
 // 容量（S6）：什么东西多久会用完；申请的资源和实际用的差多少
 package model
 

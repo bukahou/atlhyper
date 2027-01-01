@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/service_account_token_validation.go
 // 服务账号与访问令牌的输入校验（纯函数）
 package model
 

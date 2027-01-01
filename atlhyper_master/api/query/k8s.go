@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/k8s.go
 // K8s 资源快照查询实现
 package query
 

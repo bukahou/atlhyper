@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/anthropic/client.go
 // Anthropic Claude LLM 客户端（官方 Go SDK，流式 Messages 接口）
 package anthropic
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/about.go
 // 设置 · 关于：各组件的版本与状态
 package model
 

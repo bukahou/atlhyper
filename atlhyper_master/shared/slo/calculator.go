@@ -1,4 +1,3 @@
-// atlhyper_master_v2/slo/calculator.go
 // SLO 核心算法模块
 package slo
 

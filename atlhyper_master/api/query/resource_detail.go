@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/convert"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
@@ -68,7 +68,7 @@ func (q *ResourceDetailQuery) GetDeploymentDetail(ctx context.Context, clusterID
 		}
 		var updated *time.Time
 		if q.changes != nil {
-			latest, err := q.changes.LatestChangeAt(ctx, clusterID, changes.KindRollout)
+			latest, err := q.changes.LatestChangeAt(ctx, clusterID, record.KindRollout)
 			if err != nil {
 				return nil, fmt.Errorf("读最近一次发布: %w", err)
 			}
@@ -339,7 +339,7 @@ func (q *ResourceDetailQuery) GetConfigMapDetail(ctx context.Context, clusterID,
 	}
 	for i := range snap.ConfigMaps {
 		if c := &snap.ConfigMaps[i]; c.Namespace == namespace && c.Name == name {
-			last, err := q.latestOf(ctx, clusterID, changes.KindConfigChanged, namespace+"/configmap/"+name)
+			last, err := q.latestOf(ctx, clusterID, record.KindConfigChanged, namespace+"/configmap/"+name)
 			if err != nil {
 				return nil, err
 			}
@@ -358,7 +358,7 @@ func (q *ResourceDetailQuery) GetSecretDetail(ctx context.Context, clusterID, na
 	}
 	for i := range snap.Secrets {
 		if s := &snap.Secrets[i]; s.Namespace == namespace && s.Name == name {
-			last, err := q.latestOf(ctx, clusterID, changes.KindConfigChanged, namespace+"/secret/"+name)
+			last, err := q.latestOf(ctx, clusterID, record.KindConfigChanged, namespace+"/secret/"+name)
 			if err != nil {
 				return nil, err
 			}

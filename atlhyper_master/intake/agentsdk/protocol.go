@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/protocol.go
 // 代理协议版本：入口按版本放行或拒绝，并记下各集群最近一次的协议版本与被拒情况（集群管理页显示）
 package agentsdk
 

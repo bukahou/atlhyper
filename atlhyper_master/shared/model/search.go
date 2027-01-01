@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/search.go
 // ⌘K 搜索（C7）：从快照与事件库里找对象；页面跳转在前端，不进接口
 package model
 

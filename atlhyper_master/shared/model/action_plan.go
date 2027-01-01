@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/action_plan.go
 // 方案（A1）：一个具体改动 → 批准 → 执行 → 观察 → 达标或改回去
 package model
 

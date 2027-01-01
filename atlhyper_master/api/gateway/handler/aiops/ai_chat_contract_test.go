@@ -14,7 +14,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 )
 
 type convListAI struct {
@@ -70,7 +70,7 @@ func TestAIConversationsAndAnalyze_MatchSpec(t *testing.T) {
 	}
 	contract.AssertValid(t, http.MethodPost, "/api/v2/ai/conversations", rec.Code, rec.Body.Bytes())
 
-	trig := newTriggerHandler(&fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{}})
+	trig := newTriggerHandler(&fakeTrigger{running: map[string]bool{}, jobs: map[string]investigation.AnalysisJob{}})
 	for _, want := range []bool{false, true} {
 		rec := httptest.NewRecorder()
 		trig.AnalyzeHandler(rec, httptest.NewRequest(http.MethodPost, "/api/v2/aiops/ai/analyze", strings.NewReader(`{"incidentId":"inc-1"}`)))

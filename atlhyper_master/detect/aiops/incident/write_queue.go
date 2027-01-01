@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/write_queue.go
 // 事件写入的重试队列
 package incident
 

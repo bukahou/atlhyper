@@ -1,0 +1,39 @@
+# 只挪文件夹、改引用、改包名的提交：看某一行是谁写的时跳过它们，直接看到真正写下那一行的提交。
+# 本机要用，先跑一次：git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# 主控搬进 atlhyper_master，按组分
+c01c1d15f9c31a5430cfe0cd2bf6afea7fe029a1 # 主控搬进 atlhyper_master，按组分：shared：谁都能用的类型、代码、纯函数（aiops 根包、severity、subject、model、wording、phrases 等 17 个包）
+6497dd31364a1a8dbb67b647a5b55b82780c9fc1 # 主控搬进 atlhyper_master，按组分：store：库与备份（database、recurjournal、backup）
+7eb3392581d68f7fad31d79bae16c3bbb6dc297c # 主控搬进 atlhyper_master，按组分：middleware：中间件的四个包
+7a64d906c8d24876f8b947fd3fa7622b3d5a1c81 # 主控搬进 atlhyper_master，按组分：self：主控自己的配置、遥测、剖析、写作语言（config、telemetry、selfprofile、writinglang）
+faf0866cfd676cf40d91dc683bf04d5126a0ad28 # 主控搬进 atlhyper_master，按组分：machines、capacity、auth 三组，组里的样子不变
+80b644a3f4fa8303d278c57d0b42678a2cb6b066 # 主控搬进 atlhyper_master，按组分：services：认出服务，看它的调用、运行时、剖析（serviceidentity、callgraph、tracesteps 等八个包）
+2e80a0a57f096c07356e7018916b6f7224515c7b # 主控搬进 atlhyper_master，按组分：onboard：接入（envcheck、conformance）
+dab5b85dbf02e7d32e2a219dd2fe8d2f853f3b5c # 主控搬进 atlhyper_master，按组分：intake：收站点送来的、存下来（agentsdk、processor、datahub、mq、agentquery、sync 等）
+c770d98a7f5b0364485d031191c39181d2ecc73e # 主控搬进 atlhyper_master，按组分：detect：检测（aiops 下的各个子包、alertcond、detector、errorgroups 等；loggap、telemetrygap、whileblind、nodeagents 收在 datagap 下）
+ad4885aa800ae1a983b04ed5e81bdd95d6431f64 # 主控搬进 atlhyper_master，按组分：investigate：调查与对话（ai、llm、enricher、nextstep、mcpserver）
+d46710760b2051e3757e1390d99a73a3244446a0 # 主控搬进 atlhyper_master，按组分：code：代码仓（codelocate、codehost、codechanges、github）
+33c44ccb10121ebc0eda8f3b7d36091fa2aa96f7 # 主控搬进 atlhyper_master，按组分：changes：变更（changes、releasecompare）
+844aea6b96cc56973d42cfd97283de92f77049c9 # 主控搬进 atlhyper_master，按组分：resolve：处理与复盘（actions、incidentflow、postmortem）
+9af0fe2344ef5a9dbab30a39059df8408571cd82 # 主控搬进 atlhyper_master，按组分：notify：通知（notifier）
+d6dae120fa64902392b77cb9dca5c2f74aa50757 # 主控搬进 atlhyper_master，按组分：commands：命令行（accountcommand、command）
+cddfac0530736c893293194fe90247b45c001f53 # 主控搬进 atlhyper_master，按组分：api：接口与页面（gateway、service、query、operations、convert、insight、webui）
+1e3dac139b0da29e4f9dd3fed8ded0b3eddb4625 # 主控搬进 atlhyper_master：最外面那个包的文件与测试，包名跟着改成 atlhyper_master；入口从 cmd/atlhyper_master_v2 挪到 cmd/atlhyper_master，编出来的程序名不变
+
+# 站点合成一处，共用的模型改名
+ea062e88dd68d67e2cd60da93d632b7a1f95d1cd # 站点的壳从 atlhyper_agent_v2 搬进 atlhyper_station，包名跟着改成 atlhyper_station
+02bc7b251750c67991cd4e0b60cb2007a45237b3 # 站点的采集器收进一个文件夹：embedded、separate 搬到 atlhyper_station/collector/ 下
+688f2297620aca4da767eaf02b8aa96c591cc7c5 # 几个程序共用的数据模型从 model_v3 搬到 model，里面各个包的名字不变
+
+# 主控的包改名，删掉文件头的路径注释
+37c519ac772ef009266e8274258e8a7874b31d51 # 主控的包改名：services/serviceidentity → services/servicenaming（服务显示成什么名字、用什么颜色）
+f13c17a721f8075e676aa926eb25ab55b18d7f93 # 主控的包改名：services/serviceworkload → services/servicememory（服务属于哪个工作负载，断一会儿也记得）
+deab0306ec358b1c3c4c3e186e67c023698880a5 # 主控的包改名：detect/detector → detect/detectorswitch（各样检测开着还是关着）
+8279d6666a5d9b11f0d7728a6684aba1b5f24e0b # 主控的包改名：investigate/enricher → investigate/investigation（对一件事件的调查）
+b91b3e6ee2049bfbf9062f610e4d73e319436b77 # 主控的包改名：intake/sync → intake/persist（K8s 事件与入口的路由落库）
+21e025cbbe945c2e797ad21b434f7dd51ee4e869 # 主控的包改名：intake/agentquery/logstation → intake/agentquery/agentquerytest（测试用的站点替身）
+d7cd214087ea34a904c4674857f40dd5ae8e45f3 # 主控的包改名：changes/changes → changes/record（记下集群里的改动）
+5ec5de21878a2c6ce1e3a02efb1756307928dcc6 # 主控的包改名：notify/notifier → notify（通知的根包，各个子包一起上移一层）
+457c3cbe49408f161bced62bfeb83ac286349f73 # 主控的包改名：commands/accountcommand → commands/account（重设密码的命令）
+802a2f88b7cdce7489590b08e0d10ef899d5c717 # 主控的包改名：commands/command → commands/backup（备份与还原的命令）
+91ac0194a32aba568f975f175f0924e36daaf440 # 删掉文件第一行上写着自己路径的注释（492 个文件），路径已经变了

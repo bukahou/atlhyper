@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/service_account.go
 // cluster.ServiceAccount → model.ServiceAccountItem 转换函数
 package convert
 

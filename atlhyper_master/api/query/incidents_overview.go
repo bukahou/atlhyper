@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/incidents_overview.go
 // 事件页的汇总：都从引擎现有的读法取（事件列表与统计），不另开查询
 package query
 

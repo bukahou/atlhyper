@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/aiops_evidence.go
 // 故障链一环的证据（GET /api/v2/aiops/incidents/{id}/evidence?lane=）：几节原始证据 + 一句「为什么说是它 / 为什么排除它」
 package model
 

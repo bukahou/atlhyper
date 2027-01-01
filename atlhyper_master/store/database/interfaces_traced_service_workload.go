@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// TracedServiceWorkload 链路里的一个服务（命名空间，服务名，环境）与采集器给它标的 Deployment（Master 记下的，见 serviceworkload 模块）
+// TracedServiceWorkload 链路里的一个服务（命名空间，服务名，环境）与采集器给它标的 Deployment（Master 记下的，见 servicememory 模块）
 type TracedServiceWorkload struct {
 	ClusterID string
 	Namespace string
@@ -34,7 +34,7 @@ func (w TracedServiceWorkload) Key() TracedServiceWorkloadKey {
 	return TracedServiceWorkloadKey{ClusterID: w.ClusterID, Namespace: w.Namespace, Service: w.Service, Environment: w.Environment}
 }
 
-// KnownServiceEnv 主控见过的一个服务（命名空间，服务名）在一个 K8s 落点上最近一次的环境（见 serviceworkload 模块）
+// KnownServiceEnv 主控见过的一个服务（命名空间，服务名）在一个 K8s 落点上最近一次的环境（见 servicememory 模块）
 type KnownServiceEnv struct {
 	ClusterID    string
 	Namespace    string

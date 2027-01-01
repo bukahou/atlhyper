@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/bedrock/stream.go
 // ConverseStream 事件 → llm.Chunk
 package bedrock
 

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/convert"
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/services/tracesteps"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -197,7 +197,7 @@ func fixtureViews(t *testing.T, trouble bool) fixture {
 		s.Summary.Namespace, s.Summary.Name = x[0], x[1]
 		snap.Services = append(snap.Services, s)
 	}
-	c := serviceidentity.NewColors(noColorStore{})
+	c := servicenaming.NewColors(noColorStore{})
 	_ = c.Load(t.Context())
 	c.EnrichSnapshot("c1", snap)
 	var incidents []*aiops.Incident

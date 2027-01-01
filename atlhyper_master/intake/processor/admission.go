@@ -1,4 +1,3 @@
-// atlhyper_master_v2/processor/admission.go
 // 快照的接收顺序：同一 Agent 进程重复送到的、比已收下的更早采集的不再处理
 package processor
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/resource_detail_config.go
 // 资源抽屉：配置、策略与命名空间几类的详情（GET /api/v2/{kind}/detail）
 package model
 

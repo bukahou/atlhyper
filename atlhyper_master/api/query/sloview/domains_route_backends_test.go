@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
-	"AtlHyper/atlhyper_master/intake/sync"
+	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -50,7 +50,7 @@ func routedDomain(t *testing.T, routes []cluster.HostRoute) routedSource {
 	t.Helper()
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
-	if err := sync.NewRouteUpdater(db.SLO).Sync(snapshotStore{snap: &cluster.ClusterSnapshot{Routes: routes}}, "c1"); err != nil {
+	if err := persist.NewRouteUpdater(db.SLO).Sync(snapshotStore{snap: &cluster.ClusterSnapshot{Routes: routes}}, "c1"); err != nil {
 		t.Fatal(err)
 	}
 	return routedSource{fakeSource: withAgentCoverage(twoBackendDomain(), nil).fakeSource, routes: db.SLO}

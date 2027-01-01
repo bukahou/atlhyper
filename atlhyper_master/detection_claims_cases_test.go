@@ -65,7 +65,7 @@ func TestClaims(t *testing.T) {
 			wrong++
 		}
 	}
-	sameAsDetectionGolden(t, fmt.Sprintf("平台说得对不对的例子：%d 个，其中 %d 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。\n重写：go test ./atlhyper_master_v2 -run TestClaims -update-detection\n\n%s",
+	sameAsDetectionGolden(t, fmt.Sprintf("平台说得对不对的例子：%d 个，其中 %d 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。\n重写：go test ./atlhyper_master -run TestClaims -update-detection\n\n%s",
 		len(cases), wrong, strings.Join(said, "\n")), claimCaseGolden)
 }
 

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -42,7 +42,7 @@ func changeDays(rows []model.ChangeRow, zone *time.Location, split bool) []model
 			days = append(days, model.ChangeDay{Date: date, Rows: []model.ChangeRow{}, Routine: []model.ChangeRow{}, Kinds: []model.ChangeCount{}})
 		}
 		day := &days[len(days)-1]
-		if split && changes.Routine(row.Items[0]) {
+		if split && record.Routine(row.Items[0]) {
 			day.Routine = append(day.Routine, row)
 			day.Kinds = countKind(day.Kinds, row.Items[0].Kind)
 			continue

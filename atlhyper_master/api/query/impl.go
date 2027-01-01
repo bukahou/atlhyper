@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/impl.go
 // Query 层的对外唯一入口与内部组合。
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。
@@ -38,7 +37,7 @@ import (
 	"AtlHyper/atlhyper_master/api/query/chain"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -144,11 +143,11 @@ type planGetter interface {
 	Get(ctx context.Context, id string) (*database.ActionPlan, error) // 没有时 (nil, nil)
 }
 
-// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：investigate/enricher.Enricher）
+// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：investigate/investigation.Enricher）
 type incidentAnalyzer interface {
-	Summarize(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
+	Summarize(ctx context.Context, incidentID string) (*investigation.SummarizeResponse, error)
 	// AnalysisStatus 正在查的那一次与它的各步（内存）
-	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
+	AnalysisStatus(incidentID string) (investigation.AnalysisJob, bool)
 	// LatestAnalysisFailure 最近一次没查完的深度分析（事件时间线里记下的；没有为 nil）
 	LatestAnalysisFailure(ctx context.Context, incidentID string) (*aiops.InvestigationFailedDetail, error)
 	// LatestBudgetSkip 最近一次因深度分析的额度用完没有自动调查（事件时间线里记下的；没有为 nil）
@@ -156,7 +155,7 @@ type incidentAnalyzer interface {
 }
 
 // NewAIOpsQuery 创建 AIOpsQuery
-func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *enricher.Enricher, aiReportRepo database.AIReportRepository) *AIOpsQuery {
+func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *investigation.Enricher, aiReportRepo database.AIReportRepository) *AIOpsQuery {
 	q := &AIOpsQuery{store: store, aiopsEngine: aiopsEngine, aiReportRepo: aiReportRepo}
 	if aiopsAI != nil { // 不把 nil 指针装进接口（装进去就不等于 nil 了）
 		q.aiopsAI = aiopsAI

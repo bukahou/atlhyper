@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/notify_outline_receivers.go
 // 「现在会通知什么」里的接收人：现在收不收得到、差在哪里，最近一次发给了谁
 package query
 
@@ -6,7 +5,7 @@ import (
 	"errors"
 
 	"AtlHyper/atlhyper_master/api/convert"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
+	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )

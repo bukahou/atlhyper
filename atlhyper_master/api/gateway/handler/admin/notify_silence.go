@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify_silence.go
 // 通知设置 Handler：静默（列表、新建、提前结束）
 package admin
 
@@ -8,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/notify/notifier/silence"
+	"AtlHyper/atlhyper_master/notify/silence"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify_smtp.go
 // 通知设置 — 全局发件设置（邮件接收人与登录的验证码共用的 SMTP 服务器与账号）
 package admin
 

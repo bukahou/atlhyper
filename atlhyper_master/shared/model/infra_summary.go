@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/infra_summary.go
 // 基础设施页顶上四个数与「按命名空间」（GET /api/v2/observe/metrics/summary）
 package model
 

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/testtools"
@@ -138,7 +138,7 @@ func bareNameScope(snap *cluster.ClusterSnapshot, entity string, hidden testtool
 // podChangeScope Pod 按属主链查：Pod 自己 + 链上 AtlHyper 记变更的；链顶是不记录的对象时写明
 func podChangeScope(snap *cluster.ClusterSnapshot, ns, name string) changeScope {
 	podKey := aiops.EntityKey(ns, "pod", name)
-	scope, ok := changes.PodScopeOf(snap, ns, name)
+	scope, ok := record.PodScopeOf(snap, ns, name)
 	if !ok {
 		return changeScope{keys: []string{podKey}, subject: aiops.DescribeEntity(podKey), namespace: ns, missing: true}
 	}

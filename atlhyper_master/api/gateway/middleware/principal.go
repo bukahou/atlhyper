@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/principal.go
 // 请求主体解析与权限检查
 //
 // 所有请求统一经过 Authenticate：

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
 )
@@ -14,7 +14,7 @@ import (
 func TestWithRecordingStart(t *testing.T) {
 	onset := t0
 	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
-	deploy := []model.ChangeItem{change(changes.KindRollout, "shop", "checkout", t0.Add(-10*time.Minute), "{}")}
+	deploy := []model.ChangeItem{change(record.KindRollout, "shop", "checkout", t0.Add(-10*time.Minute), "{}")}
 	for name, tc := range map[string]struct {
 		items           []model.ChangeItem
 		master, watched time.Time

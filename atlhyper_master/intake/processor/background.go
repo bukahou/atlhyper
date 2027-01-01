@@ -1,4 +1,3 @@
-// atlhyper_master_v2/processor/background.go
 // 收下的快照在后台处理：每个集群一次处理一份，来不及时只留最新的一份
 package processor
 

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/changes/record"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -57,43 +57,43 @@ func TestIncidentStory(t *testing.T) {
 	}
 	recovered := func(d *aiops.IncidentDetail) { d.State, d.DurationS = aiops.StateRecovery, 19*60 }
 	rollout := &fixedChanges{items: []model.ChangeItem{
-		{At: storyMin(-1).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "staging/deployment/checkout", Namespace: "staging", Name: "checkout"}, Detail: []byte(`{}`)},
-		{At: storyMin(-2).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Namespace: "shop", Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
+		{At: storyMin(-1).Format(time.RFC3339), Kind: record.KindRollout, Entity: model.ChangeEntity{Key: "staging/deployment/checkout", Namespace: "staging", Name: "checkout"}, Detail: []byte(`{}`)},
+		{At: storyMin(-2).Format(time.RFC3339), Kind: record.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Namespace: "shop", Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
 	}}
 	for _, c := range []struct {
 		name    string
 		detail  *aiops.IncidentDetail
 		reports reportsOf
-		job     enricher.AnalysisJob
+		job     investigation.AnalysisJob
 		state   string
 		moments string // 详情
 		withInv string // 调查结果（没有结论为空）
 	}{
-		{"查清了，定位到代码：前面加上提交与上线；第一次出错与开始差 2 分钟，不另列", base(recovered), storyReport("0.9", strings.Replace(storyOrigin, "%s", "2026-12-20T01:58:00Z", 1)), enricher.AnalysisJob{},
+		{"查清了，定位到代码：前面加上提交与上线；第一次出错与开始差 2 分钟，不另列", base(recovered), storyReport("0.9", strings.Replace(storyOrigin, "%s", "2026-12-20T01:58:00Z", 1)), investigation.AnalysisJob{},
 			"found", "started recovered", "changed live started recovered"},
-		{"老错误又出现：另列第一次出错", base(recovered), storyReport("0.9", strings.Replace(storyOrigin, "%s", "2026-12-19T10:10:00Z", 1)), enricher.AnalysisJob{},
+		{"老错误又出现：另列第一次出错", base(recovered), storyReport("0.9", strings.Replace(storyOrigin, "%s", "2026-12-19T10:10:00Z", 1)), investigation.AnalysisJob{},
 			"found", "started recovered", "changed live first_seen started recovered"},
-		{"查完没查清：把握不到门槛", base(nil), storyReport("0.4", ""), enricher.AnalysisJob{}, "unclear", "started", "started"},
-		{"原因分两栏：都查清了", base(nil), storyCauses("0.9", "0.8", true, true), enricher.AnalysisJob{}, "found", "started", "started"},
-		{"原因分两栏：只查清了直接原因", base(nil), storyCauses("0.9", "0.4", true, false), enricher.AnalysisJob{}, "partial", "started", "started"},
-		{"原因分两栏：都没查清", base(nil), storyCauses("0.5", "0.3", false, false), enricher.AnalysisJob{}, "unclear", "started", "started"},
-		{"正在查", base(nil), reportsOf{}, enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobRunning, StartedAt: storyMin(1)}, "running", "started", ""},
-		{"没查过", base(nil), reportsOf{}, enricher.AnalysisJob{}, "none", "started", ""},
+		{"查完没查清：把握不到门槛", base(nil), storyReport("0.4", ""), investigation.AnalysisJob{}, "unclear", "started", "started"},
+		{"原因分两栏：都查清了", base(nil), storyCauses("0.9", "0.8", true, true), investigation.AnalysisJob{}, "found", "started", "started"},
+		{"原因分两栏：只查清了直接原因", base(nil), storyCauses("0.9", "0.4", true, false), investigation.AnalysisJob{}, "partial", "started", "started"},
+		{"原因分两栏：都没查清", base(nil), storyCauses("0.5", "0.3", false, false), investigation.AnalysisJob{}, "unclear", "started", "started"},
+		{"正在查", base(nil), reportsOf{}, investigation.AnalysisJob{IncidentID: "inc-1", State: investigation.JobRunning, StartedAt: storyMin(1)}, "running", "started", ""},
+		{"没查过", base(nil), reportsOf{}, investigation.AnalysisJob{}, "none", "started", ""},
 		{"计划内（发布）：发布、断开、恢复、关闭", base(func(d *aiops.IncidentDetail) {
 			recovered(d)
 			d.State, d.DurationS, d.ResolvedAt = aiops.StateStable, 60, ptr(storyMin(11))
 			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindRollout, Label: "checkout", Ref: `["shop/Deployment/checkout"]`, Until: storyMin(2)}
-		}), reportsOf{}, enricher.AnalysisJob{}, "none", "release started recovered closed", ""},
+		}), reportsOf{}, investigation.AnalysisJob{}, "none", "release started recovered closed", ""},
 		{"计划内（维护时段）：没有发布这一刻", base(func(d *aiops.IncidentDetail) {
 			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: "checkout", Until: storyMin(30)}
-		}), reportsOf{}, enricher.AnalysisJob{}, "none", "started", ""},
+		}), reportsOf{}, investigation.AnalysisJob{}, "none", "started", ""},
 		{"计划内的中断转成正常故障", base(func(d *aiops.IncidentDetail) {
 			d.Expected = &aiops.IncidentExpected{Kind: aiops.ExpectedKindWindow, Label: "夜间维护", Until: storyMin(30), OverdueAt: ptr(storyMin(31))}
-		}), reportsOf{}, enricher.AnalysisJob{}, "none", "started overdue", ""},
-		{"复发过", base(func(d *aiops.IncidentDetail) { d.Recurrence, d.LastActiveAt = 1, storyMin(50) }), reportsOf{}, enricher.AnalysisJob{}, "none", "started reopened", ""},
+		}), reportsOf{}, investigation.AnalysisJob{}, "none", "started overdue", ""},
+		{"复发过", base(func(d *aiops.IncidentDetail) { d.Recurrence, d.LastActiveAt = 1, storyMin(50) }), reportsOf{}, investigation.AnalysisJob{}, "none", "started reopened", ""},
 		{"归到源头下的", base(func(d *aiops.IncidentDetail) {
 			d.RootIncidentID, d.Root = "inc-0", &aiops.IncidentLinkRef{IncidentID: "inc-0"}
-		}), reportsOf{}, enricher.AnalysisJob{}, "none", "started", ""},
+		}), reportsOf{}, investigation.AnalysisJob{}, "none", "started", ""},
 	} {
 		q := NewAIOpsQuery(nil, &chainEngine{detail: c.detail}, nil, nil)
 		q.aiReportRepo, q.aiopsAI, q.changes = c.reports, runningAnalyzer{job: c.job}, rollout

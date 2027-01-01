@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/slo_latency.go
 // 入口延迟分布 API Handler：只管参数与响应，取数在查询层（sloview.Latency）
 package slo
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/analyze.go
 // 调查：一次深度分析或复盘起草从请求到结果（工具循环在 tool_loop.go，调查自己的部分在 analyze_loop.go）
 package ai
 

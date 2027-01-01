@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -39,7 +39,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != model.InvestigationDone || got.ReportID != 43 || got.RequestedBy != "alice" || got.Note != "dd 是故意的" || got.NoteMaxLength != enricher.MaxAnalysisNote {
+	if got.Status != model.InvestigationDone || got.ReportID != 43 || got.RequestedBy != "alice" || got.Note != "dd 是故意的" || got.NoteMaxLength != investigation.MaxAnalysisNote {
 		t.Fatalf("这一次：%+v", got)
 	}
 	if len(got.History) != 3 || got.History[0].ReportID != 41 || got.History[0].RootCause != "内存上限 16Mi 不够" || got.History[0].Confidence != 0.88 ||
@@ -55,7 +55,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 	}
 
 	// 正在查：谁、带了什么说明来自进行中的状态；以前的几次是全部深度分析
-	job := enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobRunning, StartedAt: at.Add(20 * time.Minute), RequestedBy: "bob", Note: "再看一次"}
+	job := investigation.AnalysisJob{IncidentID: "inc-1", State: investigation.JobRunning, StartedAt: at.Add(20 * time.Minute), RequestedBy: "bob", Note: "再看一次"}
 	q.aiopsAI = runningAnalyzer{job: job}
 	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
@@ -67,7 +67,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 
 	// 没查过：空的以前列表、照样给上限
 	q = &AIOpsQuery{}
-	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms); got.History == nil || len(got.History) != 0 || got.NoteMaxLength != enricher.MaxAnalysisNote {
+	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms); got.History == nil || len(got.History) != 0 || got.NoteMaxLength != investigation.MaxAnalysisNote {
 		t.Errorf("没查过：%+v", got)
 	}
 }

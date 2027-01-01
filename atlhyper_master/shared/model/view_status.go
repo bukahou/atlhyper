@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/view_status.go
 // 列表每一行的状态标签：颜色 + 代码，前端按代码出中日文
 package model
 

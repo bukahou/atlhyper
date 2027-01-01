@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/dip.go
 // 保持期的计时：出口条件满足时接着计，不满足时清零；只有升级的计时容许短暂掉下来
 package statemachine
 

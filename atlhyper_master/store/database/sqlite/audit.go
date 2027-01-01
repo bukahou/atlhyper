@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/audit.go
 // SQLite AuditDialect 实现
 package sqlite
 
