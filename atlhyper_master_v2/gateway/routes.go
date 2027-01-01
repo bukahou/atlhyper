@@ -14,9 +14,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"

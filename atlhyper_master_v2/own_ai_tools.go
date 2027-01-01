@@ -7,13 +7,13 @@ import (
 	"context"
 	"slices"
 
+	"AtlHyper/atlhyper_master/self/config"
+	"AtlHyper/atlhyper_master/self/telemetry"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/ownrecords"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
-	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/mcpserver"
-	"AtlHyper/atlhyper_master_v2/telemetry"
 )
 
 // ownAITools 「AI 应用」页按工具那一栏要的 AtlHyper 自己那几样：链路里报的身份、现在的工具清单（哪几个开放给 MCP、

@@ -5,7 +5,7 @@ package gateway
 import (
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/telemetry"
+	"AtlHyper/atlhyper_master/self/telemetry"
 
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )

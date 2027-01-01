@@ -14,7 +14,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 )
 
 // unverifiedUpstream 挡在内核的假上游前面：那个总说邮箱验证过，这个在 unverified 为真时改口说没有，用自己的密钥重新签

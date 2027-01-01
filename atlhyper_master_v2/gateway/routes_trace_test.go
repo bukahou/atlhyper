@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
-	"AtlHyper/atlhyper_master_v2/telemetry"
+	"AtlHyper/atlhyper_master/self/telemetry"
 )
 
 // 网关收请求一侧的段：每个路由的段名与 http.route 是注册时的模板（经过认证等中间件也一样）；

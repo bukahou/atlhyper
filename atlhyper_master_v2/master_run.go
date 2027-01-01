@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 )
 
 // Run 运行 Master

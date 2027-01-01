@@ -17,8 +17,8 @@ import (
 
 	agent "AtlHyper/atlhyper_agent_v2"
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
+	masterconfig "AtlHyper/atlhyper_master/self/config"
 	master "AtlHyper/atlhyper_master_v2"
-	masterconfig "AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/common/logger"
 )

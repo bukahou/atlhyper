@@ -5,7 +5,7 @@
 package agentsdk
 
 import (
-	"AtlHyper/atlhyper_master_v2/telemetry"
+	"AtlHyper/atlhyper_master/self/telemetry"
 	"context"
 	"fmt"
 	"net/http"

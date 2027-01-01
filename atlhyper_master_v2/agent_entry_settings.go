@@ -5,8 +5,8 @@ package atlhyper_master_v2
 import (
 	"fmt"
 
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master_v2/agentsdk"
-	"AtlHyper/atlhyper_master_v2/config"
 )
 
 // agentEntrySettings 校验过的 Agent 入口配置

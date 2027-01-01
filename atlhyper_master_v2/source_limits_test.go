@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
-	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 )
 

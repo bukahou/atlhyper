@@ -1,6 +1,6 @@
 package atlhyper_master_v2
 
-import "AtlHyper/atlhyper_master_v2/config"
+import "AtlHyper/atlhyper_master/self/config"
 
 // resolveDBPath 实际打开的主库路径；用默认路径而库还在旧的默认位置时沿用旧位置，并提示挪过去
 func resolveDBPath(configured string) string {

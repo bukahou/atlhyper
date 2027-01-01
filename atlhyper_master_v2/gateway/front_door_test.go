@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/config"
 )
 
 // pagesStub 代替网页：说一声请求到了网页这一边

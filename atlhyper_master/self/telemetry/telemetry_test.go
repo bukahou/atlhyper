@@ -7,7 +7,7 @@ import (
 
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 )
 
 func TestSetup_NoEndpoint(t *testing.T) {

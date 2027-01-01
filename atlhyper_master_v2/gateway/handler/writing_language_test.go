@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/ai/writinglang"
 )
 
 type memSettingRows struct{ rows map[string]*database.Setting }

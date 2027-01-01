@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master_v2/config"
 )
 
 // firstClusterFrom 把首次登记的配置换成要写的一行；没配时返回 nil。显示名先用集群 ID，之后可以在页面上改

@@ -15,7 +15,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/common/logger"
 )
 

@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
