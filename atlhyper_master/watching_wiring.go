@@ -3,6 +3,8 @@
 package atlhyper_master
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
@@ -16,6 +18,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
 )
+
+// conditionHistoryTimeout 告警条件回放时，每条历史查询指令最多等多久（7 天的历史在 ClickHouse 里聚合）
+const conditionHistoryTimeout = 30 * time.Second
 
 // watchingParts 一直盯着、够条件就开事件的几样，与事件开了之后跟着做的（剖析、复盘）
 type watchingParts struct {

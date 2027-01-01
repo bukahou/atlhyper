@@ -34,7 +34,6 @@ var oversized = map[string]int{
 	"atlhyper_master/investigate/llm/llmtest/contract.go":       336,
 	"atlhyper_master/investigate/llm/ollama/client.go":          350,
 	"atlhyper_master/investigate/llm/openai/client.go":          446,
-	"atlhyper_master/master.go":                                 767, // NewMaster 一个函数 606 行，按次序装配各模块
 	"atlhyper_master/notify/pipeline/pipeline.go":               424,
 	"atlhyper_master/notify/template/alert_renderer.go":         409,
 	"atlhyper_master/onboard/conformance/judge.go":              473,

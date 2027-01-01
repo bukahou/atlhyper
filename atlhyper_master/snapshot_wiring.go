@@ -5,6 +5,7 @@ package atlhyper_master
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"go.opentelemetry.io/otel"
 
@@ -104,6 +105,9 @@ func newDetection(cfg *config.AppConfig, data storageParts) (detectionParts, err
 		telemetryGaps: telemetryGaps, clocks: clocks, nodeAgents: nodeAgents, platformTracker: platformTracker, engine: aiopsEngine,
 	}, nil
 }
+
+// imageMetaRequestTimeout 读镜像仓库时每个 HTTP 请求的超时（含取匿名令牌）
+const imageMetaRequestTimeout = 10 * time.Second
 
 // intakeParts 收下快照的处理器，与写进 DataHub 之前给快照补上去的几样
 type intakeParts struct {

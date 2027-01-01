@@ -5,6 +5,9 @@
 //   - 依赖注入和组装
 //   - 生命周期管理 (启动、运行、停止)
 //
+// 装配分段写，一段一个 *_wiring.go：入口下面的模块一段接一段在 newModules 里造（后一段要用的写在参数里），
+// 入口（查询与写入、Station、通知、AI 工具、网关）在 NewMaster 里从造好的模块里取
+//
 // 架构设计:
 //   - 外部访问: Gateway → Query（读取）/ CommandService（写入）→ Store / CommandBus
 //   - 内部处理: AgentSDK → Processor → Store; AgentSDK → CommandBus
@@ -21,28 +24,22 @@ import (
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
-	"AtlHyper/atlhyper_master/code/codelocate/live"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/intake/hourstats"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/resolve/actions"
-	"AtlHyper/atlhyper_master/resolve/incidentflow"
 	"context"
 	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway"
-	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/auth/programaccess"
-	"AtlHyper/atlhyper_master/auth/session"
-	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/datahub"
@@ -51,12 +48,10 @@ import (
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/notify"
-	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/selfprofile"
 	"AtlHyper/atlhyper_master/self/telemetry"
-	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -64,12 +59,6 @@ import (
 )
 
 var log = logger.Module("Master")
-
-// conditionHistoryTimeout 告警条件回放时，每条历史查询指令最多等多久（7 天的历史在 ClickHouse 里聚合）
-const conditionHistoryTimeout = 30 * time.Second
-
-// imageMetaRequestTimeout 读镜像仓库时每个 HTTP 请求的超时（含取匿名令牌）
-const imageMetaRequestTimeout = 10 * time.Second
 
 // Master 是 Master V2 的主结构体
 type Master struct {
@@ -217,71 +206,10 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 11.2 MCP 入口（可选），与网页同一个端口
-	var mcpEntry gateway.MCPEntry
-	if modules.programs.Enabled() {
-		if mcpEntry, err = newMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), tools.base); err != nil {
-			return nil, err
-		}
-	}
-
-	// 12. 初始化 Gateway
-	// 12.1 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
+	gw, externalLogin, err := newGateway(cfg, modules, services, tools, ghClient, alertMgr)
 	if err != nil {
 		return nil, err
 	}
-
-	// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
-	incidentFlow := incidentflow.NewIncidentFlow(modules.db.IncidentOwners, modules.db.AIOpsIncident, modules.db.User, func(role int) bool {
-		return middleware.Allowed(role, middleware.PermIncidentManage)
-	})
-	incidentFlow.SubscribeActivity(alertMgr.OnIncidentActivity)
-
-	if cfg.Server.ClientIPHeader == "" {
-		log.Warn("未配置 MASTER_GATEWAY_CLIENT_IP_HEADER：审计记录的地址与按地址限流只能看到入口代理，所有客户端共用一个限流额度")
-	}
-	gw := gateway.NewServer(gateway.Config{
-		MCP:                mcpEntry,
-		Programs:           modules.programs,
-		Machines:           modules.machines,
-		Port:               cfg.Server.GatewayPort,
-		Service:            services.facade,
-		Sessions:           modules.sessions,
-		Database:           modules.db,
-		AIService:          modules.aiService,
-		AnalyzeTrigger:     modules.enricher,
-		GitHubClient:       ghClient,
-		ExternalLogin:      externalLogin,
-		LocalAccounts:      modules.localAccounts,
-		NotifyTester:       alertMgr, // 接收人测试发送走网关（同一套权限与审计）
-		Planner:            modules.planner,
-		Autonomy:           modules.autonomy,
-		WritingLanguage:    modules.writingLanguage,
-		Conditions:         modules.conditions,
-		Capacity:           modules.capacity,
-		ErrorGroups:        modules.errorGroups,
-		CodeChanges:        tools.codeChanges,
-		CodeSources:        tools.codeSources,
-		CodeLocate:         tools.codeSources,
-		Profiles:           modules.profiles,
-		Detectors:          modules.detectors,
-		Probes:             modules.probes,
-		PlatformHealth:     modules.platformHealth,
-		Environment:        tools.environment,
-		EntryPaths:         modules.entryPaths,
-		Postmortems:        modules.postmortems,
-		IncidentFlow:       incidentFlow,
-		NewUsuals:          modules.engine,
-		PodMetrics:         modules.podMetrics,
-		AgentQueries:       modules.queries,
-		ConformanceRecheck: conformance.NewRechecker(modules.commands, nil).WithMemory(modules.conformance).WithCodeSources(tools.codeSources),
-		AuditRetention:     cfg.Database.AuditRetention,
-
-		ConversationRetention: cfg.Database.AIConversationRetention,
-		OwnAITools:            ownAITools(cfg, modules.aiService.Tools().Names(), modules.programs.Enabled(), modules.db.AIToolStats),
-	})
-	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
 	return &Master{
 		store:         modules.store,
@@ -318,23 +246,6 @@ func NewMaster() (*Master, error) {
 
 		lostResults: modules.commands,
 
-		retentionJobs: append(hourStatsRetention(modules.hourStats), []retentionJob{
-			{name: "已结束（退出、作废、过期）的登录会话", keep: session.EndedRetention, purge: modules.db.AuthSessions.DeleteEndedBefore},
-			{name: "给成员寄的信寄成没有", keep: accountmail.Retention, purge: modules.db.AccountMail.DeleteBefore},
-			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: modules.commands.PurgeHistoryBefore},
-			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: modules.db.Audit.DeleteBefore},
-			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: modules.db.AIOpsIncident.DeleteResolvedBefore},
-			// 挂在事件上的方案随事件删；不挂的（容量页、手动建的）按同一个保留期、从方案自己结束时算
-			{name: "不挂在事件上的方案", keep: cfg.Database.AIOpsIncidentRetention, purge: modules.planner.PurgeDetachedBefore},
-			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: modules.db.AIReport.DeleteBefore},
-			// AI 读到的内容档原文：到期只清内容、行保留（工具调用与结果要成对）
-			{name: "AI 对话工具结果原文", keep: cfg.Database.AIToolResultRetention, purge: modules.db.AIMessage.ClearToolContentBefore},
-			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: modules.db.AIReport.ClearStepContentBefore},
-			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
-			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: modules.db.AIConversation.DeleteInactiveBefore},
-			{name: "变更记录", keep: record.Keep, purge: modules.db.ChangeEvents.DeleteBefore},
-			{name: "剖析结果", keep: profiles.Retention, purge: modules.db.Profile.DeleteBefore},
-			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: modules.db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
-		}...),
+		retentionJobs: retentionJobs(cfg, modules),
 	}, nil
 }
