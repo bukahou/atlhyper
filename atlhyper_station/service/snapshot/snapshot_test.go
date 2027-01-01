@@ -21,27 +21,29 @@ import (
 // Pass non-nil repos to override defaults; nil repos get empty mocks.
 func newTestService(opts ...func(*snapshotService)) *snapshotService {
 	svc := &snapshotService{
-		clusterID:          "test-cluster",
-		podRepo:            &mock.PodRepository{},
-		nodeRepo:           &mock.NodeRepository{},
-		deploymentRepo:     &mock.DeploymentRepository{},
-		statefulSetRepo:    &mock.StatefulSetRepository{},
-		daemonSetRepo:      &mock.DaemonSetRepository{},
-		replicaSetRepo:     &mock.ReplicaSetRepository{},
-		serviceRepo:        &mock.ServiceRepository{},
-		ingressRepo:        &mock.IngressRepository{},
-		configMapRepo:      &mock.ConfigMapRepository{},
-		secretRepo:         &mock.SecretRepository{},
-		namespaceRepo:      &mock.NamespaceRepository{},
-		eventRepo:          &mock.EventRepository{},
-		jobRepo:            &mock.JobRepository{},
-		cronJobRepo:        &mock.CronJobRepository{},
-		pvRepo:             &mock.PersistentVolumeRepository{},
-		pvcRepo:            &mock.PersistentVolumeClaimRepository{},
-		resourceQuotaRepo:  &mock.ResourceQuotaRepository{},
-		limitRangeRepo:     &mock.LimitRangeRepository{},
-		networkPolicyRepo:  &mock.NetworkPolicyRepository{},
-		serviceAccountRepo: &mock.ServiceAccountRepository{},
+		clusterID: "test-cluster",
+		kinds: KindRepositories{
+			Pods:                   &mock.PodRepository{},
+			Nodes:                  &mock.NodeRepository{},
+			Deployments:            &mock.DeploymentRepository{},
+			StatefulSets:           &mock.StatefulSetRepository{},
+			DaemonSets:             &mock.DaemonSetRepository{},
+			ReplicaSets:            &mock.ReplicaSetRepository{},
+			Services:               &mock.ServiceRepository{},
+			Ingresses:              &mock.IngressRepository{},
+			ConfigMaps:             &mock.ConfigMapRepository{},
+			Secrets:                &mock.SecretRepository{},
+			Namespaces:             &mock.NamespaceRepository{},
+			Events:                 &mock.EventRepository{},
+			Jobs:                   &mock.JobRepository{},
+			CronJobs:               &mock.CronJobRepository{},
+			PersistentVolumes:      &mock.PersistentVolumeRepository{},
+			PersistentVolumeClaims: &mock.PersistentVolumeClaimRepository{},
+			ResourceQuotas:         &mock.ResourceQuotaRepository{},
+			LimitRanges:            &mock.LimitRangeRepository{},
+			NetworkPolicies:        &mock.NetworkPolicyRepository{},
+			ServiceAccounts:        &mock.ServiceAccountRepository{},
+		},
 	}
 	for _, fn := range opts {
 		fn(svc)
@@ -156,26 +158,26 @@ func TestCollect_AllResourcesPopulated(t *testing.T) {
 	}
 
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = podRepo
-		s.nodeRepo = nodeRepo
-		s.deploymentRepo = deploymentRepo
-		s.statefulSetRepo = statefulSetRepo
-		s.daemonSetRepo = daemonSetRepo
-		s.replicaSetRepo = replicaSetRepo
-		s.serviceRepo = serviceRepo
-		s.ingressRepo = ingressRepo
-		s.configMapRepo = configMapRepo
-		s.secretRepo = secretRepo
-		s.namespaceRepo = namespaceRepo
-		s.eventRepo = eventRepo
-		s.jobRepo = jobRepo
-		s.cronJobRepo = cronJobRepo
-		s.pvRepo = pvRepo
-		s.pvcRepo = pvcRepo
-		s.resourceQuotaRepo = rqRepo
-		s.limitRangeRepo = lrRepo
-		s.networkPolicyRepo = npRepo
-		s.serviceAccountRepo = saRepo
+		s.kinds.Pods = podRepo
+		s.kinds.Nodes = nodeRepo
+		s.kinds.Deployments = deploymentRepo
+		s.kinds.StatefulSets = statefulSetRepo
+		s.kinds.DaemonSets = daemonSetRepo
+		s.kinds.ReplicaSets = replicaSetRepo
+		s.kinds.Services = serviceRepo
+		s.kinds.Ingresses = ingressRepo
+		s.kinds.ConfigMaps = configMapRepo
+		s.kinds.Secrets = secretRepo
+		s.kinds.Namespaces = namespaceRepo
+		s.kinds.Events = eventRepo
+		s.kinds.Jobs = jobRepo
+		s.kinds.CronJobs = cronJobRepo
+		s.kinds.PersistentVolumes = pvRepo
+		s.kinds.PersistentVolumeClaims = pvcRepo
+		s.kinds.ResourceQuotas = rqRepo
+		s.kinds.LimitRanges = lrRepo
+		s.kinds.NetworkPolicies = npRepo
+		s.kinds.ServiceAccounts = saRepo
 	})
 
 	snapshot, err := svc.Collect(context.Background())
@@ -246,8 +248,8 @@ func onePod(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
 func TestCollect_FailedKindReusesPreviousRound(t *testing.T) {
 	deploymentCalls, podCalls := 0, 0
 	svc := newTestService(func(s *snapshotService) {
-		s.deploymentRepo = &mock.DeploymentRepository{ListFn: deploymentListFailingAt(2, &deploymentCalls)}
-		s.podRepo = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
+		s.kinds.Deployments = &mock.DeploymentRepository{ListFn: deploymentListFailingAt(2, &deploymentCalls)}
+		s.kinds.Pods = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
 			podCalls++
 			return []cluster.Pod{{Summary: cluster.PodSummary{Name: fmt.Sprintf("pod-round-%d", podCalls)}}}, nil
 		}}
@@ -272,8 +274,8 @@ func TestCollect_FailedKindReusesPreviousRound(t *testing.T) {
 func TestCollect_FailedKindKeepsLastGoodAcrossRounds(t *testing.T) {
 	calls := 0
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = &mock.PodRepository{ListFn: onePod}
-		s.deploymentRepo = &mock.DeploymentRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Deployment, error) {
+		s.kinds.Pods = &mock.PodRepository{ListFn: onePod}
+		s.kinds.Deployments = &mock.DeploymentRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Deployment, error) {
 			calls++
 			switch calls {
 			case 1:
@@ -309,7 +311,7 @@ func TestCollect_FirstRoundFailure(t *testing.T) {
 	}}
 
 	t.Run("Pod 失败则不产出", func(t *testing.T) {
-		svc := newTestService(func(s *snapshotService) { s.podRepo = failingPods })
+		svc := newTestService(func(s *snapshotService) { s.kinds.Pods = failingPods })
 		if _, err := svc.Collect(context.Background()); err == nil {
 			t.Fatal("期望返回错误")
 		}
@@ -317,8 +319,8 @@ func TestCollect_FirstRoundFailure(t *testing.T) {
 
 	t.Run("Ingress 失败照常产出", func(t *testing.T) {
 		svc := newTestService(func(s *snapshotService) {
-			s.podRepo = &mock.PodRepository{ListFn: onePod}
-			s.ingressRepo = failingIngresses
+			s.kinds.Pods = &mock.PodRepository{ListFn: onePod}
+			s.kinds.Ingresses = failingIngresses
 		})
 		snapshot, err := svc.Collect(context.Background())
 		if err != nil {
@@ -357,9 +359,9 @@ func TestCollect_AllEmpty(t *testing.T) {
 	}
 
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = podRepo
-		s.nodeRepo = nodeRepo
-		s.namespaceRepo = namespaceRepo
+		s.kinds.Pods = podRepo
+		s.kinds.Nodes = nodeRepo
+		s.kinds.Namespaces = namespaceRepo
 	})
 
 	snapshot, err := svc.Collect(context.Background())
@@ -620,7 +622,7 @@ func TestGetOTelSnapshot_CacheExpiry(t *testing.T) {
 
 func TestCollect_SnapshotSummaryGenerated(t *testing.T) {
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = &mock.PodRepository{
+		s.kinds.Pods = &mock.PodRepository{
 			ListFn: func(_ context.Context, _ string, _ model.ListOptions) ([]cluster.Pod, error) {
 				return []cluster.Pod{
 					{Summary: cluster.PodSummary{Name: "p1", Namespace: "default"}, Status: cluster.PodStatus{Phase: "Running"}},
@@ -628,7 +630,7 @@ func TestCollect_SnapshotSummaryGenerated(t *testing.T) {
 				}, nil
 			},
 		}
-		s.nodeRepo = &mock.NodeRepository{
+		s.kinds.Nodes = &mock.NodeRepository{
 			ListFn: func(_ context.Context, _ model.ListOptions) ([]cluster.Node, error) {
 				return []cluster.Node{
 					{Summary: cluster.NodeSummary{Name: "n1", Ready: "True"}},
@@ -636,7 +638,7 @@ func TestCollect_SnapshotSummaryGenerated(t *testing.T) {
 				}, nil
 			},
 		}
-		s.namespaceRepo = &mock.NamespaceRepository{
+		s.kinds.Namespaces = &mock.NamespaceRepository{
 			ListFn: func(_ context.Context, _ model.ListOptions) ([]cluster.Namespace, error) {
 				return []cluster.Namespace{
 					{Summary: cluster.NamespaceSummary{Name: "default"}},
@@ -674,8 +676,8 @@ func commonMeta(name, namespace string) kube.CommonMeta {
 func TestCollect_StaleKindsAreMarkedAndExpire(t *testing.T) {
 	calls := 0
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = &mock.PodRepository{ListFn: onePod}
-		s.deploymentRepo = &mock.DeploymentRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Deployment, error) {
+		s.kinds.Pods = &mock.PodRepository{ListFn: onePod}
+		s.kinds.Deployments = &mock.DeploymentRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Deployment, error) {
 			calls++
 			if calls == 1 {
 				return []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "old"}}}, nil

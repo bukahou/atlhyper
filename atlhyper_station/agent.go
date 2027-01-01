@@ -95,8 +95,8 @@ func New() (*Agent, error) {
 	masterGw := gateway.NewMasterGateway(cfg.Master.URL, cfg.Agent.ClusterID, cfg.Master.Token, cfg.Timeout.HTTPClient)
 
 	// 3. 初始化 Repository (数据访问层)
-	repos := initRepositories(k8sClient)
-	routeRepo := k8srepo.NewRouteRepository(k8sClient, repos.ingress, repos.service)
+	kinds := newKindRepositories(k8sClient)
+	routeRepo := k8srepo.NewRouteRepository(k8sClient, kinds.Ingresses, kinds.Services)
 	platformSvc, err := newPlatformChecks(k8sClient, cfg.Agent)
 	if err != nil {
 		return nil, err
@@ -135,8 +135,8 @@ func New() (*Agent, error) {
 			store = chquery.NewStoreGate(chClient)
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
-			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
-			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
+			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, kinds.Nodes)
+			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
@@ -156,7 +156,7 @@ func New() (*Agent, error) {
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probes := chquery.NewProbeQueryRepository(chClient)
 			probeQueryRepo = probes
-			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, repos.node, routeRepo), routeRepo, probes))
+			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
 		}
 	}
@@ -172,25 +172,14 @@ func New() (*Agent, error) {
 	}
 
 	// 4. 初始化 Service (业务逻辑层)
-	snapshotSvc := snapshotsvc.NewSnapshotService(
-		cfg.Agent.ClusterID,
-		repos.pod, repos.node, repos.deployment,
-		repos.statefulSet, repos.daemonSet, repos.replicaSet,
-		repos.service, repos.ingress, repos.configMap,
-		repos.secret, repos.namespace, repos.event,
-		repos.job, repos.cronJob, repos.pv, repos.pvc,
-		repos.resourceQuota, repos.limitRange,
-		repos.networkPolicy, repos.serviceAccount,
-		routeRepo,
-		dashboardRepo,
-		conc,
-		probeQueryRepo, // SLO 扣掉自己的外部探测
-		snapshotOpts...,
-	)
+	snapshotSvc := snapshotsvc.NewSnapshotService(snapshotsvc.Deps{
+		ClusterID: cfg.Agent.ClusterID, Kinds: kinds, Routes: routeRepo,
+		Dashboard: dashboardRepo, Concentrator: conc, ProbeCounter: probeQueryRepo,
+	}, snapshotOpts...)
 
 	commandSvc := commandsvc.NewCommandService(
 		cfg.Agent.ClusterID,
-		repos.pod, repos.generic,
+		kinds.Pods, k8srepo.NewGenericRepository(k8sClient),
 		traceQueryRepo, logQueryRepo, metricsQueryRepo, capacityQueryRepo, probeQueryRepo,
 		commandOpts...,
 	)
@@ -241,7 +230,7 @@ func New() (*Agent, error) {
 		chClient:      chClient,
 		memory:        memory,
 		store:         store,
-		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv},
+		contractWith:  chquery.ContractObjects{Nodes: kinds.Nodes, Pods: kinds.Pods, Volumes: kinds.PersistentVolumes},
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,

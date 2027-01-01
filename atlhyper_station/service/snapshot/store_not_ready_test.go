@@ -21,7 +21,7 @@ func TestCollect_StoreNotReady(t *testing.T) {
 	var counts dedupCounters
 	store := &switchStore{}
 	s := newTestService(func(s *snapshotService) {
-		s.podRepo = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
+		s.kinds.Pods = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
 			return []cluster.Pod{{Summary: cluster.PodSummary{Name: "checkout-1", Namespace: "shop"}}}, nil
 		}}
 		with := newDedupService(&counts, []metrics.NodeMetrics{{NodeName: "node-1"}}, nil)

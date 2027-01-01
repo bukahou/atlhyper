@@ -25,7 +25,7 @@ func (f *fakePlatform) Latest() *cluster.PlatformChecks          { return f.late
 func TestCollect_PlatformChecks(t *testing.T) {
 	checks := &fakePlatform{latest: &cluster.PlatformChecks{CheckedAt: time.Now(), FromNode: "node-1"}}
 	svc := newTestService(func(s *snapshotService) {
-		s.podRepo = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
+		s.kinds.Pods = &mock.PodRepository{ListFn: func(context.Context, string, model.ListOptions) ([]cluster.Pod, error) {
 			return []cluster.Pod{{Summary: cluster.PodSummary{Name: "a", Namespace: "shop"}}}, nil
 		}}
 	}, WithPlatformChecks(checks))
