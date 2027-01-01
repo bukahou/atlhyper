@@ -53,10 +53,10 @@ export function storedBudget(host: string, window: Stored, kept: Kept): Schemas[
   return { host, windowDays: 7, stepSeconds: DAY, history };
 }
 
-/** 存着的没有平均延迟、没有按方法的分布，状态码只分三类 */
+/** 存着的状态码只分三类 */
 export function storedLatency(domain: string): Schemas["SLOV2LatencyDistributionResponse"] {
   return {
-    domain, totalRequests: 6_000_000, p50LatencyMs: 62, p95LatencyMs: 240, p99LatencyMs: 420, avgLatencyMs: null, estimated: false, methods: [],
+    domain, totalRequests: 6_000_000, estimated: false,
     statusCodes: [{ code: "2xx/3xx", count: 5_990_000 }, { code: "4xx", count: 5600 }, { code: "5xx", count: 4400 }],
     buckets: [25, 50, 100, 250, 500, 1000, 2500].map((le, i) => ({ le, count: [900_000, 1_900_000, 1_800_000, 1_110_000, 230_000, 50_000, 10_000][i], inf: false })),
     backends: [{ namespace: "shop", service: "web", pageService: "web", requests: 6_000_000, errors5xx: 4400, sharePct: 100 }],

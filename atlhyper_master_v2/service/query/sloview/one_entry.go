@@ -79,8 +79,5 @@ func Latency(ctx context.Context, src Source, clusterID, host, timeRange string,
 		}
 	}
 	resp := LatencyDistribution(host, items, e.keys, page)
-	if slomodel.IsLongWindow(timeRange) {
-		resp.AvgLatencyMs = nil
-	}
 	return &resp, nil
 }

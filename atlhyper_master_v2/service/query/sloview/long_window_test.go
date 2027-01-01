@@ -289,20 +289,15 @@ func TestLongWindow_BudgetCurve(t *testing.T) {
 	}
 }
 
-// 延迟与状态码的分布也由存着的给：平均没存，不写成 0；4xx、5xx 之外的合在一起
+// 延迟与状态码的分布也由存着的给；4xx、5xx 之外的合在一起
 func TestLongWindow_Latency(t *testing.T) {
 	src := longWorld(7, 7, time.Now())
 	got, err := Latency(context.Background(), src, "c1", "bad.example.com", "30d", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.TotalRequests != 16800 || got.AvgLatencyMs != nil || got.P95LatencyMs < 100 || got.P95LatencyMs > 300 || len(got.StatusCodes) != 2 || got.StatusCodes[0].Code != slomodel.StatusClassRest {
+	if got.TotalRequests != 16800 || len(got.Buckets) == 0 || len(got.StatusCodes) != 2 || got.StatusCodes[0].Code != slomodel.StatusClassRest {
 		t.Errorf("%+v", got)
-	}
-	src.otel.SLOWindows["7d"].Current[1].AvgMs = 123
-	short, err := Latency(context.Background(), src, "c1", "bad.example.com", "7d", nil)
-	if err != nil || short.AvgLatencyMs == nil || *short.AvgLatencyMs != 123 {
-		t.Errorf("7 天照旧有平均：%+v %v", short.AvgLatencyMs, err)
 	}
 }
 

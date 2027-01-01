@@ -39,7 +39,6 @@
 
 === GET /api/v2/slo/domains/latency → 200 ===
 {
-  "avgLatencyMs": 56,
   "backends": [
     {
       "errors5xx": 0,
@@ -59,15 +58,6 @@
   ],
   "domain": "shop.example.com",
   "estimated": true,
-  "methods": [
-    {
-      "count": 9,
-      "method": "method"
-    }
-  ],
-  "p50LatencyMs": 11,
-  "p95LatencyMs": 10,
-  "p99LatencyMs": 14,
   "statusCodes": [
     {
       "code": "code",

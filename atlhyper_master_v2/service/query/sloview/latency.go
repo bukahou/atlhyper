@@ -9,16 +9,13 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// LatencyDistribution 合并这个域名背后各服务的入口统计（延迟分布、方法、状态码、按后端拆开的 5xx）；没有请求时各分布是空数组（不是 null）。
+// LatencyDistribution 合并这个域名背后各服务的入口统计（延迟分布、状态码、按后端拆开的 5xx）；没有请求时各分布是空数组（不是 null）。
 // SLO 页与 AI 的入口 SLO 工具用同一个。
 // page 给后端服务的服务页名字（namespace/name，见 service.QueryServices.ServicePageRef）；nil 时就是服务自己的名字
 func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, serviceKeys map[string]bool, page func(ref string) string) model.LatencyDistributionResponse {
 	// 合并所有 service 的 IngressSLO 数据
 	var totalRequests int64
-	var totalRPS float64
-	var weightedP50, weightedP95, weightedP99, weightedAvg float64
-	var matched []slomodel.IngressSLO // 这个域名下的服务：分位数按它们的延迟桶相加后取
-	methods := []model.MethodBreakdown{}
+	var matched []slomodel.IngressSLO // 这个域名下的服务
 	statusCodes := []model.StatusCodeBreakdown{}
 	buckets := []model.LatencyBucket{}
 
@@ -27,7 +24,6 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 
 	// 聚合 map
 	statusMap := make(map[string]int64)
-	methodMap := make(map[string]int64)
 	bucketMap := make(map[float64]int64) // le → count（有上界的桶）
 	var overflow int64                   // 超出最后一个边界的
 	var lastBound float64
@@ -38,11 +34,6 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 		}
 
 		totalRequests += ing.TotalRequests
-		totalRPS += ing.RPS
-		weightedP50 += ing.P50Ms * float64(ing.TotalRequests)
-		weightedP95 += ing.P95Ms * float64(ing.TotalRequests)
-		weightedP99 += ing.P99Ms * float64(ing.TotalRequests)
-		weightedAvg += ing.AvgMs * float64(ing.TotalRequests)
 		matched = append(matched, ing)
 
 		// 聚合状态码；同时按后端记 5xx
@@ -75,24 +66,6 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 			bucketMap[b.LE] += b.Count
 			lastBound = max(lastBound, b.LE)
 		}
-
-		// 聚合方法分布
-		for _, m := range ing.Methods {
-			methodMap[m.Method] += m.Count
-		}
-	}
-
-	// 计算加权平均
-	var p50, p95, p99, avg int
-	if totalRequests > 0 {
-		p50 = int(weightedP50 / float64(totalRequests))
-		p95 = int(weightedP95 / float64(totalRequests))
-		p99 = int(weightedP99 / float64(totalRequests))
-		// 各服务的延迟桶相加后取分位；有请求却没有桶时留上面按请求量加权的近似
-		if q, ok := slomodel.MergedPercentiles(matched, 0.50, 0.95, 0.99); ok {
-			p50, p95, p99 = int(q[0]), int(q[1]), int(q[2])
-		}
-		avg = int(weightedAvg / float64(totalRequests))
 	}
 
 	// 构建状态码分布（按 code 升序）
@@ -128,23 +101,12 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 		return a.Namespace+"/"+a.Service < b.Namespace+"/"+b.Service
 	})
 
-	// 构建方法分布（按方法名排序）
-	for method, count := range methodMap {
-		methods = append(methods, model.MethodBreakdown{Method: method, Count: count})
-	}
-	sort.Slice(methods, func(i, j int) bool { return methods[i].Method < methods[j].Method })
-
 	estimated, _ := slomodel.P95Floor(matched)
 	return model.LatencyDistributionResponse{
 		Domain:        domain,
 		Estimated:     estimated,
 		TotalRequests: totalRequests,
-		P50LatencyMs:  p50,
-		P95LatencyMs:  p95,
-		P99LatencyMs:  p99,
-		AvgLatencyMs:  &avg,
 		Buckets:       buckets,
-		Methods:       methods,
 		StatusCodes:   statusCodes,
 		Backends:      backends,
 	}

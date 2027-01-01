@@ -17194,33 +17194,19 @@ components:
     SLOV2LatencyDistributionResponse:
       type: object
       additionalProperties: false
-      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, estimated, buckets, methods, statusCodes, backends]
+      required: [domain, totalRequests, estimated, buckets, statusCodes, backends]
       properties:
         domain:
           type: string
         totalRequests:
           type: integer
-        p50LatencyMs:
-          type: integer
-        p95LatencyMs:
-          type: integer
-        p99LatencyMs:
-          type: integer
-        avgLatencyMs:
-          type: integer
-          nullable: true
-          description: 看 30 天、90 天时没存着，为 null
         estimated:
           type: boolean
-          description: 入口的耗时只分很少几档：分位数是估的，平均不受影响
+          description: 入口的耗时只分很少几档：分位数是估的
         buckets:
           type: array
           items:
             $ref: '#/components/schemas/SLOV2LatencyBucket'
-        methods:
-          type: array
-          items:
-            $ref: '#/components/schemas/SLOV2MethodBreakdown'
         statusCodes:
           type: array
           items:
@@ -17249,15 +17235,6 @@ components:
         sharePct:
           type: number
           description: 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0
-    SLOV2MethodBreakdown:
-      type: object
-      additionalProperties: false
-      required: [method, count]
-      properties:
-        method:
-          type: string
-        count:
-          type: integer
     SLOV2StatusCodeBreakdown:
       type: object
       additionalProperties: false

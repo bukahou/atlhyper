@@ -8450,15 +8450,9 @@ export interface components {
         SLOV2LatencyDistributionResponse: {
             domain: string;
             totalRequests: number;
-            p50LatencyMs: number;
-            p95LatencyMs: number;
-            p99LatencyMs: number;
-            /** @description 看 30 天、90 天时没存着，为 null */
-            avgLatencyMs: number | null;
-            /** @description 入口的耗时只分很少几档：分位数是估的，平均不受影响 */
+            /** @description 入口的耗时只分很少几档：分位数是估的 */
             estimated: boolean;
             buckets: components["schemas"]["SLOV2LatencyBucket"][];
-            methods: components["schemas"]["SLOV2MethodBreakdown"][];
             statusCodes: components["schemas"]["SLOV2StatusCodeBreakdown"][];
             /** @description 这个域名背后各后端服务的请求与 5xx，5xx 多的在前 */
             backends: components["schemas"]["SLOV2BackendErrors"][];
@@ -8472,10 +8466,6 @@ export interface components {
             errors5xx: number;
             /** @description 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0 */
             sharePct: number;
-        };
-        SLOV2MethodBreakdown: {
-            method: string;
-            count: number;
         };
         SLOV2StatusCodeBreakdown: {
             /** @description 2xx / 3xx / 4xx / 5xx；看 30 天、90 天时只存了 4xx 与 5xx 各几个，其余的合在一起写作 2xx/3xx */
