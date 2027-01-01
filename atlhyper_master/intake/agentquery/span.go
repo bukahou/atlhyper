@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -20,13 +21,13 @@ func startQuerySpan(ctx context.Context, action string, params map[string]any) (
 	return tracer.Start(ctx, "query "+command.QueryName(action, params), trace.WithSpanKind(trace.SpanKindInternal))
 }
 
-// endQuerySpan asked 为假：没有另发指令，等的是同时到达的同一条查询，链到那一次的段。失败时记类别，⛔ 不记原文
+// endQuerySpan asked 为假：没有另发指令，等的是同时到达的同一条查询，链到那一次的段。失败时记类别，⛔ 不记原文；等的人走了不算失败
 func endQuerySpan(span trace.Span, asked bool, answeredBy trace.SpanContext, err error) {
 	span.SetAttributes(attribute.Bool(apm.AtlHyperAttrQueryShared, !asked))
 	if !asked && answeredBy.IsValid() {
 		span.AddLink(trace.Link{SpanContext: answeredBy})
 	}
-	if err != nil {
+	if err != nil && !logger.Canceled(err) {
 		kind := FailureOf(err)
 		span.SetAttributes(attribute.String(apm.AttrErrorType, kind))
 		span.SetStatus(codes.Error, kind)
