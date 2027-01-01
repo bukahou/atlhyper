@@ -30,13 +30,11 @@ type Dialect struct {
 	aiopsGraph    *aIOpsGraphDialect
 	aiopsIncident *aIOpsIncidentDialect
 
-	gitHubInstall  *gitHubInstallDialect
-	changeEvent    *changeEventDialect
-	actionPlan     *actionPlanDialect
-	incidentOwner  *incidentOwnerDialect
-	aiAutonomy     *aiAutonomyDialect
-	alertCondition *alertConditionDialect
-	postmortem     *postmortemDialect
+	gitHubInstall *gitHubInstallDialect
+	actionPlan    *actionPlanDialect
+	incidentOwner *incidentOwnerDialect
+	aiAutonomy    *aiAutonomyDialect
+	postmortem    *postmortemDialect
 }
 
 // NewDialect 创建 SQLite 方言
@@ -59,13 +57,11 @@ func NewDialect() *Dialect {
 		aiopsGraph:    &aIOpsGraphDialect{},
 		aiopsIncident: &aIOpsIncidentDialect{},
 
-		gitHubInstall:  &gitHubInstallDialect{},
-		changeEvent:    &changeEventDialect{},
-		actionPlan:     &actionPlanDialect{},
-		incidentOwner:  &incidentOwnerDialect{},
-		aiAutonomy:     &aiAutonomyDialect{},
-		alertCondition: &alertConditionDialect{},
-		postmortem:     &postmortemDialect{},
+		gitHubInstall: &gitHubInstallDialect{},
+		actionPlan:    &actionPlanDialect{},
+		incidentOwner: &incidentOwnerDialect{},
+		aiAutonomy:    &aiAutonomyDialect{},
+		postmortem:    &postmortemDialect{},
 	}
 }
 
@@ -88,11 +84,9 @@ func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiops
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 
 func (d *Dialect) GitHubInstall() database.GitHubInstallDialect   { return d.gitHubInstall }
-func (d *Dialect) ChangeEvent() database.ChangeEventDialect       { return d.changeEvent }
 func (d *Dialect) ActionPlan() database.ActionPlanDialect         { return d.actionPlan }
 func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect   { return d.incidentOwner }
 func (d *Dialect) AIAutonomy() database.AIAutonomyDialect         { return d.aiAutonomy }
-func (d *Dialect) AlertCondition() database.AlertConditionDialect { return d.alertCondition }
 func (d *Dialect) Postmortem() database.IncidentPostmortemDialect { return d.postmortem }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)

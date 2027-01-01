@@ -12,11 +12,3 @@ func (d *aIOpsIncidentDialect) UpsertRecovery(rec *database.AIOpsIncidentRecover
 		ON CONFLICT(incident_id) DO UPDATE SET at = excluded.at, basis = excluded.basis`,
 		[]any{rec.IncidentID, portable.UTCStamp(rec.At), rec.Basis}
 }
-
-func (d *aIOpsIncidentDialect) DeleteRecovery(incidentID string) (string, []any) {
-	return `DELETE FROM aiops_incident_recoveries WHERE incident_id = ?`, []any{incidentID}
-}
-
-func (d *aIOpsIncidentDialect) SelectRecovery(incidentID string) (string, []any) {
-	return `SELECT at, basis FROM aiops_incident_recoveries WHERE incident_id = ?`, []any{incidentID}
-}

@@ -15,3 +15,5 @@ func (Dialect) Command() database.CommandDialect                 { return &comma
 func (Dialect) AIConversation() database.AIConversationDialect   { return &aiConversationDialect{} }
 func (Dialect) AIKey() database.AIKeyDialect                     { return &aiKeyDialect{} }
 func (Dialect) AIProviderModel() database.AIProviderModelDialect { return &aiProviderModelDialect{} }
+func (Dialect) ChangeEvent() database.ChangeEventDialect         { return &changeEventDialect{} }
+func (Dialect) AlertCondition() database.AlertConditionDialect   { return &alertConditionDialect{} }

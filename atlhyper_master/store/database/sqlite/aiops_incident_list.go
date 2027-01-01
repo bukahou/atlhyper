@@ -5,9 +5,9 @@ package sqlite
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 func (d *aIOpsIncidentDialect) SelectIncidents(opts database.AIOpsIncidentQueryOpts) (string, []any) {
@@ -16,38 +16,6 @@ func (d *aIOpsIncidentDialect) SelectIncidents(opts database.AIOpsIncidentQueryO
 
 func (d *aIOpsIncidentDialect) CountIncidents(opts database.AIOpsIncidentQueryOpts) (string, []any) {
 	return buildIncidentListQuery("", opts, true)
-}
-
-// isExpected 现在按计划内算的：标了计划内、还没转成正常故障
-const isExpected = `(expected_kind != '' AND expected_overdue_at IS NULL)`
-
-// notExpected 接在统计的条件后面：计划内的中断不算进去，转成正常故障后才算
-const notExpected = ` AND NOT ` + isExpected
-
-func (d *aIOpsIncidentDialect) SelectIncidentsByEntity(clusterID string, entityKeys []string, since time.Time) (string, []any) {
-	sinceStr := database.Stamp(since)
-	in := strings.TrimSuffix(strings.Repeat("?,", len(entityKeys)), ",")
-	args := []any{clusterID, sinceStr}
-	for _, k := range entityKeys {
-		args = append(args, k)
-	}
-	for _, k := range entityKeys {
-		args = append(args, k)
-	}
-	return `SELECT ` + d.IncidentColumns("i.") + `
-		FROM aiops_incidents i
-		WHERE i.cluster_id = ? AND i.started_at >= ?
-			AND (i.subject IN (` + in + `) OR EXISTS (
-				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key IN (` + in + `)))
-		ORDER BY i.started_at DESC`, args
-}
-
-func (d *aIOpsIncidentDialect) SelectHavingTimeline(eventType string, incidentIDs ...string) (string, []any) {
-	args := []any{eventType}
-	for _, id := range incidentIDs {
-		args = append(args, id)
-	}
-	return "SELECT DISTINCT incident_id FROM aiops_incident_timeline WHERE event_type = ? AND incident_id IN (" + spacedPlaceholders(len(incidentIDs)) + ")", args
 }
 
 // lastActiveExpr 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（时间都是 UTC 的 RFC 3339 串，按字符串比）
@@ -100,13 +68,13 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, resolvedStates)
 	}
 	if opts.Unowned {
-		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)", "NOT "+isExpected) // 计划内的中断不需要认领
+		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)", "NOT "+portable.IsExpected) // 计划内的中断不需要认领
 	}
 	switch opts.Expected {
 	case database.ExpectedExclude:
-		conditions = append(conditions, "NOT "+isExpected)
+		conditions = append(conditions, "NOT "+portable.IsExpected)
 	case database.ExpectedOnly:
-		conditions = append(conditions, isExpected)
+		conditions = append(conditions, portable.IsExpected)
 	}
 	if opts.Open {
 		conditions = append(conditions, "state != 'stable'", "resolved_at IS NULL")
@@ -117,24 +85,24 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		args = append(args, globLiteral(ns)+"/*/*")
 	}
 	if opts.Among != nil {
-		conditions = append(conditions, "id IN ("+spacedPlaceholders(len(opts.Among))+")")
+		conditions = append(conditions, "id IN ("+portable.SpacedPlaceholders(len(opts.Among))+")")
 		for _, id := range opts.Among {
 			args = append(args, id)
 		}
 	}
 	if opts.PostmortemPending {
-		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + spacedPlaceholders(len(opts.PostmortemPendingStatuses)) + "))"
+		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + portable.SpacedPlaceholders(len(opts.PostmortemPendingStatuses)) + "))"
 		for _, s := range opts.PostmortemPendingStatuses {
 			args = append(args, s)
 		}
 		pending := recorded
 		if len(opts.PostmortemRequiredSeverities) > 0 {
-			pending = "(" + recorded + " OR (id NOT IN (SELECT incident_id FROM incident_postmortems) AND severity IN (" + spacedPlaceholders(len(opts.PostmortemRequiredSeverities)) + ")))"
+			pending = "(" + recorded + " OR (id NOT IN (SELECT incident_id FROM incident_postmortems) AND severity IN (" + portable.SpacedPlaceholders(len(opts.PostmortemRequiredSeverities)) + ")))"
 			for _, s := range opts.PostmortemRequiredSeverities {
 				args = append(args, s)
 			}
 		}
-		conditions = append(conditions, resolvedStates, pending, "NOT "+isExpected) // 计划内的中断不需要复盘
+		conditions = append(conditions, resolvedStates, pending, "NOT "+portable.IsExpected) // 计划内的中断不需要复盘
 	}
 
 	where := ""
@@ -160,14 +128,6 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	}
 
 	return query, args
-}
-
-// spacedPlaceholders n 个 ?，逗号加空格分隔；n 为 0 时给 NULL（IN (NULL) 什么都不匹配）
-func spacedPlaceholders(n int) string {
-	if n == 0 {
-		return "NULL"
-	}
-	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }
 
 // globLiteral 把字符串里 GLOB 的通配符写成字面量（[*] [?] [[]）

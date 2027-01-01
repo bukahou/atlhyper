@@ -1,4 +1,4 @@
-package sqlite
+package portable
 
 import (
 	"database/sql"
@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type alertConditionDialect struct{}
@@ -32,14 +31,14 @@ func (d *alertConditionDialect) Count(clusterID string) (string, []any) {
 func (d *alertConditionDialect) Insert(c *database.AlertCondition) (string, []any) {
 	return `INSERT INTO alert_conditions (` + alertConditionColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{c.ID, c.ClusterID, c.Name, c.Source, c.TargetJSON, c.Metric, c.Op, c.Threshold, c.Unit, c.ForSeconds, c.Severity,
-			portable.BoolToInt(c.Enabled), c.CreatedBy, portable.UTCStamp(c.CreatedAt), portable.UTCStamp(c.UpdatedAt)}
+			BoolToInt(c.Enabled), c.CreatedBy, UTCStamp(c.CreatedAt), UTCStamp(c.UpdatedAt)}
 }
 
 func (d *alertConditionDialect) Update(c *database.AlertCondition) (string, []any) {
 	return `UPDATE alert_conditions SET cluster_id = ?, name = ?, source = ?, target_json = ?, metric = ?, op = ?, threshold = ?, unit = ?,
 		for_seconds = ?, severity = ?, enabled = ?, updated_at = ? WHERE id = ?`,
 		[]any{c.ClusterID, c.Name, c.Source, c.TargetJSON, c.Metric, c.Op, c.Threshold, c.Unit, c.ForSeconds, c.Severity,
-			portable.BoolToInt(c.Enabled), portable.UTCStamp(c.UpdatedAt), c.ID}
+			BoolToInt(c.Enabled), UTCStamp(c.UpdatedAt), c.ID}
 }
 
 func (d *alertConditionDialect) Delete(id string) (string, []any) {
@@ -78,15 +77,15 @@ func (d *alertConditionDialect) DeleteAllProgress() (string, []any) {
 func (d *alertConditionDialect) InsertProgress(p *database.AlertConditionProgress) (string, []any, error) {
 	stamps := make([]string, len(p.Occurrences))
 	for i, at := range p.Occurrences {
-		stamps[i] = portable.UTCStamp(at)
+		stamps[i] = UTCStamp(at)
 	}
 	occurrences, err := json.Marshal(stamps)
 	if err != nil {
 		return "", nil, err
 	}
 	return `INSERT INTO alert_condition_progress (` + alertConditionProgressColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{p.ConditionID, p.ClusterID, p.Phase, portable.NullableStamp(p.BreachSince), portable.NullableStamp(p.ClearSince), portable.NullableStamp(p.RecoveringAt),
-			p.IncidentID, p.Recurrence, string(occurrences), p.Subject, p.RootCause, p.Severity, portable.UTCStamp(p.EvaluatedAt), p.DetectorKey, p.DetectorTarget}, nil
+		[]any{p.ConditionID, p.ClusterID, p.Phase, NullableStamp(p.BreachSince), NullableStamp(p.ClearSince), NullableStamp(p.RecoveringAt),
+			p.IncidentID, p.Recurrence, string(occurrences), p.Subject, p.RootCause, p.Severity, UTCStamp(p.EvaluatedAt), p.DetectorKey, p.DetectorTarget}, nil
 }
 
 func (d *alertConditionDialect) ScanProgress(rows *sql.Rows) (*database.AlertConditionProgress, error) {
@@ -97,7 +96,7 @@ func (d *alertConditionDialect) ScanProgress(rows *sql.Rows) (*database.AlertCon
 		&occurrences, &p.Subject, &p.RootCause, &p.Severity, &evaluated, &p.DetectorKey, &p.DetectorTarget); err != nil {
 		return nil, err
 	}
-	p.BreachSince, p.ClearSince, p.RecoveringAt = portable.ParseNullableStamp(breach), portable.ParseNullableStamp(clear), portable.ParseNullableStamp(recovering)
+	p.BreachSince, p.ClearSince, p.RecoveringAt = ParseNullableStamp(breach), ParseNullableStamp(clear), ParseNullableStamp(recovering)
 	var stamps []string
 	if err := json.Unmarshal([]byte(occurrences), &stamps); err != nil {
 		return nil, fmt.Errorf("alert_condition_progress.occurrences %q: %w", occurrences, err)
