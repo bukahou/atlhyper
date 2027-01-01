@@ -1,16 +1,15 @@
-package sqlite
+package portable
 
 import (
 	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type entryComponentDialect struct{}
 
-func (d *Dialect) EntryComponent() database.EntryComponentDialect { return &entryComponentDialect{} }
+func (Dialect) EntryComponent() database.EntryComponentDialect { return &entryComponentDialect{} }
 
 const entryComponentColumns = `id, cluster_id, namespace, kind, name, note, created_by, created_at`
 
@@ -31,7 +30,7 @@ func (d *entryComponentDialect) Exists(c *database.EntryComponent) (string, []an
 func (d *entryComponentDialect) Insert(c *database.EntryComponent) (string, []any) {
 	return `INSERT INTO cluster_entry_components (cluster_id, namespace, kind, name, note, created_by, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name, c.Note, c.CreatedBy, portable.UTCStamp(c.CreatedAt)}
+		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name, c.Note, c.CreatedBy, UTCStamp(c.CreatedAt)}
 }
 
 func (d *entryComponentDialect) Delete(clusterID string, id int64) (string, []any) {
