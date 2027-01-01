@@ -10,5 +10,8 @@ import "AtlHyper/atlhyper_master/store/database"
 // Dialect 整张表的语句都通用的那几张；只有一部分通用的，方言自己的那张表嵌着这里的同名类型
 type Dialect struct{}
 
-func (Dialect) UserIdentity() database.UserIdentityDialect { return &userIdentityDialect{} }
-func (Dialect) Command() database.CommandDialect           { return &commandDialect{} }
+func (Dialect) UserIdentity() database.UserIdentityDialect       { return &userIdentityDialect{} }
+func (Dialect) Command() database.CommandDialect                 { return &commandDialect{} }
+func (Dialect) AIConversation() database.AIConversationDialect   { return &aiConversationDialect{} }
+func (Dialect) AIKey() database.AIKeyDialect                     { return &aiKeyDialect{} }
+func (Dialect) AIProviderModel() database.AIProviderModelDialect { return &aiProviderModelDialect{} }

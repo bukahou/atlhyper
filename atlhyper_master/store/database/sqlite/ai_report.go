@@ -2,15 +2,13 @@
 package sqlite
 
 import (
-	"database/sql"
-	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type aiReportDialect struct{}
+type aiReportDialect struct{ portable.AIReportDialect }
 
 // insertAIReport 写一行（列与 aiReportValues 同一个次序），后面接 VALUES 或 SELECT
 const (
@@ -55,10 +53,6 @@ func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
 	return selectAIReportColumns + ` FROM ai_reports WHERE id = ?`, []any{id}
 }
 
-func (d *aiReportDialect) DeleteBefore(before time.Time) (string, []any) {
-	return `DELETE FROM ai_reports WHERE created_at < ?`, []any{portable.UTCStamp(before)}
-}
-
 // stepRounds 一份报告的调查步骤逐轮展开（不是合法 JSON 数组时为空）；stepCalls 一轮里的调用（不是对象数组时为空）
 const (
 	stepRounds = `json_each(CASE WHEN json_valid(investigation_steps) AND json_type(investigation_steps) = 'array' THEN investigation_steps ELSE '[]' END)`
@@ -86,78 +80,8 @@ func (d *aiReportDialect) ClearStepContentBefore(before time.Time) (string, []an
 	WHERE created_at < ? AND EXISTS (SELECT 1 FROM ` + stepRounds + ` rd, ` + stepCalls + ` c WHERE ` + expiredStepCall + `)`, []any{portable.UTCStamp(before)}
 }
 
-func (d *aiReportDialect) ClearOutdated(id int64, from string) (string, []any) {
-	return `UPDATE ai_reports SET outdated = '' WHERE id = ? AND outdated = ?`, []any{id, from}
-}
-
 func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []any) {
 	return `UPDATE ai_reports SET trigger = ? WHERE id = ? AND trigger = ?`, []any{to, id, from}
-}
-
-func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
-	r := &database.AIReport{}
-	var incidentID sql.NullString
-	var evidenceAt, createdAt string
-	var summary, rootCause, recommendations, similar sql.NullString
-	var steps, evidence sql.NullString
-	var providerName, model sql.NullString
-
-	err := rows.Scan(&r.ID, &incidentID, &r.ClusterID, &r.Role, &r.Trigger,
-		&summary, &rootCause, &recommendations, &similar,
-		&steps, &evidence, &r.Findings, &r.Proposals, &r.RequestedBy, &r.Note,
-		&r.IncidentSeverity, &r.IncidentMembers,
-		&providerName, &model, &r.InputTokens, &r.OutputTokens, &r.DurationMs,
-		&evidenceAt, &r.Outdated, &createdAt)
-	if err != nil {
-		return nil, err
-	}
-
-	if incidentID.Valid {
-		r.IncidentID = incidentID.String
-	}
-	if summary.Valid {
-		r.Summary = summary.String
-	}
-	if rootCause.Valid {
-		r.RootCauseAnalysis = rootCause.String
-	}
-	if recommendations.Valid {
-		r.Recommendations = recommendations.String
-	}
-	if similar.Valid {
-		r.SimilarIncidents = similar.String
-	}
-	if steps.Valid {
-		r.InvestigationSteps = steps.String
-	}
-	if evidence.Valid {
-		r.EvidenceChain = evidence.String
-	}
-	if providerName.Valid {
-		r.ProviderName = providerName.String
-	}
-	if model.Valid {
-		r.Model = model.String
-	}
-	r.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	if r.EvidenceAt, err = portable.ParseOptionalStamp(evidenceAt); err != nil {
-		return nil, fmt.Errorf("ai_reports.evidence_at: %w", err)
-	}
-
-	return r, nil
-}
-
-func (d *aiReportDialect) SelectLatest(clusterID, role string) (string, []any) {
-	return `SELECT r.id, r.incident_id, COALESCE(r.summary, ''), COALESCE(r.root_cause_analysis, ''), r.findings FROM ai_reports r
-		JOIN (SELECT MAX(id) AS id FROM ai_reports WHERE cluster_id = ? AND role = ? AND incident_id != '' GROUP BY incident_id) latest ON latest.id = r.id`, []any{clusterID, role}
-}
-
-func (d *aiReportDialect) ScanLatest(rows *sql.Rows) (*database.AIReport, error) {
-	r := &database.AIReport{}
-	if err := rows.Scan(&r.ID, &r.IncidentID, &r.Summary, &r.RootCauseAnalysis, &r.Findings); err != nil {
-		return nil, err
-	}
-	return r, nil
 }
 
 // selectAIReportColumns 共用的 SELECT 列列表

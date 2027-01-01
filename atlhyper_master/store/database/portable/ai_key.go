@@ -1,10 +1,9 @@
-package sqlite
+package portable
 
 import (
 	"database/sql"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type aiKeyDialect struct{}
@@ -13,17 +12,17 @@ const selectAIKeyColumns = `SELECT id, name, provider, base_url, api_key, create
 
 func (d *aiKeyDialect) Insert(k *database.AIKey) (string, []any) {
 	return `INSERT INTO ai_keys (name, provider, base_url, api_key, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{k.Name, k.Provider, k.BaseURL, k.APIKey, portable.UTCStamp(k.CreatedAt), k.CreatedBy, portable.UTCStamp(k.UpdatedAt), k.UpdatedBy}
+		[]any{k.Name, k.Provider, k.BaseURL, k.APIKey, UTCStamp(k.CreatedAt), k.CreatedBy, UTCStamp(k.UpdatedAt), k.UpdatedBy}
 }
 
 func (d *aiKeyDialect) Replace(k *database.AIKey) (string, []any) {
 	return `UPDATE ai_keys SET name = ?, provider = ?, base_url = ?, api_key = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-		[]any{k.Name, k.Provider, k.BaseURL, k.APIKey, portable.UTCStamp(k.UpdatedAt), k.UpdatedBy, k.ID}
+		[]any{k.Name, k.Provider, k.BaseURL, k.APIKey, UTCStamp(k.UpdatedAt), k.UpdatedBy, k.ID}
 }
 
 func (d *aiKeyDialect) UpdateKeepingSecret(k, from *database.AIKey) (string, []any) {
 	return `UPDATE ai_keys SET name = ?, provider = ?, base_url = ?, updated_at = ?, updated_by = ? WHERE id = ? AND provider = ? AND base_url = ?`,
-		[]any{k.Name, k.Provider, k.BaseURL, portable.UTCStamp(k.UpdatedAt), k.UpdatedBy, k.ID, from.Provider, from.BaseURL}
+		[]any{k.Name, k.Provider, k.BaseURL, UTCStamp(k.UpdatedAt), k.UpdatedBy, k.ID, from.Provider, from.BaseURL}
 }
 
 func (d *aiKeyDialect) DeleteUnused(id int64) (string, []any) {
@@ -48,7 +47,7 @@ func (d *aiKeyDialect) ScanRow(rows *sql.Rows) (*database.AIKey, error) {
 	if err := rows.Scan(&k.ID, &k.Name, &k.Provider, &k.BaseURL, &k.APIKey, &createdAt, &k.CreatedBy, &updatedAt, &k.UpdatedBy); err != nil {
 		return nil, err
 	}
-	k.CreatedAt, k.UpdatedAt = portable.ParseStamp(createdAt), portable.ParseStamp(updatedAt)
+	k.CreatedAt, k.UpdatedAt = ParseStamp(createdAt), ParseStamp(updatedAt)
 	return k, nil
 }
 
