@@ -1,3 +1,9 @@
+// Package scenarios 只有测试：起一个模拟主控，把几个小时到几天的快照与读数按假时间放进去，看它开了什么事件、告诉了人什么。
+//
+//   - 台子：snapshot_flow_rig_test.go 起主控（接法从 wiring 取，与正式启动是同一份），detection_world_test.go 造集群，
+//     detection_run_test.go 放时间、收事件与通知，detection_score_test.go 对答案
+//   - 写好答案的情形在其余的 detection_*；随机生成的在 detection_random_*、detection_more_*、detection_claims_*
+//   - 从收快照到通知逐行对照的在 snapshot_flow_*
 package scenarios
 
 import (

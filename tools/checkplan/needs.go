@@ -42,7 +42,8 @@ var farFromPages = []string{
 var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config", "atlhyper_master/wiring"}
 
 // testedFrom 除了自己的测试，还由别的包的测试守着的包：改了它的程序，那几个包也跑。
-var testedFrom = map[string][]string{"atlhyper_master/wiring": {startupDir}}
+// 接线的子包由真的启动一遍的测试（最外面那个包）与模拟集群的台子两边用着
+var testedFrom = map[string][]string{"atlhyper_master/wiring": {startupDir, "atlhyper_master/scenarios"}}
 
 // needsOf 改了这些文件，重的几样各要跑什么
 func needsOf(root string, files []string) ([]need, error) {
