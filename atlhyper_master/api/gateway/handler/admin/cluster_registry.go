@@ -65,11 +65,6 @@ func NewClusterRegistryHandler(querySvc ClusterRegistryQuery, opsSvc ClusterRegi
 // List 集群管理页的全部行（已登记的 + 正在上报但未登记的）
 // GET /api/v2/admin/clusters
 func (h *ClusterRegistryHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	items, err := h.querySvc.ListClusterRegistry(r.Context())
 	if err != nil {
 		clusterRegistryLog.Error("获取集群列表失败", "err", err)
@@ -86,11 +81,6 @@ func (h *ClusterRegistryHandler) List(w http.ResponseWriter, r *http.Request) {
 // Register 登记集群
 // POST /api/v2/admin/clusters
 func (h *ClusterRegistryHandler) Register(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req model.RegisterClusterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		handler.WriteError(w, http.StatusBadRequest, "请求参数无效")
@@ -110,11 +100,6 @@ func (h *ClusterRegistryHandler) Register(w http.ResponseWriter, r *http.Request
 // UpdateProfile 修改显示名与描述
 // PUT /api/v2/admin/clusters/{clusterId}
 func (h *ClusterRegistryHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	clusterID := r.PathValue(clusterIDPathParam)
 	var req model.UpdateClusterProfileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -133,11 +118,6 @@ func (h *ClusterRegistryHandler) UpdateProfile(w http.ResponseWriter, r *http.Re
 // IssueToken 签发（或轮换）集群令牌。明文只在这一次响应里出现
 // POST /api/v2/admin/clusters/{clusterId}/token
 func (h *ClusterRegistryHandler) IssueToken(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	issued, err := h.opsSvc.IssueClusterToken(r.Context(), r.PathValue(clusterIDPathParam))
 	if err != nil {
 		h.writeOpsError(w, "签发令牌失败", err)
@@ -152,11 +132,6 @@ func (h *ClusterRegistryHandler) IssueToken(w http.ResponseWriter, r *http.Reque
 // Unregister 删除登记（令牌随之失效；不删除该集群的历史数据）
 // DELETE /api/v2/admin/clusters/{clusterId}
 func (h *ClusterRegistryHandler) Unregister(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodDelete {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	if err := h.opsSvc.UnregisterCluster(r.Context(), r.PathValue(clusterIDPathParam)); err != nil {
 		h.writeOpsError(w, "删除集群登记失败", err)
 		return

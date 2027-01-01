@@ -44,11 +44,3 @@ func TestGetPermissionTable_MatchesPermissionsFor(t *testing.T) {
 		}
 	}
 }
-
-func TestGetPermissionTable_MethodNotAllowed(t *testing.T) {
-	rec := httptest.NewRecorder()
-	GetPermissionTable(rec, httptest.NewRequest(http.MethodPost, "/api/v2/auth/permissions", nil))
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("status %d", rec.Code)
-	}
-}

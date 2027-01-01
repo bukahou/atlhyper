@@ -28,11 +28,6 @@ type permissionTableEnvelope struct {
 }
 
 func GetPermissionTable(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	table := middleware.PermissionTable()
 	resp := PermissionTableResponse{
 		Levels: []int{middleware.RoleMember, middleware.RoleViewer, middleware.RoleOperator, middleware.RoleAdmin},

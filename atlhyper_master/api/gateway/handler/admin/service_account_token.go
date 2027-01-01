@@ -56,9 +56,6 @@ func NewServiceAccountHandler(querySvc ServiceAccountQuery, opsSvc ServiceAccoun
 // List 全部服务账号（各带令牌元数据）与业务参数
 // GET /api/v2/admin/service-accounts
 func (h *ServiceAccountHandler) List(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodGet) {
-		return
-	}
 	accounts, err := h.querySvc.ListServiceAccounts(r.Context())
 	if err != nil {
 		serviceAccountLog.Error("获取服务账号列表失败", "err", err)
@@ -79,9 +76,6 @@ func (h *ServiceAccountHandler) List(w http.ResponseWriter, r *http.Request) {
 // Create 新建服务账号
 // POST /api/v2/admin/service-accounts
 func (h *ServiceAccountHandler) Create(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodPost) {
-		return
-	}
 	var req model.CreateServiceAccountRequest
 	if !decodeServiceAccountBody(w, r, &req) {
 		return
@@ -98,9 +92,6 @@ func (h *ServiceAccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 // Update 修改显示名、等级与启停（整体替换）
 // PUT /api/v2/admin/service-accounts/{id}
 func (h *ServiceAccountHandler) Update(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodPut) {
-		return
-	}
 	id, ok := pathID(w, r, serviceAccountIDPathParam)
 	if !ok {
 		return
@@ -119,9 +110,6 @@ func (h *ServiceAccountHandler) Update(w http.ResponseWriter, r *http.Request) {
 // Delete 删除服务账号（令牌随之删除）
 // DELETE /api/v2/admin/service-accounts/{id}
 func (h *ServiceAccountHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodDelete) {
-		return
-	}
 	id, ok := pathID(w, r, serviceAccountIDPathParam)
 	if !ok {
 		return
@@ -136,9 +124,6 @@ func (h *ServiceAccountHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // IssueToken 签发访问令牌。明文只在这一次响应里出现
 // POST /api/v2/admin/service-accounts/{id}/tokens
 func (h *ServiceAccountHandler) IssueToken(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodPost) {
-		return
-	}
 	id, ok := pathID(w, r, serviceAccountIDPathParam)
 	if !ok {
 		return
@@ -165,9 +150,6 @@ func (h *ServiceAccountHandler) IssueToken(w http.ResponseWriter, r *http.Reques
 // RevokeToken 吊销访问令牌（行保留，立即失效）
 // DELETE /api/v2/admin/service-accounts/{id}/tokens/{tokenId}
 func (h *ServiceAccountHandler) RevokeToken(w http.ResponseWriter, r *http.Request) {
-	if !allowMethod(w, r, http.MethodDelete) {
-		return
-	}
 	accountID, ok := pathID(w, r, serviceAccountIDPathParam)
 	if !ok {
 		return
@@ -197,15 +179,6 @@ func (h *ServiceAccountHandler) withCurrentRow(ctx context.Context, message stri
 		response["data"] = view
 	}
 	return response
-}
-
-// allowMethod 处理函数只接受自己的方法（路由层已按方法注册，这里是第二道）；不符时已写出 405
-func allowMethod(w http.ResponseWriter, r *http.Request, method string) bool {
-	if r.Method != method {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return false
-	}
-	return true
 }
 
 // pathID 取路径参数里的 id；不是正整数时已写出 400，返回 false

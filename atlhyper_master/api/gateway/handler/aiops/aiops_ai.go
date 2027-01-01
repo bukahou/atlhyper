@@ -49,11 +49,6 @@ type analyzeAccepted struct {
 }
 
 func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	if h.trigger == nil {
 		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeAnalysisNotConfigured, "深度分析服务未启用")
 		return

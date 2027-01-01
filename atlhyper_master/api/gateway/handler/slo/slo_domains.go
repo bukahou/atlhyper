@@ -44,10 +44,6 @@ func sloWindowParam(r *http.Request) (window, note string, err error) {
 
 // DomainsV2 GET /api/v2/slo/domains/v2：入口列表与从外面打开的结果，一张表
 func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	timeRange, note, err := sloWindowParam(r)
 	if err != nil {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
@@ -74,10 +70,6 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 
 // DomainHistory GET /api/v2/slo/domains/history
 func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	host := r.URL.Query().Get("host")
 	if host == "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "host required")
@@ -103,10 +95,6 @@ func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 
 // DomainErrors GET /api/v2/slo/domains/errors：入口在查看窗口里的 5xx（与 4xx）按时间的分布（取快照，不另查 Agent）
 func (h *SLOHandler) DomainErrors(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	host := r.URL.Query().Get("host")
 	if host == "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "host required")

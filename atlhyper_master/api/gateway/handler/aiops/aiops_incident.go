@@ -27,11 +27,6 @@ func NewAIOpsIncidentHandler(svc service.Query) *AIOpsIncidentHandler {
 // List 事件列表
 // GET /api/v2/aiops/incidents?cluster={id}&state={state}&severity={severity}&from={time}&to={time}&limit={n}&offset={n}
 func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	q := r.URL.Query()
 	// 集群参数叫 cluster_id（与其它接口一致）；旧写法 cluster 仍认
 	clusterID := q.Get("cluster_id")
@@ -163,11 +158,6 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 // Detail 事件详情
 // GET /api/v2/aiops/incidents/{id}
 func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	id := r.PathValue("id")
 	if id == "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing incident id")
@@ -223,11 +213,6 @@ type incidentDetailResponse struct {
 // Stats 事件统计
 // GET /api/v2/aiops/incidents/stats?cluster={id}&period=7d
 func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return

@@ -11,10 +11,6 @@ import (
 
 // MetricsSummary GET /api/v2/observe/metrics/summary (Dashboard: 快照直读)
 func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return

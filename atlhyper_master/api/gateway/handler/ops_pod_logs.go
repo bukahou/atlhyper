@@ -58,11 +58,6 @@ type PodReader interface {
 // PodLogs 获取 Pod 日志（同步等待）
 // POST /api/v2/ops/pods/logs
 func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req PodLogsRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return

@@ -11,10 +11,6 @@ import (
 //
 // 四个信号页共用：空数据时用它区分「没有流量」和「采集异常」。
 func (h *ObserveHandler) Freshness(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return

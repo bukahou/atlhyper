@@ -332,24 +332,3 @@ func TestServiceAccountRevokeToken(t *testing.T) {
 		})
 	}
 }
-
-// 每个处理函数只接受自己的方法（路由层已按方法注册，这里是第二道）
-func TestServiceAccount_WrongMethod(t *testing.T) {
-	h := newServiceAccountHandlerForTest(&stubServiceAccountSvc{})
-	cases := map[string]struct {
-		handle  http.HandlerFunc
-		request *http.Request
-	}{
-		"List":        {h.List, serviceAccountRequest(http.MethodPost, "")},
-		"Create":      {h.Create, serviceAccountRequest(http.MethodGet, "")},
-		"Update":      {h.Update, serviceAccountRequest(http.MethodPost, "", "7")},
-		"Delete":      {h.Delete, serviceAccountRequest(http.MethodPost, "", "7")},
-		"IssueToken":  {h.IssueToken, serviceAccountRequest(http.MethodGet, "", "7")},
-		"RevokeToken": {h.RevokeToken, serviceAccountRequest(http.MethodPost, "", "7", "3")},
-	}
-	for name, c := range cases {
-		if rec := serve(c.handle, c.request); rec.Code != http.StatusMethodNotAllowed {
-			t.Errorf("%s: status = %d, want 405", name, rec.Code)
-		}
-	}
-}

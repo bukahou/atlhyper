@@ -79,11 +79,6 @@ func NewAuthMeHandler(users AuthMeUserReader, accounts OwnAccountReader) *AuthMe
 // Get 返回当前主体与权限列表
 // GET /api/v2/auth/me
 func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	p := middleware.GetPrincipal(r.Context())
 	resp := AuthMeResponse{Level: p.Level, Permissions: permissionNames(p.Level)}
 

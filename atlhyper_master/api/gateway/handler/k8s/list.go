@@ -65,10 +65,6 @@ func ListHandler(svc interface {
 		panic("没有登记这一类的列表：" + staleKind)
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-			return
-		}
 		clusterID, ok := handler.RequireClusterID(w, r)
 		if !ok {
 			return

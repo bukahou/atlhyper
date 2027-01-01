@@ -25,11 +25,6 @@ func NewNamespaceHandler(svc service.Query) *NamespaceHandler {
 // List 获取 Namespace 列表
 // GET /api/v2/namespaces?cluster_id=xxx
 func (h *NamespaceHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return

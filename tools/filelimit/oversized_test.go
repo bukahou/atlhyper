@@ -2,7 +2,6 @@ package filelimit
 
 // oversized 已经超过 300 行的源文件与它们的行数。只删不加、数只改小；要加或改大的，见 violations 里的说法。
 var oversized = map[string]int{
-	"atlhyper_master/api/gateway/handler/settings/github.go":     315,
 	"atlhyper_master/api/gateway/routes.go":                      508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master/api/insight/rules_resource.go":              343,
 	"atlhyper_master/api/operations/command.go":                  346,

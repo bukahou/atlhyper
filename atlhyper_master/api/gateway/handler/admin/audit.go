@@ -70,11 +70,6 @@ type AuditLogResponse struct {
 // GET /api/v2/audit/logs
 // 查询参数：userId, source, action, kind（operation / read）, success（true / false）, since, until, limit, offset
 func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	opts, err := parseAuditQuery(r.URL.Query())
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())

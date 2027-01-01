@@ -18,11 +18,6 @@ import (
 // BudgetsHandler 角色预算列表
 // GET /api/v2/ai/budgets → 获取所有角色的预算配置
 func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -143,11 +138,6 @@ type roleBudgetListResponse struct {
 // BudgetHandler 单个角色预算更新
 // PUT /api/v2/ai/budgets/{role}
 func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	role := r.PathValue("role")
 	if !ai.IsValidRole(role) {
 		handler.WriteError(w, http.StatusBadRequest, "invalid role: "+role)

@@ -19,11 +19,6 @@ type NodeCordonRequest struct {
 // NodeCordon 封锁 Node
 // POST /api/v2/ops/nodes/cordon
 func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req NodeCordonRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return
@@ -55,11 +50,6 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 // NodeUncordon 解封 Node
 // POST /api/v2/ops/nodes/uncordon
 func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req NodeCordonRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return

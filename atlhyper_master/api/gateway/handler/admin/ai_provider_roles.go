@@ -15,11 +15,6 @@ import (
 // ProviderRolesHandler Provider 角色分配
 // PUT /api/v2/ai/providers/{id}/roles → 设置角色
 func (h *AIProviderHandler) ProviderRolesHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	id, ok := providerIDOf(w, r)
 	if !ok {
 		return
