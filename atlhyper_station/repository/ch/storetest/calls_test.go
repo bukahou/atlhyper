@@ -20,6 +20,7 @@ import (
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	probequery "AtlHyper/atlhyper_station/repository/ch/query/probe"
 	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
@@ -105,7 +106,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewSiteHistoryRepository":       as(ingressquery.NewSiteHistoryRepository(client)),
 		"NewGenAIQueryRepository":        as(tracequery.NewGenAIQueryRepository(client)),
 		"NewFreshnessQueryRepository":    as(query.NewFreshnessQueryRepository(client)),
-		"NewProbeQueryRepository":        as(query.NewProbeQueryRepository(client)),
+		"NewProbeQueryRepository":        as(probequery.NewProbeQueryRepository(client)),
 		"NewStoreGate":                   as(query.NewStoreGate(client)),
 		"NewHourStatsRepository":         as(query.NewHourStatsRepository(client)),
 		"NewHistoryHoursRepository":      as(query.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),

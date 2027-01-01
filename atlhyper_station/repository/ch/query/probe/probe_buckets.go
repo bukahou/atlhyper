@@ -1,6 +1,6 @@
 // probe_buckets.go 外部探测按时间桶的次数、各阶段耗时与耗时分布。
 
-package query
+package probe
 
 import (
 	"context"

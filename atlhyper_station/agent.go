@@ -28,6 +28,7 @@ import (
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	probequery "AtlHyper/atlhyper_station/repository/ch/query/probe"
 	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/scheduler"
@@ -159,7 +160,7 @@ func New() (*Agent, error) {
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
-			probes := chquery.NewProbeQueryRepository(chClient)
+			probes := probequery.NewProbeQueryRepository(chClient)
 			probeQueryRepo = probes
 			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))

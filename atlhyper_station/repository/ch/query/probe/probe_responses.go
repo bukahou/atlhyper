@@ -1,6 +1,6 @@
 // probe_responses.go 外部探测的最近一次失败，与各类响应的次数。
 
-package query
+package probe
 
 import (
 	"context"
