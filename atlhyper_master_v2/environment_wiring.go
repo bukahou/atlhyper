@@ -1,10 +1,10 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/onboard/envcheck"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/datahub"
 )
 
 // newEnvironmentCheck 环境体检：从快照、各样数据的新鲜度与探测结果判

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/agentquery/logstation"
+	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/model_v3/command"
 )

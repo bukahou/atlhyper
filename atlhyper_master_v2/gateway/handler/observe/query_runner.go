@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/agentquery"
+	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"

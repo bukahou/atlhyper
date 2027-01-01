@@ -3,9 +3,9 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/datahub"
 )
 
 // ConformanceQuery 接入体检（满足 service.QueryConformance）：读最新快照里的体检结果，判定交给 conformance 包；

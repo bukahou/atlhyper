@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/intake/datahub"
+	"AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/datahub"
-	"AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/model_v3/cluster"
 )
 

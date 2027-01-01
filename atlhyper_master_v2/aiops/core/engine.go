@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
@@ -21,7 +22,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
-	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
+	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
 )

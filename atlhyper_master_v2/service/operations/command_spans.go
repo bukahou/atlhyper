@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 )

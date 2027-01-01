@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/common/logger"
 )
 

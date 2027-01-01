@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
-	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/agentquery/logstation"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
 )

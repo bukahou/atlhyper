@@ -8,10 +8,10 @@ import (
 	"maps"
 	"time"
 
+	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/mq"
 )
 
 // settle 按下发结果迁状态：

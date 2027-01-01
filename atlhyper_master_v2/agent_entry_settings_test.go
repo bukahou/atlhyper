@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master_v2/agentsdk"
 )
 
 func TestResolveAgentEntrySettings(t *testing.T) {

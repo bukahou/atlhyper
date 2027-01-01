@@ -1,10 +1,10 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master/intake/datahub"
+	"AtlHyper/atlhyper_master/intake/hourstats"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/datahub"
-	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 

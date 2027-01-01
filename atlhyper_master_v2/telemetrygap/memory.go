@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/clockdiff"
+	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/model_v3/cluster"
 )
 

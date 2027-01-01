@@ -11,9 +11,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"AtlHyper/atlhyper_master/intake/mq"
+	"AtlHyper/atlhyper_master/intake/mq/memory"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/mq"
-	"AtlHyper/atlhyper_master_v2/mq/memory"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
