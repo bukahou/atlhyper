@@ -1,22 +1,11 @@
 package investigation
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
 )
-
-type fakeTargets map[string]*model.ConditionTargetView
-
-func (f fakeTargets) DescribeTarget(_ context.Context, id string) (*model.ConditionTargetView, error) {
-	v, ok := f[id]
-	if !ok {
-		return nil, model.ErrConditionNotFound
-	}
-	return v, nil
-}
 
 // 调用别人出的错，分析的权限没有 traces.read 时不写被调的路径（与错误页同一条规则）
 func TestConditionTargetHidesCallPathWithoutTraces(t *testing.T) {

@@ -1,7 +1,6 @@
 package investigation
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -10,16 +9,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
-
-// reportsByIncident 各起事件各自的调查记录
-type reportsByIncident struct {
-	captureReportRepo
-	runs map[string][]*database.AIReport
-}
-
-func (r *reportsByIncident) ListByIncident(_ context.Context, id string) ([]*database.AIReport, error) {
-	return r.runs[id], nil
-}
 
 func autoReport(id, trigger string, at time.Time) *database.AIReport {
 	return &database.AIReport{IncidentID: id, Role: "background", Trigger: trigger, IncidentSeverity: "high", IncidentMembers: 1, CreatedAt: at}

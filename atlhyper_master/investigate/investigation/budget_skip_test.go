@@ -43,15 +43,6 @@ func putBudget(t *testing.T, db *database.DB, b *database.AIRoleBudget) {
 	}
 }
 
-func createBudgetIncident(t *testing.T, db *database.DB, id string) {
-	t.Helper()
-	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
-	if err := db.AIOpsIncident.CreateIncident(context.Background(), &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "warning", Severity: "high",
-		Subject: "shop/deployment/" + id, Source: database.IncidentSourceCondition, ConditionID: "cond-" + id, StartedAt: at, CreatedAt: at}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func budgetTrigger(e *Enricher, db *database.DB) *backgroundTrigger {
 	return &backgroundTrigger{enricher: e, budgets: budget.NewLedger(db.AIRoleBudget), location: time.UTC, seen: map[autoDedupKey]time.Time{}}
 }

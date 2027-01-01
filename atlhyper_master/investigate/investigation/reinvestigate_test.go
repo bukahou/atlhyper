@@ -15,21 +15,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// historyReportRepo 已有一份上一次的深度分析报告；新存的报告记下并给编号
-type historyReportRepo struct {
-	captureReportRepo
-	earlier []*database.AIReport
-}
-
-func (h *historyReportRepo) Create(ctx context.Context, r *database.AIReport) error {
-	r.ID = 100 + int64(len(h.saved))
-	return h.captureReportRepo.Create(ctx, r)
-}
-
-func (h *historyReportRepo) ListByIncident(context.Context, string) ([]*database.AIReport, error) {
-	return h.earlier, nil
-}
-
 // recordingAIService 记下发给 Analyze 的请求，并像真的模型一样交一份
 type recordingAIService struct {
 	*mockAIService
@@ -134,8 +119,4 @@ func TestAnalysisJob_CarriesRequesterAndNote(t *testing.T) {
 	if jobs.start(AnalysisRequest{IncidentID: "inc-1", Note: "再点一次"}, 0) != nil {
 		t.Error("正在查时不再起")
 	}
-}
-
-func (h *historyReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
-	return true, h.Create(ctx, rep)
 }

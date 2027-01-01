@@ -10,17 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
-
-func openResumeDB(t *testing.T) *database.DB {
-	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
-	return db
-}
 
 // trackerHolds 归组规则（重启后从库里放回的 Tracker）给自动调查的结果
 type trackerHolds struct{ t *cogroup.Tracker }

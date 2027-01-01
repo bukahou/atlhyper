@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
-	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -32,45 +31,6 @@ type staticPlans []*model.ActionPlan
 
 func (p staticPlans) ListPlans(context.Context, string, string, int) (*model.PlanListing, error) {
 	return &model.PlanListing{Plans: p}, nil
-}
-
-const (
-	sandboxOld = "shop-dev/pod/plan-sandbox-b56f49589-4lhhm"
-	sandboxNew = "shop-dev/pod/plan-sandbox-5ff8866974-8w5dz"
-	sandboxDep = "shop-dev/deployment/plan-sandbox"
-)
-
-// 方案链路真跑后的一起事件：库里的根因是滚动出来的新 Pod（改版前的旧数据），时间线里有方案的三步
-func sandboxIncident() *mockIncidentRepo {
-	t0 := time.Date(2026, 12, 4, 11, 39, 42, 0, time.UTC)
-	row := func(offset time.Duration, kind, entity, detail string) *database.AIOpsIncidentTimeline {
-		return &database.AIOpsIncidentTimeline{IncidentID: "inc-1", Timestamp: t0.Add(offset), EventType: kind, EntityKey: entity, Detail: detail}
-	}
-	return &mockIncidentRepo{
-		incident: &database.AIOpsIncident{ID: "inc-1", ClusterID: "c1", State: "recovery", Severity: "critical", Subject: sandboxDep,
-			RootCause: sandboxNew, PeakRisk: 0.9, StartedAt: t0, DurationS: 11000, CreatedAt: t0.Add(2 * time.Minute)},
-		entities: []*database.AIOpsIncidentEntity{
-			{IncidentID: "inc-1", EntityKey: sandboxNew, EntityType: "pod", RLocal: 0.85, RFinal: 0.6, Role: "root_cause"},
-			{IncidentID: "inc-1", EntityKey: sandboxOld, EntityType: "pod", RLocal: 0.95, RFinal: 0.83, Role: "affected"},
-		},
-		signals: []*database.AIOpsIncidentSignal{
-			{IncidentID: "inc-1", EntityKey: sandboxOld, Metric: "container_anomaly", FirstSeen: t0.Add(2 * time.Minute)},
-			{IncidentID: "inc-1", EntityKey: sandboxNew, Metric: "is_running", FirstSeen: t0.Add(3*time.Hour + 14*time.Minute)},
-		},
-		timeline: []*database.AIOpsIncidentTimeline{
-			row(2*time.Minute, aiops.TimelineStateChange, sandboxOld, "状态变更: healthy → warning"),
-			row(2*time.Minute, aiops.TimelineAnomalyDetected, sandboxOld, "容器异常: 容器 web: CrashLoopBackOff"),
-			row(7*time.Minute, aiops.TimelineStateChange, sandboxOld, "状态变更 → incident (风险 88)"),
-			row(9*time.Minute, aiops.TimelineSeverityRaised, sandboxOld, "严重度升高 → critical (风险 90)"),
-			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanApproved, sandboxDep, `{"planId":"plan-1","change":"set_resources","actor":"alice"}`),
-			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanExecuted, sandboxDep, `{"planId":"plan-1","change":"set_resources"}`),
-			row(3*time.Hour+3*time.Minute, aiops.TimelineRecoveryStarted, sandboxOld, "状态变更 → recovery (风险 0)"),
-			row(3*time.Hour+3*time.Minute, aiops.TimelinePlanSucceeded, sandboxDep, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
-		},
-		listed: []*database.AIOpsIncident{
-			{ID: "inc-2", ClusterID: "c1", State: "incident", RootCause: "shop-dev/pod/plan-sandbox-sts-0", PeakRisk: 0.94, StartedAt: t0},
-		},
-	}
 }
 
 func sandboxPlans() staticPlans {

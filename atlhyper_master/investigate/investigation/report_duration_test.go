@@ -8,22 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master/store/database"
 )
-
-type captureReportRepo struct {
-	database.AIReportRepository
-	saved []*database.AIReport
-}
-
-func (c *captureReportRepo) ListByIncident(context.Context, string) ([]*database.AIReport, error) {
-	return nil, nil
-}
-
-func (c *captureReportRepo) Create(_ context.Context, r *database.AIReport) error {
-	c.saved = append(c.saved, r)
-	return nil
-}
 
 // durationAIService 在 mockAIService 基础上让 Complete / Analyze 带回耗时
 type durationAIService struct {
@@ -95,8 +80,4 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 			t.Errorf("trigger = %+v，want %s", reports.saved, trigger)
 		}
 	}
-}
-
-func (c *captureReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
-	return true, c.Create(ctx, rep)
 }

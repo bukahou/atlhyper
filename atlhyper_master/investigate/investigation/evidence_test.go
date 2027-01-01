@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -103,14 +102,6 @@ func TestAssembleIncidentContext_BothPathsShareEvidence(t *testing.T) {
 		t.Errorf("应含 Pod 状态与（排除自身的）历史：%+v", pc)
 	}
 }
-
-// snapshotStore 只实现 GetSnapshot 的 datahub.Store
-type snapshotStore struct {
-	datahub.Store
-	snap *cluster.ClusterSnapshot
-}
-
-func (s *snapshotStore) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, nil }
 
 // 给模型的事件时间按显示时区写（带时区说明），库里取出来的原值不改
 func TestPromptContext_DisplayTimeZone(t *testing.T) {

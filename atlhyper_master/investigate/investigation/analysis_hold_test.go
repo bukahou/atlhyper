@@ -12,26 +12,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-var holdOpened = time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
-
-// fakeDetails 事件详情（与事件页同一份）：按事件号给
-type fakeDetails map[string]*aiops.IncidentDetail
-
-func (f fakeDetails) GetIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
-	return f[id], nil
-}
-
-// holdDetail 到点时的样子：clearing = 风险已回落在确认中；activeSeconds 累计异常
-func holdDetail(id string, clearing bool, activeSeconds int64) *aiops.IncidentDetail {
-	d := &aiops.IncidentDetail{Incident: aiops.Incident{ID: id, ClusterID: "cluster-1", State: aiops.StateIncident, Severity: "critical",
-		StartedAt: holdOpened, CreatedAt: holdOpened, DurationS: activeSeconds}}
-	d.ActiveSeconds = activeSeconds
-	if clearing {
-		d.Clearing = aiops.NewIncidentClearing(holdOpened.Add(30*time.Second), holdOpened.Add(630*time.Second), holdOpened.Add(2*time.Minute))
-	}
-	return d
-}
-
 // holdHarness 一起 06:00 开立的事件、摘要与深度分析都开着自动；触发器先等 2 分钟，时钟与到点都由测试手动推
 type holdHarness struct {
 	db      *database.DB

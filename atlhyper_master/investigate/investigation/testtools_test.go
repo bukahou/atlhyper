@@ -11,10 +11,6 @@ import (
 	"AtlHyper/model/testtools"
 )
 
-const hiddenNS = "example-testing"
-
-var hiddenList = testtools.List{Namespaces: testtools.Namespaces{hiddenNS}}
-
 // hiddenEvidenceSources 一起名单外的事件：成员、时间线、同时段事件、快照（同节点的 Pod）里都混着名单命名空间的对象
 func hiddenEvidenceSources(l testtools.List) (*sources, string) { return evidenceSources(l, true) }
 

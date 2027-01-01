@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -14,12 +13,6 @@ import (
 type fixedHolds map[string]aiops.CoGroupHold
 
 func (h fixedHolds) CoGroupHold(id string) aiops.CoGroupHold { return h[id] }
-
-func probeIncident(id, host string, at time.Time) *database.AIOpsIncident {
-	return &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "incident", Severity: "high", Subject: "_cluster/host/" + host,
-		Source: database.IncidentSourceDetector, DetectorKey: string(model.DetectorProbeUnreachable), DetectorTarget: host,
-		StartedAt: at, CreatedAt: at, CoGroupID: "inc-a"}
-}
 
 // 一组只自动调查代表那一起：其余的不调模型，时间线记一条 grouped（带代表的事件号与组里几起）
 func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {

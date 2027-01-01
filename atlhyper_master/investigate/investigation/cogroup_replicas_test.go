@@ -12,11 +12,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-func crashIncident(id, pod, group string, at time.Time) *database.AIOpsIncident {
-	return &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "incident", Severity: "medium", Source: database.IncidentSourceDetected,
-		Subject: "shop/pod/" + pod, RootCause: "shop/pod/" + pod, CoGroupID: group, StartedAt: at, CreatedAt: at}
-}
-
 // 组员不自动调查时，时间线那一条带上组的种类（页面按种类写成话）
 func TestSkipGrouped_CarriesKind(t *testing.T) {
 	db := openResumeDB(t)

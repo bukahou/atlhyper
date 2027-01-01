@@ -9,12 +9,6 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-func podWith(ns, name string, containers ...cluster.PodContainerDetail) cluster.Pod {
-	p := cluster.Pod{Containers: containers}
-	p.Summary.Name, p.Summary.Namespace = name, ns
-	return p
-}
-
 // A10：后台分析不能调工具，只看得到风险与时间线 → 只能写「原因未知」。
 // 把快照里已有的容器状态（当前状态 / 重启次数 / 上次退出）带进上下文，零额外查询
 func TestBuildPodStateContext(t *testing.T) {

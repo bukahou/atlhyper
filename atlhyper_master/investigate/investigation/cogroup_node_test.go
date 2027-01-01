@@ -2,27 +2,12 @@ package investigation
 
 import (
 	"encoding/json"
-	"fmt"
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
 )
-
-// nodeGroupRows 节点那一起 + 组员（规则都是这台节点的）
-func nodeGroupRows(at time.Time, members int) []*database.AIOpsIncident {
-	rule := cogroup.NodeRule("node-a")
-	rows := []*database.AIOpsIncident{{ID: "inc-node", ClusterID: "c1", Subject: "_cluster/node/node-a", Source: database.IncidentSourceDetected,
-		CreatedAt: at.Add(5 * time.Second), CoGroupID: "inc-node", CoGroupRule: rule, Severity: "high", State: "warning"}}
-	for i := 1; i <= members; i++ {
-		rows = append(rows, &database.AIOpsIncident{ID: fmt.Sprintf("inc-m%02d", i), ClusterID: "c1", Subject: fmt.Sprintf("ns-%02d/deployment/app-%02d", i, i),
-			Source: database.IncidentSourceDetected, CreatedAt: at, CoGroupID: "inc-node", CoGroupRule: rule, Severity: "medium", State: "warning"})
-	}
-	return rows
-}
 
 // 一台节点重启（12-09 那一次的形状：节点那一起 + 38 起组员）：组员各记一条 grouped、不调模型；只有节点那一起调一次
 func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
