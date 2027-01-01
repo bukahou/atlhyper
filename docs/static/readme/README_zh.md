@@ -1013,7 +1013,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 
 ### 配置参考
 
-下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master/self/config/types.go` 和 `atlhyper_agent_v2/config/types.go`。
+下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master/self/config/types.go` 和 `atlhyper_station/config/types.go`。
 
 #### Master
 
@@ -1254,14 +1254,14 @@ atlhyper/
 │   ├── commands/           #   命令行（账号、备份）
 │   └── shared/             #   各组都能用的类型、代码与函数
 │
-├── atlhyper_station/       # Station：它的 Collector 与每个 Agent 里那一个的配置
-├── atlhyper_agent_v2/      # Station：读 Kubernetes、查询、执行指令的程序
+├── atlhyper_station/       # Station：读 Kubernetes、查询、执行指令，里面带着 Collector
 │   ├── sdk/                #   Kubernetes 与 ClickHouse 客户端
 │   ├── repository/         #   Kubernetes 资源与 ClickHouse 查询
 │   ├── service/            #   快照、指令、外部探测
 │   ├── concentrator/       #   时序聚合
 │   ├── scheduler/          #   快照、指令、心跳的循环
-│   └── gateway/            #   与 Master 通信
+│   ├── gateway/            #   与 Master 通信
+│   └── collector/          #   编在里面的 OpenTelemetry Collector
 │
 ├── atlhyper_web/           # 网页界面（Next.js）
 │   └── src/
@@ -1272,7 +1272,7 @@ atlhyper/
 │       └── i18n/           #   中文、日文与英文
 │
 ├── api/                    # OpenAPI 规格（openapi.yaml），前端类型由它生成
-├── model_v3/               # Master 与 Station 共用的数据模型
+├── model/                  # Master 与 Station 共用的数据模型
 ├── common/                 # 共用包（logger、crypto、gzip 等）
 ├── cmd/                    # 入口
 ├── deploy/docker/          # Dockerfile

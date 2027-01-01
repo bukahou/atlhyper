@@ -1014,7 +1014,7 @@ The Master runs as user 10001 (group 10001) and must be able to write to that vo
 
 ### Configuration reference
 
-Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master/self/config/types.go` and `atlhyper_agent_v2/config/types.go`.
+Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master/self/config/types.go` and `atlhyper_station/config/types.go`.
 
 #### Master
 
@@ -1255,14 +1255,14 @@ atlhyper/
 │   ├── commands/           #   Command line (accounts, backup)
 │   └── shared/             #   Types, codes and functions every group may use
 │
-├── atlhyper_station/       # Station: configuration of its Collector and of the one in every Agent
-├── atlhyper_agent_v2/      # Station: the program that reads Kubernetes, queries and runs commands
+├── atlhyper_station/       # Station: reads Kubernetes, queries, runs commands; its Collector is built in
 │   ├── sdk/                #   Kubernetes and ClickHouse clients
 │   ├── repository/         #   Kubernetes resources and ClickHouse queries
 │   ├── service/            #   Snapshots, commands, external probes
 │   ├── concentrator/       #   Time-series aggregation
 │   ├── scheduler/          #   Snapshot, command and heartbeat loops
-│   └── gateway/            #   Communication with the Master
+│   ├── gateway/            #   Communication with the Master
+│   └── collector/          #   The OpenTelemetry Collector built into it
 │
 ├── atlhyper_web/           # Web UI (Next.js)
 │   └── src/
@@ -1273,7 +1273,7 @@ atlhyper/
 │       └── i18n/           #   Chinese, Japanese and English
 │
 ├── api/                    # OpenAPI spec (openapi.yaml); web types are generated from it
-├── model_v3/               # Models shared by Master and Station
+├── model/                  # Models shared by Master and Station
 ├── common/                 # Shared packages (logger, crypto, gzip, ...)
 ├── cmd/                    # Entry points
 ├── deploy/docker/          # Dockerfiles
