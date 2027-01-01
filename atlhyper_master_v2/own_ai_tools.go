@@ -7,6 +7,7 @@ import (
 	"context"
 	"slices"
 
+	"AtlHyper/atlhyper_master_v2/ai/ownrecords"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -23,7 +24,7 @@ func ownAITools(cfg *config.AppConfig, names []string, mcpEnabled bool, stats da
 	if mcpEnabled {
 		exposed = mcpserver.ExposedToolNames()
 	}
-	own := genai.OwnTools{Self: model.ServiceIdentity{Name: service, Namespace: namespace, Environment: env}, Records: genai.NewOwnRecords(stats)}
+	own := genai.OwnTools{Self: model.ServiceIdentity{Name: service, Namespace: namespace, Environment: env}, Records: ownrecords.NewOwnRecords(stats)}
 	for _, name := range names {
 		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, MCP: slices.Contains(exposed, name)})
 	}

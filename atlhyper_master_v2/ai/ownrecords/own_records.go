@@ -1,4 +1,5 @@
-package genai
+// Package ownrecords AtlHyper 自己不在链路里的工具调用与沿用结论的次数，从审计表与事件时间线读。「AI 应用」页按工具那一栏用
+package ownrecords
 
 import (
 	"context"
@@ -6,16 +7,17 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// dbRecords OwnRecords 的实现：审计表与事件时间线
+// dbRecords genai.OwnRecords 的实现：审计表与事件时间线
 type dbRecords struct {
 	repo database.AIToolStatsRepository
 }
 
 // NewOwnRecords AtlHyper 自己不在链路里的记录，从库里读
-func NewOwnRecords(repo database.AIToolStatsRepository) OwnRecords { return dbRecords{repo: repo} }
+func NewOwnRecords(repo database.AIToolStatsRepository) genai.OwnRecords { return dbRecords{repo: repo} }
 
 // MCPToolCalls 审计里经 MCP 的工具调用（MCP 每次调用都记审计）
 func (r dbRecords) MCPToolCalls(ctx context.Context, q model.GenAIOwnQuery) ([]model.GenAIMCPCall, error) {

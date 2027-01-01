@@ -1,4 +1,4 @@
-package genai
+package ownrecords
 
 import (
 	"context"
