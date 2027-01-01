@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/code/github"
-	"AtlHyper/atlhyper_master/intake/agentquery/logstation"
+	"AtlHyper/atlhyper_master/intake/agentquery/agentquerytest"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -34,7 +34,7 @@ type stubRouterSvc struct {
 	apiTokenIssuedFor []int64 // 记录签发访问令牌时收到的服务账号 id
 	apiTokenIssuedBy  string
 
-	logs *logstation.Station // 日志查询发给它
+	logs *agentquerytest.Station // 日志查询发给它
 	// run 不为 nil 时指令都交给它（读 Secret 与 ConfigMap 内容的测试接真的指令服务）
 	run func(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error)
 

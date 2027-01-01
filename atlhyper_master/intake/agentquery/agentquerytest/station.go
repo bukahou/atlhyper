@@ -1,6 +1,6 @@
-// Package logstation 测试用：只会答 query_logs 的 Station，库里两条日志，一条应用的、一条容器的，正文都带 Word。
+// Package agentquerytest 测试用：只会答 query_logs 的 Station，库里两条日志，一条应用的、一条容器的，正文都带 Word。
 // 每个读得到日志正文的入口都拿它查一遍，看没有 Pod 日志权限的人拿不拿得到容器那一条。
-package logstation
+package agentquerytest
 
 import (
 	"context"
