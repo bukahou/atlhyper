@@ -24,13 +24,13 @@ const (
 
 type capacityRepository struct {
 	client sdk.ClickHouseClient
-	// ips 复用指标仓库的 IP → 节点名映射（节点内存按 net.host.name 记，早期写的是节点 IP）
-	ips *metricsRepository
+	// ips 节点 IP → 节点名（节点内存按 net.host.name 记，早期写的是节点 IP）
+	ips func(context.Context) (map[string]string, error)
 }
 
 // NewCapacityQueryRepository 创建容量查询仓库；nodeRepo 用于把主机标识对回节点名
 func NewCapacityQueryRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) repository.CapacityQueryRepository {
-	return &capacityRepository{client: client, ips: &metricsRepository{client: client, nodeRepo: nodeRepo, ipMapTTL: 5 * time.Minute}}
+	return &capacityRepository{client: client, ips: NewIPMap(client, nodeRepo)}
 }
 
 // nodeMemoryDailyQuery 节点内存每天的最大用量：先按 5 分钟平均（同一时刻的总量与可用量配对，也压掉单点毛刺），再取当天最大
@@ -114,7 +114,7 @@ func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Durat
 	out := &metrics.CapacityDaily{Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{}, Disks: []metrics.NodeDiskDay{}}
 	sec := sinceSeconds(since)
 
-	ipMap, err := r.ips.getIPMap(ctx)
+	ipMap, err := r.ips(ctx)
 	if err != nil {
 		ipMap = nil // 拿不到节点列表时按主机标识原样当节点名（当前采集器写的就是节点名）
 	}

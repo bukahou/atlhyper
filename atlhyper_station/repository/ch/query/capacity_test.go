@@ -91,7 +91,9 @@ func TestCapacityDaily_Disks(t *testing.T) {
 		diskDailyQuery(): `SELECT '192.0.2.10' AS host, '/' AS mp, '/dev/mapper/vg-root' AS dev, 'ext4' AS fs, '2026-12-04' AS day, 25.15 AS max_used, 487900000000.0 AS max_total
 			UNION ALL SELECT '192.0.2.10', '/boot', '/dev/sda2', 'ext4', '2026-12-04', 16.0, 1900000000.0`,
 	}}
-	r := &capacityRepository{client: client, ips: &metricsRepository{client: client, ipMap: map[string]string{"192.0.2.10": "node-a"}, ipMapTime: time.Now(), ipMapTTL: time.Hour}}
+	r := &capacityRepository{client: client, ips: func(context.Context) (map[string]string, error) {
+		return map[string]string{"192.0.2.10": "node-a"}, nil
+	}}
 	got, err := r.CapacityDaily(context.Background(), 8*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)

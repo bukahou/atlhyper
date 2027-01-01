@@ -25,14 +25,13 @@ const maxMachineHourRows = 50000
 
 type historyHoursRepository struct {
 	client sdk.ClickHouseClient
-	nodes  *metricsRepository // 主机标识 → 节点名
-	slo    *sloRepository
+	nodes  func(context.Context) (map[string]string, error) // 节点 IP → 节点名
+	slo    IngressHistory
 }
 
 // NewHistoryHoursRepository 创建按小时统计机器与网址的查询仓库
 func NewHistoryHoursRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository, backends repository.BackendNameSource) repository.HistoryHoursRepository {
-	return &historyHoursRepository{client: client, slo: &sloRepository{client: client, backends: backends},
-		nodes: &metricsRepository{client: client, nodeRepo: nodeRepo, ipMapTTL: 5 * time.Minute}}
+	return &historyHoursRepository{client: client, slo: NewIngressHistory(client, backends), nodes: NewIPMap(client, nodeRepo)}
 }
 
 // 一行是哪一项
@@ -169,7 +168,7 @@ func (r *historyHoursRepository) MachineHours(ctx context.Context, rng command.H
 	if err != nil {
 		return nil, false, err
 	}
-	names, err := r.nodes.getIPMap(ctx)
+	names, err := r.nodes(ctx)
 	if err != nil {
 		names = nil // 拿不到节点列表时按主机标识原样当节点名（同 CapacityDaily）
 	}

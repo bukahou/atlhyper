@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 )
@@ -15,6 +16,11 @@ import (
 // =============================================================================
 // IP → NodeName 映射
 // =============================================================================
+
+// NewIPMap 节点 IP → 节点名（带缓存），给要把主机标识对回节点名的别的查询用
+func NewIPMap(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) func(context.Context) (map[string]string, error) {
+	return (&metricsRepository{client: client, nodeRepo: nodeRepo, ipMapTTL: 5 * time.Minute}).getIPMap
+}
 
 // getIPMap 获取 IP→NodeName 映射（带缓存）
 func (r *metricsRepository) getIPMap(ctx context.Context) (map[string]string, error) {
