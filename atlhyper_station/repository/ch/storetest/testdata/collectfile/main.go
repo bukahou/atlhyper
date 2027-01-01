@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"AtlHyper/atlhyper_station/embedded"
+	"AtlHyper/atlhyper_station/collector/embedded"
 	"AtlHyper/common/embeddedcollector"
 )
 

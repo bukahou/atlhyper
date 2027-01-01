@@ -93,7 +93,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		when string
 		runs []string
 	}{
-		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster,realmac ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster ./tools/realmac", "go run ./tools/apireconcile -check"}},
+		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster,realmac ./atlhyper_station/repository/ch/storetest ./tools/realcluster ./tools/realmac", "go run ./tools/apireconcile -check"}},
 		"web":            {always, []string{"npm run api:gen", "npm run lint", "npm test"}},
 		"pages":          {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master/api/webui"}},
 		"light":          {light, []string{"go test -short -count=1 "}},

@@ -109,18 +109,17 @@ jobs:
               - 'go.mod'
               - 'go.sum'
               - 'common/**'
-              - 'model_v3/**'
+              - 'model/**'
               - 'deploy/docker/**'
               - 'tools/agentrelease/**'
               - '.github/workflows/release.yml'
-            # Station 的壳就是 atlhyper_agent_v2，每台节点上的 Agent（atlhyper_agent）也装在这个镜像里：它们改了 Station 也要重新构建
+            # 每台节点上的 Agent（atlhyper_agent）也装在 Station 的镜像里：它改了 Station 也要重新构建
             station:
               - *shared
               - 'atlhyper_station/**'
               - 'cmd/atlhyper_station/**'
               - 'atlhyper_agent/**'
               - 'cmd/atlhyper_agent/**'
-              - 'atlhyper_agent_v2/**'
             # 主控的镜像里带着外面的机器用的程序（cmd/atlhyper_agent）：它用到的改了，主控也要重新构建
             controller:
               - *shared

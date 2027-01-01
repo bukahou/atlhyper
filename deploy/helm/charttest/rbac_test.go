@@ -39,7 +39,7 @@ func agentCalls(t *testing.T) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
 	for _, dir := range []string{"sdk/impl/k8s", "repository/k8s"} {
-		files, err := filepath.Glob(filepath.Join(repoRoot, "atlhyper_agent_v2", dir, "*.go"))
+		files, err := filepath.Glob(filepath.Join(repoRoot, "atlhyper_station", dir, "*.go"))
 		if err != nil || len(files) == 0 {
 			t.Fatalf("%s 下没有源文件：%v", dir, err)
 		}

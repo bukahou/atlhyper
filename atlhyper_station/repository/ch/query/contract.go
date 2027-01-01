@@ -137,7 +137,7 @@ func VerifyEnumContracts(ctx context.Context, client sdk.ClickHouseClient) {
 				"实际", strings.Join(actual, ","),
 				"预期", strings.Join(c.expected, ","),
 				"未知值", strings.Join(unknown, ","),
-				"处理", "检查 Collector 版本 / 上报方 SDK，并更新 model_v3 对应 enum.go")
+				"处理", "检查 Collector 版本 / 上报方 SDK，并更新 model 对应 enum.go")
 			continue
 		}
 		logger.Info("[契约自检] 通过", "table", c.table, "column", c.column, "实际", strings.Join(actual, ","))

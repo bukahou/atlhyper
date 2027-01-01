@@ -7,7 +7,7 @@ declare -A named=(
   [master]="^${root}\$"
   [storage]="^${root}/(store/database|store/recurjournal|resolve/actions)(/|\$)"
   [aiops]="^${root}/(shared/aiops|shared/severity|shared/subject|detect/aiops|investigate/enricher|investigate/nextstep|detect/alertcond|intake/hourstats)(/|\$)"
-  [agent]="^AtlHyper/atlhyper_(agent|agent_v2|station)(/|\$)"
+  [agent]="^AtlHyper/atlhyper_(agent|station)(/|\$)"
   [gateway]="^${root}/(api/gateway|shared/clientip|auth|shared/opaquetoken|commands/accountcommand)(/|\$)"
 )
 [ $# -gt 0 ] || { echo "没写哪一份" >&2; exit 1; }

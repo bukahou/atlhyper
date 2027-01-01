@@ -13,7 +13,7 @@ set -euo pipefail
 dir=$1
 name=atlhyper-agent-darwin-arm64
 # 改了这些，编出来的就不一样（tools/releaseplan 的测试核对没有少写）
-paths=(go.mod go.sum common model_v3 atlhyper_agent atlhyper_agent_v2 atlhyper_station cmd/atlhyper_agent tools/agentrelease/build-mac.sh ':(exclude)*_test.go')
+paths=(go.mod go.sum common model atlhyper_agent atlhyper_station cmd/atlhyper_agent tools/agentrelease/build-mac.sh ':(exclude)*_test.go')
 api="repos/$GITHUB_REPOSITORY/actions/artifacts"
 refresh="编一份新的：gh workflow run test.yml --ref ${GITHUB_REF_NAME:-dev} -f real=mac-install，过了之后，下一次发布带上"
 work=$(mktemp -d)

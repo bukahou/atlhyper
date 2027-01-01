@@ -60,7 +60,7 @@ RUN for attempt in 1 2 3; do \
     exit 1
 
 COPY common/ common/
-COPY model_v3/ model_v3/
+COPY model/ model/
 COPY atlhyper_agent/ atlhyper_agent/
 COPY cmd/atlhyper_agent/ cmd/atlhyper_agent/
 COPY tools/agentrelease/ tools/agentrelease/
