@@ -13,7 +13,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ChangeKind, ChangeOrigin } from "@/api/changes";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { changesPagesQuery } from "@/queries/changes";
+import { CHANGES_KEPT_MS, changesPagesQuery } from "@/queries/changes";
 import { namespaceListQuery } from "@/queries/cluster-lists";
 import { fill } from "@/lib/format/template";
 import { deviceTimeZone, shortDateTime } from "@/lib/format/time";
@@ -32,7 +32,6 @@ import { notFetched } from "@/lib/view-error";
 
 /** 一页至少这么多行，到那一天完为止 */
 const PAGE_SIZE = 50;
-const ENTITY_WINDOW_MS = 30 * 24 * 3600_000; // 变更的保留期
 
 export default function ChangesPage() {
   const { t } = useI18n();
@@ -74,7 +73,7 @@ function ChangesBody({
 
   let span: [string, string];
   if (fixedFrom && fixedTo) span = [fixedFrom, fixedTo];
-  else if (entity) span = [new Date(pinnedAt - ENTITY_WINDOW_MS).toISOString(), new Date(pinnedAt).toISOString()];
+  else if (entity) span = [new Date(pinnedAt - CHANGES_KEPT_MS).toISOString(), new Date(pinnedAt).toISOString()];
   else span = rangeWindow(pinnedAt).map((ms) => new Date(ms).toISOString()) as [string, string];
   const spanText = fixedFrom && fixedTo ? s.windowFixed : entity ? s.windowEntity : s.windowRange;
 

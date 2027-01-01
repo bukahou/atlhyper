@@ -20,7 +20,7 @@ import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 
 /** 一次最多登记几项（与后端 codelocate.MaxRegistrationItems 一致：超出时后端回 too_many，这里只用来提前提示） */
-const MAX_ITEMS = 50;
+export const MAX_ITEMS = 50;
 
 export function RegisterModal({ options, preset, onClose }: { options: ServiceCodeSource[]; preset: ServiceCodeSource | null; onClose: () => void }) {
   const { t } = useI18n();

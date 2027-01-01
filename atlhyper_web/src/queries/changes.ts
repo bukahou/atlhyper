@@ -7,6 +7,9 @@ import { UnreadableResponse, withFields } from "@/lib/unreadable";
 import { changeKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
+/** 变更记录保留多久，也是一次最长看多久 */
+export const CHANGES_KEPT_MS = 30 * 86_400_000;
+
 async function fetchRows(clusterId: string, params: ChangeListParams, signal: AbortSignal): Promise<ChangeRowsResponse> {
   return withFields((await getChanges(clusterId, params, signal)).data, "rows");
 }

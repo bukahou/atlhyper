@@ -153,6 +153,26 @@ export function checkResponse(route: MatchedRoute, status: number, body: unknown
   return check(["paths", route.template, route.method, "responses", String(status), "content", "application/json", "schema"], body);
 }
 
+interface Limits extends Schema {
+  description?: string;
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  maxItems?: number;
+  pattern?: string;
+}
+
+/** 规格里一种内容的某一项（可以为 null 的取不为 null 的那一种） */
+export function propertyInSpec(schema: string, property: string): Limits {
+  const found = (document.components.schemas[schema].properties as Record<string, Limits & { anyOf?: Limits[] }>)[property];
+  return found.anyOf?.find((s) => s.type !== "null") ?? found;
+}
+
+/** 规格里一个读接口的某个参数 */
+export function parameterInSpec(template: string, name: string): { description?: string; schema: Limits } {
+  return (pathsInSpec[template].get.parameters ?? []).map(resolveRef).find((p) => p.name === name) as { description?: string; schema: Limits };
+}
+
 /** 规格里这个接口成功时的状态码 */
 export function successStatusOf(route: MatchedRoute): number {
   return Number(Object.keys(operationOf(route).responses).find((code) => code.startsWith("2")));

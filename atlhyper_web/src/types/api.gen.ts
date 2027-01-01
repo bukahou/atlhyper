@@ -9085,6 +9085,7 @@ export interface components {
             /** @description 填了则精确匹配主体键 */
             subject: string;
             startsAt: string;
+            /** @description 终点；从起点（不给 startsAt 时为现在）起最多 30 天 */
             endsAt: string;
             comment: string;
         };
