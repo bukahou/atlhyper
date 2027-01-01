@@ -13,6 +13,8 @@ const page = (body: string, window: LogQueryResult["window"] = win): LogQueryRes
   total: 1,
   facets: {} as LogQueryResult["facets"],
   window,
+  nextOffset: null,
+  maxRows: 10000,
 });
 const filterOld = { since: "1h", search: "old" };
 const filterNew = { since: "1h", search: "new" };

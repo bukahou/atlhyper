@@ -4,6 +4,8 @@ import { listField } from "@/lib/unreadable";
 import { get } from "./request";
 import type { Incident } from "./aiops";
 
+type Schemas = components["schemas"];
+
 export interface IncidentListParams {
   cluster: string;
   state?: string;
@@ -30,18 +32,7 @@ export interface IncidentListParams {
 }
 
 /** 事件列表各筛选的个数（后端随列表一起给） */
-export interface IncidentCounts {
-  all: number;
-  active: number;
-  resolved: number;
-  unowned: number;
-  postmortemPending: number;
-  /** 查完了但没查清的有几起、反复出现的有几个对象；旧版主控不给 */
-  unclear?: number;
-  repeated?: number;
-  /** 计划内的中断（不在上面几个数里）；旧版主控不给 */
-  expected?: number;
-}
+export type IncidentCounts = Schemas["AIOpsIncidentCounts"];
 
 /** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
 export interface IncidentPage {

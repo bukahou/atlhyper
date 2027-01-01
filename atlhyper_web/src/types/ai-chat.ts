@@ -9,46 +9,9 @@ export type ToolWithheld = components["schemas"]["AIToolWithheld"];
 /** 来源 AI 的查询按共用名单去掉了什么（后端给的计数，前端只显示） */
 export type ToolNarrowed = components["schemas"]["AINarrowed"];
 
-export interface Conversation {
-  id: number;
-  clusterId: string;
-  title: string;
-  messageCount: number;
-  // 累计统计
-  totalInputTokens: number;  // 累计输入 Token
-  totalOutputTokens: number; // 累计输出 Token
-  totalToolCalls: number;    // 累计指令数
-  createdAt: string;
-  updatedAt: string;
-}
+export type Conversation = Schemas["AIConversation"];
 
-/** 模型发起的一次工具调用（对齐后端 llm.ToolCall） */
-type ToolCallRecord = Schemas["AIChatToolCall"];
-
-/** 一次工具调用的结果（对齐后端 llm.ToolResult），按 callId 对应到调用 */
-type ToolResultRecord = Schemas["AIChatToolResult"];
-
-export interface Message {
-  id: number;
-  conversationId: number;
-  role: "user" | "assistant" | "tool";
-  /** user / assistant 的正文；tool 消息为空（结果在 toolResult） */
-  content: string;
-  /** user：正文是原话，交给 AI 时其中几处疑似凭据换成了占位（后端给）；没换时没有 */
-  redacted?: number;
-  /** 带工具调用的 assistant 消息 = 一轮 */
-  toolCalls?: ToolCallRecord[];
-  toolResult?: ToolResultRecord;
-  createdAt: string;
-  /** tool 消息带的图（当时取的数据，回看时不重新取） */
-  figure?: AnswerFigure;
-  /** 最终回答引用的对象与「你还可以」的按钮（回答结束时取的值，回看时不重新取） */
-  refs?: ChatRefs;
-  /** 最终回答为什么停（随回答存下）；其余消息与以前存的回答没有 */
-  end?: ChatEnd;
-  /** 这次提问有别的部分没存上（只在最终回答上、为真时有） */
-  notSaved?: boolean;
-}
+export type Message = Schemas["AIChatMessage"];
 
 // 流式渲染段
 /** 流里的提示代码（文案在 i18n ui.ask.thread.notices） */
@@ -66,11 +29,7 @@ export interface ChatDone {
 
 // 流式渲染段（对齐后端 ai.ChatChunk）
 /** 额度用完（错误分段带的）：哪个用途、哪个周期（daily / monthly）、什么时候恢复（UTC，RFC 3339） */
-export interface ChatBudgetExhaustion {
-  role: string;
-  period: "daily" | "monthly";
-  resetsAt: string;
-}
+export type ChatBudgetExhaustion = Schemas["AIBudgetExhaustion"];
 
 export interface StreamSegment {
   /** question：提问的话交给 AI 之前换了几处（redacted），换过才有、在最前面 */
@@ -119,35 +78,12 @@ export interface ChatStats {
 }
 
 /** 回答里单独的一块：故障链、一条最近 1 小时的曲线、一条链路，或按条列的建议（后端 model.Figure） */
-export interface AnswerFigure {
-  kind: "chain" | "series" | "trace" | "advice";
-  /** 依据与没查证过的分开给；basis 为空串时 unchecked 一定有 */
-  advice?: { action: string; basis: string; unchecked: string }[];
-  chain?: import("@/api/aiops").IncidentChain;
-  trace?: import("@/types/model/apm").TraceDetail;
-  /** 与 trace 一起：排好的每一步；以前存下的没有 */
-  flow?: import("@/types/model/apm").TraceFlow;
-  series?: {
-    metric: string;
-    unit: "percent" | "ms" | "bytes";
-    entity: { key: string; kind: string; namespace: string; name: string; host?: string };
-    points: { at: string; value: number }[];
-  };
-}
+export type AnswerFigure = Schemas["AIChatFigure"];
 
 /** 回答引用过的一个对象（对齐后端 model.ChatRef）：回答结束时取的现在的值与最近的曲线 */
 export type ChatRef = Schemas["AIChatChatRef"];
 
 /** 「你还可以」的按钮（对齐后端 model.ChatAction）；scale 只在存下的旧回答里还有 */
-export interface ChatAction {
-  code: "review_plan" | "view_chain" | "scale";
-  /** 这起事件有没有等批准的方案没查出来（code 是 view_chain 时不能当成没有）；存下的旧回答里没有 */
-  plansUnread?: boolean;
-  /** name：按钮上写的对象名（事件的主体）；at：事件开始的时刻（RFC 3339）。旧回答里都是空串 */
-  target: { kind: string; ref: string; name: string; at: string };
-}
+export type ChatAction = Schemas["AIChatAction"];
 
-export interface ChatRefs {
-  refs: ChatRef[];
-  actions: ChatAction[];
-}
+export type ChatRefs = Schemas["AIChatChatRefs"];

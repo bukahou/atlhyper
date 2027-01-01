@@ -16123,6 +16123,7 @@ components:
           type: integer
         maxScore:
           type: number
+          description: 与风险的百分制不是一个单位；页面不展示、不参与判断
         usual:
           nullable: true
           description: 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
@@ -16313,12 +16314,14 @@ components:
           enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
+          description: 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串
         affectedMembers:
           type: integer
         totalMembers:
           type: integer
         unavailablePercent:
           type: integer
+          description: 主证据是原因类信号（容器崩溃 / 未就绪 / 重启）且同时有工作负载不可用时的不可用比例（0–100），否则 null
           nullable: true
     AIOpsIncidentImpact:
       type: object
@@ -16637,16 +16640,21 @@ components:
           enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_rollback_recovered, plan_rollback_not_recovered, plan_rollback_unjudged, plan_withdrawn, plan_recovered_after_taken, plan_receipt, plan_verified, plan_auto_held, investigation_skipped, followed_by, investigation_failed, expected_overdue, new_usual, new_usual_undone]
         risk:
           type: integer
+          description: 百分制 [0, 100]；anomaly 条目没有
           nullable: true
         severity:
           type: string
+          description: created / severity_raised 带：low / medium / high / critical
         count:
           type: integer
+          description: anomaly：合并了几条检测
         firstAt:
           type: string
+          description: anomaly：合并范围的首条时刻
           nullable: true
         lastAt:
           type: string
+          description: anomaly：合并范围的末条时刻
           nullable: true
         detail:
           type: string
@@ -16656,10 +16664,13 @@ components:
           description: recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录在库里读不出来（不给原文）
         actor:
           type: string
+          description: claimed / handed_off / released：谁做的
         target:
           type: string
+          description: handed_off：转给谁
         note:
           type: string
+          description: handed_off：留言
         condition:
           type: string
           description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden
@@ -24213,10 +24224,13 @@ components:
           type: integer
         totalInputTokens:
           type: integer
+          description: 累计输入 Token
         totalOutputTokens:
           type: integer
+          description: 累计输出 Token
         totalToolCalls:
           type: integer
+          description: 累计指令数
         createdAt:
           type: string
         updatedAt:
@@ -24393,6 +24407,7 @@ components:
       properties:
         timestamp:
           type: string
+          description: ISO 8601
         traceId:
           type: string
         spanId:
@@ -24406,14 +24421,18 @@ components:
           description: 操作名，与接口统计、错误分组、链路列表同一条规则：有路由模板时为「方法 + 模板」；调用别人的段为「方法 + 被调的路径」（远程调用为「服务/方法」）；路径里纯数字、UUID 的段折成 {id}
         spanKind:
           type: string
+          description: Server / Client / Internal 等
         serviceName:
           type: string
         duration:
           type: integer
+          description: 纳秒
         durationMs:
           type: number
+          description: 毫秒
         statusCode:
           type: string
+          description: Unset / Ok / Error
         statusMessage:
           type: string
         http:
@@ -24434,8 +24453,10 @@ components:
           $ref: '#/components/schemas/APMSpanError'
         depth:
           type: integer
+          description: 瀑布图里的第几层（新版 Agent 才有，spans 已按瀑布图顺序排）
         offsetMs:
           type: number
+          description: 从整条链路开始过了多少毫秒（新版 Agent 才有）
     APMSpanRPC:
       type: object
       additionalProperties: false
@@ -24770,11 +24791,13 @@ components:
           enum: [user, assistant, tool]
         content:
           type: string
+          description: user / assistant 的正文；tool 消息为空（结果在 toolResult）
         redacted:
           type: integer
           description: role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项
         toolCalls:
           type: array
+          description: 带工具调用的 assistant 消息 = 一轮
           items:
             $ref: '#/components/schemas/AIChatToolCall'
         toolResult:
@@ -31507,12 +31530,15 @@ components:
             $ref: '#/components/schemas/LogHistogramBucket'
         intervalMs:
           type: integer
+          description: 桶间隔（毫秒）
         points:
           type: array
+          description: 每个桶一点、从早到晚（新版 Agent 才有）
           items:
             $ref: '#/components/schemas/LogHistogramPoint'
         total:
           type: integer
+          description: 这个时间窗的总数（新版 Agent 才有）
         levels:
           $ref: '#/components/schemas/LogLevelCounts'
         containerLogs:

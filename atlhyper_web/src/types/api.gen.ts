@@ -7767,6 +7767,7 @@ export interface components {
             firstSeen: string;
             lastSeen: string;
             hits: number;
+            /** @description 与风险的百分制不是一个单位；页面不展示、不参与判断 */
             maxScore: number;
             /** @description 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
             usual: components["schemas"]["AIOpsWorseThanUsual"] | null;
@@ -7887,9 +7888,11 @@ export interface components {
         AIOpsIncidentHeadline: {
             /** @enum {string} */
             signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
+            /** @description 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串 */
             reason: string;
             affectedMembers: number;
             totalMembers: number;
+            /** @description 主证据是原因类信号（容器崩溃 / 未就绪 / 重启）且同时有工作负载不可用时的不可用比例（0–100），否则 null */
             unavailablePercent: number | null;
         };
         AIOpsIncidentImpact: {
@@ -8081,17 +8084,25 @@ export interface components {
             at: string;
             /** @enum {string} */
             kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_verified" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue" | "new_usual" | "new_usual_undone";
+            /** @description 百分制 [0, 100]；anomaly 条目没有 */
             risk?: number | null;
+            /** @description created / severity_raised 带：low / medium / high / critical */
             severity?: string;
+            /** @description anomaly：合并了几条检测 */
             count?: number;
+            /** @description anomaly：合并范围的首条时刻 */
             firstAt?: string | null;
+            /** @description anomaly：合并范围的末条时刻 */
             lastAt?: string | null;
             /** @description note：旧版本写下的纯文字记录的原文；结构化的记录读不出来时为空（见 reason） */
             detail?: string;
             /** @description recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录在库里读不出来（不给原文） */
             reason?: string;
+            /** @description claimed / handed_off / released：谁做的 */
             actor?: string;
+            /** @description handed_off：转给谁 */
             target?: string;
+            /** @description handed_off：留言 */
             note?: string;
             /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden */
             condition?: string;
@@ -12155,8 +12166,11 @@ export interface components {
             clusterId: string;
             title: string;
             messageCount: number;
+            /** @description 累计输入 Token */
             totalInputTokens: number;
+            /** @description 累计输出 Token */
             totalOutputTokens: number;
+            /** @description 累计指令数 */
             totalToolCalls: number;
             createdAt: string;
             updatedAt: string;
@@ -12248,6 +12262,7 @@ export interface components {
          */
         HistoryDataFrom: string;
         APMSpan: {
+            /** @description ISO 8601 */
             timestamp: string;
             traceId: string;
             spanId: string;
@@ -12255,10 +12270,14 @@ export interface components {
             spanName: string;
             /** @description 操作名，与接口统计、错误分组、链路列表同一条规则：有路由模板时为「方法 + 模板」；调用别人的段为「方法 + 被调的路径」（远程调用为「服务/方法」）；路径里纯数字、UUID 的段折成 {id} */
             operation: string;
+            /** @description Server / Client / Internal 等 */
             spanKind: string;
             serviceName: string;
+            /** @description 纳秒 */
             duration: number;
+            /** @description 毫秒 */
             durationMs: number;
+            /** @description Unset / Ok / Error */
             statusCode: string;
             statusMessage: string;
             http?: components["schemas"]["APMSpanHTTP"];
@@ -12268,7 +12287,9 @@ export interface components {
             resource: components["schemas"]["APMSpanResource"];
             events: components["schemas"]["APMSpanEvent"][];
             error?: components["schemas"]["APMSpanError"];
+            /** @description 瀑布图里的第几层（新版 Agent 才有，spans 已按瀑布图顺序排） */
             depth: number;
+            /** @description 从整条链路开始过了多少毫秒（新版 Agent 才有） */
             offsetMs: number;
         };
         /** @description 远程调用（rpc.system / rpc.service / rpc.method） */
@@ -12446,9 +12467,11 @@ export interface components {
             conversationId: number;
             /** @enum {string} */
             role: "user" | "assistant" | "tool";
+            /** @description user / assistant 的正文；tool 消息为空（结果在 toolResult） */
             content: string;
             /** @description role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项 */
             redacted?: number;
+            /** @description 带工具调用的 assistant 消息 = 一轮 */
             toolCalls?: components["schemas"]["AIChatToolCall"][];
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];
@@ -15952,8 +15975,11 @@ export interface components {
             namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
             buckets: components["schemas"]["LogHistogramBucket"][];
+            /** @description 桶间隔（毫秒） */
             intervalMs: number;
+            /** @description 每个桶一点、从早到晚（新版 Agent 才有） */
             points: components["schemas"]["LogHistogramPoint"][];
+            /** @description 这个时间窗的总数（新版 Agent 才有） */
             total: number;
             levels: components["schemas"]["LogLevelCounts"];
             /** @description 没算容器日志（没有服务名的）时给：同样的时间段与筛选下它们另有几条（不看关键词）。两类都数进来时不带 */

@@ -3,6 +3,8 @@
  */
 import type { components } from "@/types/api.gen";
 
+type Schemas = components["schemas"];
+
 /** 时间线展示形态的条目类型 */
 export type IncidentTimelineKind =
   | "created"
@@ -58,66 +60,10 @@ export type IncidentTimelineKind =
   | "new_usual_undone";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
-export interface IncidentTimelineItem {
-  at: string;
-  kind: IncidentTimelineKind;
-  /** @unit 百分制 [0, 100]；anomaly 条目没有 */
-  risk?: number | null;
-  /** created / severity_raised 带：low / medium / high / critical */
-  severity?: string | null;
-  /** anomaly：合并了几条检测 */
-  count?: number | null;
-  /** anomaly：合并范围的首条时刻 */
-  firstAt?: string | null;
-  /** anomaly：合并范围的末条时刻 */
-  lastAt?: string | null;
-  /** recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录读不出来（不给原文） */
-  reason?: string | null;
-  /** claimed / handed_off / released：谁做的 */
-  actor?: string | null;
-  /** handed_off：转给谁 */
-  target?: string | null;
-  /** handed_off：留言 */
-  note?: string | null;
-  /** condition_matched：哪条告警条件 */
-  condition?: string | null;
-  /** condition_matched：看的人没有通知设置权限，条件名不给（condition 为空） */
-  conditionHidden?: boolean;
-  /** condition_matched：自带检测并进来时是哪一项、哪个域名 */
-  detector?: { key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble"; target: string } | null;
-  /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
-  plan?: IncidentTimelinePlan | null;
-  /** investigation_skipped：为什么没有（重新）自动调查（距上次太近 / 24 小时内次数够了 / 归成一组 / 额度用完）、上次在几点、当时的间隔与上限（结构见规格） */
-  skip?: components["schemas"]["InvestigationSkip"] | null;
-  /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
-  followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
-  /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
-  failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
-  /** new_usual / new_usual_undone：是哪几项、各是多少（谁做的在 actor） */
-  newUsual?: components["schemas"]["NewUsualItem"][];
-  /** expected_overdue：原来算哪一种计划内、叫什么、为什么转 */
-  expected?: components["schemas"]["ExpectedOverdueDetail"] | null;
-  /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
-  cap?: components["schemas"]["SeverityCap"] | null;
-}
+export type IncidentTimelineItem = Schemas["AIOpsIncidentTimelineItem"];
 
 /** 时间线里方案那几条的内容 */
-export interface IncidentTimelinePlan {
-  id: string;
-  change: string;
-  namespace: string;
-  name: string;
-  /** 结果的说明代码；没有为空串 */
-  code: string;
-  /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
-  auto: boolean;
-  /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
-  gaps: PlanNeedGap[];
-  /** plan_failed：对象被谁接管了、所以停下；没有为 null */
-  takenOver: components["schemas"]["PlanTakenOver"] | null;
-  /** 这一步说的那条指令执行没有、凭什么知道的（后端给码）；没有为空串 */
-  execution: components["schemas"]["PlanFacts"]["execution"];
-}
+export type IncidentTimelinePlan = Schemas["AIOpsIncidentTimelinePlan"];
 
 /** 方案执行前缺的一项（码由后端给） */
 export type PlanNeedGap = components["schemas"]["PlanNeedGap"];

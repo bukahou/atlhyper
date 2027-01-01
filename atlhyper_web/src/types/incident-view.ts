@@ -42,53 +42,16 @@ export type IncidentSignal =
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */
-export interface IncidentHeadline {
-  signal: IncidentSignal;
-  /** 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串 */
-  reason: string;
-  affectedMembers: number;
-  totalMembers: number;
-  /**
-   * 主证据是原因类信号（容器崩溃 / 未就绪 / 重启）且同时有工作负载不可用时的不可用比例（0–100），否则 null。
-   * 老版本后端没有这个字段
-   */
-  unavailablePercent?: number | null;
-}
+export type IncidentHeadline = Schemas["AIOpsIncidentHeadline"];
 
 /** 影响数字；不适用的项为 null */
 export type IncidentImpact = Schemas["AIOpsIncidentImpact"];
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */
-interface IncidentEvidence {
-  signal: IncidentSignal;
-  reason: string;
-  affectedMembers: number;
-  /** 最近一次的原文（已去掉 Pod UID 等噪音），作为次要文字展示 */
-  detail: string;
-  firstSeen: string;
-  lastSeen: string;
-  hits: number;
-  /** 契约示例为 0.9，与「风险一律 0–100」不一致，单位待确认；前端不展示、不参与判断 */
-  maxScore: number;
-  usual: WorseThanUsual | null; // 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
-  memory: components["schemas"]["AIOpsMemoryFilling"] | null; // 「内存快到上限」的那几个数与曲线；别的证据为 null
-}
+type IncidentEvidence = Schemas["AIOpsIncidentEvidence"];
 
 /** 「比平时差」的几个数：现在、前几天这个时候、变差之前、从什么时候起 */
-export interface WorseThanUsual {
-  /** 人认作新的平时的水平：平时说的就是它；没认过时没有 */
-  accepted?: number;
-  unit: "ms" | "percent" | "per_minute" | "per_5m";
-  now: number | null;
-  sameTime: number | null;
-  days: number;
-  earlier: number | null;
-  since: string;
-  /** 主要是哪个接口比它自己平时差（占请求几成、现在、它自己平时）；说不出是哪个时没有 */
-  operation?: components["schemas"]["AIOpsWorseThanUsual"]["operation"] | null;
-  /** 整个服务的 P95 没变，慢的只是 operation 这一个接口：几个数都是它的 */
-  onlyOperation?: boolean;
-}
+export type WorseThanUsual = Schemas["AIOpsWorseThanUsual"];
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */
 type IncidentMember = Schemas["AIOpsIncidentMember"];
