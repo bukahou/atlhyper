@@ -28,19 +28,16 @@ func OptionalStamp(at time.Time) string {
 	return UTCStamp(at)
 }
 
-// ParseStamp 列值 → 时间；解析不了时返回零值
+// ParseStamp 列值 → 时间；解析不了时返回零值，并留一条日志（database.ReadStamp）
 func ParseStamp(text string) time.Time {
-	at, _ := time.Parse(time.RFC3339, text)
+	at, _ := database.ReadStamp(text)
 	return at
 }
 
-// ParseNullableStamp 可空列 → 时间指针；NULL、空串、解析不了都是 nil
+// ParseNullableStamp 可空列 → 时间指针；NULL、空串、解析不了都是 nil，解析不了的留一条日志
 func ParseNullableStamp(column sql.NullString) *time.Time {
-	if !column.Valid || column.String == "" {
-		return nil
-	}
-	at, err := time.Parse(time.RFC3339, column.String)
-	if err != nil {
+	at, ok := database.ReadStamp(column.String)
+	if !ok {
 		return nil
 	}
 	return &at

@@ -3,7 +3,6 @@ package portable
 
 import (
 	"database/sql"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -17,6 +16,6 @@ func (d *SettingsDialect) ScanRow(rows *sql.Rows) (*database.Setting, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	s.UpdatedAt = ParseStamp(updatedAt)
 	return s, nil
 }

@@ -53,12 +53,8 @@ func (d *ClusterDialect) ScanRow(rows *sql.Rows) (*database.Cluster, error) {
 	if err != nil {
 		return nil, err
 	}
-	if tokenIssuedAt.Valid {
-		if issuedAt, err := time.Parse(time.RFC3339, tokenIssuedAt.String); err == nil {
-			cluster.TokenIssuedAt = &issuedAt
-		}
-	}
-	cluster.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	cluster.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	cluster.TokenIssuedAt = ParseNullableStamp(tokenIssuedAt)
+	cluster.CreatedAt = ParseStamp(createdAt)
+	cluster.UpdatedAt = ParseStamp(updatedAt)
 	return cluster, nil
 }

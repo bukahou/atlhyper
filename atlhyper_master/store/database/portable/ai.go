@@ -59,12 +59,8 @@ func (d *aiConversationDialect) ScanRow(rows *sql.Rows) (*database.AIConversatio
 	if err != nil {
 		return nil, err
 	}
-	if t, err := time.Parse(time.RFC3339, createdAt); err == nil {
-		conv.CreatedAt = t
-	}
-	if t, err := time.Parse(time.RFC3339, updatedAt); err == nil {
-		conv.UpdatedAt = t
-	}
+	conv.CreatedAt = ParseStamp(createdAt)
+	conv.UpdatedAt = ParseStamp(updatedAt)
 	return conv, nil
 }
 
@@ -109,9 +105,7 @@ func (d *AIMessageDialect) ScanRow(rows *sql.Rows) (*database.AIMessage, error) 
 	if toolCalls.Valid {
 		msg.ToolCalls = toolCalls.String
 	}
-	if t, err := time.Parse(time.RFC3339, createdAt); err == nil {
-		msg.CreatedAt = t
-	}
+	msg.CreatedAt = ParseStamp(createdAt)
 	return msg, nil
 }
 
@@ -139,9 +133,7 @@ func (d *aiProviderModelDialect) ScanRow(rows *sql.Rows) (*database.AIProviderMo
 		return nil, err
 	}
 
-	if t, err := time.Parse(time.RFC3339, createdAt); err == nil {
-		m.CreatedAt = t
-	}
+	m.CreatedAt = ParseStamp(createdAt)
 	if displayName.Valid {
 		m.DisplayName = displayName.String
 	}

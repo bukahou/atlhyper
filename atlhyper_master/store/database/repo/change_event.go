@@ -68,7 +68,7 @@ func (r *changeEventRepo) LatestByKind(ctx context.Context, clusterID, kind stri
 		if err := rows.Scan(&key, &at); err != nil {
 			return nil, err
 		}
-		if t, err := time.Parse(time.RFC3339, at); err == nil {
+		if t, ok := database.ReadStamp(at); ok {
 			out[key] = t.UTC()
 		}
 	}

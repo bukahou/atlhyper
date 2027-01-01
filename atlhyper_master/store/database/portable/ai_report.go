@@ -64,7 +64,7 @@ func (d *AIReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 	if model.Valid {
 		r.Model = model.String
 	}
-	r.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+	r.CreatedAt = ParseStamp(createdAt)
 	if r.EvidenceAt, err = ParseOptionalStamp(evidenceAt); err != nil {
 		return nil, fmt.Errorf("ai_reports.evidence_at: %w", err)
 	}

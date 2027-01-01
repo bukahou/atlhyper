@@ -6,7 +6,6 @@ package portable
 
 import (
 	"database/sql"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -61,10 +60,10 @@ func scanUser(row interface{ Scan(...any) error }, before ...any) (*database.Use
 	user.Upstream = upstream.String
 	user.DisplayName = displayName.String
 	user.Email = email.String
-	user.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	user.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	user.CreatedAt = ParseStamp(createdAt)
+	user.UpdatedAt = ParseStamp(updatedAt)
 	if lastLoginAt.Valid {
-		t, _ := time.Parse(time.RFC3339, lastLoginAt.String)
+		t := ParseStamp(lastLoginAt.String)
 		user.LastLoginAt = &t
 	}
 	user.LastLoginIP = lastLoginIP.String

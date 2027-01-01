@@ -40,7 +40,7 @@ func (d *AuditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 			log.Target = &t
 		}
 	}
-	log.Timestamp, _ = time.Parse(time.RFC3339, ts)
+	log.Timestamp = ParseStamp(ts)
 	return log, nil
 }
 
