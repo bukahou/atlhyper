@@ -1,0 +1,355 @@
+=== GET /api/v2/ai/autonomy → 200 ===
+{
+  "allowedChanges": [
+    "restart",
+    "scale",
+    "rollback_image",
+    "capture_profile"
+  ],
+  "allowedTargets": [
+    {
+      "change": "restart",
+      "targetKinds": [
+        "Deployment",
+        "StatefulSet",
+        "DaemonSet"
+      ]
+    },
+    {
+      "change": "scale",
+      "targetKinds": [
+        "Deployment",
+        "StatefulSet"
+      ]
+    },
+    {
+      "change": "rollback_image",
+      "targetKinds": [
+        "Deployment"
+      ]
+    },
+    {
+      "change": "capture_profile",
+      "targetKinds": [
+        "Deployment",
+        "StatefulSet",
+        "DaemonSet"
+      ]
+    }
+  ],
+  "allowlist": [
+    {
+      "change": "restart",
+      "namespaces": null,
+      "targetKinds": [
+        "Deployment"
+      ]
+    }
+  ],
+  "level": 3,
+  "levelWhenAuto": 3,
+  "levelWhenManual": 0,
+  "levels": [
+    {
+      "level": 0,
+      "modelUse": "on_request"
+    },
+    {
+      "level": 1,
+      "modelUse": "automatic"
+    },
+    {
+      "level": 2,
+      "modelUse": "automatic"
+    },
+    {
+      "level": 3,
+      "modelUse": "automatic"
+    }
+  ],
+  "limits": {
+    "autoInvestigationsPerDay": 3,
+    "chatMinLevel": 1,
+    "maxAutoInvestigations": 3,
+    "maxRounds": 8,
+    "maxTargetsPerRun": 1,
+    "maxToolsPerRound": 5,
+    "reinvestigateAfterSeconds": 21600,
+    "toolTimeoutSeconds": 30,
+    "watchMinutes": 10
+  },
+  "protectedNamespaces": [
+    "kube-*",
+    "atlhyper",
+    "atlhyper-*"
+  ],
+  "triggerMode": "auto",
+  "updatedAt": "1999-12-31T23:55:00Z",
+  "updatedBy": "alice"
+}
+
+=== GET /api/v2/ai/budgets → 200 ===
+{
+  "data": [
+    {
+      "autoTriggerMinSeverity": "low",
+      "autoTriggerMode": "auto",
+      "dailyCacheReadTokensUsed": 0,
+      "dailyCallLimit": 50,
+      "dailyCallsUsed": 0,
+      "dailyInputTokenLimit": 400000,
+      "dailyInputTokensUsed": 0,
+      "dailyOutputTokenLimit": 100000,
+      "dailyOutputTokensUsed": 0,
+      "fallbackProviderId": null,
+      "monthlyCacheReadTokensUsed": 0,
+      "monthlyCallLimit": 500,
+      "monthlyCallsUsed": 0,
+      "monthlyInputTokenLimit": 4000000,
+      "monthlyInputTokensUsed": 0,
+      "monthlyInputTone": "",
+      "monthlyOutputTokenLimit": 1000000,
+      "monthlyOutputTokensUsed": 0,
+      "monthlyOutputTone": "",
+      "provider": null,
+      "role": "background"
+    },
+    {
+      "autoTriggerMinSeverity": "off",
+      "autoTriggerMode": "auto",
+      "dailyCacheReadTokensUsed": 0,
+      "dailyCallLimit": 100,
+      "dailyCallsUsed": 0,
+      "dailyInputTokenLimit": 800000,
+      "dailyInputTokensUsed": 0,
+      "dailyOutputTokenLimit": 200000,
+      "dailyOutputTokensUsed": 0,
+      "fallbackProviderId": null,
+      "monthlyCacheReadTokensUsed": 0,
+      "monthlyCallLimit": 1000,
+      "monthlyCallsUsed": 0,
+      "monthlyInputTokenLimit": 8000000,
+      "monthlyInputTokensUsed": 0,
+      "monthlyInputTone": "",
+      "monthlyOutputTokenLimit": 2000000,
+      "monthlyOutputTokensUsed": 0,
+      "monthlyOutputTone": "",
+      "provider": null,
+      "role": "chat"
+    },
+    {
+      "autoTriggerMinSeverity": "high",
+      "autoTriggerMode": "auto",
+      "dailyCacheReadTokensUsed": 0,
+      "dailyCallLimit": 20,
+      "dailyCallsUsed": 0,
+      "dailyInputTokenLimit": 1600000,
+      "dailyInputTokensUsed": 0,
+      "dailyOutputTokenLimit": 400000,
+      "dailyOutputTokensUsed": 0,
+      "fallbackProviderId": null,
+      "monthlyCacheReadTokensUsed": 0,
+      "monthlyCallLimit": 100,
+      "monthlyCallsUsed": 0,
+      "monthlyInputTokenLimit": 8000000,
+      "monthlyInputTokensUsed": 0,
+      "monthlyInputTone": "",
+      "monthlyOutputTokenLimit": 2000000,
+      "monthlyOutputTokensUsed": 0,
+      "monthlyOutputTone": "",
+      "provider": null,
+      "role": "analysis"
+    },
+    {
+      "autoTriggerMinSeverity": "critical",
+      "autoTriggerMode": "auto trigger mode",
+      "dailyCacheReadTokensUsed": 4,
+      "dailyCallLimit": 10,
+      "dailyCallsUsed": 35,
+      "dailyInputTokenLimit": 23,
+      "dailyInputTokensUsed": 58,
+      "dailyOutputTokenLimit": 8,
+      "dailyOutputTokensUsed": 1,
+      "dailyResetAt": "1999-12-31T23:55:00Z",
+      "fallbackProviderId": 1,
+      "monthlyCacheReadTokensUsed": 52,
+      "monthlyCallLimit": 6,
+      "monthlyCallsUsed": 27,
+      "monthlyInputTokenLimit": 51,
+      "monthlyInputTokensUsed": 34,
+      "monthlyInputTone": "",
+      "monthlyOutputTokenLimit": 32,
+      "monthlyOutputTokensUsed": 37,
+      "monthlyOutputTone": "crit",
+      "monthlyResetAt": "1999-12-31T23:55:00Z",
+      "provider": {
+        "id": 1,
+        "model": "model",
+        "name": "checkout"
+      },
+      "role": "role",
+      "scheduleEndTime": "1999-12-31T23:55:00Z",
+      "scheduleStartTime": "1999-12-31T23:55:00Z"
+    }
+  ],
+  "message": "获取成功"
+}
+
+=== GET /api/v2/ai/conversations → 200 ===
+{
+  "chatReady": false,
+  "conversations": [
+    {
+      "clusterId": "c1",
+      "createdAt": "1999-12-31T23:50:00Z",
+      "id": 1,
+      "messageCount": 12,
+      "title": "title",
+      "totalInputTokens": 2,
+      "totalOutputTokens": 55,
+      "totalToolCalls": 13,
+      "updatedAt": "1999-12-31T23:55:00Z",
+      "userId": 1
+    }
+  ],
+  "retentionDays": 180
+}
+
+=== GET /api/v2/ai/conversations/{id}/messages → 200 ===
+[
+  {
+    "content": "content",
+    "conversationId": 1,
+    "createdAt": "1999-12-31T23:50:00Z",
+    "end": "end reason",
+    "id": 1,
+    "notSaved": true,
+    "role": "role"
+  }
+]
+
+=== GET /api/v2/ai/providers → 200 ===
+{
+  "defaultProvider": "anthropic",
+  "keys": [
+    {
+      "baseUrl": "https://example.com/page",
+      "id": 1,
+      "masked": "****",
+      "name": "checkout",
+      "provider": "provider",
+      "state": "set",
+      "updatedAt": "1999-12-31T23:55:00Z",
+      "usedBy": [
+        {
+          "id": 1,
+          "model": "model",
+          "name": "checkout"
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "creatable": false,
+      "keyRequirement": "required",
+      "models": [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro"
+      ],
+      "name": "Google Gemini",
+      "provider": "gemini"
+    },
+    {
+      "creatable": true,
+      "keyRequirement": "required",
+      "models": [
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-4-turbo",
+        "gpt-4",
+        "o1",
+        "o1-mini"
+      ],
+      "name": "OpenAI",
+      "provider": "openai"
+    },
+    {
+      "creatable": true,
+      "keyRequirement": "clusterIdentity",
+      "models": [
+        "claude-haiku-5-5",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5-5",
+        "claude-opus-5-6",
+        "claude-opus-5-5",
+        "claude-fable-5-2"
+      ],
+      "name": "Anthropic Claude",
+      "provider": "anthropic"
+    },
+    {
+      "creatable": true,
+      "keyRequirement": "selfHosted",
+      "models": [
+        "qwen2.5:14b",
+        "qwen2.5:7b",
+        "qwen2.5:32b",
+        "llama3.1:8b",
+        "deepseek-r1:14b"
+      ],
+      "name": "Ollama (本地部署)",
+      "provider": "ollama"
+    },
+    {
+      "creatable": false,
+      "keyRequirement": "required",
+      "models": [
+        "qwen.qwen3-235b-a22b-2507-v1:0",
+        "openai.gpt-oss-120b-1:0",
+        "minimax.minimax-m2.5"
+      ],
+      "name": "AWS Bedrock",
+      "provider": "bedrock"
+    }
+  ],
+  "providers": [
+    {
+      "apiKeyMasked": "****",
+      "baseUrl": "https://example.com/page",
+      "contextWindowOverride": 41,
+      "createdAt": "1999-12-31T23:50:00Z",
+      "description": "description",
+      "id": 1,
+      "keyId": 1,
+      "keyState": "set",
+      "model": "model",
+      "name": "checkout",
+      "provider": "provider",
+      "roles": [
+        "role"
+      ],
+      "status": "unknown",
+      "totalCost": 0,
+      "totalRequests": 0,
+      "totalTokens": 0,
+      "updatedAt": "1999-12-31T23:55:00Z"
+    }
+  ],
+  "settings": {
+    "chatReady": false
+  }
+}
+
+=== GET /api/v2/ai/writing-language → 200 ===
+{
+  "default": "zh",
+  "language": "zh",
+  "options": [
+    "zh",
+    "ja",
+    "en"
+  ]
+}
+

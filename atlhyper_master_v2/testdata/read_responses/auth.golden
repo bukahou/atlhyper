@@ -1,0 +1,252 @@
+=== GET /api/v2/auth/account-rules → 200 ===
+{
+  "data": {
+    "canMailCode": true,
+    "codeDigits": 6,
+    "codeMinutes": 10,
+    "codeResendSeconds": 60,
+    "lockThreshold": 10,
+    "maxLockMinutes": 55,
+    "maxPasswordLength": 128,
+    "minPasswordLength": 12,
+    "setupCodeHours": 24
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/auth/account/programs → 200 ===
+{
+  "data": {
+    "enabled": false,
+    "endpoint": "",
+    "programs": []
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/auth/federation/{provider}/callback → 404 ===
+404
+
+=== GET /api/v2/auth/federation/{provider}/start → 404 ===
+404
+
+=== GET /api/v2/auth/me → 200 ===
+{
+  "data": {
+    "account": {
+      "canAddEmail": true,
+      "canRename": true,
+      "emailUnconfirmed": false,
+      "passwordBy": "current",
+      "suggestedEmail": ""
+    },
+    "level": 3,
+    "permissions": [
+      "cluster.read",
+      "events.read",
+      "metrics.read",
+      "slo.read",
+      "apm.summary.read",
+      "logs.stats.read",
+      "aiops.read",
+      "workload.env.read",
+      "logs.read",
+      "traces.read",
+      "commands.read",
+      "github.status.read",
+      "ai.chat",
+      "profiles.read",
+      "programs.read",
+      "code.read",
+      "capacity.refresh",
+      "ai.conversation.delete",
+      "secret.read",
+      "pod.logs.read",
+      "cluster.operate",
+      "audit.read",
+      "notify.manage",
+      "slo.manage",
+      "ai.analyze",
+      "ai.settings.read",
+      "incident.manage",
+      "genai.content.read",
+      "secret.content.read",
+      "user.manage",
+      "mail.manage",
+      "ai.settings.write",
+      "github.manage",
+      "clusters.manage"
+    ],
+    "user": {
+      "displayName": "",
+      "email": "",
+      "id": 1,
+      "kind": "local",
+      "name": "ops",
+      "role": 3,
+      "username": "ops"
+    }
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/auth/permissions → 200 ===
+{
+  "data": {
+    "levels": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "rows": [
+      {
+        "minLevel": 0,
+        "permission": "cluster.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "events.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "metrics.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "slo.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "apm.summary.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "logs.stats.read"
+      },
+      {
+        "minLevel": 0,
+        "permission": "aiops.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "workload.env.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "logs.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "traces.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "commands.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "github.status.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "ai.chat"
+      },
+      {
+        "minLevel": 1,
+        "permission": "profiles.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "programs.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "code.read"
+      },
+      {
+        "minLevel": 1,
+        "permission": "capacity.refresh"
+      },
+      {
+        "minLevel": 1,
+        "permission": "ai.conversation.delete"
+      },
+      {
+        "minLevel": 2,
+        "permission": "secret.read"
+      },
+      {
+        "minLevel": 2,
+        "permission": "pod.logs.read"
+      },
+      {
+        "minLevel": 2,
+        "permission": "cluster.operate"
+      },
+      {
+        "minLevel": 2,
+        "permission": "audit.read"
+      },
+      {
+        "minLevel": 2,
+        "permission": "notify.manage"
+      },
+      {
+        "minLevel": 2,
+        "permission": "slo.manage"
+      },
+      {
+        "minLevel": 2,
+        "permission": "ai.analyze"
+      },
+      {
+        "minLevel": 2,
+        "permission": "ai.settings.read"
+      },
+      {
+        "minLevel": 2,
+        "permission": "incident.manage"
+      },
+      {
+        "minLevel": 2,
+        "permission": "genai.content.read"
+      },
+      {
+        "minLevel": 3,
+        "permission": "secret.content.read"
+      },
+      {
+        "minLevel": 3,
+        "permission": "user.manage"
+      },
+      {
+        "minLevel": 3,
+        "permission": "mail.manage"
+      },
+      {
+        "minLevel": 3,
+        "permission": "ai.settings.write"
+      },
+      {
+        "minLevel": 3,
+        "permission": "github.manage"
+      },
+      {
+        "minLevel": 3,
+        "permission": "clusters.manage"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/auth/providers → 200 ===
+{
+  "data": [],
+  "message": "获取成功"
+}
+
+=== GET /api/v2/auth/refused-account → 404 ===
+404
+

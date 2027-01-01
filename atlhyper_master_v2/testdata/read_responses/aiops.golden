@@ -1,0 +1,1209 @@
+=== GET /api/v2/aiops/incidents → 200 ===
+{
+  "causesHidden": false,
+  "counts": {
+    "active": 0,
+    "all": 0,
+    "expected": 1,
+    "postmortemPending": 0,
+    "repeated": 0,
+    "resolved": 0,
+    "unclear": 0,
+    "unowned": 0
+  },
+  "data": [
+    {
+      "activeSeconds": 720,
+      "blamed": null,
+      "cause": {
+        "gap": "gap",
+        "state": "found",
+        "statement": "statement"
+      },
+      "clearing": null,
+      "closeReason": "",
+      "clusterId": "c1",
+      "coGroup": null,
+      "conditionHidden": false,
+      "conditionId": "cond-1",
+      "conditionName": "",
+      "createdAt": "1999-12-31T23:50:00Z",
+      "detector": null,
+      "durationS": 720,
+      "endUnknown": false,
+      "endedAt": null,
+      "envGroup": "production",
+      "episodes": 1,
+      "escalatedAt": null,
+      "evidenceGaps": null,
+      "expected": {
+        "kind": "expected kind",
+        "label": "expected label",
+        "labelHidden": false,
+        "overdueAt": null,
+        "until": "1999-12-31T23:55:00Z",
+        "windowId": null
+      },
+      "id": "inc-1",
+      "impacted": [],
+      "lastActiveAt": "1999-12-31T23:51:00Z",
+      "linkedCount": 1,
+      "owner": null,
+      "ownerStatus": "not_needed",
+      "ownerVersion": 0,
+      "peakRisk": 5450,
+      "peakRiskLevel": "critical",
+      "planRecovery": null,
+      "plansToVerify": 0,
+      "postmortemStatus": "",
+      "recurrence": 0,
+      "resolvedAt": null,
+      "riskBasis": "engine",
+      "root": {
+        "incidentId": "inc-1",
+        "severity": "critical",
+        "startedAt": "1999-12-31T23:51:00Z",
+        "state": "incident",
+        "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "subjectName": "checkout-7c9f8d6b5-x2x4z",
+        "subjectNamespace": "shop",
+        "subjectType": "pod",
+        "what": null
+      },
+      "rootCause": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "rootIncidentId": "inc-1",
+      "roundFirstEpisode": 1,
+      "roundStartedAt": "1999-12-31T23:51:00Z",
+      "severity": "critical",
+      "source": "source",
+      "startedAt": "1999-12-31T23:51:00Z",
+      "state": "incident",
+      "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "subjectName": "checkout-7c9f8d6b5-x2x4z",
+      "subjectNamespace": "shop",
+      "subjectType": "pod",
+      "summary": "summary",
+      "waitingSeconds": null,
+      "what": {
+        "at": "1999-12-31T23:55:00Z",
+        "behind": null,
+        "condition": null,
+        "days": 0,
+        "host": "",
+        "kind": "slow",
+        "memory": null,
+        "number": {
+          "bound": "most",
+          "now": null,
+          "since": "0001-01-01T00:00:00Z",
+          "times": 0,
+          "unit": "",
+          "usual": null
+        },
+        "onlyOperation": false,
+        "operation": null,
+        "reason": "reason",
+        "replicas": null,
+        "services": [],
+        "signal": "other"
+      }
+    }
+  ],
+  "message": "获取成功",
+  "plannedRepeats": [
+    {
+      "expected": {
+        "kind": "expected kind",
+        "label": "expected label",
+        "labelHidden": false,
+        "overdueAt": null,
+        "until": "1999-12-31T23:55:00Z",
+        "windowId": null
+      },
+      "incidentId": "inc-1",
+      "lastAt": "1999-12-31T23:51:00Z",
+      "objects": 1,
+      "ongoing": 1,
+      "times": 1,
+      "typicalSeconds": null
+    }
+  ],
+  "repeatedAgainDays": 7,
+  "repeatedDays": 30,
+  "repeatedMin": 3,
+  "total": 1
+}
+
+=== GET /api/v2/aiops/incidents/overview → 200 ===
+{
+  "active": 0,
+  "activeFirst": null,
+  "activeLead": null,
+  "activeList": [],
+  "activeMeanPrevWeekSeconds": null,
+  "activeMeanSeconds": null,
+  "common": null,
+  "daily": [
+    {
+      "critical": 0,
+      "day": "1999-12-26",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "1999-12-27",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "1999-12-28",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "1999-12-29",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "1999-12-30",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "1999-12-31",
+      "warning": 0
+    },
+    {
+      "critical": 0,
+      "day": "2000-01-01",
+      "warning": 0
+    }
+  ],
+  "expectedLast7d": 0,
+  "known7d": 0,
+  "last7d": 0,
+  "last7dSevere": 0,
+  "lastResolvedAt": null,
+  "medianSeconds": null,
+  "mttr": {
+    "closed": 0,
+    "lost": 0,
+    "measure": "started_to_recovery",
+    "newUsual": 0,
+    "ongoing": 0,
+    "recovering": 0,
+    "windowDays": 7
+  },
+  "mttrPrevWeek": {
+    "closed": 0,
+    "lost": 0,
+    "measure": "started_to_recovery",
+    "newUsual": 0,
+    "ongoing": 0,
+    "recovering": 0,
+    "windowDays": 7
+  },
+  "mttrPrevWeekSeconds": null,
+  "mttrSeconds": null,
+  "recurring": [],
+  "severeFrom": "high",
+  "tz": "UTC",
+  "watchedSince": "2000-01-01T00:01:00Z"
+}
+
+=== GET /api/v2/aiops/incidents/stats → 200 ===
+{
+  "activeIncidents": 0,
+  "bySeverity": {},
+  "byState": {},
+  "mttr": 0,
+  "recurrenceRate": 0,
+  "topRootCauses": [],
+  "totalIncidents": 0
+}
+
+=== GET /api/v2/aiops/incidents/{id} → 200 ===
+{
+  "activeSeconds": 720,
+  "actualRecovery": null,
+  "blamed": null,
+  "clearing": null,
+  "closeReason": "",
+  "clusterId": "c1",
+  "coGroup": null,
+  "conditionHidden": false,
+  "conditionId": "cond-1",
+  "conditionName": "",
+  "conditionTarget": null,
+  "createdAt": "1999-12-31T23:50:00Z",
+  "detector": null,
+  "durationS": 720,
+  "endUnknown": false,
+  "endedAt": null,
+  "entities": [
+    {
+      "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "entityType": "pod",
+      "incidentId": "inc-1",
+      "name": "checkout-7c9f8d6b5-x2x4z",
+      "namespace": "shop",
+      "rFinal": 26,
+      "rLocal": 0,
+      "role": "root_cause"
+    }
+  ],
+  "episodes": 1,
+  "escalatedAt": null,
+  "evidence": [
+    {
+      "affectedMembers": 1,
+      "detail": "detail",
+      "firstSeen": "1999-12-31T23:55:00Z",
+      "hits": 1,
+      "lastSeen": "1999-12-31T23:55:00Z",
+      "maxScore": 10.5,
+      "memory": null,
+      "reason": "reason",
+      "signal": "other",
+      "usual": {
+        "days": 0,
+        "earlier": null,
+        "now": null,
+        "sameTime": null,
+        "since": "0001-01-01T00:00:00Z",
+        "unit": ""
+      }
+    }
+  ],
+  "evidenceGaps": null,
+  "evidenceStatus": "recorded",
+  "expected": {
+    "kind": "expected kind",
+    "label": "expected label",
+    "labelHidden": false,
+    "overdueAt": null,
+    "until": "1999-12-31T23:55:00Z",
+    "windowId": null
+  },
+  "expectedRelease": null,
+  "headline": {
+    "affectedMembers": 1,
+    "reason": "reason",
+    "signal": "other",
+    "totalMembers": 1,
+    "unavailablePercent": null
+  },
+  "id": "inc-1",
+  "impact": {
+    "availableReplicas": null,
+    "desiredReplicas": null,
+    "restartWindowSeconds": 86400,
+    "restartedPods": 1,
+    "restartsTotal": 2
+  },
+  "impacted": [],
+  "impacts": [
+    {
+      "edge": "edge",
+      "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "environment": "",
+      "failedCalls": 18,
+      "firstSeen": "1999-12-31T23:55:00Z",
+      "kind": "kind",
+      "lastSeen": "1999-12-31T23:55:00Z",
+      "name": "checkout-7c9f8d6b5-x2x4z",
+      "peakErrorPct": 60.5,
+      "source": "source",
+      "via": "via",
+      "viaEnvironment": "",
+      "viaName": "via"
+    }
+  ],
+  "impactsLimit": null,
+  "impactsStatus": "ok",
+  "impactsUnchecked": [],
+  "investigationState": "found",
+  "lastActiveAt": "1999-12-31T23:51:00Z",
+  "linkedCount": 0,
+  "members": [
+    {
+      "createdAfterStart": false,
+      "createdAt": "1999-12-31T23:51:00Z",
+      "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "entityType": "pod",
+      "isLead": true,
+      "name": "checkout-7c9f8d6b5-x2x4z",
+      "namespace": "shop",
+      "present": true,
+      "rFinal": 26,
+      "ready": "ready",
+      "restarts": 2,
+      "role": "root_cause",
+      "status": "Terminating",
+      "statusTone": "pending"
+    }
+  ],
+  "moments": [
+    {
+      "at": "1999-12-31T23:51:00Z",
+      "kind": "started",
+      "notAfter": false,
+      "ref": "",
+      "url": ""
+    }
+  ],
+  "newUsual": null,
+  "next": {
+    "endedAt": null,
+    "gapSeconds": null,
+    "id": "inc-1",
+    "startedAt": "1999-12-31T23:51:00Z"
+  },
+  "observation": null,
+  "owner": null,
+  "ownerActions": [
+    {
+      "kind": "claim",
+      "locked": false,
+      "permission": null,
+      "primary": false
+    },
+    {
+      "kind": "handoff",
+      "locked": false,
+      "permission": null,
+      "primary": false
+    }
+  ],
+  "ownerStatus": "not_needed",
+  "ownerVersion": 0,
+  "peakRisk": 5450,
+  "peakRiskLevel": "critical",
+  "planRecovery": null,
+  "plansToVerify": 0,
+  "postmortemStatus": "",
+  "previous": {
+    "endedAt": null,
+    "gapSeconds": null,
+    "id": "inc-1",
+    "startedAt": "1999-12-31T23:51:00Z"
+  },
+  "recurRule": "expected",
+  "recurWithinSeconds": 3600,
+  "recurrence": 0,
+  "resolvedAt": null,
+  "riskBasis": "engine",
+  "root": {
+    "incidentId": "inc-1",
+    "linkedAt": "1999-12-31T23:55:00Z",
+    "severity": "critical",
+    "startedAt": "1999-12-31T23:51:00Z",
+    "state": "incident",
+    "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+    "subjectName": "checkout-7c9f8d6b5-x2x4z",
+    "subjectNamespace": "shop",
+    "subjectType": "pod",
+    "what": null
+  },
+  "rootCause": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+  "rootIncidentId": "inc-1",
+  "rootNote": {
+    "code": "under",
+    "rootIncidentId": "inc-1",
+    "rootSubjectName": "checkout-7c9f8d6b5-x2x4z"
+  },
+  "roundFirstEpisode": 1,
+  "roundStartedAt": "1999-12-31T23:51:00Z",
+  "severity": "critical",
+  "showcase": [
+    "slow_request"
+  ],
+  "similar": {
+    "count": 0,
+    "lostCount": 0,
+    "maxDurationS": 0,
+    "measuredCount": 0,
+    "medianDurationS": null,
+    "recent": [],
+    "windowDays": 30
+  },
+  "source": "source",
+  "startedAt": "1999-12-31T23:51:00Z",
+  "state": "incident",
+  "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+  "subjectName": "checkout-7c9f8d6b5-x2x4z",
+  "subjectNamespace": "shop",
+  "subjectPresent": true,
+  "subjectType": "pod",
+  "summary": "summary",
+  "timeline": [
+    {
+      "detail": "detail",
+      "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "eventType": "event type",
+      "id": 1,
+      "incidentId": "inc-1",
+      "timestamp": "1999-12-31T23:55:00Z"
+    }
+  ],
+  "timelineView": [
+    {
+      "at": "1999-12-31T23:55:00Z",
+      "detail": "detail",
+      "kind": "note"
+    }
+  ],
+  "verdict": {
+    "affected": 1,
+    "memberNoun": "member",
+    "percent": null,
+    "reason": "reason",
+    "signal": "other",
+    "template": "single",
+    "total": 1
+  },
+  "waitingSeconds": null,
+  "what": {
+    "at": "1999-12-31T23:55:00Z",
+    "behind": null,
+    "condition": null,
+    "days": 0,
+    "host": "",
+    "kind": "slow",
+    "memory": null,
+    "number": {
+      "bound": "most",
+      "now": null,
+      "since": "0001-01-01T00:00:00Z",
+      "times": 0,
+      "unit": "",
+      "usual": null
+    },
+    "onlyOperation": false,
+    "operation": null,
+    "reason": "reason",
+    "replicas": null,
+    "services": [],
+    "signal": "other"
+  }
+}
+
+=== GET /api/v2/aiops/incidents/{id}/chain → 200 ===
+{
+  "brief": {
+    "focusLane": "lane-shop/pod/checkout-7c9f8d6b5-x2x4z",
+    "impact": [],
+    "line": null,
+    "nearby": [],
+    "suspect": null
+  },
+  "changeSummary": [
+    {
+      "code": "changes.recording_started",
+      "params": {
+        "at": "2000-01-01T00:01:00Z"
+      }
+    },
+    {
+      "code": "changes.owner_unrecorded",
+      "params": {
+        "kind": "owner kind",
+        "name": "owner name",
+        "namespace": "shop",
+        "pod": "checkout-7c9f8d6b5-x2x4z"
+      }
+    }
+  ],
+  "changes": [
+    {
+      "actor": "",
+      "at": "1999-12-31T23:56:00Z",
+      "detail": {
+        "down": true,
+        "nic": "interface",
+        "times": 2
+      },
+      "entity": {
+        "key": "_cluster/node/node-1",
+        "kind": "node",
+        "name": "node-1",
+        "namespace": ""
+      },
+      "id": "<随机编号 1>",
+      "kind": "node_nic_down",
+      "origin": "none",
+      "source": "k8s"
+    },
+    {
+      "actor": "",
+      "at": "1999-12-31T23:55:00Z",
+      "detail": {},
+      "entity": {
+        "key": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "kind": "pod",
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "namespace": "shop"
+      },
+      "id": "id",
+      "kind": "kind",
+      "origin": "origin",
+      "source": "source"
+    }
+  ],
+  "changesBeforeSeconds": 1800,
+  "emptyReason": "",
+  "incidentId": "inc-1",
+  "lanes": [
+    {
+      "current": {
+        "at": "1999-12-31T23:56:00Z",
+        "unit": "bytes",
+        "value": 56.5
+      },
+      "delayFromRootSeconds": 0,
+      "entity": {
+        "key": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "kind": "pod",
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "namespace": "shop",
+        "present": true
+      },
+      "health": "problem",
+      "key": "lane-shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "linked": null,
+      "marks": [],
+      "metric": {
+        "key": "pod.memory",
+        "unit": "bytes"
+      },
+      "note": "onset",
+      "onsetIndex": 12,
+      "peak": {
+        "at": "1999-12-31T23:56:00Z",
+        "unit": "bytes",
+        "value": 56.5
+      },
+      "reason": "",
+      "role": "root",
+      "status": "ok",
+      "type": "pod",
+      "values": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        56.5,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "otherChanges": [],
+  "propagationSeconds": null,
+  "rootDisagreement": false,
+  "round": null,
+  "spread": {
+    "checked": [],
+    "marks": [
+      {
+        "at": "1999-12-31T23:50:00Z",
+        "kind": "found",
+        "name": ""
+      }
+    ],
+    "more": 0,
+    "rows": [
+      {
+        "bad": [
+          {
+            "from": "1999-12-31T23:51:00Z",
+            "to": null
+          }
+        ],
+        "failures": 0,
+        "from": "1999-12-31T23:51:00Z",
+        "incidentId": "",
+        "lane": "lane-shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "lateSeconds": null,
+        "metric": null,
+        "name": "checkout-7c9f8d6b5-x2x4z",
+        "peak": null,
+        "peakErrorPct": null,
+        "replicas": null,
+        "role": "source",
+        "service": null,
+        "shape": "band",
+        "to": null,
+        "type": "pod",
+        "usual": null,
+        "values": []
+      }
+    ],
+    "unchecked": []
+  },
+  "timeline": [
+    {
+      "at": "1999-12-31T23:55:00Z",
+      "change": {
+        "actor": "",
+        "at": "1999-12-31T23:55:00Z",
+        "detail": {},
+        "entity": {
+          "key": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+          "kind": "pod",
+          "name": "checkout-7c9f8d6b5-x2x4z",
+          "namespace": "shop"
+        },
+        "id": "id",
+        "kind": "kind",
+        "origin": "origin",
+        "source": "source"
+      },
+      "event": null
+    },
+    {
+      "at": "1999-12-31T23:55:00Z",
+      "change": null,
+      "event": {
+        "at": "1999-12-31T23:55:00Z",
+        "detail": "detail",
+        "kind": "note"
+      }
+    },
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "change": {
+        "actor": "",
+        "at": "1999-12-31T23:56:00Z",
+        "detail": {
+          "down": true,
+          "nic": "interface",
+          "times": 2
+        },
+        "entity": {
+          "key": "_cluster/node/node-1",
+          "kind": "node",
+          "name": "node-1",
+          "namespace": ""
+        },
+        "id": "<随机编号 1>",
+        "kind": "node_nic_down",
+        "origin": "none",
+        "source": "k8s"
+      },
+      "event": null
+    }
+  ],
+  "timestamps": [
+    "1999-12-31T23:43:00Z",
+    "1999-12-31T23:44:00Z",
+    "1999-12-31T23:45:00Z",
+    "1999-12-31T23:46:00Z",
+    "1999-12-31T23:47:00Z",
+    "1999-12-31T23:48:00Z",
+    "1999-12-31T23:49:00Z",
+    "1999-12-31T23:50:00Z",
+    "1999-12-31T23:51:00Z",
+    "1999-12-31T23:52:00Z",
+    "1999-12-31T23:53:00Z",
+    "1999-12-31T23:54:00Z",
+    "1999-12-31T23:55:00Z",
+    "1999-12-31T23:56:00Z",
+    "1999-12-31T23:57:00Z",
+    "1999-12-31T23:58:00Z",
+    "1999-12-31T23:59:00Z",
+    "2000-01-01T00:00:00Z",
+    "2000-01-01T00:01:00Z",
+    "2000-01-01T00:02:00Z",
+    "2000-01-01T00:03:00Z"
+  ],
+  "window": {
+    "from": "1999-12-31T23:43:00Z",
+    "stepSeconds": 60,
+    "to": "2000-01-01T00:03:00Z"
+  }
+}
+
+=== GET /api/v2/aiops/incidents/{id}/code-fixes → 200 ===
+{
+  "items": [
+    {
+      "endLine": 25,
+      "key": "key",
+      "lines": [],
+      "noDiff": "unreadable",
+      "path": "path",
+      "rationale": "rationale",
+      "repo": "repo",
+      "revision": "revision",
+      "startLine": 22,
+      "suggestion": "suggestion",
+      "title": "title",
+      "url": "https://example.com/page"
+    }
+  ]
+}
+
+=== GET /api/v2/aiops/incidents/{id}/evidence → 200 ===
+{
+  "errorGroup": "",
+  "errorsBasis": "",
+  "errorsReason": "",
+  "investigationHeld": null,
+  "laneKey": "lane-shop/pod/checkout-7c9f8d6b5-x2x4z",
+  "otherErrorGroups": null,
+  "sections": [
+    {
+      "items": [
+        {
+          "message": "",
+          "recorded": false,
+          "sub": null,
+          "text": {
+            "code": "evidence.pod_terminating",
+            "params": {
+              "at": "1999-12-31T23:55:50Z",
+              "deadlineAt": "1999-12-31T23:56:00Z",
+              "graceSeconds": 10
+            }
+          },
+          "tone": "warn"
+        }
+      ],
+      "kind": "list",
+      "locked": false,
+      "permission": "",
+      "rows": [],
+      "title": {
+        "code": "evidence.pod_deletion",
+        "params": {}
+      }
+    },
+    {
+      "items": [
+        {
+          "message": "",
+          "recorded": false,
+          "sub": null,
+          "text": {
+            "code": "evidence.no_events",
+            "params": {}
+          },
+          "tone": "ok"
+        }
+      ],
+      "kind": "list",
+      "locked": false,
+      "permission": "",
+      "rows": [],
+      "title": {
+        "code": "evidence.k8s_events",
+        "params": {}
+      }
+    },
+    {
+      "items": [],
+      "kind": "kv",
+      "locked": false,
+      "permission": "",
+      "rows": [
+        {
+          "label": {
+            "code": "kv.memory_limit",
+            "params": {
+              "container": "checkout-7c9f8d6b5-x2x4z"
+            }
+          },
+          "text": "—",
+          "tone": "ok",
+          "unit": "",
+          "value": null
+        },
+        {
+          "label": {
+            "code": "kv.memory_request",
+            "params": {
+              "container": "checkout-7c9f8d6b5-x2x4z"
+            }
+          },
+          "text": "—",
+          "tone": "ok",
+          "unit": "",
+          "value": null
+        },
+        {
+          "label": {
+            "code": "kv.restarts",
+            "params": {
+              "container": "checkout-7c9f8d6b5-x2x4z"
+            }
+          },
+          "text": "",
+          "tone": "warn",
+          "unit": "",
+          "value": 12
+        },
+        {
+          "label": {
+            "code": "kv.last_termination",
+            "params": {
+              "container": "checkout-7c9f8d6b5-x2x4z"
+            }
+          },
+          "text": "last termination reason",
+          "tone": "ok",
+          "unit": "",
+          "value": null
+        }
+      ],
+      "title": {
+        "code": "evidence.containers",
+        "params": {}
+      }
+    },
+    {
+      "items": [
+        {
+          "message": "",
+          "recorded": false,
+          "sub": null,
+          "text": {
+            "code": "evidence.nic_down",
+            "params": {
+              "count": 2,
+              "lastAt": "1999-12-31T23:56:00Z",
+              "nic": "interface"
+            }
+          },
+          "tone": "warn"
+        }
+      ],
+      "kind": "list",
+      "locked": false,
+      "permission": "",
+      "rows": [],
+      "title": {
+        "code": "evidence.nic",
+        "params": {
+          "node": "node-1"
+        }
+      }
+    },
+    {
+      "items": [
+        {
+          "message": "",
+          "recorded": false,
+          "sub": null,
+          "text": {
+            "code": "evidence.memory_no_estimate",
+            "params": {}
+          },
+          "tone": "ok"
+        }
+      ],
+      "kind": "list",
+      "locked": false,
+      "permission": "",
+      "rows": [],
+      "title": {
+        "code": "evidence.pod_memory",
+        "params": {}
+      }
+    }
+  ],
+  "slowOperation": "",
+  "slowRequests": false,
+  "traceFocus": "",
+  "tracedService": null,
+  "why": {
+    "phrase": {
+      "code": "why.investigation_root",
+      "params": {
+        "pct": 3850,
+        "statement": "statement"
+      }
+    },
+    "source": "investigation",
+    "tone": "crit"
+  }
+}
+
+=== GET /api/v2/aiops/incidents/{id}/investigation → 200 ===
+{
+  "adviceChangedAt": "",
+  "adviceStatus": "current",
+  "budgetSkip": null,
+  "conclusion": "found",
+  "durationMs": 50,
+  "errorCode": "",
+  "evidenceAt": "1999-12-31T23:55:00Z",
+  "findings": {
+    "causes": {
+      "direct": {
+        "clear": true,
+        "confidence": 38.5,
+        "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "statement": "statement"
+      },
+      "gap": "gap",
+      "root": {
+        "clear": true,
+        "confidence": 38.5,
+        "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "statement": "statement"
+      }
+    },
+    "codeFixes": [
+      {
+        "endLine": 25,
+        "key": "key",
+        "path": "path",
+        "rationale": "rationale",
+        "repo": "repo",
+        "revision": "revision",
+        "startLine": 22,
+        "suggestion": "suggestion",
+        "title": "title",
+        "url": "https://example.com/page"
+      }
+    ],
+    "codeLocations": [
+      {
+        "basis": "basis",
+        "endLine": 25,
+        "path": "path",
+        "repo": "repo",
+        "revision": "revision",
+        "role": "role",
+        "startLine": 22,
+        "statement": "statement",
+        "url": "https://example.com/page"
+      }
+    ],
+    "codeOrigin": {
+      "environment": "prod",
+      "fingerprint": "fingerprint",
+      "locatedAt": "1999-12-31T23:55:00Z",
+      "namespace": "shop",
+      "origin": {
+        "firstSeen": {
+          "at": "1999-12-31T23:55:00Z",
+          "basis": "basis"
+        },
+        "gapSeconds": 25,
+        "lastChange": {
+          "at": "1999-12-31T23:55:00Z",
+          "author": "author",
+          "frameIndex": 47,
+          "sha": "sha",
+          "short": "short",
+          "title": "title",
+          "url": "https://example.com/page"
+        },
+        "lines": [
+          {
+            "frameIndex": 47,
+            "from": 58,
+            "path": "path",
+            "to": 49
+          }
+        ],
+        "liveSince": {
+          "at": "1999-12-31T23:55:00Z",
+          "basis": "basis",
+          "historyFrom": "1999-12-31T23:48:00Z",
+          "revision": "revision"
+        },
+        "reasons": [
+          "reason"
+        ],
+        "releasesBefore": [
+          {
+            "at": "1999-12-31T23:55:00Z",
+            "commits": 6,
+            "compared": true,
+            "fromRevision": "from revision",
+            "toRevision": "to revision",
+            "touchedStackFiles": [
+              "touched stack file"
+            ],
+            "workload": "checkout"
+          }
+        ],
+        "verdict": "verdict"
+      },
+      "primary": {
+        "frameIndex": 47,
+        "function": "function",
+        "line": 12,
+        "repoPath": "repo path",
+        "url": "https://example.com/page"
+      },
+      "service": "checkout",
+      "source": {
+        "private": true,
+        "repo": "repo",
+        "repoBasis": "repo basis",
+        "revision": "revision",
+        "revisionBasis": "revision basis",
+        "sampleRevision": "sample revision",
+        "short": "short"
+      }
+    },
+    "confidence": 38.5,
+    "confirmed": [
+      {
+        "basis": "basis",
+        "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "key": "key",
+        "statement": "statement"
+      }
+    ],
+    "open": [
+      {
+        "basis": "basis",
+        "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "key": "key",
+        "statement": "statement"
+      }
+    ],
+    "rootCause": {
+      "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+      "statement": "statement"
+    },
+    "ruledOut": [
+      {
+        "basis": "basis",
+        "entityKey": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+        "key": "key",
+        "statement": "statement"
+      }
+    ],
+    "summary": "summary"
+  },
+  "groupJoinedAfter": 0,
+  "history": [],
+  "lastFailure": null,
+  "model": "model",
+  "moments": [
+    {
+      "at": "1999-12-31T23:51:00Z",
+      "kind": "started",
+      "notAfter": false,
+      "ref": "",
+      "url": ""
+    },
+    {
+      "at": "1999-12-31T23:55:00Z",
+      "kind": "changed",
+      "notAfter": false,
+      "ref": "short",
+      "url": "https://example.com/page"
+    }
+  ],
+  "note": "note",
+  "noteMaxLength": 500,
+  "outdated": "outdated",
+  "proposals": [
+    {
+      "change": {
+        "kind": "restart",
+        "target": {
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      },
+      "rationale": "",
+      "title": "重启 checkout"
+    }
+  ],
+  "queuedBehind": 0,
+  "quickLook": null,
+  "rejectedAt": "",
+  "rejectedParts": [],
+  "rejections": [],
+  "reportId": 1,
+  "reportRejections": 0,
+  "requestedBy": "alice",
+  "startedAt": "1999-12-31T23:50:00Z",
+  "status": "done",
+  "steps": [],
+  "structured": true,
+  "tokensIn": 30,
+  "tokensOut": 15,
+  "trigger": "trigger"
+}
+
+=== GET /api/v2/aiops/incidents/{id}/postmortem → 200 ===
+{
+  "actionItems": [
+    {
+      "link": null,
+      "ownerName": "ops",
+      "ownerUserId": 1,
+      "text": "加一条磁盘告警"
+    }
+  ],
+  "autoSkipped": null,
+  "clusterId": "c1",
+  "confirmedAt": "1999-12-31T23:55:00Z",
+  "confirmedBy": "alice",
+  "draftError": "draft error",
+  "draftStale": false,
+  "draftStaleBy": [],
+  "draftedBy": {
+    "at": "1999-12-31T23:55:00Z",
+    "evidenceAt": "1999-12-31T23:55:00Z",
+    "model": "draft model",
+    "reportId": 1
+  },
+  "drafting": false,
+  "edited": true,
+  "groupKind": "",
+  "groupedWith": "",
+  "incidentId": "inc-1",
+  "linkedTo": "inc-1",
+  "ready": false,
+  "required": false,
+  "sections": {
+    "impact": "影响",
+    "improvements": [
+      "可以更好的"
+    ],
+    "recovery": "怎么恢复的",
+    "rootCause": "根因",
+    "summary": "发生了什么"
+  },
+  "status": "draft",
+  "times": {
+    "ackSeconds": null,
+    "detectSeconds": 0,
+    "lostClosedAt": null,
+    "notifySeconds": null,
+    "recoverSeconds": null
+  },
+  "updatedAt": "1999-12-31T23:55:00Z"
+}
+
+=== GET /api/v2/aiops/incidents/{id}/programs → 200 ===
+{
+  "items": []
+}
+

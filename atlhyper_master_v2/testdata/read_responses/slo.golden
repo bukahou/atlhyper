@@ -1,0 +1,526 @@
+=== GET /api/v2/slo/domains/errors → 200 ===
+{
+  "backends": [
+    {
+      "errors5xx": 0,
+      "hasTraces": true,
+      "namespace": "shop",
+      "service": "checkout",
+      "traceService": "checkout"
+    }
+  ],
+  "buckets": [],
+  "collected": false,
+  "dataFrom": null,
+  "from": "1999-12-31T00:03:00Z",
+  "host": "shop.example.com",
+  "peaks": [],
+  "requests": 0,
+  "stepSeconds": 3600,
+  "target": {
+    "bad": null,
+    "sameWindow": false,
+    "window": "",
+    "windowDays": 55
+  },
+  "to": "2000-01-01T00:03:00Z",
+  "total4xx": 0,
+  "total5xx": 0,
+  "window": "24h"
+}
+
+=== GET /api/v2/slo/domains/history → 200 ===
+{
+  "history": [],
+  "host": "shop.example.com",
+  "stepSeconds": 0,
+  "windowDays": 55
+}
+
+=== GET /api/v2/slo/domains/latency → 200 ===
+{
+  "avgLatencyMs": 56,
+  "backends": [
+    {
+      "errors5xx": 0,
+      "namespace": "shop",
+      "pageService": "checkout",
+      "requests": 36,
+      "service": "checkout",
+      "sharePct": 0
+    }
+  ],
+  "buckets": [
+    {
+      "count": 9,
+      "inf": true,
+      "le": 0
+    }
+  ],
+  "domain": "shop.example.com",
+  "estimated": true,
+  "methods": [
+    {
+      "count": 9,
+      "method": "method"
+    }
+  ],
+  "p50LatencyMs": 11,
+  "p95LatencyMs": 10,
+  "p99LatencyMs": 14,
+  "statusCodes": [
+    {
+      "code": "code",
+      "count": 9
+    }
+  ],
+  "totalRequests": 36
+}
+
+=== GET /api/v2/slo/domains/v2 → 200 ===
+{
+  "dataFrom": null,
+  "domains": [
+    {
+      "bars7d": [
+        {
+          "from": "1999-12-25T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-25T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-25T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-26T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-26T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-26T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-26T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-27T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-27T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-27T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-27T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-28T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-28T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-28T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-28T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-29T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-29T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-29T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-29T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-30T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-30T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-30T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-30T18:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-31T00:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-31T06:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-31T12:00:00Z",
+          "state": "none"
+        },
+        {
+          "from": "1999-12-31T18:00:00Z",
+          "state": "ok"
+        },
+        {
+          "from": "2000-01-01T00:00:00Z",
+          "state": "none"
+        }
+      ],
+      "burnCoverage": [],
+      "coverage": null,
+      "domain": "shop.example.com",
+      "envGroup": "production",
+      "errorBudgetRemaining": null,
+      "errorsFrom": null,
+      "lowTraffic": false,
+      "missed": [],
+      "missedBackends": [],
+      "outlook": {
+        "code": "not_collected",
+        "left": 0,
+        "over": 0,
+        "seconds": 0,
+        "tone": "unknown"
+      },
+      "partialData": null,
+      "probe": {
+        "bars": [
+          {
+            "from": "1999-12-31T00:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T01:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T01:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T02:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T02:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T03:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T03:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T04:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T04:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T05:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T05:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T06:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T06:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T07:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T07:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T08:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T08:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T09:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T09:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T10:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T10:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T11:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T11:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T12:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T12:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T13:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T13:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T14:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T14:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T15:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T15:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T16:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T16:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T17:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T17:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T18:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T18:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T19:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T19:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T20:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T20:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T21:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T21:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T22:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T22:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T23:00:00Z",
+            "state": "none"
+          },
+          {
+            "from": "1999-12-31T23:30:00Z",
+            "state": "none"
+          },
+          {
+            "from": "2000-01-01T00:00:00Z",
+            "state": "none"
+          }
+        ],
+        "cert": null,
+        "consecutiveFailures": 1,
+        "envGroup": "",
+        "expect": "expect",
+        "failAfter": 38,
+        "host": "shop.example.com",
+        "last": {
+          "at": "1999-12-31T23:56:00Z",
+          "errorType": "error type",
+          "phasesMs": {
+            "connect": 18.5,
+            "dns": 33.5,
+            "tls": 47.5,
+            "ttfb": 50.5
+          },
+          "scheme": "scheme",
+          "statusCode": 27,
+          "totalMs": 54.5
+        },
+        "path": "path",
+        "state": "failing",
+        "tag": "failing"
+      },
+      "probeInList": true,
+      "services": [
+        {
+          "current": {
+            "availability": 15.5,
+            "badRequests": 23,
+            "errorRate": 52.5,
+            "goodRequests": 13,
+            "p95Estimated": true,
+            "p95Latency": 10,
+            "p99Latency": 14,
+            "requestsPerSec": 49.5,
+            "totalRequests": 36
+          },
+          "errorBudgetRemaining": null,
+          "ingressName": "checkout",
+          "namespace": "shop",
+          "pageNamespace": "shop",
+          "pageService": "checkout",
+          "paths": [
+            "path"
+          ],
+          "serviceKey": "shop/checkout",
+          "serviceName": "checkout",
+          "servicePort": 36,
+          "status": "unknown",
+          "target": {
+            "availability": 20.5,
+            "p95Latency": 53,
+            "windowDays": 55
+          },
+          "targetSummary": null
+        }
+      ],
+      "status": "unknown",
+      "summary": {
+        "availability": 36.11111111111111,
+        "badRequests": 23,
+        "errorRate": 63.888888888888886,
+        "goodRequests": 13,
+        "p95Estimated": true,
+        "p95Latency": 10,
+        "p99Latency": 14,
+        "requestsPerSec": 49.5,
+        "totalRequests": 36
+      },
+      "target": {
+        "availability": 20.5,
+        "p95Latency": 53,
+        "windowDays": 55
+      },
+      "targetCoverage": null,
+      "targetSummary": null,
+      "targetWindowCollected": false,
+      "tls": true
+    }
+  ],
+  "heldSeconds": null,
+  "probes": {
+    "reason": "",
+    "unread": ""
+  },
+  "summary": {
+    "avgAvailability": null,
+    "avgErrorBudget": null,
+    "criticalCount": 0,
+    "dataSpanSeconds": null,
+    "healthyCount": 0,
+    "judged": 0,
+    "noData": 0,
+    "notCollected": 1,
+    "passing": 0,
+    "slowest": null,
+    "tightestBudget": null,
+    "tooEarly": 0,
+    "total": 1,
+    "totalDomains": 1,
+    "totalRps": 0,
+    "totalServices": 1,
+    "warningCount": 0,
+    "windowDays": 55
+  },
+  "window": "24h",
+  "windowNote": "",
+  "windowOptions": [
+    1,
+    3,
+    7,
+    30,
+    90
+  ]
+}
+

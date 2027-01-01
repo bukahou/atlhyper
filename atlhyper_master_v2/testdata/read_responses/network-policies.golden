@@ -1,0 +1,77 @@
+=== GET /api/v2/network-policies → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "egressRuleCount": 12,
+      "ingressRuleCount": 34,
+      "name": "checkout",
+      "namespace": "shop",
+      "podSelector": "pod selector",
+      "policyTypes": [
+        "policy type"
+      ]
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/network-policies/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "createdAt": "1999-12-31T23:51:00Z",
+    "egress": "not_managed",
+    "egressRules": [
+      {
+        "peers": [
+          {
+            "cidr": "",
+            "except": [
+              "except"
+            ],
+            "selector": "",
+            "type": "all"
+          }
+        ],
+        "ports": [
+          "port-30/protocol"
+        ]
+      }
+    ],
+    "ingress": "not_managed",
+    "ingressRules": [
+      {
+        "peers": [
+          {
+            "cidr": "",
+            "except": [
+              "except"
+            ],
+            "selector": "",
+            "type": "all"
+          }
+        ],
+        "ports": [
+          "port-30/protocol"
+        ]
+      }
+    ],
+    "name": "checkout",
+    "namespace": "shop",
+    "podSelector": "pod selector"
+  },
+  "message": "获取成功"
+}
+

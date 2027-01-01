@@ -1,0 +1,41 @@
+=== GET /api/v2/gateways → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": null,
+    "reason": "no_permission",
+    "state": "not_collected"
+  },
+  "data": [
+    {
+      "age": "12m",
+      "attachedRoutes": 28,
+      "certificates": [
+        "certificate"
+      ],
+      "className": "class name",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "hostnames": [
+        "hostname"
+      ],
+      "listeners": [
+        {
+          "attachedRoutes": 28,
+          "certificates": [
+            "certificate"
+          ],
+          "hostname": "hostname",
+          "name": "checkout",
+          "port": 7,
+          "protocol": "protocol"
+        }
+      ],
+      "name": "checkout",
+      "namespace": "shop",
+      "ready": true,
+      "tone": "ok"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+

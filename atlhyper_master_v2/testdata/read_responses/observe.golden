@@ -1,0 +1,2470 @@
+=== GET /api/v2/observe/conformance → 200 ===
+{
+  "checkedAt": "1999-12-31T23:56:00Z",
+  "complete": [],
+  "convention": "otel-semconv",
+  "keys": [
+    {
+      "key": "service.namespace",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "deployment.environment.name",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "service.version",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "service.instance.id",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "k8s",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "runtime",
+      "legacy": 0,
+      "missing": 1
+    },
+    {
+      "key": "code_source",
+      "legacy": 0,
+      "missing": 1
+    }
+  ],
+  "limits": {
+    "intervalMinutes": 10,
+    "keysLimit": 200,
+    "unrecognizedLimit": 100
+  },
+  "rows": [
+    {
+      "environment": "prod",
+      "legacy": [],
+      "missing": [
+        "service.namespace",
+        "deployment.environment.name",
+        "service.version",
+        "service.instance.id",
+        "k8s",
+        "runtime",
+        "code_source"
+      ],
+      "name": "checkout",
+      "namespace": "shop",
+      "summary": {
+        "legacy": 0,
+        "missing": 7,
+        "notApplicable": 5,
+        "present": 3
+      },
+      "unrecognized": 2
+    }
+  ],
+  "status": "ok",
+  "window": {
+    "minutes": 27
+  }
+}
+
+=== GET /api/v2/observe/freshness → 200 ===
+{
+  "data": {
+    "clockBehindSeconds": null,
+    "collectorHealthy": false,
+    "earliestAt": "1999-12-31T23:56:00Z",
+    "earliestReason": "expired",
+    "headline": {
+      "at": "2000-01-01T00:02:50Z",
+      "status": "live"
+    },
+    "intake": {
+      "lost": [],
+      "queueFilling": true,
+      "queuePct": 60.5,
+      "recent": false,
+      "refused": []
+    },
+    "signals": [
+      {
+        "lagSeconds": 420,
+        "lastDataAt": "1999-12-31T23:56:00Z",
+        "signal": "metrics",
+        "status": "stale"
+      },
+      {
+        "lagSeconds": 420,
+        "lastDataAt": "1999-12-31T23:56:00Z",
+        "signal": "traces",
+        "status": "live"
+      },
+      {
+        "lagSeconds": 420,
+        "lastDataAt": "1999-12-31T23:56:00Z",
+        "signal": "logs",
+        "status": "live"
+      },
+      {
+        "lagSeconds": 420,
+        "lastDataAt": "1999-12-31T23:56:00Z",
+        "signal": "slo",
+        "status": "live"
+      },
+      {
+        "lagSeconds": 10,
+        "lastDataAt": "2000-01-01T00:02:50Z",
+        "signal": "k8s",
+        "status": "live"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/logs/histogram → 200 ===
+{
+  "data": {
+    "buckets": [
+      {
+        "count": 9,
+        "severity": "critical",
+        "timestamp": "1999-12-31T23:56:00Z"
+      }
+    ],
+    "containerLogs": 20,
+    "environments": [
+      {
+        "count": 9,
+        "environment": "prod"
+      }
+    ],
+    "intervalMs": 33,
+    "levels": {
+      "error": 2,
+      "info": 6,
+      "other": 46,
+      "warn": 38
+    },
+    "namespaces": [
+      {
+        "count": 9,
+        "namespace": "shop"
+      }
+    ],
+    "points": [
+      {
+        "error": 2,
+        "info": 6,
+        "other": 46,
+        "timestamp": "1999-12-31T23:56:00Z",
+        "warn": 38
+      }
+    ],
+    "services": [
+      {
+        "count": 9,
+        "distinguishBy": "",
+        "environment": "prod",
+        "service": "checkout"
+      }
+    ],
+    "sources": {
+      "app": 26,
+      "container": 0
+    },
+    "total": 26,
+    "window": {
+      "from": "1999-12-31T23:48:00Z",
+      "minutes": 15,
+      "to": "2000-01-01T00:03:00Z"
+    }
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/machines → 200 ===
+{
+  "hardwareChecks": 10,
+  "nodesMissing": false,
+  "rows": [
+    {
+      "containers": null,
+      "docker": "",
+      "gauges": {
+        "absent": [],
+        "items": [
+          {
+            "fill": 56.5,
+            "free": 0,
+            "key": "cpu",
+            "mount": "",
+            "of": 40,
+            "tone": "ok",
+            "usual": null,
+            "value": 56.5
+          },
+          {
+            "fill": 56.5,
+            "free": 36,
+            "key": "memory",
+            "mount": "",
+            "of": 41,
+            "tone": "unknown",
+            "usual": null,
+            "value": 56.5
+          },
+          {
+            "fill": 56.5,
+            "free": 20,
+            "key": "disk",
+            "mount": "/",
+            "of": 41,
+            "tone": "ok",
+            "usual": null,
+            "value": 56.5
+          }
+        ]
+      },
+      "health": {
+        "finding": {
+          "code": "array_missing",
+          "from": 57,
+          "known": true,
+          "tone": "crit",
+          "value": 45
+        },
+        "model": "",
+        "more": 1,
+        "name": "checkout",
+        "part": "array"
+      },
+      "issues": [
+        {
+          "aboveOthers": null,
+          "device": "chip name",
+          "nodeName": "node-1",
+          "part": "other_temp",
+          "status": "crit",
+          "unit": "celsius",
+          "value": 12.5
+        },
+        {
+          "aboveOthers": null,
+          "device": "",
+          "nodeName": "node-1",
+          "part": "undervolt",
+          "status": "crit",
+          "unit": "",
+          "value": null
+        }
+      ],
+      "lastSeenAt": null,
+      "name": "node-1",
+      "namedVolume": null,
+      "nic": {
+        "drops": 42,
+        "state": "down",
+        "tone": "warn"
+      },
+      "outside": false,
+      "pods": 1,
+      "role": "worker",
+      "scripts": null,
+      "silentSince": null,
+      "state": "",
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      },
+      "tempC": null,
+      "tone": "crit"
+    },
+    {
+      "containers": {
+        "alerting": 0,
+        "running": 1,
+        "stopped": 0
+      },
+      "docker": "ok",
+      "gauges": {
+        "absent": [],
+        "items": [
+          {
+            "fill": 56.5,
+            "free": 0,
+            "key": "cpu",
+            "mount": "",
+            "of": 40,
+            "tone": "ok",
+            "usual": null,
+            "value": 56.5
+          },
+          {
+            "fill": 56.5,
+            "free": 36,
+            "key": "memory",
+            "mount": "",
+            "of": 41,
+            "tone": "unknown",
+            "usual": null,
+            "value": 56.5
+          },
+          {
+            "fill": 56.5,
+            "free": 20,
+            "key": "disk",
+            "mount": "/",
+            "of": 41,
+            "tone": "ok",
+            "usual": null,
+            "value": 56.5
+          }
+        ]
+      },
+      "health": {
+        "finding": {
+          "code": "array_missing",
+          "from": 57,
+          "known": true,
+          "tone": "crit",
+          "value": 45
+        },
+        "model": "",
+        "more": 1,
+        "name": "checkout",
+        "part": "array"
+      },
+      "issues": [
+        {
+          "aboveOthers": null,
+          "device": "chip name",
+          "nodeName": "backup-01",
+          "part": "other_temp",
+          "status": "crit",
+          "unit": "celsius",
+          "value": 12.5
+        },
+        {
+          "aboveOthers": null,
+          "device": "",
+          "nodeName": "backup-01",
+          "part": "undervolt",
+          "status": "crit",
+          "unit": "",
+          "value": null
+        }
+      ],
+      "lastSeenAt": null,
+      "name": "backup-01",
+      "namedVolume": null,
+      "nic": {
+        "drops": 42,
+        "state": "down",
+        "tone": "warn"
+      },
+      "outside": true,
+      "pods": null,
+      "role": "",
+      "scripts": {
+        "failed": 0,
+        "late": 0,
+        "own": 1
+      },
+      "silentSince": null,
+      "state": "waiting",
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      },
+      "tempC": null,
+      "tone": "unknown"
+    }
+  ],
+  "troubled": 1
+}
+
+=== GET /api/v2/observe/metrics/nodes/{name} → 200 ===
+{
+  "data": {
+    "baselines": [
+      {
+        "chart": "cpu",
+        "learnAfter": 100,
+        "learning": true,
+        "metric": "cpu_usage",
+        "samples": 12
+      },
+      {
+        "chart": "memory",
+        "learnAfter": 100,
+        "learning": true,
+        "metric": "memory_usage",
+        "samples": 12
+      },
+      {
+        "chart": "memPressure",
+        "learnAfter": 100,
+        "learning": true,
+        "metric": "psi_memory",
+        "samples": 12
+      },
+      {
+        "chart": "disk",
+        "learnAfter": 100,
+        "learning": true,
+        "metric": "disk_usage",
+        "samples": 12
+      }
+    ],
+    "gauges": {
+      "absent": [
+        {
+          "key": "diskIO",
+          "reason": "root_device"
+        },
+        {
+          "key": "temp",
+          "reason": "unavailable"
+        }
+      ],
+      "items": [
+        {
+          "fill": 56.5,
+          "free": 0,
+          "key": "cpu",
+          "mount": "",
+          "of": 40,
+          "tone": "ok",
+          "usual": {
+            "against": "learning",
+            "delta": 3,
+            "learnAfter": 100,
+            "samples": 12,
+            "value": 53.5
+          },
+          "value": 56.5
+        },
+        {
+          "fill": 56.5,
+          "free": 36,
+          "key": "memory",
+          "mount": "",
+          "of": 41,
+          "tone": "unknown",
+          "usual": {
+            "against": "learning",
+            "delta": 3,
+            "learnAfter": 100,
+            "samples": 12,
+            "value": 53.5
+          },
+          "value": 56.5
+        },
+        {
+          "fill": 56.5,
+          "free": 20,
+          "key": "disk",
+          "mount": "/",
+          "of": 41,
+          "tone": "ok",
+          "usual": {
+            "against": "learning",
+            "delta": 0,
+            "learnAfter": 100,
+            "samples": 12,
+            "value": 56.5
+          },
+          "value": 56.5
+        },
+        {
+          "fill": 84.8,
+          "free": 0,
+          "key": "network",
+          "mount": "",
+          "of": 56,
+          "tone": "warn",
+          "usual": null,
+          "value": 85
+        }
+      ]
+    },
+    "node": {
+      "agentMemoryBytes": 1,
+      "conntrackUsagePct": null,
+      "cpu": {
+        "cores": 40,
+        "freqHz": [
+          38.5
+        ],
+        "freqMaxHz": 6.5,
+        "iowaitPct": 60.5,
+        "load1": 53.5,
+        "load15": 16.5,
+        "load5": 49.5,
+        "systemPct": 12.5,
+        "usagePct": 56.5,
+        "userPct": 58.5
+      },
+      "cpuLoadPerCore": 1.34,
+      "disks": [
+        {
+          "availBytes": 20,
+          "awaitReadMs": 46.5,
+          "awaitWriteMs": 21.5,
+          "device": "/dev/sda1",
+          "flush": {
+            "awaitMs": 22.5,
+            "perMinute": 41.5
+          },
+          "fsType": "fstype",
+          "inodeUsagePct": 51.5,
+          "ioUnknown": true,
+          "ioUtilPct": 49.5,
+          "mountPoint": "/",
+          "queueDepth": 22.5,
+          "readBytesPerSec": 33.5,
+          "readIOPS": 49.5,
+          "readOnly": true,
+          "totalBytes": 41,
+          "usagePct": 56.5,
+          "writeBytesPerSec": 12.5,
+          "writeIOPS": 22.5
+        }
+      ],
+      "fileFdUsagePct": null,
+      "finishedPods": 0,
+      "hardware": {
+        "cooling": [
+          {
+            "curState": 43,
+            "maxState": 51,
+            "name": "checkout",
+            "type": "type"
+          }
+        ],
+        "fans": [
+          {
+            "chip": "chip",
+            "rpm": 43.5,
+            "sensor": "sensor"
+          }
+        ],
+        "undervoltAlarm": true
+      },
+      "hardwareProfile": "hardware profile",
+      "health": {
+        "arrays": [
+          {
+            "active": 12,
+            "failed": 29,
+            "findings": [
+              {
+                "code": "array_missing",
+                "from": 57,
+                "known": true,
+                "tone": "crit",
+                "value": 45
+              }
+            ],
+            "name": "checkout",
+            "required": 57,
+            "spare": 37,
+            "state": "state",
+            "syncedPct": 51.5,
+            "tone": "crit"
+          }
+        ],
+        "disks": [
+          {
+            "celsius": 52.5,
+            "device": "/dev/sda1",
+            "findings": [
+              {
+                "code": "spare_low",
+                "from": 5650,
+                "known": true,
+                "tone": "warn",
+                "value": 5050
+              },
+              {
+                "code": "wear_high",
+                "from": null,
+                "known": true,
+                "tone": "warn",
+                "value": 850
+              },
+              {
+                "code": "sectors_bad",
+                "from": null,
+                "known": true,
+                "tone": "warn",
+                "value": 49
+              }
+            ],
+            "kind": "kind",
+            "model": "model",
+            "mounts": [],
+            "pending": 49,
+            "powerOnHours": 31,
+            "readAt": "1999-12-31T23:56:00Z",
+            "readBytes": 9.5,
+            "reallocated": 58,
+            "reused": false,
+            "sizeBytes": 36,
+            "spareLeftPct": 5050,
+            "spareLimitPct": 5650,
+            "tone": "warn",
+            "uncorrectable": 1,
+            "unread": "unread",
+            "wear": {
+              "days": null,
+              "state": "past",
+              "usedPct": 850,
+              "watchedDays": 0
+            },
+            "writtenBytes": 48.5,
+            "writtenDayBytes": null
+          }
+        ],
+        "memory": {
+          "corrected": 33,
+          "findings": [],
+          "tone": "ok",
+          "uncorrected": 38
+        },
+        "pools": [
+          {
+            "findings": [
+              {
+                "code": "pool_failed",
+                "from": null,
+                "known": true,
+                "tone": "crit",
+                "value": null
+              }
+            ],
+            "name": "checkout",
+            "state": "state",
+            "tone": "crit"
+          }
+        ],
+        "reader": {
+          "fix": "",
+          "state": "not_linux"
+        },
+        "restUnread": true,
+        "tone": "crit",
+        "worst": {
+          "finding": {
+            "code": "array_missing",
+            "from": 57,
+            "known": true,
+            "tone": "crit",
+            "value": 45
+          },
+          "model": "",
+          "more": 1,
+          "name": "checkout",
+          "part": "array"
+        }
+      },
+      "kernel": "kernel",
+      "levels": {
+        "conntrack": "unknown",
+        "cpu": "good",
+        "cpuLoad": "warn",
+        "disks": [
+          {
+            "inode": "unknown",
+            "ioUtil": "unknown",
+            "usage": "good"
+          }
+        ],
+        "entropy": "unknown",
+        "fileFd": "unknown",
+        "iowait": "unknown",
+        "memory": "unknown",
+        "oomKill": "unknown",
+        "procsBlocked": "unknown",
+        "psi": {
+          "cpuSome": "good",
+          "ioFull": "good",
+          "ioSome": "good",
+          "memFull": "good",
+          "memSome": "good"
+        },
+        "swap": "unknown",
+        "timeSync": "unknown",
+        "vmstat": {
+          "majorFaults": "good",
+          "swapIn": "warn",
+          "swapOut": "warn"
+        }
+      },
+      "memory": {
+        "availableBytes": 36,
+        "buffersBytes": 32,
+        "cachedBytes": 35,
+        "freeBytes": 35,
+        "oomKillTotal": 33,
+        "swapFreeBytes": 16,
+        "swapTotalBytes": 44,
+        "swapUsagePct": 53.5,
+        "totalBytes": 41,
+        "usagePct": 56.5
+      },
+      "namedVolume": null,
+      "networks": [
+        {
+          "carrier": {
+            "downSince": "1999-12-31T23:56:00Z",
+            "drops": 42,
+            "from": "1999-12-31T23:49:00Z",
+            "recent": [
+              {
+                "after": "1999-12-31T23:56:00Z",
+                "at": "1999-12-31T23:56:00Z",
+                "times": 2
+              }
+            ],
+            "windowSeconds": 43
+          },
+          "interface": "interface",
+          "mtu": 44,
+          "rxBytesPerSec": 47.5,
+          "rxDropPerSec": 15.5,
+          "rxErrPerSec": 15.5,
+          "rxPktPerSec": 19.5,
+          "speedBps": 56,
+          "txBytesPerSec": 37.5,
+          "txDropPerSec": 9.5,
+          "txErrPerSec": 49.5,
+          "txPktPerSec": 17.5,
+          "up": true
+        }
+      ],
+      "nic": {
+        "drops": 42,
+        "nics": [
+          {
+            "countedFrom": null,
+            "drops": 42,
+            "lastDropAt": "1999-12-31T23:56:00Z",
+            "lastDropBefore": null,
+            "name": "interface",
+            "state": "down"
+          }
+        ],
+        "state": "down",
+        "tone": "warn",
+        "windowHours": 0
+      },
+      "nodeIP": "203.0.113.7",
+      "nodeName": "node-1",
+      "os": "os",
+      "pending": [
+        "pending"
+      ],
+      "pods": 1,
+      "primaryDiskIndex": 0,
+      "psi": {
+        "cpuSomePct": 25.5,
+        "ioFullPct": 16.5,
+        "ioSomePct": 49.5,
+        "memFullPct": 35.5,
+        "memSomePct": 6.5
+      },
+      "role": "worker",
+      "softnet": {
+        "droppedPerSec": 14.5,
+        "squeezedPerSec": 46.5
+      },
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      },
+      "system": {
+        "arpEntries": 43,
+        "conntrackEntries": 3,
+        "conntrackLimit": 38,
+        "entropyBits": 3,
+        "filefdAllocated": 19,
+        "filefdMax": 58,
+        "filefdUnlimited": true,
+        "procsBlocked": 51,
+        "procsRunning": 10,
+        "timeOffsetMs": 8.5,
+        "timeSynced": true
+      },
+      "tcp": {
+        "alloc": 27,
+        "currEstab": 17,
+        "inUse": 6,
+        "socketsUsed": 9,
+        "timeWait": 14
+      },
+      "temperature": {
+        "cpuCritC": 59.5,
+        "cpuMaxC": 11.5,
+        "cpuTempC": 25.5,
+        "sensors": [
+          {
+            "chip": "chip",
+            "chipName": "chip name",
+            "critC": 3.5,
+            "currentC": 12.5,
+            "maxC": 7.5,
+            "sensor": "sensor"
+          }
+        ]
+      },
+      "timestamp": "1999-12-31T23:56:00Z",
+      "unavailable": [
+        "unavailable"
+      ],
+      "uptime": 6,
+      "vmstat": {
+        "pgFaultPerSec": 5.5,
+        "pgMajFaultPerSec": 13.5,
+        "pswpInPerSec": 17.5,
+        "pswpOutPerSec": 22.5
+      },
+      "volumes": [
+        {
+          "availBytes": 20,
+          "device": "/dev/sda1",
+          "fsType": "fstype",
+          "ioAbsent": "root_device",
+          "leftPct": 48.78048780487805,
+          "mount": "/",
+          "otherMounts": [],
+          "outlook": {
+            "days": null,
+            "fullAt": "",
+            "state": "insufficient_data"
+          },
+          "primary": true,
+          "readBytesPerSec": null,
+          "role": "system",
+          "sharesDevice": false,
+          "tone": "ok",
+          "totalBytes": 41,
+          "usagePct": 56.5,
+          "writeBytesPerSec": null
+        }
+      ]
+    },
+    "system": {
+      "arch": "architecture",
+      "cpuCores": 0,
+      "kernel": "kernel version",
+      "kubelet": "kubelet version",
+      "memoryBytes": 0,
+      "os": "registry.example.com/shop/checkout:v2",
+      "schedulable": false,
+      "uptimeSeconds": 6
+    }
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/metrics/pods/{namespace}/{name}/series → 200 ===
+{
+  "freshness": {
+    "lastAt": "1999-12-31T23:56:00Z",
+    "stale": true
+  },
+  "limit": null,
+  "metric": "memory",
+  "points": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "limitRatio": null,
+      "max": 10.5,
+      "maxLimitRatio": null,
+      "pods": 42,
+      "value": 56.5
+    }
+  ],
+  "request": null,
+  "stepSeconds": 30,
+  "throttling": null,
+  "unit": "bytes"
+}
+
+=== GET /api/v2/observe/metrics/summary → 200 ===
+{
+  "data": {
+    "avgCpuPct": 35.5,
+    "avgMemPct": 4.5,
+    "capacity": {
+      "cpuCores": 0,
+      "diskBytes": 41,
+      "memoryBytes": 0
+    },
+    "cpuPending": false,
+    "diskPct": 51.2,
+    "maxCpuPct": 41.5,
+    "maxCpuTemp": 24.5,
+    "maxMemPct": 34.5,
+    "namespaces": [
+      {
+        "cpuPct": null,
+        "memoryPct": null,
+        "name": "shop",
+        "pods": 1
+      }
+    ],
+    "nodeMetricsOverdue": false,
+    "onlineNodes": 32,
+    "pods": {
+      "capacity": 0,
+      "finished": 0,
+      "notRunning": 1,
+      "perNodeMax": 0,
+      "running": 0,
+      "total": 1
+    },
+    "requested": {
+      "cpuPct": 0,
+      "memoryPct": 0
+    },
+    "totalNodes": 47
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series → 200 ===
+{
+  "freshness": {
+    "lastAt": null,
+    "stale": true
+  },
+  "limit": null,
+  "metric": "memory",
+  "points": [],
+  "request": null,
+  "stepSeconds": 30,
+  "throttling": null,
+  "unit": "bytes"
+}
+
+=== GET /api/v2/observe/middleware → 200 ===
+{
+  "addressHidden": false,
+  "checkedAt": "1999-12-31T23:56:00Z",
+  "insight": {
+    "actions": [
+      {
+        "code": "view_middleware",
+        "target": {
+          "kind": "middleware",
+          "ref": "id"
+        }
+      }
+    ],
+    "detail": [
+      {
+        "code": "middleware.more_traces",
+        "params": {
+          "count": 1
+        }
+      }
+    ],
+    "headline": {
+      "code": "middleware.trouble",
+      "params": {
+        "middlewareStatus": "stores_down",
+        "system": "kind shop/checkout"
+      }
+    },
+    "scope": "middleware",
+    "tone": "crit"
+  },
+  "state": "ok",
+  "systems": [
+    {
+      "access": null,
+      "findings": [
+        {
+          "code": "stores_down",
+          "limit": null,
+          "pct": null,
+          "pod": "",
+          "seconds": null,
+          "tone": "crit",
+          "value": 8
+        },
+        {
+          "code": "connections_full",
+          "limit": 35.5,
+          "pct": 122.54,
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "seconds": null,
+          "tone": "crit",
+          "value": 43.5
+        },
+        {
+          "code": "stores_disconnected",
+          "limit": null,
+          "pct": null,
+          "pod": "",
+          "seconds": null,
+          "tone": "warn",
+          "value": 83
+        },
+        {
+          "code": "connections_rejected",
+          "limit": null,
+          "pct": null,
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "seconds": null,
+          "tone": "warn",
+          "value": 25.5
+        },
+        {
+          "code": "lagging",
+          "limit": null,
+          "pct": null,
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "seconds": 42,
+          "tone": "warn",
+          "value": 15
+        },
+        {
+          "code": "low_space",
+          "limit": null,
+          "pct": null,
+          "pod": "",
+          "seconds": null,
+          "tone": "warn",
+          "value": 8
+        },
+        {
+          "code": "replicas_missing",
+          "limit": null,
+          "pct": null,
+          "pod": "",
+          "seconds": null,
+          "tone": "warn",
+          "value": 6
+        }
+      ],
+      "gauges": [
+        {
+          "fill": 110.17,
+          "key": "storage",
+          "limit": 29.5,
+          "note": "",
+          "pod": "",
+          "tone": "warn",
+          "value": 32.5
+        },
+        {
+          "fill": 122.54,
+          "key": "connections",
+          "limit": 35.5,
+          "note": "",
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "tone": "crit",
+          "value": 43.5
+        },
+        {
+          "fill": null,
+          "key": "size",
+          "limit": null,
+          "note": "",
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "tone": "ok",
+          "value": 36.5
+        },
+        {
+          "fill": 193.33,
+          "key": "buffer",
+          "limit": 7.5,
+          "note": "cache",
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "tone": "ok",
+          "value": 14.5
+        },
+        {
+          "fill": 18.5,
+          "key": "hitPct",
+          "limit": null,
+          "note": "",
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "tone": "ok",
+          "value": 18.5
+        }
+      ],
+      "id": "id",
+      "incidents": [],
+      "instances": [
+        {
+          "connections": {
+            "limit": 35.5,
+            "pct": 122.54,
+            "used": 43.5
+          },
+          "database": {
+            "buffer": {
+              "limit": 7.5,
+              "pct": 193.33,
+              "used": 14.5
+            },
+            "commitsPerSecond": 53.5,
+            "deadlocks": 50.5,
+            "hitPct": 18.5,
+            "primary": true,
+            "queriesPerSecond": 55.5,
+            "rollbacksPerSecond": 42.5,
+            "sizeBytes": 36.5,
+            "slowPerMinute": 28.5
+          },
+          "disk": {
+            "availableBytes": 36.5,
+            "capacityBytes": 29.5,
+            "ownBytes": 32.5,
+            "pct": -23.73
+          },
+          "lastSeenAt": "1999-12-31T23:56:00Z",
+          "memory": {
+            "limit": 6.5,
+            "pct": 592.31,
+            "used": 38.5
+          },
+          "pod": "checkout-7c9f8d6b5-x2x4z",
+          "queries": {
+            "avgMs": 56.5,
+            "errors": [
+              {
+                "class": "class",
+                "count": 9.5
+              }
+            ],
+            "failedPct": 49.49,
+            "perSecond": 49.5
+          },
+          "redis": {
+            "commandsPerSecond": 47.5,
+            "evictedPerMinute": 31.5,
+            "evictionPolicy": "eviction policy",
+            "evicts": true,
+            "hitPct": 18.5,
+            "primary": true,
+            "rejectedConnections": 25.5
+          },
+          "replication": {
+            "lagBytes": 15,
+            "linkUp": true,
+            "silentSeconds": 42
+          },
+          "role": "role",
+          "startedAt": "1999-12-31T23:52:00Z",
+          "status": {
+            "code": "connections_full",
+            "tone": "crit"
+          },
+          "version": "version"
+        }
+      ],
+      "kind": "kind",
+      "kindLabel": "kind",
+      "lastSeenAt": "1999-12-31T23:56:00Z",
+      "load": null,
+      "main": {
+        "fill": 122.54,
+        "key": "connections",
+        "limit": 35.5,
+        "note": "",
+        "pod": "checkout-7c9f8d6b5-x2x4z",
+        "tone": "crit",
+        "value": 43.5
+      },
+      "mark": "DB",
+      "name": "checkout",
+      "namespace": "shop",
+      "primaries": [
+        "checkout-7c9f8d6b5-x2x4z"
+      ],
+      "roles": [
+        {
+          "ok": 0,
+          "role": "role",
+          "total": 1
+        }
+      ],
+      "status": {
+        "code": "stores_down",
+        "tone": "crit"
+      },
+      "storage": {
+        "regionsDownPeer": 3,
+        "regionsMissingPeer": 3,
+        "space": {
+          "limit": 29.5,
+          "pct": 110.17,
+          "used": 32.5
+        },
+        "storesDisconnected": 53,
+        "storesDown": 8,
+        "storesLowSpace": 8,
+        "storesUnhealthy": 30,
+        "storesUp": 3
+      },
+      "tracesOnly": null,
+      "users": [],
+      "usersKnown": true,
+      "version": "version"
+    },
+    {
+      "access": null,
+      "findings": [],
+      "gauges": [],
+      "id": "traces/system/1d552c05ae98",
+      "incidents": [],
+      "instances": [],
+      "kind": "system",
+      "kindLabel": "system",
+      "lastSeenAt": null,
+      "load": {
+        "errorPct": 477.78,
+        "perSecond": 49.5,
+        "slowestP95Ms": 10.5
+      },
+      "main": null,
+      "mark": "DB",
+      "name": "",
+      "namespace": "",
+      "primaries": [],
+      "roles": [],
+      "status": {
+        "code": "only_in_traces",
+        "tone": "unknown"
+      },
+      "storage": null,
+      "tracesOnly": {
+        "address": "shop.example.com:port",
+        "candidates": [],
+        "why": "outside"
+      },
+      "users": [
+        {
+          "addresses": [
+            "shop.example.com:port"
+          ],
+          "avgMs": 56.5,
+          "databases": [
+            "database"
+          ],
+          "environment": "prod",
+          "errorPct": 477.78,
+          "namespace": "shop",
+          "p95Ms": 10.5,
+          "perSecond": 49.5,
+          "service": "checkout"
+        }
+      ],
+      "usersKnown": true,
+      "version": ""
+    }
+  ],
+  "troubled": 1,
+  "unmatchedKeys": [
+    "unmatched"
+  ],
+  "unrecognizedKeys": 19
+}
+
+=== GET /api/v2/observe/middleware/history → 200 ===
+{
+  "curves": [
+    {
+      "key": "key",
+      "pod": "checkout-7c9f8d6b5-x2x4z",
+      "points": [
+        {
+          "timestamp": "1999-12-31T23:56:00Z",
+          "value": 51.5
+        }
+      ],
+      "role": "role"
+    }
+  ],
+  "end": "2000-01-01T00:03:00Z",
+  "id": "id",
+  "start": "1999-12-31T00:03:00Z"
+}
+
+=== GET /api/v2/observe/platform → 200 ===
+{
+  "data": {
+    "checkedAt": "1999-12-31T23:56:00Z",
+    "drops": {
+      "lines": [
+        {
+          "code": "platform.drops.no_data",
+          "params": {}
+        }
+      ],
+      "tone": "unknown"
+    },
+    "fromNode": "node-1",
+    "rows": [
+      {
+        "incidentId": "",
+        "key": "node_network",
+        "subject": "",
+        "text": {
+          "code": "platform.unknown.stale",
+          "params": {
+            "minutes": 6
+          }
+        },
+        "tone": "unknown"
+      },
+      {
+        "incidentId": "",
+        "key": "disk_write",
+        "subject": "",
+        "text": {
+          "code": "platform.disk.no_data",
+          "params": {}
+        },
+        "tone": "unknown"
+      },
+      {
+        "incidentId": "",
+        "key": "etcd",
+        "subject": "",
+        "text": {
+          "code": "platform.unknown.stale",
+          "params": {
+            "minutes": 6
+          }
+        },
+        "tone": "unknown"
+      },
+      {
+        "incidentId": "",
+        "key": "dns",
+        "subject": "",
+        "text": {
+          "code": "platform.unknown.stale",
+          "params": {
+            "minutes": 6
+          }
+        },
+        "tone": "unknown"
+      }
+    ],
+    "tone": "unknown"
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/runtime/{namespace}/{service} → 200 ===
+{
+  "anomalies": [],
+  "from": "1999-12-31T23:03:00Z",
+  "gcPauseP99Ms": null,
+  "gcPauseSeries": [],
+  "goroutines": [],
+  "goroutinesBand": {
+    "baseline": 43.5,
+    "high": 50.02,
+    "learnAfter": 100,
+    "learning": true,
+    "low": 36.97,
+    "metric": "runtime_goroutines",
+    "samples": 12,
+    "unit": "count"
+  },
+  "heapBytes": [],
+  "heapBytesBand": {
+    "baseline": 23.5,
+    "high": 27.03,
+    "learnAfter": 100,
+    "learning": true,
+    "low": 19.98,
+    "metric": "runtime_heap_bytes",
+    "samples": 12,
+    "unit": "bytes"
+  },
+  "insight": {
+    "actions": [],
+    "detail": [
+      {
+        "code": "runtime.pools_none",
+        "params": {}
+      }
+    ],
+    "headline": {
+      "code": "runtime.ok",
+      "params": {}
+    },
+    "scope": "service.runtime",
+    "tone": "ok"
+  },
+  "instrumented": true,
+  "language": "language",
+  "metrics": [
+    "metric"
+  ],
+  "pods": {
+    "reporting": 1,
+    "total": 0
+  },
+  "pools": [],
+  "reason": "",
+  "stepSeconds": 17,
+  "to": "2000-01-01T00:03:00Z",
+  "truncatedFrom": "1999-12-31T23:49:00Z"
+}
+
+=== GET /api/v2/observe/services → 200 ===
+{
+  "apps": [
+    {
+      "app": "",
+      "envGroup": "",
+      "environments": [
+        "prod"
+      ],
+      "namespaces": [
+        "shop"
+      ],
+      "outside": false,
+      "services": [
+        {
+          "alsoServices": [],
+          "distinguishBy": "",
+          "environment": "prod",
+          "errorPct": -1450,
+          "errorsHigh": false,
+          "incidentId": "",
+          "k8s": {
+            "basis": "workload",
+            "kind": "Deployment",
+            "namespace": "shop",
+            "workload": "checkout"
+          },
+          "latencyHigh": false,
+          "name": "checkout",
+          "namespace": "shop",
+          "outside": null,
+          "p50Ms": 11.5,
+          "p95Ms": 10.5,
+          "p99Ms": 14.5,
+          "pods": null,
+          "release": null,
+          "rps": 49.5,
+          "sampling": {
+            "percent": 2.9,
+            "scaled": true
+          },
+          "series": {
+            "p95Ms": [
+              10.5
+            ],
+            "rps": [
+              49.5
+            ]
+          },
+          "status": {
+            "code": "ok",
+            "tone": "ok"
+          },
+          "traced": true
+        }
+      ],
+      "singles": true,
+      "tone": "ok",
+      "total": null,
+      "troubled": 0,
+      "unknown": 0
+    }
+  ],
+  "facets": {
+    "environments": [
+      {
+        "count": 1,
+        "name": "prod"
+      }
+    ],
+    "health": {
+      "bad": 0,
+      "ok": 1,
+      "unknown": 0
+    },
+    "namespaces": [
+      {
+        "count": 1,
+        "name": "shop"
+      }
+    ]
+  },
+  "seriesStepSeconds": 17,
+  "untraced": [],
+  "window": {
+    "from": "1999-12-31T23:47:50Z",
+    "minutes": 15,
+    "to": "2000-01-01T00:02:50Z"
+  }
+}
+
+=== GET /api/v2/observe/services/directory → 200 ===
+{
+  "environments": [
+    {
+      "group": "production",
+      "names": [
+        "prod"
+      ],
+      "openIncidents": 0,
+      "services": 1
+    }
+  ],
+  "production": "production",
+  "services": [
+    {
+      "app": "shop",
+      "color": 0,
+      "envGroup": "production",
+      "environment": "prod",
+      "initial": "C",
+      "name": "checkout",
+      "namespace": "shop",
+      "outside": false,
+      "shared": false,
+      "short": "checkout",
+      "unlabeled": false
+    }
+  ]
+}
+
+=== GET /api/v2/observe/services/map → 200 ===
+{
+  "boxes": [
+    {
+      "columns": 1,
+      "envGroup": "production",
+      "environments": [
+        "prod"
+      ],
+      "id": "shop@production",
+      "links": [],
+      "outside": false,
+      "rps": 49.5,
+      "tiles": [
+        {
+          "column": 0,
+          "guest": false,
+          "key": "id",
+          "nodeId": "id",
+          "rps": 49.5
+        }
+      ],
+      "title": "shop",
+      "tone": "ok"
+    }
+  ],
+  "edges": [],
+  "entryWindowSeconds": 300,
+  "hosts": [],
+  "idleAfterSeconds": 3600,
+  "nodes": [
+    {
+      "depth": 1,
+      "distinguishBy": "",
+      "environment": "prod",
+      "errorPct": -1450,
+      "id": "id",
+      "identity": {
+        "app": "shop",
+        "color": 0,
+        "envGroup": "production",
+        "environment": "prod",
+        "initial": "C",
+        "name": "checkout",
+        "namespace": "shop",
+        "outside": false,
+        "shared": false,
+        "short": "checkout",
+        "unlabeled": false
+      },
+      "incidentId": "",
+      "kind": "service",
+      "mark": "",
+      "name": "checkout",
+      "namespace": "shop",
+      "nodeNames": [],
+      "outside": null,
+      "p95Ms": 10.5,
+      "rps": 49.5,
+      "status": {
+        "code": "ok",
+        "tone": "ok"
+      },
+      "tier": "app"
+    }
+  ],
+  "window": {
+    "from": "1999-12-31T23:47:50Z",
+    "minutes": 15,
+    "to": "2000-01-01T00:02:50Z"
+  }
+}
+
+=== GET /api/v2/observe/services/{namespace}/{name} → 200 ===
+{
+  "abnormal": [
+    {
+      "baseline": 1,
+      "current": 1,
+      "metric": "db_pool_saturated",
+      "unit": "count"
+    }
+  ],
+  "callees": [],
+  "calleesUnresolved": {
+    "calls": 55,
+    "errorPct": 78.18,
+    "peers": 1
+  },
+  "callers": [],
+  "callsTruncated": true,
+  "entryHosts": [],
+  "environmentRequired": false,
+  "environments": [
+    {
+      "current": true,
+      "name": "prod"
+    }
+  ],
+  "events": [],
+  "failingOperations": [
+    {
+      "errorPct": -1450,
+      "failed": 1553,
+      "fewRequests": false,
+      "name": "operation name",
+      "p50Ms": 11.5,
+      "p95Ms": 10.5,
+      "p99Ms": 14.5,
+      "requests": 1829,
+      "rps": 49.5
+    }
+  ],
+  "latencyTarget": null,
+  "operations": [
+    {
+      "errorPct": -1450,
+      "failed": 1553,
+      "fewRequests": false,
+      "name": "operation name",
+      "p50Ms": 11.5,
+      "p95Ms": 10.5,
+      "p99Ms": 14.5,
+      "requests": 1829,
+      "rps": 49.5
+    }
+  ],
+  "operationsFrom": null,
+  "ranges": [
+    {
+      "baseline": -1450,
+      "high": -1448.5,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 0,
+      "metric": "apm_error_rate",
+      "samples": 1,
+      "unit": "pct"
+    },
+    {
+      "baseline": 14.5,
+      "high": 16.68,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 12.33,
+      "metric": "apm_p99_latency",
+      "samples": 1,
+      "unit": "ms"
+    },
+    {
+      "baseline": 49.5,
+      "high": 56.93,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 42.08,
+      "metric": "apm_rps",
+      "samples": 1,
+      "unit": "rps"
+    },
+    {
+      "baseline": 1,
+      "high": 1.15,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 0.85,
+      "metric": "db_pool_saturated",
+      "samples": 12,
+      "unit": "count"
+    },
+    {
+      "baseline": 9,
+      "high": 18,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 0,
+      "metric": "log_error_count",
+      "samples": 12,
+      "unit": "count"
+    },
+    {
+      "baseline": 43.5,
+      "high": 50.02,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 36.97,
+      "metric": "runtime_goroutines",
+      "samples": 12,
+      "unit": "count"
+    },
+    {
+      "baseline": 23.5,
+      "high": 27.03,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 19.98,
+      "metric": "runtime_heap_bytes",
+      "samples": 12,
+      "unit": "bytes"
+    }
+  ],
+  "release": null,
+  "seenInTraces": true,
+  "series": {
+    "at": [
+      "1999-12-31T23:56:00Z"
+    ],
+    "errorBand": {
+      "baseline": -1450,
+      "high": -1448.5,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 0,
+      "metric": "apm_error_rate",
+      "samples": 1,
+      "unit": "pct"
+    },
+    "errorPct": [
+      -1450
+    ],
+    "p50Ms": [
+      11.5
+    ],
+    "p95Ms": [
+      10.5
+    ],
+    "p99Band": {
+      "baseline": 14.5,
+      "high": 16.68,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 12.33,
+      "metric": "apm_p99_latency",
+      "samples": 1,
+      "unit": "ms"
+    },
+    "p99Ms": [
+      14.5
+    ],
+    "rps": [
+      49.5
+    ],
+    "rpsBand": {
+      "baseline": 49.5,
+      "high": 56.93,
+      "learnAfter": 100,
+      "learning": true,
+      "low": 42.08,
+      "metric": "apm_rps",
+      "samples": 1,
+      "unit": "rps"
+    },
+    "stepSeconds": 17
+  },
+  "service": {
+    "alsoServices": [],
+    "distinguishBy": "",
+    "environment": "prod",
+    "errorPct": -1450,
+    "errorsHigh": false,
+    "incidentId": "",
+    "k8s": {
+      "basis": "workload",
+      "kind": "Deployment",
+      "namespace": "shop",
+      "workload": "checkout"
+    },
+    "latencyHigh": false,
+    "name": "checkout",
+    "namespace": "shop",
+    "outside": null,
+    "p50Ms": 11.5,
+    "p95Ms": 10.5,
+    "p99Ms": 14.5,
+    "pods": null,
+    "release": null,
+    "rps": 49.5,
+    "sampling": {
+      "percent": 2.9,
+      "scaled": true
+    },
+    "series": {
+      "p95Ms": [
+        10.5
+      ],
+      "rps": [
+        49.5
+      ]
+    },
+    "status": {
+      "code": "ok",
+      "tone": "ok"
+    },
+    "traced": true
+  },
+  "usage": {
+    "cpu": null,
+    "memory": null,
+    "tightPct": 95
+  },
+  "viaK8sService": null,
+  "window": {
+    "from": "1999-12-31T23:47:50Z",
+    "minutes": 15,
+    "to": "2000-01-01T00:02:50Z"
+  },
+  "workload": {
+    "configMaps": [],
+    "containers": [
+      {
+        "cpuLimit": "",
+        "cpuRequest": "",
+        "envFromSecrets": [],
+        "envs": [
+          {
+            "name": "checkout",
+            "value": "value",
+            "valueFrom": "1999-12-31T23:49:00Z",
+            "withheld": true
+          }
+        ],
+        "image": "registry.example.com/shop/checkout:v2",
+        "memoryLimit": "",
+        "memoryRequest": "",
+        "name": "app",
+        "sidecar": false
+      },
+      {
+        "cpuLimit": "",
+        "cpuRequest": "",
+        "envFromSecrets": [],
+        "envs": [
+          {
+            "name": "checkout",
+            "value": "value",
+            "valueFrom": "1999-12-31T23:49:00Z",
+            "withheld": true
+          }
+        ],
+        "image": "registry.example.com/shop/checkout:v2",
+        "memoryLimit": "",
+        "memoryRequest": "",
+        "name": "app",
+        "sidecar": true
+      }
+    ],
+    "desired": 13,
+    "entity": "shop/deployment/checkout",
+    "envCount": 2,
+    "kind": "deployment",
+    "name": "checkout",
+    "ready": 37
+  }
+}
+
+=== GET /api/v2/observe/services/{namespace}/{name}/conformance → 200 ===
+{
+  "checkedAt": "1999-12-31T23:56:00Z",
+  "convention": "otel-semconv",
+  "environments": [],
+  "items": [
+    {
+      "affects": [],
+      "grade": "ok",
+      "group": "resource",
+      "key": "service.name",
+      "notes": [],
+      "seen": [
+        "service.name"
+      ],
+      "state": "present",
+      "wanted": []
+    },
+    {
+      "affects": [
+        "same_name_split"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "service.namespace",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": [
+        "service.namespace"
+      ]
+    },
+    {
+      "affects": [
+        "environment_split"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "deployment.environment.name",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": [
+        "deployment.environment.name"
+      ]
+    },
+    {
+      "affects": [
+        "release_compare",
+        "code_changes",
+        "regression_origin"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "service.version",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": [
+        "service.version"
+      ]
+    },
+    {
+      "affects": [
+        "runtime_by_instance"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "service.instance.id",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": [
+        "service.instance.id"
+      ]
+    },
+    {
+      "affects": [
+        "k8s_mapping",
+        "change_correlation",
+        "profiling"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "k8s",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": [
+        "k8s.namespace.name",
+        "k8s.pod.name"
+      ]
+    },
+    {
+      "affects": [],
+      "grade": "not_applicable",
+      "group": "spans",
+      "key": "http",
+      "notes": [
+        {
+          "basis": "semconv",
+          "code": "no_http"
+        }
+      ],
+      "seen": [],
+      "state": "not_applicable",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "not_applicable",
+      "group": "spans",
+      "key": "peer",
+      "notes": [
+        {
+          "basis": "semconv",
+          "code": "no_outgoing_calls"
+        }
+      ],
+      "seen": [],
+      "state": "not_applicable",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "not_applicable",
+      "group": "spans",
+      "key": "rpc",
+      "notes": [
+        {
+          "basis": "semconv",
+          "code": "no_rpc"
+        }
+      ],
+      "seen": [],
+      "state": "not_applicable",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "not_applicable",
+      "group": "spans",
+      "key": "db",
+      "notes": [
+        {
+          "basis": "semconv",
+          "code": "no_db_spans"
+        }
+      ],
+      "seen": [],
+      "state": "not_applicable",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "not_applicable",
+      "group": "spans",
+      "key": "messaging",
+      "notes": [
+        {
+          "basis": "semconv",
+          "code": "no_messaging"
+        }
+      ],
+      "seen": [],
+      "state": "not_applicable",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "ok",
+      "group": "errors",
+      "key": "exception",
+      "notes": [],
+      "seen": [],
+      "state": "span_event",
+      "wanted": []
+    },
+    {
+      "affects": [],
+      "grade": "ok",
+      "group": "logs",
+      "key": "logs",
+      "notes": [],
+      "seen": [],
+      "state": "present",
+      "wanted": []
+    },
+    {
+      "affects": [
+        "runtime_card",
+        "pool_saturation"
+      ],
+      "grade": "missing",
+      "group": "metrics",
+      "key": "runtime",
+      "notes": [],
+      "seen": [],
+      "state": "missing",
+      "wanted": []
+    },
+    {
+      "affects": [
+        "code_locate"
+      ],
+      "grade": "missing",
+      "group": "resource",
+      "key": "code_source",
+      "notes": [],
+      "seen": [],
+      "state": "partial",
+      "wanted": [
+        "org.opencontainers.image.source",
+        "vcs.repository.url.full"
+      ]
+    }
+  ],
+  "limits": {
+    "intervalMinutes": 10,
+    "keysLimit": 200,
+    "unrecognizedLimit": 100
+  },
+  "service": {
+    "environment": "prod",
+    "name": "checkout",
+    "namespace": "shop"
+  },
+  "status": "ok",
+  "summary": {
+    "legacy": 0,
+    "missing": 7,
+    "notApplicable": 5,
+    "present": 3
+  },
+  "truncated": false,
+  "unrecognized": {
+    "count": 2,
+    "hidden": false,
+    "names": [
+      {
+        "name": "key",
+        "reason": "custom"
+      },
+      {
+        "name": "resource key",
+        "reason": "custom"
+      }
+    ],
+    "truncated": false
+  },
+  "window": {
+    "minutes": 27
+  }
+}
+
+=== GET /api/v2/observe/services/{namespace}/{name}/releases → 200 ===
+{
+  "releases": [],
+  "sideMinutes": 30,
+  "verdictMinMinutes": 15,
+  "verdictMinRequests": 30,
+  "workload": "shop/deployment/checkout"
+}
+
+=== GET /api/v2/observe/traces → 200 ===
+{
+  "data": {
+    "total": 1,
+    "traces": [
+      {
+        "durationMs": 50.5,
+        "errorClass": "error class",
+        "errorMessage": "error message",
+        "errorType": "error type",
+        "hasError": true,
+        "rootOperation": "POST /orders",
+        "rootService": "root service",
+        "serviceCount": 8,
+        "services": [
+          "checkout"
+        ],
+        "spanCount": 53,
+        "timestamp": "1999-12-31T23:56:00Z",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/traces/correlations → 200 ===
+{
+  "data": {
+    "backgroundCount": 1,
+    "foregroundCount": 40,
+    "items": [
+      {
+        "bgCount": 38,
+        "bgRatio": 18.5,
+        "fgCount": 38,
+        "fgRatio": 38.5,
+        "field": "field",
+        "impact": "impact",
+        "lift": 37.5,
+        "score": 50.5,
+        "value": "value"
+      }
+    ],
+    "lowSample": true,
+    "mode": "mode",
+    "thresholdMs": 1.5
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/traces/operations → 200 ===
+{
+  "failed": 1,
+  "operations": [
+    {
+      "barPct": 100,
+      "environment": "prod",
+      "errorPct": -1450,
+      "name": "operation name",
+      "namespace": "shop",
+      "p50Ms": 11.5,
+      "p95Ms": 10.5,
+      "requests": 1829,
+      "sampling": {
+        "percent": 2.9,
+        "scaled": true
+      },
+      "service": "checkout",
+      "sharePct": 100,
+      "slow": false,
+      "totalMs": 59442.5,
+      "usualMs": null
+    }
+  ],
+  "services": [
+    {
+      "name": "checkout",
+      "namespace": "shop",
+      "operations": 1
+    }
+  ],
+  "slow": 0,
+  "total": 1,
+  "window": {
+    "from": "1999-12-31T23:48:00Z",
+    "minutes": 15,
+    "to": "2000-01-01T00:03:00Z"
+  }
+}
+
+=== GET /api/v2/observe/traces/operations/latency → 200 ===
+{
+  "bars": [
+    {
+      "count": 20,
+      "fromMs": 117.61805393940364,
+      "heightPct": 100,
+      "slow": false,
+      "toMs": 120.19355395092266
+    }
+  ],
+  "maxMs": 120,
+  "minMs": 120,
+  "requests": 20,
+  "sampling": null
+}
+
+=== GET /api/v2/observe/traces/operations/requests → 200 ===
+{
+  "failed": [],
+  "slowest": [
+    {
+      "durationMs": 50.5,
+      "failed": false,
+      "slow": false,
+      "status": "status",
+      "timestamp": "1999-12-31T23:56:00Z",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+    }
+  ]
+}
+
+=== GET /api/v2/observe/traces/services/{name}/series → 200 ===
+{
+  "data": {
+    "namespace": "shop",
+    "points": [
+      {
+        "avgMs": 56.5,
+        "errorCount": 45,
+        "p50Ms": 11.5,
+        "p95Ms": 10.5,
+        "p99Ms": 14.5,
+        "rps": 49.5,
+        "successRate": 15.5,
+        "timestamp": "1999-12-31T23:56:00Z",
+        "weight": 34.5
+      }
+    ],
+    "service": "checkout",
+    "source": "live"
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/observe/traces/{id} → 200 ===
+{
+  "data": {
+    "durationMs": 50.5,
+    "flow": {
+      "others": {
+        "ms": 0,
+        "steps": 0
+      },
+      "path": {
+        "columns": 2,
+        "links": [
+          {
+            "count": 1,
+            "ms": 50.5,
+            "source": "service:0",
+            "target": "database:system"
+          }
+        ],
+        "nodes": [
+          {
+            "column": 0,
+            "failed": false,
+            "key": "service:0",
+            "kind": "service",
+            "mark": "",
+            "service": 0,
+            "slowest": false,
+            "target": ""
+          },
+          {
+            "column": 1,
+            "failed": false,
+            "key": "database:system",
+            "kind": "database",
+            "mark": "DB",
+            "service": -1,
+            "slowest": true,
+            "target": "system"
+          }
+        ]
+      },
+      "runs": [],
+      "services": [
+        {
+          "environment": "prod",
+          "mostly": "database",
+          "ms": 50.5,
+          "name": "checkout",
+          "namespace": "shop",
+          "pct": 100
+        }
+      ],
+      "steps": [
+        {
+          "calleeMs": null,
+          "callerId": "",
+          "depth": 0,
+          "durationMs": 50.5,
+          "failed": false,
+          "fullText": "statement",
+          "id": "00f067aa0ba902b7",
+          "kind": "database",
+          "mark": "DB",
+          "offsetMs": 55.5,
+          "onSlowPath": true,
+          "service": 0,
+          "slowest": true,
+          "target": "system",
+          "text": "post /orders table"
+        }
+      ]
+    },
+    "focusSpanId": "00f067aa0ba902b7",
+    "hasError": false,
+    "serviceCount": 8,
+    "spanCount": 53,
+    "spans": [
+      {
+        "db": {
+          "name": "checkout",
+          "operation": "POST /orders",
+          "statement": "statement",
+          "system": "system",
+          "table": "table"
+        },
+        "depth": 27,
+        "duration": 50,
+        "durationMs": 50.5,
+        "error": {
+          "message": "message",
+          "source": "source",
+          "sourceService": "source service",
+          "stacktrace": "stacktrace",
+          "type": "type"
+        },
+        "events": [
+          {
+            "attributes": {
+              "app": "attributes value"
+            },
+            "name": "checkout",
+            "timestamp": "1999-12-31T23:56:00Z"
+          }
+        ],
+        "http": {
+          "method": "method",
+          "path": "path",
+          "route": "route",
+          "server": "server",
+          "serverPort": 50,
+          "statusCode": 27,
+          "url": "https://example.com/page"
+        },
+        "offsetMs": 55.5,
+        "operation": "POST /orders",
+        "parentSpanId": "",
+        "peer": {
+          "address": "address",
+          "service": "checkout"
+        },
+        "resource": {
+          "clusterName": "cluster name",
+          "deploymentName": "deployment name",
+          "environment": "prod",
+          "instanceId": "instance id",
+          "machineName": "machine name",
+          "namespaceName": "namespace name",
+          "nodeName": "node-1",
+          "podName": "checkout-7c9f8d6b5-x2x4z",
+          "serviceNamespace": "shop",
+          "serviceVersion": "service version"
+        },
+        "rpc": {
+          "method": "method",
+          "service": "checkout",
+          "system": "system"
+        },
+        "serviceName": "checkout",
+        "spanId": "00f067aa0ba902b7",
+        "spanKind": "span kind",
+        "spanName": "span name",
+        "statusCode": "status code",
+        "statusMessage": "status message",
+        "timestamp": "1999-12-31T23:56:00Z",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    ],
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+  },
+  "message": "获取成功"
+}
+

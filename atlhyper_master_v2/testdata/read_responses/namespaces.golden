@@ -1,0 +1,216 @@
+=== GET /api/v2/namespaces → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "countCollection": {
+    "pods": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    }
+  },
+  "data": [
+    {
+      "annotationCount": 1,
+      "createdAt": "1999-12-31T23:51:00Z",
+      "labelCount": 1,
+      "name": "shop",
+      "podCount": 42,
+      "status": "phase",
+      "statusLevel": "default"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/namespaces/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "counts": [
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "pod"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "deployment"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "statefulset"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "daemonset"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "job"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "cronjob"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "service"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "ingress"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "persistentvolumeclaim"
+      },
+      {
+        "abnormal": null,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "configmap"
+      },
+      {
+        "abnormal": null,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "secret"
+      },
+      {
+        "abnormal": null,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "serviceaccount"
+      },
+      {
+        "abnormal": null,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "networkpolicy"
+      },
+      {
+        "abnormal": 0,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "resourcequota"
+      },
+      {
+        "abnormal": null,
+        "collection": {
+          "lastSuccessAt": "2000-01-01T00:02:50Z",
+          "reason": null,
+          "state": "collected"
+        },
+        "count": 1,
+        "kind": "limitrange"
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "labels": {
+      "app": "labels value"
+    },
+    "name": "shop",
+    "phase": "phase",
+    "policies": [
+      {
+        "egress": "not_managed",
+        "ingress": "not_managed",
+        "name": "checkout"
+      }
+    ],
+    "quotas": [
+      {
+        "name": "checkout",
+        "status": {
+          "code": "unknown",
+          "tone": "unknown"
+        },
+        "top": null
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+

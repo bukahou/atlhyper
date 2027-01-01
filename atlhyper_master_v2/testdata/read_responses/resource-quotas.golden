@@ -1,0 +1,70 @@
+=== GET /api/v2/resource-quotas → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "hard": {
+        "app": "hard value"
+      },
+      "name": "checkout",
+      "namespace": "shop",
+      "scopes": [
+        "scope"
+      ],
+      "status": {
+        "code": "unknown",
+        "tone": "unknown"
+      },
+      "usage": [
+        {
+          "hard": "hard value",
+          "ratio": null,
+          "resource": "app",
+          "used": "used value"
+        }
+      ],
+      "used": {
+        "app": "used value"
+      }
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/resource-quotas/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "createdAt": "1999-12-31T23:51:00Z",
+    "name": "checkout",
+    "namespace": "shop",
+    "scopes": [
+      "scope"
+    ],
+    "status": {
+      "code": "unknown",
+      "tone": "unknown"
+    },
+    "usage": [
+      {
+        "hard": "hard value",
+        "ratio": null,
+        "resource": "app",
+        "used": "used value"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+

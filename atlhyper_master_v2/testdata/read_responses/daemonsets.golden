@@ -1,0 +1,143 @@
+=== GET /api/v2/daemonsets → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "available": 60,
+      "createdAt": "1999-12-31T23:51:00Z",
+      "current": 51,
+      "desired": 20,
+      "image": "registry.example.com/shop/checkout:v2",
+      "imageText": "checkout:v2",
+      "misscheduled": 27,
+      "name": "checkout",
+      "namespace": "shop",
+      "ready": 28,
+      "readyText": "28 / 20",
+      "status": {
+        "code": "ready",
+        "tone": "ok"
+      },
+      "updatedAt": "1999-12-31T23:51:00Z"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/daemonsets/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "available": 60,
+    "containers": [
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": false
+      },
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": true
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "desired": 20,
+    "misscheduled": 27,
+    "name": "checkout",
+    "namespace": "shop",
+    "pods": [],
+    "podsCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    },
+    "ready": 28,
+    "status": {
+      "code": "ready",
+      "tone": "ok"
+    },
+    "strategy": {
+      "maxSurge": "max surge",
+      "maxUnavailable": "max unavailable",
+      "partition": 6,
+      "type": "type"
+    },
+    "unscheduled": 0,
+    "updated": 21
+  },
+  "message": "获取成功"
+}
+

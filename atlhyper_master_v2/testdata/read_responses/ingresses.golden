@@ -1,0 +1,82 @@
+=== GET /api/v2/ingresses → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "createdAt": "1999-12-31T23:51:00Z",
+      "host": "shop.example.com",
+      "name": "checkout",
+      "namespace": "shop",
+      "path": "path",
+      "serviceName": "checkout",
+      "servicePort": "port name",
+      "status": {
+        "code": "ready",
+        "tone": "ok"
+      },
+      "tls": true
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/ingresses/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "certs": [
+      {
+        "daysLeft": null,
+        "host": "shop.example.com",
+        "notAfter": "",
+        "state": "none"
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "ingressClass": "ingress class name",
+    "loadBalancer": [
+      "load balancer"
+    ],
+    "name": "checkout",
+    "namespace": "shop",
+    "rules": [
+      {
+        "host": "shop.example.com",
+        "path": "path",
+        "pathType": "path type",
+        "port": "port name",
+        "service": "checkout",
+        "status": {
+          "code": "ready",
+          "tone": "ok"
+        }
+      }
+    ],
+    "sloHosts": [
+      "shop.example.com"
+    ],
+    "status": {
+      "code": "ready",
+      "tone": "ok"
+    },
+    "tls": [
+      {
+        "hosts": [
+          "shop.example.com"
+        ],
+        "secret": "secret name"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+

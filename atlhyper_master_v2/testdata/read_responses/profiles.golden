@@ -1,0 +1,88 @@
+=== GET /api/v2/profiles → 200 ===
+{
+  "items": [
+    {
+      "capturedAt": "1999-12-31T23:55:00Z",
+      "environment": "prod",
+      "id": "profile-1",
+      "kind": "cpu",
+      "note": null,
+      "pod": "checkout-7c9f8d6b5-x2x4z",
+      "requestedBy": {
+        "kind": "user",
+        "name": "alice",
+        "planId": ""
+      },
+      "seconds": 47,
+      "sizeBytes": 36,
+      "total": {
+        "unit": "",
+        "value": 10
+      }
+    }
+  ]
+}
+
+=== GET /api/v2/profiles/targets → 200 ===
+{
+  "cpuSeconds": [
+    10,
+    30
+  ],
+  "instrumented": false,
+  "kinds": [
+    "cpu",
+    "heap",
+    "goroutine"
+  ],
+  "pods": [],
+  "portName": "pprof",
+  "reason": "no_pods"
+}
+
+=== GET /api/v2/profiles/{id} → 200 ===
+{
+  "capturedAt": "1999-12-31T23:55:00Z",
+  "environment": "prod",
+  "id": "profile-1",
+  "kind": "cpu",
+  "namespace": "shop",
+  "note": null,
+  "pod": "checkout-7c9f8d6b5-x2x4z",
+  "requestedBy": {
+    "kind": "user",
+    "name": "alice",
+    "planId": ""
+  },
+  "seconds": 47,
+  "service": "checkout",
+  "sizeBytes": 36,
+  "top": [
+    {
+      "class": "",
+      "label": {
+        "code": "",
+        "raw": ""
+      },
+      "value": 0
+    }
+  ],
+  "total": {
+    "unit": "",
+    "value": 10
+  },
+  "tree": {
+    "children": [
+      {
+        "children": null,
+        "class": "",
+        "name": "main.handle",
+        "value": 0
+      }
+    ],
+    "class": "",
+    "name": "root",
+    "value": 0
+  }
+}
+

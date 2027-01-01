@@ -1,0 +1,87 @@
+=== GET /api/v2/changes → 200 ===
+{
+  "filters": {
+    "kinds": [
+      "rollout",
+      "scale",
+      "config_changed",
+      "cronjob_started",
+      "job_finished",
+      "node_cordoned",
+      "node_uncordoned",
+      "node_rebooted",
+      "node_nic_down",
+      "command",
+      "plan_executed",
+      "plan_rolled_back",
+      "setting_changed",
+      "pod_image_changed"
+    ],
+    "origins": [
+      "atlhyper",
+      "argocd",
+      "restart",
+      "hpa",
+      "manual",
+      "schedule",
+      "unknown"
+    ]
+  },
+  "nextOffset": null,
+  "recordedSince": "2000-01-01T00:01:00Z",
+  "rows": [
+    {
+      "at": "1999-12-31T23:56:00Z",
+      "id": "<随机编号 1>",
+      "items": [
+        {
+          "actor": "",
+          "at": "1999-12-31T23:56:00Z",
+          "detail": {
+            "down": true,
+            "nic": "interface",
+            "times": 2
+          },
+          "entity": {
+            "key": "_cluster/node/node-1",
+            "kind": "node",
+            "name": "node-1",
+            "namespace": ""
+          },
+          "id": "<随机编号 1>",
+          "kind": "node_nic_down",
+          "origin": "none",
+          "source": "k8s"
+        }
+      ]
+    },
+    {
+      "at": "1999-12-31T23:55:00Z",
+      "id": "id",
+      "items": [
+        {
+          "actor": "ops",
+          "at": "1999-12-31T23:55:00Z",
+          "detail": {},
+          "entity": {
+            "key": "shop/pod/checkout-7c9f8d6b5-x2x4z",
+            "kind": "pod",
+            "name": "checkout-7c9f8d6b5-x2x4z",
+            "namespace": "shop"
+          },
+          "id": "id",
+          "kind": "kind",
+          "origin": "origin",
+          "source": "source"
+        }
+      ]
+    }
+  ],
+  "total": 2,
+  "window": {
+    "from": "1999-12-31T00:03:00Z",
+    "minutes": 1440,
+    "to": "2000-01-01T00:03:00Z"
+  }
+}
+

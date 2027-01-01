@@ -1,0 +1,131 @@
+=== GET /api/v2/cronjobs → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "activeJobs": 48,
+      "age": "12m",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "lastRun": null,
+      "lastScheduleTime": "1999-12-31T23:56:00Z",
+      "lastSuccessfulTime": "1999-12-31T23:56:00Z",
+      "name": "checkout",
+      "namespace": "shop",
+      "nextRunAt": null,
+      "schedule": "schedule",
+      "suspend": true
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/cronjobs/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "active": 48,
+    "concurrencyPolicy": "allow",
+    "containers": [
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": false
+      },
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": true
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "failedKeep": 8,
+    "lastScheduleTime": "1999-12-31T23:56:00Z",
+    "lastSuccessfulTime": "1999-12-31T23:56:00Z",
+    "name": "checkout",
+    "namespace": "shop",
+    "nextRunAt": null,
+    "runs": [],
+    "runsCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    },
+    "schedule": "schedule",
+    "successfulKeep": 29,
+    "suspend": true,
+    "typicalSeconds": null
+  },
+  "message": "获取成功"
+}
+

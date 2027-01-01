@@ -1,0 +1,15 @@
+=== GET /api/v2/clusters → 200 ===
+{
+  "clusters": [
+    {
+      "clusterId": "c1",
+      "lastSeen": "2000-01-01T00:02:50Z",
+      "nodeCount": 1,
+      "otelAvailable": true,
+      "podCount": 1,
+      "status": "online"
+    }
+  ],
+  "total": 1
+}
+

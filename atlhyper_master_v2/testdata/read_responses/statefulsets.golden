@@ -1,0 +1,156 @@
+=== GET /api/v2/statefulsets → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "available": 33,
+      "createdAt": "1999-12-31T23:51:00Z",
+      "current": 15,
+      "image": "registry.example.com/shop/checkout:v2",
+      "imageText": "checkout:v2",
+      "name": "checkout",
+      "namespace": "shop",
+      "ready": 37,
+      "readyText": "37 / 13",
+      "replicas": 13,
+      "serviceName": "checkout",
+      "status": {
+        "code": "ready",
+        "tone": "ok"
+      },
+      "storage": "checkout storage",
+      "updated": 49,
+      "updatedAt": "1999-12-31T23:51:00Z"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/statefulsets/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "containers": [
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": false
+      },
+      {
+        "image": "registry.example.com/shop/checkout:v2",
+        "limits": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "liveness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "name": "app",
+        "ports": [
+          {
+            "name": "app",
+            "port": 36,
+            "protocol": "protocol"
+          }
+        ],
+        "readiness": {
+          "command": "command",
+          "failureThreshold": 21,
+          "path": "path",
+          "periodSeconds": 46,
+          "port": 7,
+          "type": "exec"
+        },
+        "requests": {
+          "cpuCores": null,
+          "memoryBytes": null
+        },
+        "sidecar": true
+      }
+    ],
+    "createdAt": "1999-12-31T23:51:00Z",
+    "name": "checkout",
+    "namespace": "shop",
+    "pods": [],
+    "podsCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    },
+    "replicas": {
+      "available": 33,
+      "desired": 13,
+      "ready": 37,
+      "updated": 49
+    },
+    "serviceName": "checkout",
+    "status": {
+      "code": "ready",
+      "tone": "ok"
+    },
+    "strategy": {
+      "maxSurge": "max surge",
+      "maxUnavailable": "max unavailable",
+      "partition": 6,
+      "type": "type"
+    },
+    "volumeClaims": [
+      {
+        "accessModes": [
+          "access mode"
+        ],
+        "name": "checkout",
+        "storage": "storage",
+        "storageClass": "storage class"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+

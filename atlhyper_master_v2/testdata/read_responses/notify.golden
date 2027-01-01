@@ -1,0 +1,666 @@
+=== GET /api/v2/notify/conditions → 200 ===
+{
+  "conditions": [
+    {
+      "clusterId": "c1",
+      "createdAt": "1999-12-31T23:50:00Z",
+      "createdBy": "alice",
+      "current": null,
+      "enabled": true,
+      "forSeconds": 46,
+      "id": "cond-1",
+      "incidentId": "",
+      "metric": "metric",
+      "name": "checkout",
+      "op": "op",
+      "overlap": null,
+      "severity": "critical",
+      "source": "source",
+      "target": {
+        "kind": "",
+        "name": "",
+        "namespace": ""
+      },
+      "targetError": null,
+      "threshold": {
+        "unit": "unit",
+        "value": 25.5
+      },
+      "updatedAt": "1999-12-31T23:55:00Z"
+    }
+  ],
+  "options": {
+    "forSeconds": [
+      0,
+      60,
+      300,
+      600,
+      1800
+    ],
+    "metrics": [
+      {
+        "key": "service.error_rate",
+        "source": "metric",
+        "targetKind": "service",
+        "unit": "percent"
+      },
+      {
+        "key": "service.p95",
+        "source": "metric",
+        "targetKind": "service",
+        "unit": "ms"
+      },
+      {
+        "key": "service.rps",
+        "source": "metric",
+        "targetKind": "service",
+        "unit": "rps"
+      },
+      {
+        "key": "pod.memory_limit_pct",
+        "source": "metric",
+        "targetKind": "pod",
+        "unit": "percent"
+      },
+      {
+        "key": "pod.cpu_limit_pct",
+        "source": "metric",
+        "targetKind": "pod",
+        "unit": "percent"
+      },
+      {
+        "key": "node.cpu",
+        "source": "metric",
+        "targetKind": "node",
+        "unit": "percent"
+      },
+      {
+        "key": "node.memory",
+        "source": "metric",
+        "targetKind": "node",
+        "unit": "percent"
+      },
+      {
+        "key": "node.disk",
+        "source": "metric",
+        "targetKind": "node",
+        "unit": "percent"
+      },
+      {
+        "key": "node.temperature",
+        "source": "metric",
+        "targetKind": "node",
+        "unit": "celsius"
+      },
+      {
+        "key": "pvc.usage_pct",
+        "source": "metric",
+        "targetKind": "pvc",
+        "unit": "percent"
+      },
+      {
+        "key": "probe.consecutive_failures",
+        "source": "probe",
+        "targetKind": "host",
+        "unit": "count"
+      },
+      {
+        "key": "probe.cert_days_left",
+        "source": "probe",
+        "targetKind": "host",
+        "unit": "days"
+      },
+      {
+        "key": "error_group.count_5m",
+        "source": "error_group",
+        "targetKind": "error_group",
+        "unit": "count",
+        "windowSeconds": 300
+      },
+      {
+        "key": "error_group.count_15m",
+        "source": "error_group",
+        "targetKind": "error_group",
+        "unit": "count",
+        "windowSeconds": 900
+      },
+      {
+        "key": "error_group.count_1h",
+        "source": "error_group",
+        "targetKind": "error_group",
+        "unit": "count",
+        "windowSeconds": 3600
+      }
+    ],
+    "severities": [
+      "medium",
+      "high",
+      "critical"
+    ]
+  },
+  "services": [
+    {
+      "environments": [],
+      "name": "checkout",
+      "namespace": "shop",
+      "workload": "Deployment/checkout"
+    }
+  ]
+}
+
+=== GET /api/v2/notify/deliveries → 200 ===
+{
+  "data": [
+    {
+      "alertTitle": "alert title",
+      "attempts": 44,
+      "batchId": "batch id",
+      "createdAt": "1999-12-31T23:50:00Z",
+      "errorKind": "error kind",
+      "fingerprint": "fingerprint",
+      "id": 1,
+      "incidentId": "inc-1",
+      "kind": "kind",
+      "lastError": "last error",
+      "receiverId": 1,
+      "receiverName": "receiver name",
+      "receiverType": "receiver type",
+      "reoccurrences": 23,
+      "status": "status",
+      "title": {
+        "code": "title code",
+        "params": {
+          "app": "title params value"
+        }
+      },
+      "updatedAt": "1999-12-31T23:55:00Z",
+      "what": null
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/notify/deliveries/{id}/message → 200 ===
+{
+  "data": {
+    "body": "",
+    "format": "",
+    "id": 1,
+    "stored": false,
+    "subject": ""
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/notify/detectors → 200 ===
+{
+  "detectors": [
+    {
+      "enabled": true,
+      "key": "baseline",
+      "opens": "incident",
+      "params": {
+        "errorLogCount": 500,
+        "errorLogSeconds": 300,
+        "errorRateSigmaFloorPoints": 0.5,
+        "overUsualTimes": 3,
+        "sigma": 3,
+        "sigmaFloorPercent": 5,
+        "slowP99Ms": 5000,
+        "warmupSamples": 100,
+        "windowSamples": 60
+      }
+    },
+    {
+      "enabled": true,
+      "key": "sustained",
+      "opens": "incident",
+      "params": {
+        "worseDays": 7,
+        "worseErrorPercent": 1,
+        "worseErrorTimes": 5,
+        "worseHoldManySeconds": 120,
+        "worseHoldSeconds": 600,
+        "worseLatencyTimes": 1.5,
+        "worseLogTimes": 5,
+        "worseManyErrorsPercent": 10,
+        "worseNoRequestSeconds": 300,
+        "worseOperationHoldSeconds": 1200,
+        "worseOperationRequests": 50,
+        "worseOperationTimes": 2,
+        "worseRequestsPercent": 40,
+        "worseSlowerMs": 50
+      }
+    },
+    {
+      "enabled": true,
+      "key": "container",
+      "opens": "incident",
+      "params": {
+        "reasons": [
+          "CrashLoopBackOff",
+          "OOMKilled",
+          "ImagePullBackOff",
+          "ErrImagePull",
+          "CreateContainerConfigError",
+          "RecentCrash",
+          "NotReady"
+        ],
+        "recentCrashRepeatSeconds": 1800,
+        "recentCrashSeconds": 600,
+        "recentCrashStableSeconds": 300
+      }
+    },
+    {
+      "enabled": true,
+      "key": "memory_filling",
+      "opens": "incident",
+      "params": {
+        "memoryAheadSeconds": 86400,
+        "memoryKnownDays": 3,
+        "memoryLongRisePercent": 65,
+        "memoryNearPercent": 70,
+        "memoryNewPercent": 85,
+        "memoryRiseSeconds": 10800,
+        "memoryUsualDays": 8
+      }
+    },
+    {
+      "enabled": true,
+      "key": "rollout_stuck",
+      "opens": "incident",
+      "params": {
+        "rolloutDeadlineSeconds": 600
+      }
+    },
+    {
+      "enabled": true,
+      "key": "job_failed",
+      "opens": "incident",
+      "params": {
+        "jobFailedWindowSeconds": 900
+      }
+    },
+    {
+      "enabled": true,
+      "key": "agent_offline",
+      "opens": "alert",
+      "params": {
+        "offlineSeconds": 45
+      }
+    },
+    {
+      "enabled": true,
+      "key": "telemetry_gap",
+      "opens": "alert",
+      "params": {
+        "telemetryGapSeconds": 600,
+        "telemetrySteadySeconds": 300
+      }
+    },
+    {
+      "enabled": true,
+      "key": "node_agent_gone",
+      "opens": "alert",
+      "params": {
+        "nodeAgentGoneSeconds": 900
+      }
+    },
+    {
+      "enabled": true,
+      "key": "machine_silent",
+      "opens": "incident",
+      "params": {
+        "machineSilentSeconds": 300
+      }
+    },
+    {
+      "enabled": true,
+      "key": "machine_script_failed",
+      "opens": "incident",
+      "params": {}
+    },
+    {
+      "enabled": true,
+      "key": "machine_script_late",
+      "opens": "incident",
+      "params": {
+        "scriptGraceMaxSeconds": 21600,
+        "scriptGraceMinSeconds": 600,
+        "scriptRuns": 3
+      }
+    },
+    {
+      "enabled": true,
+      "key": "machine_container_stopped",
+      "opens": "incident",
+      "params": {
+        "containerComposeRanSeconds": 600,
+        "containerGoneSeconds": 300,
+        "containerRanSeconds": 86400
+      }
+    },
+    {
+      "enabled": true,
+      "key": "disk_filling",
+      "opens": "incident",
+      "params": {
+        "diskFillCritDays": 7,
+        "diskFillCritLeftPercent": 2,
+        "diskFillSystemPercent": 90,
+        "diskFillWarnDays": 30,
+        "diskFillWarnLeftPercent": 5
+      }
+    },
+    {
+      "enabled": true,
+      "key": "hardware_failing",
+      "opens": "incident",
+      "params": {
+        "hardwareGrowingDays": 7,
+        "hardwareMemoryPerDay": 10,
+        "hardwareWearOutDays": 90,
+        "hardwareWearPercent": 90
+      }
+    },
+    {
+      "enabled": true,
+      "key": "middleware_trouble",
+      "opens": "incident",
+      "params": {
+        "middlewareBackSeconds": 600,
+        "middlewareCritPercent": 95,
+        "middlewareEvictTimes": 3,
+        "middlewareFullPercent": 80,
+        "middlewareLagMiB": 64,
+        "middlewareSilentSeconds": 30,
+        "middlewareTellSeconds": 300
+      }
+    },
+    {
+      "enabled": true,
+      "key": "platform_health",
+      "opens": "incident",
+      "params": {
+        "diskWriteCriticalMs": 1000,
+        "diskWriteCriticalSeconds": 60,
+        "diskWriteHighMs": 100,
+        "diskWriteHighSeconds": 120,
+        "platformBadRounds": 3,
+        "platformIntervalSeconds": 30,
+        "platformSlowMs": 1000
+      }
+    },
+    {
+      "enabled": true,
+      "key": "probe_unreachable",
+      "opens": "incident",
+      "params": {
+        "failAfter": 3,
+        "probeIntervalSeconds": 30,
+        "recoverSeconds": 600
+      }
+    },
+    {
+      "enabled": true,
+      "key": "cert_expiring",
+      "opens": "incident",
+      "params": {
+        "certRenewLookbackDays": 3,
+        "certWarnDays": 7
+      }
+    },
+    {
+      "enabled": true,
+      "key": "plan_waiting",
+      "opens": "alert",
+      "params": {}
+    }
+  ]
+}
+
+=== GET /api/v2/notify/outline → 200 ===
+{
+  "data": {
+    "activeSilences": 1,
+    "activeWindows": 1,
+    "lastDelivery": {
+      "at": "1999-12-31T23:50:00Z",
+      "receiverName": "receiver name",
+      "status": "status"
+    },
+    "reaches": [
+      {
+        "enabled": true,
+        "id": 1,
+        "name": "checkout",
+        "type": "slack"
+      }
+    ],
+    "state": "ok",
+    "topics": [
+      {
+        "on": true,
+        "paths": [
+          {
+            "byPolicy": true,
+            "clusterIds": [],
+            "otherClusters": false,
+            "outcome": "sends",
+            "receivers": [
+              {
+                "gets": true,
+                "id": 1,
+                "name": "checkout",
+                "problem": "",
+                "type": "slack"
+              }
+            ],
+            "rules": [],
+            "severities": [
+              "critical"
+            ]
+          },
+          {
+            "byPolicy": true,
+            "clusterIds": [],
+            "otherClusters": false,
+            "outcome": "below_min",
+            "receivers": [],
+            "rules": [],
+            "severities": [
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        ],
+        "source": "incident"
+      },
+      {
+        "on": true,
+        "paths": [
+          {
+            "byPolicy": true,
+            "clusterIds": [],
+            "otherClusters": false,
+            "outcome": "sends",
+            "receivers": [
+              {
+                "gets": true,
+                "id": 1,
+                "name": "checkout",
+                "problem": "",
+                "type": "slack"
+              }
+            ],
+            "rules": [],
+            "severities": [
+              "critical"
+            ]
+          }
+        ],
+        "source": "heartbeat"
+      },
+      {
+        "on": true,
+        "paths": [
+          {
+            "byPolicy": true,
+            "clusterIds": [],
+            "otherClusters": false,
+            "outcome": "below_min",
+            "receivers": [],
+            "rules": [],
+            "severities": [
+              "high",
+              "medium"
+            ]
+          }
+        ],
+        "source": "telemetry"
+      },
+      {
+        "on": true,
+        "paths": [
+          {
+            "byPolicy": true,
+            "clusterIds": [],
+            "otherClusters": false,
+            "outcome": "below_min",
+            "receivers": [],
+            "rules": [],
+            "severities": [
+              "low"
+            ]
+          }
+        ],
+        "source": "k8s_event"
+      }
+    ]
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/notify/policy → 200 ===
+{
+  "data": {
+    "defaultReceiverIds": [
+      1
+    ],
+    "groupIntervalSeconds": 27,
+    "groupWaitSeconds": 19,
+    "incidentAlertsEnabled": true,
+    "k8sEventAlertsEnabled": true,
+    "minSeverity": "critical",
+    "notifyResolved": false,
+    "reoccurNoticeIntervalSeconds": 55,
+    "reoccurSettleSeconds": 5,
+    "reoccurWindowSeconds": 6,
+    "repeatIntervalSeconds": 9,
+    "warningFlapThreshold": 44
+  },
+  "message": "获取成功"
+}
+
+=== GET /api/v2/notify/receivers → 200 ===
+{
+  "data": [
+    {
+      "createdAt": "2000-01-01T00:00:00Z",
+      "enabled": true,
+      "id": 1,
+      "lastDelivery": {
+        "at": "1999-12-31T23:50:00Z",
+        "errorKind": "error kind",
+        "status": "status"
+      },
+      "name": "checkout",
+      "slack": {
+        "webhookConfigured": true
+      },
+      "type": "slack",
+      "updatedAt": "2000-01-01T00:00:00Z"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/notify/rules → 200 ===
+{
+  "data": [
+    {
+      "clusterIds": [
+        "c1"
+      ],
+      "createdAt": "2000-01-01T00:00:00Z",
+      "enabled": true,
+      "groupIntervalSeconds": 27,
+      "groupWaitSeconds": 19,
+      "id": 1,
+      "minSeverity": "critical",
+      "missingReceiverIds": [],
+      "name": "checkout",
+      "position": 1,
+      "receiverIds": [
+        1
+      ],
+      "receivers": [
+        {
+          "enabled": true,
+          "id": 1,
+          "name": "checkout",
+          "type": "slack"
+        }
+      ],
+      "repeatIntervalSeconds": 9,
+      "sources": [
+        "source"
+      ],
+      "unreadable": false,
+      "updatedAt": "2000-01-01T00:00:00Z"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/notify/silences → 200 ===
+{
+  "data": [
+    {
+      "clusterId": "c1",
+      "comment": "comment",
+      "createdAt": "2000-01-01T00:00:00Z",
+      "createdBy": "alice",
+      "endsAt": "2000-01-01T01:00:00Z",
+      "id": 1,
+      "namespace": "shop",
+      "startsAt": "1999-12-31T23:40:00Z",
+      "state": "active",
+      "subject": "shop/pod/checkout-7c9f8d6b5-x2x4z"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/notify/smtp → 200 ===
+{
+  "data": {
+    "accountMails": [],
+    "configured": true,
+    "fromAddress": "from address",
+    "fromDeployment": false,
+    "host": "shop.example.com",
+    "passwordConfigured": true,
+    "port": 7,
+    "tls": true,
+    "updatedAt": "2000-01-01T00:00:00Z",
+    "user": "user"
+  },
+  "message": "获取成功"
+}
+

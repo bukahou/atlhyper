@@ -1,0 +1,68 @@
+=== GET /api/v2/pvcs → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "accessModes": [
+        "access mode"
+      ],
+      "actualCapacity": "actual capacity",
+      "age": "12m",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "name": "checkout",
+      "namespace": "shop",
+      "phase": "phase",
+      "requestedCapacity": "requested capacity",
+      "status": {
+        "code": "unknown",
+        "tone": "unknown"
+      },
+      "storageClass": "storage class",
+      "volumeName": "volume name"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/pvcs/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "accessModes": [
+      "access mode"
+    ],
+    "actual": "actual capacity",
+    "createdAt": "1999-12-31T23:51:00Z",
+    "name": "checkout",
+    "namespace": "shop",
+    "requested": "requested capacity",
+    "status": {
+      "code": "unknown",
+      "tone": "unknown"
+    },
+    "storageClass": "storage class",
+    "usedBy": [],
+    "usedByCollection": {
+      "lastSuccessAt": "2000-01-01T00:02:50Z",
+      "reason": null,
+      "state": "collected"
+    },
+    "volume": {
+      "kind": "persistentvolume",
+      "name": "volume name",
+      "namespace": ""
+    },
+    "volumeMode": "volume mode"
+  },
+  "message": "获取成功"
+}
+

@@ -1,0 +1,30 @@
+=== GET /api/v2/httproutes → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "accepted": true,
+      "age": "12m",
+      "backends": [
+        "backend"
+      ],
+      "createdAt": "1999-12-31T23:51:00Z",
+      "hostnames": [
+        "hostname"
+      ],
+      "name": "checkout",
+      "namespace": "shop",
+      "parents": [
+        "parent"
+      ],
+      "rules": 49
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+

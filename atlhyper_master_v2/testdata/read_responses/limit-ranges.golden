@@ -1,0 +1,68 @@
+=== GET /api/v2/limit-ranges → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": [
+    {
+      "age": "age",
+      "createdAt": "1999-12-31T23:51:00Z",
+      "items": [
+        {
+          "default": {
+            "app": "default value"
+          },
+          "defaultRequest": {
+            "app": "default request value"
+          },
+          "max": {
+            "app": "max value"
+          },
+          "maxLimitRequestRatio": {
+            "app": "max limit request ratio value"
+          },
+          "min": {
+            "app": "min value"
+          },
+          "type": "type"
+        }
+      ],
+      "name": "checkout",
+      "namespace": "shop"
+    }
+  ],
+  "message": "获取成功",
+  "total": 1
+}
+
+=== GET /api/v2/limit-ranges/detail → 200 ===
+{
+  "collection": {
+    "lastSuccessAt": "2000-01-01T00:02:50Z",
+    "reason": null,
+    "state": "collected"
+  },
+  "data": {
+    "createdAt": "1999-12-31T23:51:00Z",
+    "groups": [
+      {
+        "limits": [
+          {
+            "default": "default value",
+            "defaultRequest": "default request value",
+            "max": "max value",
+            "min": "min value",
+            "resource": "app"
+          }
+        ],
+        "type": "type"
+      }
+    ],
+    "name": "checkout",
+    "namespace": "shop"
+  },
+  "message": "获取成功"
+}
+

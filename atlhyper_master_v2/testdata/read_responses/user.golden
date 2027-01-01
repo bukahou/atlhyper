@@ -1,0 +1,51 @@
+=== GET /api/v2/user/list → 200 ===
+{
+  "assignableRoles": [
+    1,
+    2,
+    3
+  ],
+  "data": [
+    {
+      "actions": [],
+      "createdAt": "2000-01-01T00:00:00Z",
+      "displayName": "",
+      "email": "",
+      "id": 1,
+      "kind": "local",
+      "lastActiveAdmin": true,
+      "lastLoginAt": "2000-01-01T00:03:00Z",
+      "name": "ops",
+      "registeredAt": "2000-01-01T00:00:00Z",
+      "role": 3,
+      "status": 1,
+      "username": "ops"
+    },
+    {
+      "actions": [
+        "change_role",
+        "disable",
+        "change_email",
+        "reregister",
+        "end_logins",
+        "delete"
+      ],
+      "createdAt": "2000-01-01T00:00:00Z",
+      "displayName": "display name",
+      "email": "alice@example.com",
+      "id": 2,
+      "kind": "local",
+      "lastActiveAdmin": false,
+      "name": "display name",
+      "registeredAt": "2000-01-01T00:00:00Z",
+      "role": 2,
+      "status": 1,
+      "username": "alice"
+    }
+  ],
+  "defaultRole": 1,
+  "maxPerAdd": 50,
+  "message": "获取成功",
+  "onlyExternalAdmins": false
+}
+

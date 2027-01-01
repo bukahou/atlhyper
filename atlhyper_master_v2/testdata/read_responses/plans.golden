@@ -1,0 +1,168 @@
+=== GET /api/v2/plans → 200 ===
+{
+  "finishedOmitted": 0,
+  "leftover": [],
+  "plans": [
+    {
+      "afterRollback": "after rollback",
+      "approvalGaps": [],
+      "approvedAt": "1999-12-31T23:55:00Z",
+      "approvedBy": "alice",
+      "argo": null,
+      "before": null,
+      "change": {
+        "kind": "restart",
+        "target": {
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop"
+        }
+      },
+      "changeGone": false,
+      "clusterId": "c1",
+      "confirmedBy": "alice",
+      "createdAt": "1999-12-31T23:50:00Z",
+      "criteria": [],
+      "criteriaNote": "criteria note",
+      "evidence": [],
+      "expiresAt": "",
+      "facts": {
+        "criteria": "",
+        "execution": "",
+        "recovery": "",
+        "rollback": ""
+      },
+      "gaps": [],
+      "hpa": null,
+      "id": "plan-1",
+      "impact": {
+        "add": 0,
+        "fits": "unknown",
+        "need": 0,
+        "podCpuMilli": 0,
+        "podMemoryBytes": 0,
+        "recreate": 0,
+        "remove": 0,
+        "room": [],
+        "short": [],
+        "warnings": []
+      },
+      "incidentId": "inc-1",
+      "irreversibleReason": "restart",
+      "manualEdit": "",
+      "needsVerification": "needs verification",
+      "previousUnverified": [],
+      "rationale": "rationale",
+      "reason": null,
+      "reasonHidden": false,
+      "reportId": 1,
+      "repositoryChange": null,
+      "result": null,
+      "reversible": false,
+      "source": "analysis",
+      "status": "proposed",
+      "steps": [
+        {
+          "actor": "alice",
+          "at": "1999-12-31T23:55:00Z",
+          "code": "code",
+          "commandId": "cmd-1",
+          "note": "",
+          "status": "status",
+          "takenOver": null,
+          "unmet": []
+        }
+      ],
+      "title": "title",
+      "updatedAt": "1999-12-31T23:55:00Z",
+      "verifiable": false,
+      "verifyAbout": "change",
+      "verifyNoteMax": 0,
+      "watchFrom": "executed",
+      "watchSeconds": 18,
+      "withdrawable": false
+    }
+  ]
+}
+
+=== GET /api/v2/plans/{id} → 200 ===
+{
+  "afterRollback": "after rollback",
+  "approvalGaps": [],
+  "approvedAt": "1999-12-31T23:55:00Z",
+  "approvedBy": "alice",
+  "argo": null,
+  "before": null,
+  "change": {
+    "kind": "restart",
+    "target": {
+      "kind": "Deployment",
+      "name": "checkout",
+      "namespace": "shop"
+    }
+  },
+  "changeGone": false,
+  "clusterId": "c1",
+  "confirmedBy": "alice",
+  "createdAt": "1999-12-31T23:50:00Z",
+  "criteria": [],
+  "criteriaNote": "criteria note",
+  "evidence": [],
+  "expiresAt": "",
+  "facts": {
+    "criteria": "",
+    "execution": "",
+    "recovery": "",
+    "rollback": ""
+  },
+  "gaps": [],
+  "hpa": null,
+  "id": "plan-1",
+  "impact": {
+    "add": 0,
+    "fits": "unknown",
+    "need": 0,
+    "podCpuMilli": 0,
+    "podMemoryBytes": 0,
+    "recreate": 0,
+    "remove": 0,
+    "room": [],
+    "short": [],
+    "warnings": []
+  },
+  "incidentId": "inc-1",
+  "irreversibleReason": "restart",
+  "manualEdit": "",
+  "needsVerification": "needs verification",
+  "previousUnverified": [],
+  "rationale": "rationale",
+  "reason": null,
+  "reasonHidden": false,
+  "reportId": 1,
+  "repositoryChange": null,
+  "result": null,
+  "reversible": false,
+  "source": "analysis",
+  "status": "proposed",
+  "steps": [
+    {
+      "actor": "alice",
+      "at": "1999-12-31T23:55:00Z",
+      "code": "code",
+      "commandId": "cmd-1",
+      "note": "",
+      "status": "status",
+      "takenOver": null,
+      "unmet": []
+    }
+  ],
+  "title": "title",
+  "updatedAt": "1999-12-31T23:55:00Z",
+  "verifiable": false,
+  "verifyAbout": "change",
+  "verifyNoteMax": 0,
+  "watchFrom": "executed",
+  "watchSeconds": 18,
+  "withdrawable": false
+}
+

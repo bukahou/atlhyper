@@ -1,0 +1,9 @@
+=== GET /api/v2/commands/{id} → 200 ===
+{
+  "clusterId": "c1",
+  "commandId": "cmd-1",
+  "createdAt": "1999-12-31T23:50:00Z",
+  "issuer": "issuer",
+  "status": "status"
+}
+
