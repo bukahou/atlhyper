@@ -1,20 +1,21 @@
-package convert
+package middlewarehealth
 
 import (
 	"math"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/middleware"
 )
 
-// MiddlewareSystem 一套中间件：比例、谁是主都算好；没有的读数是 null，不写成 0。好坏与各种角色几个由 middlewarehealth 判
-func MiddlewareSystem(src *middleware.System) model.MiddlewareSystem {
+// systemView 一套中间件：比例、谁是主都算好；没有的读数是 null，不写成 0。好坏与各种角色几个由 Judge 判
+func systemView(src *middleware.System) model.MiddlewareSystem {
 	out := model.MiddlewareSystem{
 		ID: src.ID, Kind: src.Kind, KindLabel: middleware.KindLabel(src.Kind), Mark: model.DatabaseMark(src.Kind), Namespace: src.Namespace, Name: src.Name, Version: src.Version, LastSeenAt: stampPtr(src.LastSeenAt),
 		Roles: []model.MiddlewareRole{}, Primaries: []string{}, Findings: []model.MiddlewareFinding{}, Users: []model.MiddlewareUser{}, Instances: make([]model.MiddlewareInstance, len(src.Instances)),
 	}
 	for i := range src.Instances {
-		one := middlewareInstance(&src.Instances[i])
+		one := instanceView(&src.Instances[i])
 		out.Instances[i] = one
 		if one.Redis != nil && one.Redis.Primary != nil && *one.Redis.Primary || one.Database != nil && one.Database.Primary != nil && *one.Database.Primary {
 			out.Primaries = append(out.Primaries, one.Pod)
@@ -22,18 +23,18 @@ func MiddlewareSystem(src *middleware.System) model.MiddlewareSystem {
 	}
 	if s := src.Storage; s != nil {
 		out.Storage = &model.MiddlewareStorage{
-			Space: *usageOf(&s.UsedBytes, &s.CapacityBytes), StoresUp: s.StoresUp, StoresDown: s.StoresDown, StoresDisconnected: s.StoresDisconnected,
+			Space: *usageWithin(&s.UsedBytes, &s.CapacityBytes), StoresUp: s.StoresUp, StoresDown: s.StoresDown, StoresDisconnected: s.StoresDisconnected,
 			StoresUnhealthy: s.StoresUnhealthy, StoresLowSpace: s.StoresLowSpace, RegionsMissingPeer: s.RegionsMissingPeer, RegionsDownPeer: s.RegionsDownPeer,
 		}
 	}
 	return out
 }
 
-func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
+func instanceView(src *middleware.Instance) model.MiddlewareInstance {
 	out := model.MiddlewareInstance{
 		Pod: src.Pod, Role: src.Role, Version: src.Version, Status: model.MiddlewareStatusOf(src.State),
 		LastSeenAt: stampPtr(src.LastSeenAt), StartedAt: stampPtr(src.StartedAt),
-		Memory: usageOf(src.MemoryBytes, nil), Connections: usageOf(src.Connections, nil),
+		Memory: usageWithin(src.MemoryBytes, nil), Connections: usageWithin(src.Connections, nil),
 	}
 	if d := src.Disk; d != nil {
 		taken := d.CapacityBytes - d.AvailableBytes
@@ -46,10 +47,10 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 		}
 	}
 	if d := src.Database; d != nil {
-		out.Connections = usageOf(src.Connections, d.MaxConnections)
+		out.Connections = usageWithin(src.Connections, d.MaxConnections)
 		out.Database = &model.MiddlewareDatabase{
 			Primary: d.Primary, SizeBytes: d.SizeBytes, CommitsPerSecond: rounded(d.CommitsPerSecond), RollbacksPerSecond: rounded(d.RollbacksPerSecond), HitPct: rounded(d.HitPct), Deadlocks: rounded(d.Deadlocks),
-			QueriesPerSecond: rounded(d.QueriesPerSecond), SlowPerMinute: rounded(d.SlowPerMinute), Buffer: usageOf(d.BufferUsedBytes, d.BufferBytes),
+			QueriesPerSecond: rounded(d.QueriesPerSecond), SlowPerMinute: rounded(d.SlowPerMinute), Buffer: usageWithin(d.BufferUsedBytes, d.BufferBytes),
 		}
 		if rep := d.Replication; rep != nil {
 			out.Replication = &model.MiddlewareReplication{LinkUp: rep.LinkUp, LagSeconds: rep.LagSeconds}
@@ -59,7 +60,7 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 	if r == nil {
 		return out
 	}
-	out.Memory, out.Connections = usageOf(src.MemoryBytes, r.MaxMemoryBytes), usageOf(src.Connections, r.MaxConnections)
+	out.Memory, out.Connections = usageWithin(src.MemoryBytes, r.MaxMemoryBytes), usageWithin(src.Connections, r.MaxConnections)
 	out.Redis = &model.MiddlewareRedis{
 		Primary: r.Primary, EvictionPolicy: r.EvictionPolicy,
 		Evicts:            r.EvictionPolicy != "" && r.EvictionPolicy != "noeviction" && r.MaxMemoryBytes != nil && *r.MaxMemoryBytes > 0,
@@ -71,8 +72,8 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 	return out
 }
 
-// usageOf 没有数为 nil；上限没有、是 0（没有设）时只给用了多少
-func usageOf(used, limit *float64) *model.MiddlewareUsage {
+// usageWithin 没有数为 nil；上限没有、是 0（没有设）时只给用了多少
+func usageWithin(used, limit *float64) *model.MiddlewareUsage {
 	if used == nil {
 		return nil
 	}
@@ -98,4 +99,13 @@ func rounded(v *float64) *float64 {
 	}
 	short := math.Round(*v*100) / 100
 	return &short
+}
+
+// stampPtr 时刻写成 UTC 的 RFC 3339；没有为 nil
+func stampPtr(t *time.Time) *string {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	s := t.UTC().Format(time.RFC3339)
+	return &s
 }
