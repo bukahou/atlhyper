@@ -133,6 +133,28 @@ func TestGetOTelSnapshot_NothingFoundIsNotLastFound(t *testing.T) {
 	}
 }
 
+// 沿用上一份的每一路都标出来，带上最后一次查到的时刻；从来没查到过的标没有可沿用的
+func TestGetOTelSnapshot_EveryReusedListIsMarked(t *testing.T) {
+	signals := []string{cluster.OTelSignalAPMOperations, cluster.OTelSignalRecentTraces, cluster.OTelSignalVolumes, cluster.OTelSignalMachines,
+		cluster.OTelSignalMachineScripts, cluster.OTelSignalMachineContainers, cluster.OTelSignalIntake}
+	q := &listsRepo{fail: true}
+	s := newListsService(q)
+	never := s.getOTelSnapshot(t.Context())
+	q.found, q.fail, s.otelDashboardCacheTime = true, false, time.Time{}
+	s.getOTelSnapshot(t.Context())
+	okAt := s.otelDashboardCacheTime
+	q.fail, s.otelDashboardCacheTime = true, time.Time{}
+	reused := s.getOTelSnapshot(t.Context())
+	for _, signal := range signals {
+		if k := staleOf(never, signal); k == nil || !k.Unavailable {
+			t.Errorf("%s 一次都没查到过，应标没有可沿用的：%+v", signal, k)
+		}
+		if at, ok := reused.ReusedFrom(signal); !ok || !at.Equal(okAt) {
+			t.Errorf("%s 沿用着上一份，应标出来并带上 %v：%v %v", signal, okAt, at, ok)
+		}
+	}
+}
+
 // 入口：指标在来、只是没有请求，送一份空的；这段时间一个样本都没有的不送，主控照「不知道」算
 func TestGetOTelSnapshot_IngressWithoutRequests(t *testing.T) {
 	now := time.Now()

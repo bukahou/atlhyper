@@ -42,6 +42,28 @@ func TestTracesList_SnapshotWithoutTracesIsEmpty(t *testing.T) {
 	}
 }
 
+// 最近的请求没查到、也没有上一份可沿用：照快照那么长的时间现查，不说成没有请求
+func TestTracesList_UnreadIsNotEmpty(t *testing.T) {
+	station := &operationsStation{}
+	h := NewObserveHandler(station, otelStub{otel: &cluster.OTelSnapshot{StaleSignals: []cluster.StaleKind{{Kind: cluster.OTelSignalRecentTraces, Unavailable: true}}}})
+	h.TracesList(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces?cluster_id=c1", nil))
+	if len(station.asked) != 1 || station.asked[0].Since != "15m" {
+		t.Errorf("应照 15 分钟现查一次：%+v", station.asked)
+	}
+}
+
+// 接口统计沿用着上一份：写的那段时间到那一份查到的时刻为止，不写成到现在
+func TestTracesOperations_ReusedKeepsItsTime(t *testing.T) {
+	at := time.Now().Add(-40 * time.Minute).UTC().Truncate(time.Second)
+	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop"}}, APMOperations: []apm.OperationStats{operationRow("GET /cart", 10, 0, 5, 9)},
+		StaleSignals: []cluster.StaleKind{{Kind: cluster.OTelSignalAPMOperations, LastSuccessAt: at}}}
+	var got model.TraceOperations
+	getOperations(t, NewObserveHandler(&operationsStation{}, operationsQuery{otelStub{otel: otel}}).TracesOperations, operationsPath, "cluster_id=c1", http.StatusOK, &got)
+	if len(got.Operations) != 1 || !got.Window.To.Equal(at) || got.Window.Minutes != 15 {
+		t.Errorf("应写 %v 为止的 15 分钟：%+v", at, got.Window)
+	}
+}
+
 // operationsQuery 一份快照，与一个学好了平时范围的服务
 type operationsQuery struct{ otelStub }
 

@@ -18,7 +18,7 @@ func (f *fakeIntake) RecentTelemetryIntake(context.Context) (*cluster.TelemetryI
 	return f.intake, f.err
 }
 
-// 采集器收与写的情况随概览带上；命中缓存的轮次、这一轮查不到时沿用上一份
+// 采集器收与写的情况随概览带上；命中缓存的轮次、这一轮查不到时沿用上一份，标出来
 func TestGetOTelSnapshot_TelemetryIntake(t *testing.T) {
 	s := newDedupService(&dedupCounters{}, nil, nil)
 	if snap := s.getOTelSnapshot(t.Context()); snap.Intake != nil {
@@ -31,7 +31,8 @@ func TestGetOTelSnapshot_TelemetryIntake(t *testing.T) {
 		if name == "这一轮查不到" {
 			f.err, s.otelDashboardCacheTime = errors.New("timeout"), time.Time{}
 		}
-		if snap := s.getOTelSnapshot(t.Context()); snap.Intake != f.intake || len(snap.StaleSignals) != 0 {
+		snap := s.getOTelSnapshot(t.Context())
+		if _, reused := snap.ReusedFrom(cluster.OTelSignalIntake); snap.Intake != f.intake || reused != (f.err != nil) {
 			t.Errorf("%s：%+v %+v", name, snap.Intake, snap.StaleSignals)
 		}
 	}

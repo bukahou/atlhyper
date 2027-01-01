@@ -24,7 +24,7 @@ type otelList struct {
 	name string
 	// logName 日志里的叫法
 	logName string
-	// marked 没查到时标进 StaleSignals（主控按这几路判这一轮是不是真查到）；没写的只沿用上一份、不标
+	// marked 没查到时标进 StaleSignals（主控按它判这一路这一轮是不是真查到）；只有本进程自己数的那一路不用标，它没有查不到
 	marked bool
 	// wired 这一路接上了没有，没接上的不查；没写 = 有概览仓库就有
 	wired func(s *snapshotService) bool
@@ -34,7 +34,7 @@ type otelList struct {
 	take func(to, from *cluster.OTelSnapshot)
 }
 
-// otelLists 概览列表的各路，加一路只在这里加一行。标进 StaleSignals 的几路排在前面，标出来的先后就是这里的先后
+// otelLists 概览列表的各路，加一路只在这里加一行。标进 StaleSignals 的先后就是这里的先后
 var otelLists = []otelList{
 	{
 		name: cluster.OTelSignalAPMServices, logName: "APMServices", marked: true,
@@ -83,34 +83,34 @@ var otelLists = []otelList{
 		func(ctx context.Context, s *snapshotService) (*apm.Topology, error) {
 			return s.dashboardRepo.GetAPMTopology(ctx)
 		}),
-	oneField(otelList{name: "apm_operations", logName: "APMOperations"},
+	oneField(otelList{name: cluster.OTelSignalAPMOperations, logName: "APMOperations", marked: true},
 		func(o *cluster.OTelSnapshot) *[]apm.OperationStats { return &o.APMOperations },
 		func(ctx context.Context, s *snapshotService) ([]apm.OperationStats, error) {
 			return s.dashboardRepo.ListAPMOperations(ctx)
 		}),
-	oneField(otelList{name: "recent_traces", logName: "RecentTraces"},
+	oneField(otelList{name: cluster.OTelSignalRecentTraces, logName: "RecentTraces", marked: true},
 		func(o *cluster.OTelSnapshot) *[]apm.TraceSummary { return &o.RecentTraces },
 		func(ctx context.Context, s *snapshotService) ([]apm.TraceSummary, error) {
 			return s.dashboardRepo.ListRecentTraces(ctx, recentTraceLimit)
 		}),
 	// 各 PVC 现在的用量（告警条件判存储卷用量）
-	oneField(otelList{name: "volumes", logName: "VolumesNow", wired: func(s *snapshotService) bool { return s.volumesNow != nil }},
+	oneField(otelList{name: cluster.OTelSignalVolumes, logName: "VolumesNow", marked: true, wired: func(s *snapshotService) bool { return s.volumesNow != nil }},
 		func(o *cluster.OTelSnapshot) *[]metrics.VolumeUsageNow { return &o.VolumesNow },
 		func(ctx context.Context, s *snapshotService) ([]metrics.VolumeUsageNow, error) {
 			return s.volumesNow.LatestVolumeUsage(ctx)
 		}),
 	// 不在 K8s 里的机器：指标、脚本、容器各查各的，一路没查到不影响别的
-	oneField(otelList{name: "machines", logName: "machines", wired: func(s *snapshotService) bool { return s.machines.Metrics != nil }},
+	oneField(otelList{name: cluster.OTelSignalMachines, logName: "machines", marked: true, wired: func(s *snapshotService) bool { return s.machines.Metrics != nil }},
 		func(o *cluster.OTelSnapshot) *[]metrics.NodeMetrics { return &o.Machines },
 		func(ctx context.Context, s *snapshotService) ([]metrics.NodeMetrics, error) {
 			return s.machines.Metrics.ListMachineMetrics(ctx)
 		}),
-	oneField(otelList{name: "machine_scripts", logName: "machine_scripts", wired: func(s *snapshotService) bool { return s.machines.Scripts != nil }},
+	oneField(otelList{name: cluster.OTelSignalMachineScripts, logName: "machine_scripts", marked: true, wired: func(s *snapshotService) bool { return s.machines.Scripts != nil }},
 		func(o *cluster.OTelSnapshot) *[]machine.Script { return &o.MachineScripts },
 		func(ctx context.Context, s *snapshotService) ([]machine.Script, error) {
 			return s.machines.Scripts.ListMachineScripts(ctx)
 		}),
-	oneField(otelList{name: "machine_containers", logName: "machine_containers", wired: func(s *snapshotService) bool { return s.machines.Containers != nil }},
+	oneField(otelList{name: cluster.OTelSignalMachineContainers, logName: "machine_containers", marked: true, wired: func(s *snapshotService) bool { return s.machines.Containers != nil }},
 		func(o *cluster.OTelSnapshot) *[]machine.Containers { return &o.MachineContainers },
 		func(ctx context.Context, s *snapshotService) ([]machine.Containers, error) {
 			return s.machines.Containers.ListMachineContainers(ctx)
@@ -127,13 +127,13 @@ var otelLists = []otelList{
 		},
 	},
 	// 采集器收与写的情况
-	oneField(otelList{name: "intake", logName: "Intake", wired: func(s *snapshotService) bool { return s.intake != nil }},
+	oneField(otelList{name: cluster.OTelSignalIntake, logName: "Intake", marked: true, wired: func(s *snapshotService) bool { return s.intake != nil }},
 		func(o *cluster.OTelSnapshot) **cluster.TelemetryIntake { return &o.Intake },
 		func(ctx context.Context, s *snapshotService) (*cluster.TelemetryIntake, error) {
 			return s.intake.RecentTelemetryIntake(ctx)
 		}),
 	// 各节点的丢包
-	oneField(otelList{name: "packet_drops", logName: "PacketDrops", wired: func(s *snapshotService) bool { return s.packetDrops != nil }},
+	oneField(otelList{name: cluster.OTelSignalPacketDrops, logName: "PacketDrops", marked: true, wired: func(s *snapshotService) bool { return s.packetDrops != nil }},
 		func(o *cluster.OTelSnapshot) **metrics.PacketDrops { return &o.PacketDrops },
 		func(ctx context.Context, s *snapshotService) (*metrics.PacketDrops, error) {
 			return s.packetDrops.RecentPacketDrops(ctx)

@@ -99,6 +99,13 @@ func buildErrorTraces(snap *cluster.ClusterSnapshot, entities []*database.AIOpsI
 	if snap.OTel == nil {
 		return "没读到（这一轮的快照里没有链路数据），不能据此说没有出错的请求。"
 	}
+	if snap.OTel.Unread(cluster.OTelSignalRecentTraces) {
+		return "没读到（这一轮没查到最近的请求），不能据此说没有出错的请求。"
+	}
+	asOf := ""
+	if at, reused := snap.OTel.ReusedFrom(cluster.OTelSignalRecentTraces); reused {
+		asOf = fmt.Sprintf("快照里的请求是 %s 查到的，那之后的没查到。", modeltime.Stamp(at, loc))
+	}
 	names := map[string]bool{}
 	for _, id := range ids {
 		names[id.Name] = true
@@ -110,7 +117,7 @@ func buildErrorTraces(snap *cluster.ClusterSnapshot, entities []*database.AIOpsI
 		}
 	}
 	if len(hits) == 0 {
-		return fmt.Sprintf("快照里最近的 %d 条请求中，没有从这些服务开始、这一轮里出错的。快照只留最近的一小段，更早的要另查。", len(snap.OTel.RecentTraces))
+		return fmt.Sprintf("快照里最近的 %d 条请求中，没有从这些服务开始、这一轮里出错的。快照只留最近的一小段，更早的要另查。", len(snap.OTel.RecentTraces)) + asOf
 	}
 	slices.SortStableFunc(hits, func(a, b apm.TraceSummary) int { return b.Timestamp.Compare(a.Timestamp) })
 	var b strings.Builder
@@ -124,5 +131,6 @@ func buildErrorTraces(snap *cluster.ClusterSnapshot, entities []*database.AIOpsI
 	if others := sameNameElsewhere(snap.OTel.APMServices, ids); len(others) > 0 {
 		fmt.Fprintf(&b, "这几条只带服务名，不带命名空间与环境；集群里还有同名的 %s，是不是这起事件的服务要再核实。\n", strings.Join(others, "、"))
 	}
+	b.WriteString(asOf)
 	return strings.TrimRight(b.String(), "\n")
 }

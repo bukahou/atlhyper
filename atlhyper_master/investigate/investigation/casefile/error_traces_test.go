@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -74,5 +75,23 @@ func TestErrorTraces_NoneOrUnread(t *testing.T) {
 	}
 	if got := buildErrorTraces(&cluster.ClusterSnapshot{}, []*database.AIOpsIncidentEntity{{EntityKey: "_cluster/node/node-1"}}, from, time.UTC); got != "" {
 		t.Errorf("节点没有背后的链路服务：%q", got)
+	}
+}
+
+// 最近的请求这一轮没查到：没有可沿用的说没读到；沿用着上一份的写明是什么时候查到的
+func TestErrorTraces_UnreadOrReused(t *testing.T) {
+	at := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
+	entities := []*database.AIOpsIncidentEntity{{EntityKey: "shop/service/api"}}
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
+	snap.OTel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalRecentTraces, Unavailable: true}}
+	if got := buildErrorTraces(snap, entities, at, time.UTC); !strings.Contains(got, "没读到") {
+		t.Errorf("没查到不能说成没有：%q", got)
+	}
+	snap.OTel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalRecentTraces, LastSuccessAt: at}}
+	for _, traces := range [][]apm.TraceSummary{nil, {failedTrace("api", "timeout", at)}} {
+		snap.OTel.RecentTraces = traces
+		if got := buildErrorTraces(snap, entities, at, time.UTC); !strings.Contains(got, modeltime.Stamp(at, time.UTC)+" 查到的，那之后的没查到") {
+			t.Errorf("沿用着上一份要写明时刻：%q", got)
+		}
 	}
 }

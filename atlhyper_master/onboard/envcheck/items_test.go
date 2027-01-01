@@ -317,6 +317,9 @@ func TestProbesAndDrops(t *testing.T) {
 			"留意 packet_drops [state.off] drops.off → command " + upgrade + "station.collector.scrape.ciliumDrops=true 缺了 drops.missing\n" + `正常 probes probes.ok{"count":1}`},
 		{"Cilium，开着没有抓到", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) { s.OTel.PacketDrops = &metrics.PacketDrops{} }),
 			"留意 packet_drops [state.missing] drops.nothing 缺了 drops.missing\n" + `正常 probes probes.ok{"count":1}`},
+		{"Cilium，开着、这一轮没查到：不说成没有收到", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) {
+			s.OTel.PacketDrops, s.OTel.StaleSignals = nil, []cluster.StaleKind{{Kind: cluster.OTelSignalPacketDrops, Unavailable: true}}
+		}), `正常 probes probes.ok{"count":1}`},
 		{"接口组没有读到：说不出网络插件", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) {
 			s.OTel.PacketDrops, s.Environment.Unread = nil, []string{cluster.EnvironmentAPIGroups}
 		}), `正常 probes probes.ok{"count":1}` + "\n不知道 packet_drops drops.unread"},

@@ -135,6 +135,9 @@ func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveRea
 	}
 	switch item.Kind {
 	case model.CapacityKindVolume:
+		if at, reused := snap.OTel.ReusedFrom(cluster.OTelSignalVolumes); reused && snap.FetchedAt.Sub(at) > diskReadingOld {
+			return nil // 沿用着很久以前的一份，不是现在的
+		}
 		for _, v := range snap.OTel.VolumesNow {
 			if v.Namespace == item.Subject.Namespace && v.PVC == item.Subject.Name && v.CapacityBytes > 0 {
 				return &liveReading{pct: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100, usedBytes: v.UsedBytes, capacityBytes: v.CapacityBytes}
