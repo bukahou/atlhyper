@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -67,7 +68,7 @@ type IncidentEvidence struct {
 	// links 拓扑归并：归到的源头、或归到它下面的受影响事件；没有关联为 nil
 	links *incidentLinks
 	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
-	resources *resourceEvidence
+	resources *objectstate.ResourceEvidence
 	// nextStep 这起事件现在在哪一步、平台接下来按什么规则走（next_step.go）
 	nextStep nextStepEvidence
 	// code 挂在这起事件上的错误由后端对到代码的结果；没接上定位到代码时为 nil
@@ -115,7 +116,7 @@ func (src *Sources) AssembleIncidentContext(ctx context.Context, incidentID stri
 			log.Warn("读历史事件失败，上下文写明历史没读到", "incident", incidentID, "err", err)
 			ev.historyFailed = true
 		}
-		ev.Historical = withoutExpected(excludeIncident(historical, incident.ID))
+		ev.Historical = withoutExpected(objectstate.ExcludeIncident(historical, incident.ID))
 	}
 
 	if src.Events != nil {
@@ -152,7 +153,7 @@ func (src *Sources) AssembleIncidentContext(ctx context.Context, incidentID stri
 	if src.EntryPaths != nil {
 		ev.entryPath = src.EntryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
-	ev.resources = collectResources(ctx, resourceSources{IncidentRepo: src.IncidentRepo, PodSeries: src.PodSeries, NodeHistory: src.NodeHistory},
+	ev.resources = objectstate.CollectResources(ctx, objectstate.ResourceSources{IncidentRepo: src.IncidentRepo, PodSeries: src.PodSeries, NodeHistory: src.NodeHistory},
 		incident, ev.Entities, timeline, ev.snapshot)
 	ev.code = src.collectCode(ctx, src.incidentErrorsQuery(ev, signals, time.Now()))
 	if signalsErr != nil {
@@ -219,17 +220,17 @@ func (ev *IncidentEvidence) PromptContext(level int) *prompts.IncidentPromptCont
 		from, _ := eventWindow(ev.Incident, ev.Timeline, time.Now())
 		pc.RecentErrorTraces = buildErrorTraces(ev.snapshot, withSubject(ev.Entities, ev.Incident.Subject), from, ev.Incident.StartedAt.Location())
 		pc.SLOContext = buildSLOContext(ev.snapshot.OTel, ev.Entities)
-		pc.PodStates = buildPodStateContext(ev.snapshot, ev.Entities, roundOf(ev.Incident, ev.Timeline)) // A10：容器状态作为证据
-		pc.PreviousRuns = buildPreviousRunHint(ev.snapshot, ev.Entities)
-		pc.JobStates = buildJobStateContext(ev.snapshot, ev.Entities, ev.Incident.StartedAt.Location())
+		pc.PodStates = objectstate.BuildPodStateContext(ev.snapshot, ev.Entities, objectstate.RoundOf(ev.Incident, ev.Timeline)) // A10：容器状态作为证据
+		pc.PreviousRuns = objectstate.BuildPreviousRunHint(ev.snapshot, ev.Entities)
+		pc.JobStates = objectstate.BuildJobStateContext(ev.snapshot, ev.Entities, ev.Incident.StartedAt.Location())
 	}
 	if ev.snapshotFailed {
 		pc.PodStates = "没读到（拿不到集群快照）：容器、Job、链路与入口现在是什么样不知道，不能据此说正常。"
 	}
 	// 拿不到快照时也写（写明拿不到）
-	pc.WorkloadConstraints = buildWorkloadConstraints(ev.snapshot, ev.Incident.Subject)
-	pc.NodeResources = ev.resources.renderNodes(ev.Incident.StartedAt.Location())
-	pc.PeerPods = ev.resources.renderPeers(ev.Incident.StartedAt.Location())
+	pc.WorkloadConstraints = objectstate.BuildWorkloadConstraints(ev.snapshot, ev.Incident.Subject)
+	pc.NodeResources = ev.resources.RenderNodes(ev.Incident.StartedAt.Location())
+	pc.PeerPods = ev.resources.RenderPeers(ev.Incident.StartedAt.Location())
 	pc.Previous, pc.PreviousRepeats = ev.previous.render(ev.Incident.StartedAt.Location()), ev.previous.repeats()
 	pc.CodeLocations = ev.code.render(ev.location)
 	pc.LastRunLogs = renderLastRuns(ev.LastRuns)

@@ -1,5 +1,5 @@
 // 一条曲线的走势摘要：起止、最低 / 最高与时刻、是持续下降还是平稳（后端算好，模型直接引用，不自己算）
-package casefile
+package objectstate
 
 import "time"
 

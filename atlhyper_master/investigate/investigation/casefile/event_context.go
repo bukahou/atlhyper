@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -132,7 +133,7 @@ func (ev *IncidentEvidence) collectConcurrent(ctx context.Context, repo database
 		ev.concurrentFailed = true
 		return
 	}
-	others := excludeIncident(list, ev.Incident.ID)
+	others := objectstate.ExcludeIncident(list, ev.Incident.ID)
 	if ev.concurrentMore = len(others) > MaxConcurrentEntries; ev.concurrentMore {
 		others = others[:MaxConcurrentEntries]
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/model/cluster"
 )
 
@@ -61,7 +62,7 @@ func (src *Sources) ReadLastRuns(ctx context.Context, ev *IncidentEvidence) []la
 	if src.Tools == nil || src.AnalysisAllow == nil {
 		return nil
 	}
-	runs := brokenRuns(snapshotIncidentPods(ev.snapshot, ev.Entities))
+	runs := brokenRuns(objectstate.SnapshotIncidentPods(ev.snapshot, ev.Entities))
 	if len(runs) == 0 {
 		return nil
 	}

@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
@@ -186,7 +187,7 @@ func (e *Enricher) conclusionStateOf(ctx context.Context, evt triggerEvent) (con
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读时间线: %w", err)
 	}
-	segments := casefile.SegmentsOf(inc, timeline)
+	segments := objectstate.SegmentsOf(inc, timeline)
 	s.roundStart, s.segmentStart = segments[incident.RoundStart(segments)].StartedAt, segments[len(segments)-1].StartedAt
 	entities, err := e.sources.IncidentRepo.GetEntities(ctx, inc.ID)
 	if err != nil {

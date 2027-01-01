@@ -1,6 +1,6 @@
 // 调查上下文：这一轮起点前后几分钟，事件所在的节点上谁在用（每个程序的 CPU、内存、读写）。
 // 程序名属于内容（programs.read）；读得到调查结论的权限更高，⛔ 不放进不看权限的地方（通知、事件列表）
-package casefile
+package objectstate
 
 import (
 	"context"

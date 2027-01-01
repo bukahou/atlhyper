@@ -3,7 +3,7 @@
 // 后台分析不能调工具，只看得到风险与时间线，原因只能写「未知（证据不足）」。
 // Agent 快照里本就有每个容器的当前状态与上次终止的原因 —— 带进上下文，零额外查询。
 // 日志不在这一节：初步看法另有「退出过的容器最后的日志」（last_run_logs.go），深入调查自己读。
-package casefile
+package objectstate
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -16,10 +16,10 @@ import (
 
 const maxPodStateEntries = 5 // 最多带几个 Pod
 
-// buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串。
+// BuildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串。
 // startedAt 为事件开始：上一次退出早于它（超过 baseline.RecentCrashWindow）的写明不是这次的原因；零值不写。
 // 有容器重启 0 次、没有上一次结束的记录时写 Pod 的创建时刻，创建晚于 startedAt 时写明之前实例的结束记录看不到
-func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, round incidentRound) string {
+func BuildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, round incidentRound) string {
 	if snap == nil {
 		return ""
 	}
@@ -52,7 +52,7 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 			b.WriteString("  " + aiops.DescribePodDeletion(d) + "\n")
 		}
 		if anyNoTerminationRecord(pod.Containers) {
-			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, round.start, round.startLabel()) + "\n")
+			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, round.Start, round.startLabel()) + "\n")
 		}
 		for _, c := range pod.Containers {
 			b.WriteString(describeContainer(c, round))
@@ -61,11 +61,11 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 	return b.String()
 }
 
-// buildPreviousRunHint 事件 Pod（与容器状态一节同一批，最多 maxPodStateEntries 个）里被结束后又重启过的容器，每行一个；
+// BuildPreviousRunHint 事件 Pod（与容器状态一节同一批，最多 maxPodStateEntries 个）里被结束后又重启过的容器，每行一个；
 // 原因与时刻在容器状态一节里，这里不重复。没有快照或没有这样的容器时为空串
-func buildPreviousRunHint(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
+func BuildPreviousRunHint(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
 	var b strings.Builder
-	for _, pod := range snapshotIncidentPods(snap, entities) {
+	for _, pod := range SnapshotIncidentPods(snap, entities) {
 		for _, c := range pod.Containers {
 			if c.RestartCount > 0 && c.LastTerminationReason != "" {
 				fmt.Fprintf(&b, "- Pod %s/%s 的容器 %s\n", pod.Summary.Namespace, pod.Summary.Name, c.Name)
@@ -75,8 +75,8 @@ func buildPreviousRunHint(snap *cluster.ClusterSnapshot, entities []*database.AI
 	return b.String()
 }
 
-// snapshotIncidentPods 事件里的 Pod 类实体在快照里的 Pod（按实体顺序，最多 maxPodStateEntries 个）
-func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) []*cluster.Pod {
+// SnapshotIncidentPods 事件里的 Pod 类实体在快照里的 Pod（按实体顺序，最多 maxPodStateEntries 个）
+func SnapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) []*cluster.Pod {
 	if snap == nil {
 		return nil
 	}

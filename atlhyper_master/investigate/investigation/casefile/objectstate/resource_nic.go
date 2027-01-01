@@ -1,5 +1,5 @@
 // 调查上下文的节点网卡：这段时间断过没有。断几秒又连上时内存、CPU、节点就绪都看不出来，只有内核的载波计数留得下痕迹
-package casefile
+package objectstate
 
 import (
 	"fmt"

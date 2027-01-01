@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"context"
@@ -53,7 +53,7 @@ func TestResourceEvidence_WhoUses(t *testing.T) {
 	} {
 		nodes := []nodeResource{{node: "node-1", missing: "x"}, {missing: "认不出"}}
 		fillPrograms(context.Background(), c.src, "c1", nodes, round, round.Add(time.Hour))
-		text := (&resourceEvidence{nodes: nodes, nodeFrom: round, to: round}).renderNodes(time.UTC)
+		text := (&ResourceEvidence{nodes: nodes, nodeFrom: round, to: round}).RenderNodes(time.UTC)
 		if !strings.Contains(text, c.want) || strings.Count(text, "谁在用") != 1 {
 			t.Errorf("%s：\n%s", name, text)
 		}

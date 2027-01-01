@@ -1,5 +1,5 @@
 // 资源证据写成给模型的话：时间按显示时区写、带偏移；拿不到的写明拿不到
-package casefile
+package objectstate
 
 import (
 	"fmt"
@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/modeltime"
 )
 
-// renderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时只写网卡断过的节点（都没断过为空）
-func (r *resourceEvidence) renderNodes(loc *time.Location) string {
+// RenderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时只写网卡断过的节点（都没断过为空）
+func (r *ResourceEvidence) RenderNodes(loc *time.Location) string {
 	if r == nil {
 		return ""
 	}

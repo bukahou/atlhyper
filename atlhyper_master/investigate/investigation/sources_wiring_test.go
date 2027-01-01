@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/testtools"
@@ -21,7 +22,7 @@ func TestSetters_FillTheSharedSources(t *testing.T) {
 	if src.IncidentRepo != repo || src.ReportRepo != reports {
 		t.Fatal("NewEnricher 收的两个库没进 sources")
 	}
-	store, podSeries, nodeHistory := &struct{ datahub.Store }{}, &struct{ casefile.PodSeriesReader }{}, &struct{ casefile.AgentQuerySource }{}
+	store, podSeries, nodeHistory := &struct{ datahub.Store }{}, &struct{ objectstate.PodSeriesReader }{}, &struct{ objectstate.AgentQuerySource }{}
 	events, plans, targets := &struct{ casefile.EventHistoryReader }{}, &struct{ casefile.PlanLister }{}, &struct {
 		casefile.ConditionTargetDescriber
 	}{}

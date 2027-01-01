@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"strings"
@@ -27,7 +27,7 @@ func TestBuildWorkloadConstraints(t *testing.T) {
 		{"没有属主的 Pod：不写", "shop/pod/bare", nil, true},
 	}
 	for _, c := range cases {
-		got := buildWorkloadConstraints(snap, c.subject)
+		got := BuildWorkloadConstraints(snap, c.subject)
 		if c.empty != (got == "") {
 			t.Errorf("%s：%q", c.name, got)
 		}
@@ -37,10 +37,10 @@ func TestBuildWorkloadConstraints(t *testing.T) {
 			}
 		}
 	}
-	if got := buildWorkloadConstraints(nil, "shop/deployment/checkout"); !strings.Contains(got, "集群快照拿不到") {
+	if got := BuildWorkloadConstraints(nil, "shop/deployment/checkout"); !strings.Contains(got, "集群快照拿不到") {
 		t.Errorf("快照拿不到时写明：%q", got)
 	}
-	if strings.Contains(buildWorkloadConstraints(snap, "shop/deployment/checkout"), "checkout-cfg") {
+	if strings.Contains(BuildWorkloadConstraints(snap, "shop/deployment/checkout"), "checkout-cfg") {
 		t.Error("只写 PVC，不写别的卷")
 	}
 }

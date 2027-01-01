@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
@@ -15,7 +16,7 @@ import (
 
 // describeStart 「开始时间」一行；复发过的写这一轮与各段
 func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
-	segments := SegmentsOf(inc, timeline)
+	segments := objectstate.SegmentsOf(inc, timeline)
 	if len(segments) <= 1 {
 		return "开始时间: " + stamp(inc.StartedAt)
 	}
@@ -58,7 +59,7 @@ func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncide
 // describeRecurredDurations 复发过的事件：全程与这一轮的跨度、累计异常、段数（与事件页同一份段、同一个累计算法），
 // 写明哪个是跨度、哪个是累计，模型写时长与段数时引用这里的数，不从时间线自己推；后面接当前阶段
 func describeRecurredDurations(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) string {
-	segments := SegmentsOf(inc, timeline)
+	segments := objectstate.SegmentsOf(inc, timeline)
 	first, last := incident.RoundStart(segments), len(segments)-1
 	round := segments[first:]
 	var b strings.Builder
@@ -98,7 +99,7 @@ func spanEndText(segments []incident.Segment, loc *time.Location) string {
 
 // RoundStart 这一轮的起点（incident.RoundStart）；没复发过就是事件的开始。按时间关联的证据窗口从它算
 func RoundStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) time.Time {
-	return roundOf(inc, timeline).start
+	return objectstate.RoundOf(inc, timeline).Start
 }
 
 // FromEarlierRound 按 asOf 的情况查的结论是不是上一轮的：早于这一轮的起点（起点不知道时不说是）

@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"context"
@@ -81,7 +81,7 @@ func TestNodeResources_WithData(t *testing.T) {
 		entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: resourceSnapshot(),
 		podSeries: &fakePodSeries{},
 	})
-	got := ev.renderNodes(time.UTC)
+	got := ev.RenderNodes(time.UTC)
 	for _, want := range []string{
 		"节点 n1（Pod shop/cache-0 在这台节点上）",
 		"可用内存：起 30.0%（约 2.4 GiB）→ 止 5.0%（约 410 MiB）",
@@ -102,7 +102,7 @@ func TestNodeResources_Unavailable(t *testing.T) {
 	ev := gatherResources(context.Background(), resourceInput{
 		entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{},
 	})
-	if got := ev.renderNodes(time.UTC); !strings.Contains(got, "节点 n1") || !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
+	if got := ev.RenderNodes(time.UTC); !strings.Contains(got, "节点 n1") || !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
 		t.Errorf("没有节点序列：\n%s", got)
 	}
 
@@ -110,7 +110,7 @@ func TestNodeResources_Unavailable(t *testing.T) {
 	late := gatherResources(context.Background(), resourceInput{
 		entities: podEntities("cache-0"), round: resRound.Add(-5 * time.Hour), now: resRound.Add(10 * time.Minute), snap: resourceSnapshot(), podSeries: &fakePodSeries{},
 	})
-	if got := late.renderNodes(time.UTC); !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
+	if got := late.RenderNodes(time.UTC); !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
 		t.Errorf("窗口已不在快照里：\n%s", got)
 	}
 
@@ -118,7 +118,7 @@ func TestNodeResources_Unavailable(t *testing.T) {
 	gone := gatherResources(context.Background(), resourceInput{
 		entities: podEntities("cache-9"), round: resRound, now: resRound.Add(10 * time.Minute), snap: resourceSnapshot(), podSeries: &fakePodSeries{},
 	})
-	if got := gone.renderNodes(time.UTC); !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
+	if got := gone.RenderNodes(time.UTC); !strings.Contains(got, "这台节点这段时间的资源数据拿不到") {
 		t.Errorf("认不出节点：\n%s", got)
 	}
 }
@@ -128,12 +128,12 @@ func TestPodMemory(t *testing.T) {
 	in := resourceInput{entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: resourceSnapshot()}
 
 	in.podSeries = &fakePodSeries{}
-	if got := gatherResources(context.Background(), in).renderNodes(time.UTC); !strings.Contains(got, "Pod shop/cache-0：这个 Pod 没有内存曲线（没采到）") {
+	if got := gatherResources(context.Background(), in).RenderNodes(time.UTC); !strings.Contains(got, "Pod shop/cache-0：这个 Pod 没有内存曲线（没采到）") {
 		t.Errorf("没采到：\n%s", got)
 	}
 
 	in.podSeries = &fakePodSeries{err: errors.New("agent timeout")}
-	if got := gatherResources(context.Background(), in).renderNodes(time.UTC); !strings.Contains(got, "读这个 Pod 的内存曲线失败") {
+	if got := gatherResources(context.Background(), in).RenderNodes(time.UTC); !strings.Contains(got, "读这个 Pod 的内存曲线失败") {
 		t.Errorf("读失败：\n%s", got)
 	}
 
@@ -143,7 +143,7 @@ func TestPodMemory(t *testing.T) {
 		{At: resRound.Add(-20 * time.Minute).Format(time.RFC3339), Value: 4 << 30, Max: 4 << 30, MaxLimitRatio: ratio(50)},
 		{At: resRound.Add(-1 * time.Minute).Format(time.RFC3339), Value: 7.9 * (1 << 30), Max: 7.9 * (1 << 30), MaxLimitRatio: ratio(98.8)},
 	}}}}
-	got := gatherResources(context.Background(), in).renderNodes(time.UTC)
+	got := gatherResources(context.Background(), in).RenderNodes(time.UTC)
 	for _, want := range []string{"Pod shop/cache-0：内存起 4.0 GiB → 止 7.9 GiB", "上限 8.0 GiB", "最高占上限 98.8%"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -169,7 +169,7 @@ func TestPeerPods(t *testing.T) {
 		entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{},
 		incidents: []*database.AIOpsIncident{{ID: "inc-2", RootCause: "shop/pod/cache-1", CreatedAt: resRound.Add(8 * time.Minute)}},
 	})
-	got := ev.renderPeers(time.UTC)
+	got := ev.RenderPeers(time.UTC)
 	for _, want := range []string{
 		"同一个容器名 cache", "共 12 个", "列出 10 个",
 		"Pod shop/cache-1", "上次被结束：OOMKilled", "有事件 inc-2", "Pod shop/cache-2",
@@ -203,7 +203,7 @@ func TestPeerPods_NoTerminationRecord(t *testing.T) {
 	killed := cachePod("cache-3", "n1", 2, "OOMKilled")
 	snap.Pods = append(snap.Pods, rebuilt, steady, killed)
 	ev := gatherResources(context.Background(), resourceInput{entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{}})
-	got := ev.renderPeers(time.UTC)
+	got := ev.RenderPeers(time.UTC)
 	line := func(name string) string {
 		for _, l := range strings.Split(got, "\n") {
 			if strings.HasPrefix(l, "- Pod shop/"+name+"（") {
@@ -251,11 +251,11 @@ func TestResourceSections_InMessageNotSystem(t *testing.T) {
 // A2：相似历史事件按根因实体查询，必须排除当前事件本身（曾把自己当成「相同 ID 的历史事件」）
 func TestExcludeIncident(t *testing.T) {
 	list := []*database.AIOpsIncident{{ID: "inc-cur"}, {ID: "inc-old-001"}, {ID: "inc-old-002"}}
-	got := excludeIncident(list, "inc-cur")
+	got := ExcludeIncident(list, "inc-cur")
 	if len(got) != 2 || got[0].ID != "inc-old-001" || got[1].ID != "inc-old-002" {
 		t.Errorf("got %+v", got)
 	}
-	if got := excludeIncident(nil, "x"); len(got) != 0 {
+	if got := ExcludeIncident(nil, "x"); len(got) != 0 {
 		t.Errorf("nil → 空，得到 %+v", got)
 	}
 }

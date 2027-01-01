@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"context"
@@ -36,7 +36,7 @@ func fullDay() *metrics.NetworkCarrier {
 }
 
 func nodesTextOf(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
-	return gatherResources(context.Background(), resourceInput{entities: entities, round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{}}).renderNodes(time.UTC)
+	return gatherResources(context.Background(), resourceInput{entities: entities, round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{}}).RenderNodes(time.UTC)
 }
 
 // 事件对象所在的节点：这段时间断过写次数与时刻，没断过、不知道各有说法
