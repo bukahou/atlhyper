@@ -3,7 +3,7 @@
 /** 模型密钥：每把一张卡片，写明是哪家的、发往哪里、哪些模型在用。密钥只给掩码 */
 import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { vendorName } from "@/lib/ai-key-form";
+import { vendorName } from "@/lib/ai/ai-key-form";
 import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

@@ -13,9 +13,9 @@ import { updateAIAutonomyMutation } from "@/queries/ai-settings";
 import { Btn } from "@/ui/primitives/basic";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
-import { autonomyFailureKey } from "@/lib/autonomy-failure";
+import { autonomyFailureKey } from "@/lib/ai/autonomy-failure";
 import { fill } from "@/lib/format/template";
-import { inertNamespaces } from "@/lib/protected-namespace";
+import { inertNamespaces } from "@/lib/ai/protected-namespace";
 
 export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAutonomy; level: number; onClose: () => void }) {
   const { t } = useI18n();

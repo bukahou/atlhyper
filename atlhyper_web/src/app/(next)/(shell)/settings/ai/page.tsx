@@ -34,7 +34,7 @@ import { LimitsCard } from "./_parts/LimitsCard";
 import { WritingLanguageCard } from "./_parts/WritingLanguageCard";
 import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import { AllowlistModal } from "./_parts/AllowlistModal";
-import { autonomyFailureKey } from "@/lib/autonomy-failure";
+import { autonomyFailureKey } from "@/lib/ai/autonomy-failure";
 
 type Dialog =
   | { kind: "provider"; editing: AIProvider | null }

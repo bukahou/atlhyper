@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AxiosError, CanceledError, type AxiosResponse } from "axios";
 import { answeredByServer, createConnectionMonitor, isUnreachable, type ConnectionState } from "./connection";
-import { SessionUnavailableError } from "./session-token";
+import { SessionUnavailableError } from "@/lib/login/session-token";
 
 const withResponse = (status: number, data: unknown) =>
   new AxiosError("x", "ERR_BAD_RESPONSE", undefined, undefined, { status, data } as AxiosResponse);

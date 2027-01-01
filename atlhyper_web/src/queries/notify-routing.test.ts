@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/api/notify", () => api);
 
-import { sealCredential, type NotifyReceiverSettings } from "@/lib/notify-receiver-input";
+import { sealCredential, type NotifyReceiverSettings } from "@/lib/notify/notify-receiver-input";
 import { notifyKeys } from "./keys";
 import {
   deleteNotifyReceiverMutation,

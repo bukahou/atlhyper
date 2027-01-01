@@ -25,7 +25,7 @@ export interface NotifySMTPSave {
   settings: NotifySMTPSettings;
   /**
    * 取密码明文；取到空串 = 保持原值。只在发请求的那一刻被调用一次。
-   * 用 lib/notify-receiver-input 的 sealCredential 生成：取过即清空。
+   * 用 lib/notify/notify-receiver-input 的 sealCredential 生成：取过即清空。
    */
   takePassword: () => string;
 }

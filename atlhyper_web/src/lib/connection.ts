@@ -5,7 +5,7 @@
  * 后端自己回的出错都是带 error 或 code 的 JSON，那是「有人回答」—— 没权限、上游超时、内部出错都不算连不上。
  */
 import { isAxiosError, isCancel } from "axios";
-import { SessionUnavailableError } from "@/lib/session-token";
+import { SessionUnavailableError } from "@/lib/login/session-token";
 
 /** 这个回应是不是后端自己写的：5xx 要看内容（代理写的不是这种 JSON），其余状态码一律算 */
 export function answeredByServer(status: number, body: unknown): boolean {

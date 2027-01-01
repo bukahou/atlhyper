@@ -3,7 +3,7 @@
  */
 import { isAxiosError } from "axios";
 import type { components } from "@/types/api.gen";
-import { fieldProblemOf } from "./field-problem";
+import { fieldProblemOf } from "@/lib/field-problem";
 
 const SEPARATORS = /[\s,;，；、]+/;
 /** 从邮件里复制来的「名字 <邮箱>」：名字里可以有逗号（带引号时） */

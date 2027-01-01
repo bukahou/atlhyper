@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import { matchNotifyRulesMutation } from "@/queries/notify-routing";
 import { clusterListQuery } from "@/queries/session";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { notifyFailureText } from "@/lib/notify-failure";
+import { notifyFailureText } from "@/lib/notify/notify-failure";
 import { notFetched } from "@/lib/view-error";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyAlertSource, type NotifySeverity } from "@/types/notify";
 import { fill } from "@/lib/format/template";

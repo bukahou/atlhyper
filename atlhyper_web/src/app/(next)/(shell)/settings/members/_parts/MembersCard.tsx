@@ -5,7 +5,7 @@
  */
 import { parseUserRole, type MemberAction, type MemberListItem, type UserRoleValue } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
-import { memberLabel } from "@/lib/member-label";
+import { memberLabel } from "@/lib/members/member-label";
 import { useAuthStore } from "@/store/authStore";
 import { useProviderName } from "@/ui/account/useProviderName";
 import { fill } from "@/lib/format/template";

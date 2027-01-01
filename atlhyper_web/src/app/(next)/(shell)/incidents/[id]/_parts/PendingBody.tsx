@@ -8,7 +8,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { aiCodeMessage } from "@/lib/ai-error";
+import { aiCodeMessage } from "@/lib/ai/ai-error";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { coGroupLines } from "@/lib/incident/cogroup";
 import { headlineSentence } from "@/lib/incident/view-format";

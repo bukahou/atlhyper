@@ -5,8 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, type UseMutationOptions } from "@tanstack/react-query";
 import { useApplyLogin } from "@/hooks/useApplyLogin";
-import { accountFailure, type AccountFailureKind } from "@/lib/account-failure";
-import type { SessionData } from "@/lib/session-token";
+import { accountFailure, type AccountFailureKind } from "@/lib/login/account-failure";
+import type { SessionData } from "@/lib/login/session-token";
 
 export interface PasswordSetAnswer {
   /** null = 设好了，但这台没登录上，要用新密码登录 */

@@ -5,7 +5,7 @@
  * 账号密码登录走这里，写法只有一份。
  */
 import { useAuthStore } from "@/store/authStore";
-import type { SessionData } from "@/lib/session-token";
+import type { SessionData } from "@/lib/login/session-token";
 
 export function useApplyLogin(): (data: SessionData) => void {
   return useAuthStore((s) => s.setSession);

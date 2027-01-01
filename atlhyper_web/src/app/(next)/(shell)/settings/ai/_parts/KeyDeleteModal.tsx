@@ -5,7 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { AIKey } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { keyFailureText } from "@/lib/ai-key-form";
+import { keyFailureText } from "@/lib/ai/ai-key-form";
 import { deleteAIKeyMutation } from "@/queries/ai-settings";
 import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";

@@ -1,6 +1,6 @@
 /** 允许页走不下去的原因：看原因代码，不看后端文案；地址里 failed= 带来的是授权端点给的（外部程序的请求还没走到这一页） */
 import { isAxiosError } from "axios";
-import { viewErrorCode } from "./view-error";
+import { viewErrorCode } from "@/lib/view-error";
 
 export type ConnectFailure =
   /** 过期了，或地址不完整：回到程序里重新连接 */

@@ -5,7 +5,7 @@
 import { useI18n } from "@/i18n/context";
 import { signalReasonText } from "@/lib/incident/view-format";
 import type { IncidentSignal } from "@/types/incident-view";
-import { deliveryTitleText } from "@/lib/notify-title";
+import { deliveryTitleText } from "@/lib/notify/notify-title";
 import type { NotifyDelivery } from "@/types/notify";
 import { fill } from "@/lib/format/template";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";

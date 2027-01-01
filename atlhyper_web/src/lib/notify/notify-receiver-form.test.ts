@@ -4,7 +4,7 @@ import {
   receiverFormFrom,
   receiverFormProblems,
   receiverSettingsFromForm,
-} from "@/lib/notify-receiver-form";
+} from "@/lib/notify/notify-receiver-form";
 
 const slackReceiver: NotifyReceiver = {
   id: 1,

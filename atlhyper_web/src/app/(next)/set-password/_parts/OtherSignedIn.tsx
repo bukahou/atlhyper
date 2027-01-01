@@ -2,7 +2,7 @@
 
 /** 这个浏览器现在登录着的是另一个人：设好之后会换掉，先说一声 */
 import { useI18n } from "@/i18n/context";
-import { sameEmail } from "@/lib/member-input";
+import { sameEmail } from "@/lib/members/member-input";
 import { useAuthStore } from "@/store/authStore";
 import { fill } from "@/lib/format/template";
 import { Note } from "@/ui/primitives/layout";

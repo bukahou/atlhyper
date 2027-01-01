@@ -1,7 +1,7 @@
 /**
  * 登录页的中文文案。日文在 ui-login-ja.ts。
  */
-import type { ExternalLoginFailure } from "@/lib/auth-callback";
+import type { ExternalLoginFailure } from "@/lib/login/auth-callback";
 
 export const loginZh = {
   title: "登录",

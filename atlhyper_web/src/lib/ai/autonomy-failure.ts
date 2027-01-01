@@ -1,4 +1,4 @@
-import { viewErrorCode } from "./view-error";
+import { viewErrorCode } from "@/lib/view-error";
 
 /** 保存档位失败时说哪一句：深度分析没分配模型 / 设置不合格 / 其它 */
 export function autonomyFailureKey(error: unknown): "noAnalysisModel" | "invalid" | "failed" {

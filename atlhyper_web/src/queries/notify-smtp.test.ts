@@ -10,7 +10,7 @@ vi.mock("@/api/notify", () => api);
 const refreshMe = vi.hoisted(() => vi.fn());
 vi.mock("@/store/authStore", () => ({ useAuthStore: { getState: () => ({ refreshMe }) } }));
 
-import { sealCredential } from "@/lib/notify-receiver-input";
+import { sealCredential } from "@/lib/notify/notify-receiver-input";
 import type { NotifySMTP, NotifySMTPSettings } from "@/types/notify";
 import { adminKeys, notifyKeys, sessionKeys } from "./keys";
 import { notifySMTPQuery, saveNotifySMTPMutation } from "./notify-smtp";

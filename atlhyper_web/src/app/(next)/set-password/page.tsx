@@ -8,7 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { mailedCodeStore } from "@/lib/mailed-code";
+import { mailedCodeStore } from "@/lib/login/mailed-code";
 import { accountRulesQuery } from "@/queries/session";
 import { UiLink } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";

@@ -4,9 +4,9 @@
  * 从 i18n.ts 拆出来单放：这一页的文案量大，i18n.ts 已经很长。
  * 带 {xxx} 的文案是模板，由组件用 replace 填入。
  */
-import type { NotifyFailureCopy } from "@/lib/notify-failure";
-import type { NotifyRuleProblem } from "@/lib/notify-rule-input";
-import type { NotifySilenceProblem } from "@/lib/notify-silence-input";
+import type { NotifyFailureCopy } from "@/lib/notify/notify-failure";
+import type { NotifyRuleProblem } from "@/lib/notify/notify-rule-input";
+import type { NotifySilenceProblem } from "@/lib/notify/notify-silence-input";
 import type {
   NotifyDeliveryKind,
   NotifyDeliveryStatus,

@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { AIKey, AIProviderKind, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { keyCreateBody, keyDraftOf, keyFailureText, keyUpdateChanges, newKeyMissing } from "@/lib/ai-key-form";
+import { keyCreateBody, keyDraftOf, keyFailureText, keyUpdateChanges, newKeyMissing } from "@/lib/ai/ai-key-form";
 import { saveAIKeyMutation } from "@/queries/ai-settings";
 import { fill } from "@/lib/format/template";
 import { Field, Note } from "@/ui/primitives/layout";

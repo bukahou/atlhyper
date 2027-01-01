@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import type { Postmortem, PostmortemAction } from "@/api/postmortem";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
-import { aiCodeMessage } from "@/lib/ai-error";
+import { aiCodeMessage } from "@/lib/ai/ai-error";
 import { coGroupPostmortemText } from "@/lib/incident/cogroup";
 import { skippedNoteText } from "@/lib/incident/postmortem-skip";
 import { postmortemActionMutation, postmortemQuery } from "@/queries/postmortem";

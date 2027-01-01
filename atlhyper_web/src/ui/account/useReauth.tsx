@@ -8,8 +8,8 @@
  */
 import { useCallback, useState, type ReactNode } from "react";
 import type { components } from "@/types/api.gen";
-import { reauthNeeded } from "@/lib/account-failure";
-import { resumeStore } from "@/lib/reauth-resume";
+import { reauthNeeded } from "@/lib/login/account-failure";
+import { resumeStore } from "@/lib/login/reauth-resume";
 import { useAuthStore } from "@/store/authStore";
 import { ReauthModal } from "./ReauthModal";
 

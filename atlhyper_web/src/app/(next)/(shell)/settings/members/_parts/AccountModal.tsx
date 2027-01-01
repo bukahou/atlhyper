@@ -14,7 +14,7 @@ import {
   displayNameProblem,
   serviceAccountFailure,
   serviceAccountNameProblem,
-} from "@/lib/service-account-input";
+} from "@/lib/members/service-account-input";
 import { fill } from "@/lib/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";

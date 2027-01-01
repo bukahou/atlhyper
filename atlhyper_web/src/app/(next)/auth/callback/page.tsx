@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useHydrated } from "@/hooks/useHydrated";
-import { parseAuthCallbackFragment, type AuthCallbackResult } from "@/lib/auth-callback";
+import { parseAuthCallbackFragment, type AuthCallbackResult } from "@/lib/login/auth-callback";
 import { useAuthStore } from "@/store/authStore";
 import { Brand } from "@/ui/shell/Sidebar";
 import { safeReturnPath } from "@/lib/paths";

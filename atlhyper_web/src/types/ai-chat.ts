@@ -61,7 +61,7 @@ export interface StreamSegment {
   end?: ChatEnd;
   /** done：这一次的提问或回答有没存进库的（页面保留流里的内容并标明） */
   notSaved?: boolean;
-  /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai-error），文案前端出 */
+  /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai/ai-error），文案前端出 */
   code?: string;
   /** figure：回答里的一张图（与同 callId 的工具调用对应） */
   figure?: AnswerFigure;

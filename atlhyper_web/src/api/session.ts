@@ -5,13 +5,13 @@
  * POST /api/v2/auth/session/logout：作废这次登录、清掉 Cookie
  *
  * 这两个请求不走 axios 实例：那里的拦截器发请求前要先拿访问令牌，自己换令牌时不能再绕回去。
- * 访问令牌的内存保管与「同一时刻只换一次」见 lib/session-token。
+ * 访问令牌的内存保管与「同一时刻只换一次」见 lib/login/session-token。
  */
 import axios, { type AxiosResponse } from "axios";
 import { env } from "@/config/env";
 import type { components, operations } from "@/types/api.gen";
 import { answeredByServer } from "@/lib/connection";
-import { createSessionToken, type RefreshResult, type SessionData, type SignInAgain } from "@/lib/session-token";
+import { createSessionToken, type RefreshResult, type SessionData, type SignInAgain } from "@/lib/login/session-token";
 
 type SessionHeaders = operations["refreshSession"]["parameters"]["header"] & operations["logoutSession"]["parameters"]["header"];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NotifySMTPSettings } from "@/types/notify";
-import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft, withoutPassword } from "@/lib/notify-smtp-form";
+import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft, withoutPassword } from "@/lib/notify/notify-smtp-form";
 
 const PRESET_HOSTS = ["smtp.gmail.com", "smtp.qq.com"];
 
