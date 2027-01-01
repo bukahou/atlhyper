@@ -50,13 +50,13 @@ func (s *siteSum) percentiles(qs ...float64) []float64 {
 // ingress 与 Agent 给的同一个样子；held 是有数的有多久（每秒几个按它平均）。平均延迟没存，不给
 func (s *siteSum) ingress(backend, name string, held time.Duration) slomodel.IngressSLO {
 	bounds, counts := s.latency.Merged()
-	p := s.percentiles(0.50, 0.90, 0.95, 0.99)
+	p := s.percentiles(0.95, 0.99)
 	return slomodel.IngressSLO{
 		ServiceKey: backend, DisplayName: name,
 		RPS:         apm.RoundRPS(float64(s.requests) / held.Seconds()),
 		SuccessRate: apm.RoundTo(float64(s.requests-s.errors)/float64(s.requests)*100, 2),
 		ErrorRate:   apm.RoundTo(float64(s.errors)/float64(s.requests)*100, 2),
-		P90Ms:       p[1], P95Ms: p[2], P99Ms: p[3],
+		P95Ms:       p[0], P99Ms: p[1],
 		StatusCodes: s.statusCodes(), TotalRequests: s.requests, TotalErrors: s.errors,
 		LatencyBuckets: (&history.SiteLatency{Bounds: bounds, Counts: counts}).Buckets(),
 		LatencyCoarse:  s.latency.Coarse(),

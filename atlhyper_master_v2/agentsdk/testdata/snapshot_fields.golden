@@ -1887,7 +1887,6 @@ snapshot.otel.sloIngress[].latencyBuckets[].inf: 布尔（空则不带）
 snapshot.otel.sloIngress[].latencyBuckets[].le: 小数
 snapshot.otel.sloIngress[].latencyBuckets[]: 对象（空则不带）
 snapshot.otel.sloIngress[].latencyCoarse: 布尔（空则不带）
-snapshot.otel.sloIngress[].p90Ms: 小数
 snapshot.otel.sloIngress[].p95Ms: 小数
 snapshot.otel.sloIngress[].p99Ms: 小数
 snapshot.otel.sloIngress[].rps: 小数
@@ -1905,10 +1904,7 @@ snapshot.otel.sloSiteSeries[].rps: 小数
 snapshot.otel.sloSiteSeries[].timestamp: 时刻
 snapshot.otel.sloSiteSeries[]: 对象（空则不带）
 snapshot.otel.sloTimeSeries[].points[].errorRate: 小数
-snapshot.otel.sloTimeSeries[].points[].p95Ms: 小数（空则不带）
-snapshot.otel.sloTimeSeries[].points[].p99Ms: 小数
 snapshot.otel.sloTimeSeries[].points[].rps: 小数
-snapshot.otel.sloTimeSeries[].points[].successRate: 小数
 snapshot.otel.sloTimeSeries[].points[].timestamp: 时刻
 snapshot.otel.sloTimeSeries[].points[]: 对象
 snapshot.otel.sloTimeSeries[].serviceName: 字符串
@@ -1925,7 +1921,6 @@ snapshot.otel.sloWindows{}.current[].latencyBuckets[].inf: 布尔（空则不带
 snapshot.otel.sloWindows{}.current[].latencyBuckets[].le: 小数
 snapshot.otel.sloWindows{}.current[].latencyBuckets[]: 对象（空则不带）
 snapshot.otel.sloWindows{}.current[].latencyCoarse: 布尔（空则不带）
-snapshot.otel.sloWindows{}.current[].p90Ms: 小数
 snapshot.otel.sloWindows{}.current[].p95Ms: 小数
 snapshot.otel.sloWindows{}.current[].p99Ms: 小数
 snapshot.otel.sloWindows{}.current[].rps: 小数
@@ -1956,7 +1951,6 @@ snapshot.otel.sloWindows{}.previous[].latencyBuckets[].inf: 布尔（空则不�
 snapshot.otel.sloWindows{}.previous[].latencyBuckets[].le: 小数
 snapshot.otel.sloWindows{}.previous[].latencyBuckets[]: 对象（空则不带）
 snapshot.otel.sloWindows{}.previous[].latencyCoarse: 布尔（空则不带）
-snapshot.otel.sloWindows{}.previous[].p90Ms: 小数
 snapshot.otel.sloWindows{}.previous[].p95Ms: 小数
 snapshot.otel.sloWindows{}.previous[].p99Ms: 小数
 snapshot.otel.sloWindows{}.previous[].rps: 小数

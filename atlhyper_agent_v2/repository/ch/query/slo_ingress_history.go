@@ -88,7 +88,7 @@ func (r *sloRepository) ingressHistory(ctx context.Context, filter string, args 
 		point := d.point(key.ts, key.svc, bucketSec)
 		if hist, ok := latencyByBucket[key]; ok {
 			// 桶带上，扣探测后重算用
-			_, _, p95, p99, buckets := histToLatency(hist)
+			p95, p99, buckets := histToLatency(hist)
 			point.P95Ms, point.P99Ms, point.LatencyBuckets = p95, p99, buckets
 		}
 		result = append(result, point)

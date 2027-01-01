@@ -88,10 +88,10 @@ func TestHistToLatency_BucketsAreMilliseconds(t *testing.T) {
 	// 桶边界 [0.5, 1, 5, 10, 25, 50] 毫秒，全部请求落在 (10, 25] 这一桶
 	hist := &svcHistogram{}
 	hist.buckets.Add([]float64{0.5, 1, 5, 10, 25, 50}, []uint64{0, 0, 0, 0, 100, 0, 0})
-	p50, _, _, p99, buckets := histToLatency(hist)
+	p95, p99, buckets := histToLatency(hist)
 
-	if p50 < 10 || p50 > 25 {
-		t.Errorf("P50 = %v，应落在 (10,25] 毫秒区间内；若约为 %v 则说明发生了秒→毫秒的重复换算", p50, p50/1000)
+	if p95 < 10 || p95 > 25 {
+		t.Errorf("P95 = %v，应落在 (10,25] 毫秒区间内；若约为 %v 则说明发生了秒→毫秒的重复换算", p95, p95/1000)
 	}
 	if p99 < 10 || p99 > 25 {
 		t.Errorf("P99 = %v，应落在 (10,25] 毫秒区间内", p99)
@@ -207,7 +207,7 @@ func TestIngressSQL_InstanceInPartitionClause(t *testing.T) {
 func TestHistToLatency_OverflowBucket(t *testing.T) {
 	hist := &svcHistogram{}
 	hist.buckets.Add([]float64{10, 50}, []uint64{1, 2, 7})
-	_, _, _, _, buckets := histToLatency(hist)
+	_, _, buckets := histToLatency(hist)
 	last := buckets[len(buckets)-1]
 	if len(buckets) != 3 || !last.Inf || last.LE != 50 || last.Count != 7 || buckets[0].Inf {
 		t.Errorf("%+v", buckets)

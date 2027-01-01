@@ -119,10 +119,8 @@ func histAvgMs(hist *svcHistogram) float64 {
 }
 
 // histToLatency 从合起来的分布取分位数和桶列表。桶的边界已经是毫秒，直接取用，⛔ 不再 ×1000
-func histToLatency(hist *svcHistogram) (p50, p90, p95, p99 float64, buckets []slo.LatencyBucket) {
+func histToLatency(hist *svcHistogram) (p95, p99 float64, buckets []slo.LatencyBucket) {
 	bounds, counts := hist.buckets.Merged()
-	p50 = roundTo(slo.HistogramPercentile(bounds, counts, 0.50), 2)
-	p90 = roundTo(slo.HistogramPercentile(bounds, counts, 0.90), 2)
 	p95 = roundTo(slo.HistogramPercentile(bounds, counts, 0.95), 2)
 	p99 = roundTo(slo.HistogramPercentile(bounds, counts, 0.99), 2)
 
