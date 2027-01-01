@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -14,9 +16,9 @@ import (
 
 // 组员不自动调查时，时间线那一条带上组的种类（页面按种类写成话）
 func TestSkipGrouped_CarriesKind(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	at := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
-	for _, inc := range []*database.AIOpsIncident{crashIncident("inc-1", "cache-0", "", at), crashIncident("inc-2", "cache-1", "", at.Add(time.Second))} {
+	for _, inc := range []*database.AIOpsIncident{casefiletest.CrashIncident("inc-1", "cache-0", "", at), casefiletest.CrashIncident("inc-2", "cache-1", "", at.Add(time.Second))} {
 		if err := db.AIOpsIncident.CreateIncident(t.Context(), inc); err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +36,7 @@ func TestSkipGrouped_CarriesKind(t *testing.T) {
 	var text string
 	for _, row := range timeline {
 		if row.EventType == aiops.TimelineInvestigationSkipped {
-			skip, text = &aiops.InvestigationSkip{}, timelineText(row)
+			skip, text = &aiops.InvestigationSkip{}, casefile.TimelineText(row)
 			if err := json.Unmarshal([]byte(row.Detail), skip); err != nil {
 				t.Fatal(err)
 			}

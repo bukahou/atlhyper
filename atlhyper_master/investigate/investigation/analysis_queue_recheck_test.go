@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -43,21 +44,21 @@ type queueFixture struct {
 	gate *switchGate
 	id   string
 	// details 事件详情：第二起到点时还没回落
-	details fakeDetails
+	details casefiletest.FakeDetails
 }
 
 func newQueueFixture(t *testing.T) *queueFixture {
 	t.Helper()
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-first")
-	createBudgetIncident(t, db, "inc-queued")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-first")
+	casefiletest.CreateBudgetIncident(t, db, "inc-queued")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, db, analysisAuto("medium", "auto"))
 	svc := &queueAI{gatedAI: &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{}, 4)}}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	e.SetMaxAutoInvestigations(1)
 	f := &queueFixture{t: t, db: db, e: e, bt: budgetTrigger(e, db), svc: svc, gate: &switchGate{}, id: "inc-queued"}
-	f.details = fakeDetails{f.id: holdDetail(f.id, false, 90)}
+	f.details = casefiletest.FakeDetails{f.id: casefiletest.HoldDetail(f.id, false, 90)}
 	e.SetIncidentDetails(f.details)
 	e.SetAutoModelGate(f.gate)
 	t.Cleanup(e.Stop)
@@ -108,7 +109,7 @@ func TestQueuedInvestigation_RecheckedWhenItsTurnComes(t *testing.T) {
 		}, aiops.InvestigationSkipQueueNotDue},
 		"自动触发关了":  {func(f *queueFixture) { putBudget(f.t, f.db, analysisAuto("off", "auto")) }, aiops.InvestigationSkipQueueNotDue},
 		"额度用完":    {func(f *queueFixture) { f.svc.exhausted.Store(true) }, aiops.InvestigationSkipBudget},
-		"很快自己恢复了": {func(f *queueFixture) { f.details[f.id] = holdDetail(f.id, true, 90) }, aiops.InvestigationSkipQuickRecovery},
+		"很快自己恢复了": {func(f *queueFixture) { f.details[f.id] = casefiletest.HoldDetail(f.id, true, 90) }, aiops.InvestigationSkipQuickRecovery},
 		"事件关闭": {func(f *queueFixture) {
 			if err := f.db.AIOpsIncident.Resolve(context.Background(), f.id, time.Now().UTC(), aiops.CloseReasonRecovered); err != nil {
 				f.t.Fatal(err)

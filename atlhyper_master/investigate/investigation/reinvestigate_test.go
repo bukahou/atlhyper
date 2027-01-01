@@ -8,6 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -23,7 +25,7 @@ type recordingAIService struct {
 
 func (r *recordingAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	r.req = req
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -60,8 +62,8 @@ const earlierFindings = `{"failureExtent": "none", "summary":"Pod 反复被内�
 // 补充说明后重新调查：说明与上一次的结论只进这一次发给模型的用户消息，系统提示词逐字不变；报告记下谁、带了什么说明；
 // 存下后作废更早报告的待批准方案，再按新报告建方案
 func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &historyReportRepo{earlier: []*database.AIReport{
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
+	reports := &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{
 		{ID: 41, IncidentID: "inc-test-001", Role: "background", Summary: "后台摘要", CreatedAt: time.Now()},
 		{ID: 40, IncidentID: "inc-test-001", Role: "analysis", Findings: earlierFindings, Proposals: "[]", CreatedAt: time.Date(2026, 12, 4, 11, 47, 0, 0, time.UTC)},
 	}}
@@ -74,7 +76,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual, RequestedBy: "alice", Note: note}); err != nil {
 		t.Fatal(err)
 	}
-	if svc.req.System(nil) != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, codeReading(true), nil) {
+	if svc.req.System(nil) != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, casefile.CodeReading(true), nil) {
 		t.Error("系统提示词不能因为说明而变")
 	}
 	for _, want := range []string{note, "alice", "内存上限 16Mi 不够", "88%", "定时占内存的命令像是故意的", "没有给出能直接执行的改动"} {
@@ -85,8 +87,8 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	if strings.Contains(svc.req.UserPrompt, "## 同一件事上一次查到哪了") {
 		t.Error("带说明时上一次的结论只写在说明那一段，不写两遍")
 	}
-	if len(reports.saved) != 1 || reports.saved[0].RequestedBy != "alice" || reports.saved[0].Note != note || reports.saved[0].Trigger != aiops.TriggerManual {
-		t.Fatalf("报告应记下谁与说明：%+v", reports.saved)
+	if len(reports.Saved) != 1 || reports.Saved[0].RequestedBy != "alice" || reports.Saved[0].Note != note || reports.Saved[0].Trigger != aiops.TriggerManual {
+		t.Fatalf("报告应记下谁与说明：%+v", reports.Saved)
 	}
 	if len(sink.superseded) != 1 || sink.superseded[0] != "cluster-1|inc-test-001|0" || len(sink.proposed) != 1 || sink.proposed[0] != 100 {
 		t.Errorf("先作废更早的、再按新报告建：superseded=%v proposed=%v", sink.superseded, sink.proposed)

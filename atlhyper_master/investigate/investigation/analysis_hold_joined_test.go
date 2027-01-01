@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -27,15 +28,15 @@ func TestAnalysisHold_LinkedWhileWaiting(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHoldHarness(t, id)
 			active := map[string]string{}
-			h.e.SetLinks(fakeLinks{active: active})
-			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+			h.e.SetLinks(casefiletest.FakeLinks{Active: active})
+			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 			if len(h.due) != 1 {
 				t.Fatalf("触发时还没归并，排一次到点的深度分析：%d", len(h.due))
 			}
 			for member, root := range c.active {
 				active[member] = root
 			}
-			h.details[id] = holdDetail(id, false, 120)
+			h.details[id] = casefiletest.HoldDetail(id, false, 120)
 			h.fireDue(t)
 			assertHeldAnalysis(t, h, id, c.runs, aiops.InvestigationSkip{Reason: aiops.InvestigationSkipLinked, RootIncidentID: "inc-root"})
 		})
@@ -59,14 +60,14 @@ func TestAnalysisHold_GroupedWhileWaiting(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHoldHarness(t, id)
 			if err := h.db.AIOpsIncident.CreateIncident(context.Background(), &database.AIOpsIncident{ID: rep, ClusterID: "cluster-1", State: "warning", Severity: "medium",
-				Subject: "shop/deployment/checkout", CoGroupID: rep, StartedAt: holdOpened, CreatedAt: holdOpened.Add(-20 * time.Second)}); err != nil {
+				Subject: "shop/deployment/checkout", CoGroupID: rep, StartedAt: casefiletest.HoldOpened, CreatedAt: casefiletest.HoldOpened.Add(-20 * time.Second)}); err != nil {
 				t.Fatal(err)
 			}
 			holds := fixedHolds{}
 			h.e.SetCoGroups(holds)
-			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 			holds[id] = c.hold
-			h.details[id] = holdDetail(id, false, 120)
+			h.details[id] = casefiletest.HoldDetail(id, false, 120)
 			h.fireDue(t)
 			assertHeldAnalysis(t, h, id, c.runs, aiops.InvestigationSkip{Reason: aiops.InvestigationSkipGrouped, GroupIncidentID: rep})
 		})
@@ -79,10 +80,10 @@ func TestAnalysisHold_LinkedNotedOnlyWhenItWouldRun(t *testing.T) {
 	h := newHoldHarness(t, id)
 	putBudget(t, h.db, analysisAuto("high", "manual"))
 	active := map[string]string{}
-	h.e.SetLinks(fakeLinks{active: active})
-	h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+	h.e.SetLinks(casefiletest.FakeLinks{Active: active})
+	h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 	active[id] = "inc-root"
-	h.details[id] = holdDetail(id, false, 120)
+	h.details[id] = casefiletest.HoldDetail(id, false, 120)
 	h.fireDue(t)
 	if skips := skipDetailsOf(t, h.db, id); len(skips) != 0 {
 		t.Fatalf("手动模式下不记：%+v", skips)

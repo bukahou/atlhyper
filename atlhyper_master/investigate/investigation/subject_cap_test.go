@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -26,10 +27,10 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	inc.State, inc.StartedAt, inc.PreviousIncidentID = "incident", now.Add(-time.Minute), "inc-b"
 	other := same("inc-c")
 	other.Source, other.DetectorKey, other.DetectorTarget, other.ConditionID = database.IncidentSourceCondition, "", "", "cond-1"
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
-		byEntity: []*database.AIOpsIncident{inc, same("inc-a"), same("inc-b"), other}}}
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: []*database.AIOpsIncident{inc, same("inc-a"), same("inc-b"), other}}}
 	lastAt := now.Add(-2 * time.Hour)
-	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
+	reports := &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
 		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-20*time.Hour))},
 		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", aiops.TriggerStateEscalated, lastAt)},
 		"inc-c": {autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-30*time.Minute))},
@@ -51,7 +52,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	}
 
 	// 最早那次滑出 24 小时：照常查
-	reports.runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
+	reports.Runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
 	bt.seen = map[autoDedupKey]time.Time{}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
@@ -68,9 +69,9 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 	}
 	inc := detected("inc-new")
 	inc.State, inc.StartedAt, inc.PreviousIncidentID = "warning", now.Add(-time.Minute), "inc-b"
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
-		byEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
-	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
+	reports := &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
 		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", aiops.TriggerStateEscalated, now.Add(-8*time.Hour))},
 		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}

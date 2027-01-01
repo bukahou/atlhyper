@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -55,8 +56,8 @@ func (b *blockingBudgets) Get(ctx context.Context, _ string) (*database.AIRoleBu
 
 // 停机时正在读预算的那一次调查：读取随停止取消、及时返回，不等到读完
 func TestBackgroundTrigger_StopCancelsInFlightBudgetRead(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-s")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-s")
 	budgets := &blockingBudgets{entered: make(chan struct{}), returned: make(chan error, 4), release: make(chan struct{})}
 	t.Cleanup(func() { close(budgets.release) })
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))

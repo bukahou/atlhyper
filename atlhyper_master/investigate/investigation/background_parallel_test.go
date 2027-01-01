@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -37,7 +38,7 @@ func (g *gatedAIService) Complete(ctx context.Context, req *ai.CompleteRequest) 
 }
 
 func (g *gatedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -46,8 +47,8 @@ func (g *gatedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*
 // 摘要卡在模型那边时，深度分析照常开始并查完；摘要之后做完，两份报告都在（各自一行、不互相覆盖），
 // 深度分析照旧记成 auto_escalation，这次自动调查只算一次
 func TestAutoDeepAnalysis_DoesNotWaitForSummary(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-p")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-p")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()
@@ -94,8 +95,8 @@ func TestAutoDeepAnalysis_DoesNotWaitForSummary(t *testing.T) {
 
 // 同一起事件的摘要与深度分析同时落库：两份报告都在，内容各是各的
 func TestSummaryAndAnalysisSaveConcurrently(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-c")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-c")
 	svc := newGatedAI()
 	close(svc.release)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)

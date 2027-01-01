@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -50,8 +51,8 @@ func budgetTrigger(e *Enricher, db *database.DB) *backgroundTrigger {
 // 后台分析的额度用完、没配备用提供商：不调模型，时间线记一条 investigation_skipped（budget，哪个用途、每天 / 每月、哪一项）；
 // 同一起再触发不重复记；重启后接着定时算已定（不再试）
 func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-b")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-b")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析（摘要没做成时深度分析照样判断，见 background_analysis_test.go）
 
@@ -84,8 +85,8 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 
 // 后台分析做完、深度分析的额度用完（没配备用提供商）：记一条 budget（深度分析、每月、输出 token）
 func TestAutoDeepAnalysis_BudgetSkipRecorded(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-d")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-d")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", MonthlyOutputTokenLimit: 1000, MonthlyOutputTokensUsed: 1200, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 
@@ -107,10 +108,10 @@ func TestAutoDeepAnalysis_BudgetSkipRecorded(t *testing.T) {
 
 // 严重度不够、手动模式、AI 没配：照旧不记
 func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 
 	// 严重度不够（额度也用完了）：严重度先挡掉，不记
-	createBudgetIncident(t, db, "inc-low")
+	casefiletest.CreateBudgetIncident(t, db, "inc-low")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "critical"})
 	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
@@ -120,7 +121,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	}
 
 	// 深度分析手动模式（额度也用完了）：不记
-	createBudgetIncident(t, db, "inc-man")
+	casefiletest.CreateBudgetIncident(t, db, "inc-man")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
@@ -130,7 +131,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	}
 
 	// AI 没配（额度还有）：调用时失败，既不记没查完也不记额度
-	createBudgetIncident(t, db, "inc-unc")
+	casefiletest.CreateBudgetIncident(t, db, "inc-unc")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-unc", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
@@ -141,9 +142,9 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 
 // 调查卡「还没查过」的原因只认深度分析的额度：后台分析（摘要）的额度用完不挡深度分析，不是没调查的原因
 func TestLatestBudgetSkip_OnlyAnalysisRole(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-l")
+	casefiletest.CreateBudgetIncident(t, db, "inc-l")
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
 	bg := &aiops.BudgetExhaustion{Role: "background", Period: budget.PeriodDaily, Limit: budget.LimitOutputTokens, ResetsAt: time.Now().Add(time.Hour)}
 	e.skipBudget(ctx, "inc-l", bg)

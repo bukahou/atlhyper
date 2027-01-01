@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -21,7 +22,7 @@ type recordingPostmortemAI struct {
 func (r *recordingPostmortemAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	r.req = req
 	good := `{"sections":{"summary":"s","impact":"i","rootCause":"r","recovery":"v","improvements":[]},"actionItems":[]}`
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(good)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(good)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -50,9 +51,9 @@ func sandboxPlans() staticPlans {
 // 起草复盘交给模型的上下文：方案的批准、执行、达标写成话；状态、严重度、同时段事件、调查结论都不带代码名、实体键与 JSON；
 // 根因实体按源头的判断（最早出问题的旧 Pod，不是滚动出来的新 Pod）
 func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
-	repo := sandboxIncident()
+	repo := casefiletest.SandboxIncident()
 	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(repo, &historyReportRepo{earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
+	e := NewEnricher(repo, &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
 	e.SetPlanSource(sandboxPlans())
 	e.SetTimeZone(time.FixedZone("JST", 9*3600))
 	draft, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil)
@@ -88,9 +89,9 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 // 复盘：系统提示词两起事件之间逐字相同（每起不同的归并关系只在消息里），且带「归并关系里的受影响事件算进影响」那一条
 func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
 	draft := func(self string) (system, user string) {
-		repo, links := linkFixture(self)
+		repo, links := casefiletest.LinkFixture(self)
 		aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-		e := NewEnricher(repo, &perIncidentReports{}, aiSvc)
+		e := NewEnricher(repo, &casefiletest.PerIncidentReports{}, aiSvc)
 		e.SetLinks(links)
 		if _, err := e.DraftPostmortem(context.Background(), self, model.PostmortemTimes{}, nil); err != nil {
 			t.Fatal(err)
@@ -112,12 +113,12 @@ func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
 
 // 条件盯指纹 A 的一种错误，同一服务同一时段另有更多的错误 B：起草与调查的上下文写出 A（指纹、操作、类型）并要求先看它，不出现 B
 func TestAnalysisContextHasConditionTarget(t *testing.T) {
-	repo := sandboxIncident()
-	repo.incident.Source, repo.incident.ConditionID = database.IncidentSourceCondition, "cond-1"
+	repo := casefiletest.SandboxIncident()
+	repo.Incident.Source, repo.Incident.ConditionID = database.IncidentSourceCondition, "cond-1"
 	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(repo, &historyReportRepo{}, aiSvc)
+	e := NewEnricher(repo, &casefiletest.HistoryReportRepo{}, aiSvc)
 	e.SetAnalysisToolPolicy(2, func(string) bool { return true })
-	e.SetConditionTargets(fakeTargets{"cond-1": model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{
+	e.SetConditionTargets(casefiletest.FakeTargets{"cond-1": model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{
 		Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /api/pay"})})
 	e.SetTimeZone(time.UTC)
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
@@ -134,7 +135,7 @@ func TestAnalysisContextHasConditionTarget(t *testing.T) {
 	}
 
 	// 条件已删除：写明无从得知
-	e.SetConditionTargets(fakeTargets{})
+	e.SetConditionTargets(casefiletest.FakeTargets{})
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
 	}

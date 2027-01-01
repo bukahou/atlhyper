@@ -75,7 +75,7 @@ func (e *Enricher) LatestBudgetSkip(ctx context.Context, incidentID string) (*ai
 
 // budgetSkipsOf 时间线里记下的额度用完（按时间先后；读不出来的那一条跳过：它在时间线上按原文显示）
 func (e *Enricher) budgetSkipsOf(ctx context.Context, incidentID string) ([]aiops.InvestigationSkip, error) {
-	rows, err := e.sources.incidentRepo.GetTimeline(ctx, incidentID)
+	rows, err := e.sources.IncidentRepo.GetTimeline(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}

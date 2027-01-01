@@ -1,0 +1,84 @@
+package casefile
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
+)
+
+// submitQuickLook 用这一次的工具交一份，返回退回的各处（没退回为空）
+func submitQuickLook(t *testing.T, tool *toolkit.Tool, f model.QuickLookFindings) []string {
+	t.Helper()
+	if f.Basis == nil {
+		f.Basis = []string{}
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tool.Call(context.Background(), "", casefiletest.AllowAll, raw)
+	var out []string
+	for _, is := range toolkit.Issues(err) {
+		out = append(out, is.Field+" "+is.Category)
+	}
+	return out
+}
+
+func quickLookEvidence() *IncidentEvidence {
+	return &IncidentEvidence{Incident: casefiletest.MakeTestIncident(), Entities: append(casefiletest.MakeTestEntities(), &database.AIOpsIncidentEntity{EntityKey: "_cluster/node/worker-3"}),
+		Historical: []*database.AIOpsIncident{{ID: "inc-old-001"}},
+		code:       &codeEvidence{findings: []codeFinding{{fingerprint: "9f2c1d0ab3e4"}}}}
+}
+
+// 第一次交的不合格逐处退回；第二次能修的修好收下：长的截在句子上，多的、写着内部叫法的依据去掉，实体键换成名字
+func TestQuickLookTool_RejectsOnceThenMends(t *testing.T) {
+	long := "节点 worker-3 的内存从 04:10 起一直在涨，涨到上限之后容器被终止。" + strings.Repeat("之后又起来接着涨，", 20)
+	bad := model.QuickLookFindings{Verdict: "likely", Likely: "_cluster/node/worker-3 的内存不够用。Pod 被赶走了。",
+		Basis:   []string{long, "错误 9f2c1d0ab3e4 在涨", "上次退出是内存超限", "剩余内存 120 MiB", "第五条"},
+		Missing: "没看 default/pod/api-abc 的堆"}
+	box := &report.QuickLookBox{}
+	tool := report.NewQuickLookTool(box, InternalWordsOf(quickLookEvidence(), "submit_quick_look"))
+	if got, want := submitQuickLook(t, tool, bad), []string{"likely too_many", "basis too_many", "basis[0] too_long", "basis[1] invalid_value"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("退回的各处：%v，要 %v", got, want)
+	}
+	if box.Take() != nil {
+		t.Fatal("退回的不收下")
+	}
+	if got := submitQuickLook(t, tool, bad); got != nil {
+		t.Fatalf("第二次修好收下：%v", got)
+	}
+	want := model.QuickLookFindings{Verdict: "likely", Likely: "节点 worker-3 的内存不够用",
+		Basis:   []string{"节点 worker-3 的内存从 04:10 起一直在涨，涨到上限之后容器被终止。", "上次退出是内存超限", "剩余内存 120 MiB"},
+		Missing: "没看 Pod default/api-abc 的堆"}
+	if got := box.Take(); got == nil || !reflect.DeepEqual(*got, want) {
+		t.Errorf("收下的：%+v\n要 %+v", got, want)
+	}
+}
+
+// 说得出、说不出要与那一句对得上：对不上的修不了，每次都退回
+func TestQuickLookTool_VerdictMatchesSentence(t *testing.T) {
+	for name, f := range map[string]model.QuickLookFindings{
+		"说得出却没写":      {Verdict: "likely"},
+		"说不出却写了":      {Verdict: "unclear", Likely: "多半是内存"},
+		"最可能那句写着错误指纹": {Verdict: "likely", Likely: "错误 9f2c1d0ab3e4 变多"},
+	} {
+		tool := report.NewQuickLookTool(&report.QuickLookBox{}, InternalWordsOf(quickLookEvidence(), "submit_quick_look"))
+		for i := range 2 {
+			if got := submitQuickLook(t, tool, f); len(got) != 1 || !strings.HasPrefix(got[0], "likely ") {
+				t.Errorf("%s 第 %d 次：%v", name, i+1, got)
+			}
+		}
+	}
+	box := &report.QuickLookBox{}
+	if got := submitQuickLook(t, report.NewQuickLookTool(box, report.InternalWords{}), model.QuickLookFindings{Verdict: "unclear", Missing: "数据库那边的慢查询"}); got != nil || box.Take() == nil {
+		t.Errorf("说不出的照实收下：%v", got)
+	}
+}

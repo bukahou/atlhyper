@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -59,7 +60,7 @@ func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (
 		return nil, m.completeErr
 	}
 	// 像真的服务一样：交上了才算做成，没交上的按没交报告
-	if _, err := req.Finish.Call(ctx, "", allowAll, []byte(m.completeResponse)); err != nil {
+	if _, err := req.Finish.Call(ctx, "", casefiletest.AllowAll, []byte(m.completeResponse)); err != nil {
 		return nil, fmt.Errorf("%w：%w", ai.ErrNoReport, err)
 	}
 	return &ai.CompleteResult{
@@ -85,11 +86,11 @@ func newMockAIServiceErr(err error) *mockAIService {
 
 // TestSummarize_NormalIncident 正常事件的 AI 摘要
 func TestSummarize_NormalIncident(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
-		byEntity: []*database.AIOpsIncident{
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: casefiletest.MakeTestIncident(),
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: []*database.AIOpsIncident{
 			{ID: "inc-old-001", RootCause: "node/worker-3", StartedAt: time.Now().Add(-7 * 24 * time.Hour), DurationS: 2700},
 		},
 	}
@@ -117,7 +118,7 @@ func TestSummarize_NormalIncident(t *testing.T) {
 
 // TestSummarize_NotSubmitted 模型没按结构交：按没做成报错，⛔ 不把它写的文字当结果
 func TestSummarize_NotSubmitted(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	e := NewEnricher(repo, nil, newMockAIService("这是一个关于内存压力的事件分析结果。"))
 	if got, err := e.Summarize(context.Background(), "inc-test-001"); !errors.Is(err, ai.ErrNoReport) || got != nil {
 		t.Fatalf("要 ErrNoReport：%+v %v", got, err)
@@ -126,10 +127,10 @@ func TestSummarize_NotSubmitted(t *testing.T) {
 
 // TestSummarize_LLMUnavailable LLM 不可用时返回错误
 func TestSummarize_LLMUnavailable(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: casefiletest.MakeTestIncident(),
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIServiceErr(fmt.Errorf("LLM 连接超时"))
@@ -142,7 +143,7 @@ func TestSummarize_LLMUnavailable(t *testing.T) {
 
 // TestSummarize_IncidentNotFound 事件不存在
 func TestSummarize_IncidentNotFound(t *testing.T) {
-	repo := &mockIncidentRepo{incident: nil}
+	repo := &casefiletest.MockIncidentRepo{Incident: nil}
 	svc := newMockAIService("")
 	e := NewEnricher(repo, nil, svc)
 	_, err := e.Summarize(context.Background(), "nonexistent")
@@ -153,11 +154,11 @@ func TestSummarize_IncidentNotFound(t *testing.T) {
 
 // TestSummarize_NoHistoricalPatterns 无历史相似事件
 func TestSummarize_NoHistoricalPatterns(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
-		byEntity: nil,
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: casefiletest.MakeTestIncident(),
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: nil,
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -175,10 +176,10 @@ func TestSummarize_NoHistoricalPatterns(t *testing.T) {
 
 // TestRateLimit_Cooldown 同一事件在冷却期内被拒绝
 func TestRateLimit_Cooldown(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: casefiletest.MakeTestIncident(),
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -219,10 +220,10 @@ func TestRateLimit_Cooldown(t *testing.T) {
 
 // TestRateLimit_CooldownExpired 冷却期过后可以再次调用
 func TestRateLimit_CooldownExpired(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: casefiletest.MakeTestIncident(),
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -252,13 +253,13 @@ func TestRateLimit_CooldownExpired(t *testing.T) {
 
 // TestCache_StableIncident 已稳定事件的结果被缓存
 func TestCache_StableIncident(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	inc.State = "stable" // 已完结
 
-	repo := &mockIncidentRepo{
-		incident: inc,
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: inc,
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -291,13 +292,13 @@ func TestCache_StableIncident(t *testing.T) {
 
 // TestCache_RecoveryIncident recovery 状态也被缓存
 func TestCache_RecoveryIncident(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	inc.State = "recovery"
 
-	repo := &mockIncidentRepo{
-		incident: inc,
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: inc,
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -321,13 +322,13 @@ func TestCache_RecoveryIncident(t *testing.T) {
 
 // TestCache_ActiveIncident_NoCache 进行中的事件不缓存
 func TestCache_ActiveIncident_NoCache(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	inc.State = "incident" // 进行中
 
-	repo := &mockIncidentRepo{
-		incident: inc,
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: inc,
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -352,13 +353,13 @@ func TestCache_ActiveIncident_NoCache(t *testing.T) {
 
 // TestCache_WarningState_NoCache warning 状态不缓存
 func TestCache_WarningState_NoCache(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	inc.State = "warning"
 
-	repo := &mockIncidentRepo{
-		incident: inc,
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: inc,
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)
@@ -375,13 +376,13 @@ func TestCache_WarningState_NoCache(t *testing.T) {
 
 // TestCache_SkipsRateLimit 缓存命中时不受 rate limit 限制
 func TestCache_SkipsRateLimit(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	inc.State = "stable"
 
-	repo := &mockIncidentRepo{
-		incident: inc,
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
+	repo := &casefiletest.MockIncidentRepo{
+		Incident: inc,
+		Entities: casefiletest.MakeTestEntities(),
+		Timeline: casefiletest.MakeTestTimeline(),
 	}
 
 	svc := newMockAIService(throttleSummary)

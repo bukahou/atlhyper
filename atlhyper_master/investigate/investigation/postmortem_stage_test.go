@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -29,12 +30,12 @@ func TestDraftPostmortem_PromptFollowsStage(t *testing.T) {
 	}
 	var system string
 	for _, c := range cases {
-		inc := makeTestIncident()
+		inc := casefiletest.MakeTestIncident()
 		inc.State, inc.CloseReason = c.state, c.reason
 		if c.state == "stable" {
 			inc.ResolvedAt = &closedAt
 		}
-		repo := &mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}
+		repo := &casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 		svc := &promptCapturingAIService{mockAIService: newMockAIService(`{}`)}
 		e := NewEnricher(repo, nil, svc)
 		_, _ = e.DraftPostmortem(context.Background(), "inc-test-001", c.times, nil)

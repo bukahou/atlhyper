@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -14,8 +15,8 @@ import (
 // 后台摘要的门槛设成 medium（不是 off），深度分析的门槛 high
 func watchLevelEnricher(t *testing.T, level int) (*Enricher, *database.DB) {
 	t.Helper()
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-w")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-w")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)

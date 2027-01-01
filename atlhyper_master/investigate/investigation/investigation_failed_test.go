@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -34,7 +35,7 @@ func failuresOf(t *testing.T, db *database.DB, id string) []aiops.InvestigationF
 
 // 自动调查（后台分析）调模型失败：时间线记一条（自动、错误码、开始时刻）；主控重启后不再自动重试它
 func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	inc := &database.AIOpsIncident{ID: "inc-x", ClusterID: "cluster-1", State: "warning", Severity: "high", Subject: "shop/deployment/web",
@@ -71,7 +72,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 
 // AI 没配（后台分析的角色没分配提供商）是配置状态，不记；重启后照上一批的规则再定一次（不花钱）
 func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-y", ClusterID: "cluster-1", State: "warning", Severity: "high",
@@ -102,7 +103,7 @@ func (f failingAnalyzeService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai
 
 // 自动带出的深度分析没查完：同样记一条（自动、深度分析）；人点的不算自动调查已定
 func TestAutoDeepAnalysisFailure_Recorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-z", ClusterID: "cluster-1", State: "incident", Severity: "high",

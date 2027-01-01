@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -17,7 +18,7 @@ type holdHarness struct {
 	db      *database.DB
 	e       *Enricher
 	bt      *backgroundTrigger
-	details fakeDetails
+	details casefiletest.FakeDetails
 	clock   time.Time
 	waits   []time.Duration
 	due     []triggerEvent
@@ -25,15 +26,15 @@ type holdHarness struct {
 
 func newHoldHarness(t *testing.T, id string) *holdHarness {
 	t.Helper()
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	if err := db.AIOpsIncident.CreateIncident(context.Background(), &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "incident", Severity: "critical",
-		Subject: "_cluster/host/shop.example.com", Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable", StartedAt: holdOpened, CreatedAt: holdOpened}); err != nil {
+		Subject: "_cluster/host/shop.example.com", Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable", StartedAt: casefiletest.HoldOpened, CreatedAt: casefiletest.HoldOpened}); err != nil {
 		t.Fatal(err)
 	}
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
-	h := &holdHarness{db: db, e: NewEnricher(db.AIOpsIncident, db.AIReport, svc), details: fakeDetails{}, clock: holdOpened.Add(5 * time.Second)}
+	h := &holdHarness{db: db, e: NewEnricher(db.AIOpsIncident, db.AIReport, svc), details: casefiletest.FakeDetails{}, clock: casefiletest.HoldOpened.Add(5 * time.Second)}
 	h.e.SetIncidentDetails(h.details)
 	h.bt = budgetTrigger(h.e, db)
 	h.bt.analysisHold = 2 * time.Minute
@@ -51,7 +52,7 @@ func (h *holdHarness) fireDue(t *testing.T) {
 	if len(h.due) != 1 {
 		t.Fatalf("应排着一次到点的深度分析：%d", len(h.due))
 	}
-	h.clock = holdOpened.Add(2 * time.Minute)
+	h.clock = casefiletest.HoldOpened.Add(2 * time.Minute)
 	evt := h.due[0]
 	h.due = nil
 	h.bt.processSync(evt)
@@ -91,7 +92,7 @@ func backgroundReportsOf(t *testing.T, db *database.DB, id string) int {
 // 开立 30 秒就回落的：摘要照常马上做；深度分析排到开立后 2 分钟，到点风险已回落、累计异常 30 秒 ⇒ 不做，时间线记一条（码与参数）
 func TestAnalysisHold_QuickRecoverySkipsDeepAnalysis(t *testing.T) {
 	h := newHoldHarness(t, "inc-q")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-q", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-q", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 	if _, ok := h.e.AnalysisStatus("inc-q"); ok {
 		t.Fatal("开立时不马上做深度分析")
 	}
@@ -101,7 +102,7 @@ func TestAnalysisHold_QuickRecoverySkipsDeepAnalysis(t *testing.T) {
 	if len(h.waits) != 1 || h.waits[0] != 115*time.Second {
 		t.Fatalf("从开立算等 2 分钟（开立后 5 秒处理，还要等 115 秒）：%v", h.waits)
 	}
-	h.details["inc-q"] = holdDetail("inc-q", true, 30)
+	h.details["inc-q"] = casefiletest.HoldDetail("inc-q", true, 30)
 	h.fireDue(t)
 	if _, ok := h.e.AnalysisStatus("inc-q"); ok {
 		t.Fatal("很快自己恢复的不做深度分析")
@@ -115,16 +116,16 @@ func TestAnalysisHold_QuickRecoverySkipsDeepAnalysis(t *testing.T) {
 // 持续 3 分钟的（到点还没回落）照常做深度分析；回落了但累计异常够 5 分钟（复发过）、有人认领过的也照常做。都不记那一条
 func TestAnalysisHold_StillActiveRunsDeepAnalysis(t *testing.T) {
 	cases := map[string]*aiops.IncidentDetail{
-		"到点还没回落":      holdDetail("inc-a", false, 120),
-		"回落但累计够 5 分钟": holdDetail("inc-a", true, model.PostmortemQuickRecoverySeconds),
+		"到点还没回落":      casefiletest.HoldDetail("inc-a", false, 120),
+		"回落但累计够 5 分钟": casefiletest.HoldDetail("inc-a", true, model.PostmortemQuickRecoverySeconds),
 	}
-	claimed := holdDetail("inc-a", true, 30)
+	claimed := casefiletest.HoldDetail("inc-a", true, 30)
 	claimed.Timeline = []*aiops.IncidentTimeline{{EventType: aiops.TimelineClaimed}}
 	cases["有人认领过"] = claimed
 	for name, d := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newHoldHarness(t, "inc-a")
-			h.bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+			h.bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 			h.details["inc-a"] = d
 			h.fireDue(t)
 			if _, ok := h.e.AnalysisStatus("inc-a"); !ok {
@@ -141,7 +142,7 @@ func TestAnalysisHold_StillActiveRunsDeepAnalysis(t *testing.T) {
 // 对照：等的期间人点深度分析，马上开始（不等、不看很快自己恢复）
 func TestAnalysisHold_ManualNotHeld(t *testing.T) {
 	h := newHoldHarness(t, "inc-m")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-m", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-m", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
 	if !h.e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-m", Trigger: aiops.TriggerManual, RequestedBy: "ops-a"}) {
 		t.Fatal("人点的马上开始")
 	}
@@ -149,7 +150,7 @@ func TestAnalysisHold_ManualNotHeld(t *testing.T) {
 		t.Fatal("人点的马上开始")
 	}
 	waitAnalysisDone(t, h.e, "inc-m")
-	h.details["inc-m"] = holdDetail("inc-m", false, 120)
+	h.details["inc-m"] = casefiletest.HoldDetail("inc-m", false, 120)
 	h.fireDue(t)
 	if job, _ := h.e.AnalysisStatus("inc-m"); job.RequestedBy != "ops-a" {
 		t.Fatalf("人点过的，到点不再自动做：%+v", job)
@@ -159,8 +160,8 @@ func TestAnalysisHold_ManualNotHeld(t *testing.T) {
 // 开立已过 2 分钟才到的触发（同一时刻组的代表等完窗口、开立很久后才升级）不再另等，马上判；已回落、很快恢复的同样不做
 func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 	h := newHoldHarness(t, "inc-p")
-	h.clock = holdOpened.Add(3 * time.Minute)
-	h.details["inc-p"] = holdDetail("inc-p", true, 30)
+	h.clock = casefiletest.HoldOpened.Add(3 * time.Minute)
+	h.details["inc-p"] = casefiletest.HoldDetail("inc-p", true, 30)
 	h.bt.processSync(triggerEvent{IncidentID: "inc-p", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if len(h.due) != 0 {
 		t.Fatal("过了点不再排")
@@ -169,8 +170,8 @@ func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 		t.Fatal("已回落、很快恢复的不做深度分析，记一条")
 	}
 	h2 := newHoldHarness(t, "inc-p2")
-	h2.clock = holdOpened.Add(10 * time.Minute)
-	h2.details["inc-p2"] = holdDetail("inc-p2", false, 600)
+	h2.clock = casefiletest.HoldOpened.Add(10 * time.Minute)
+	h2.details["inc-p2"] = casefiletest.HoldDetail("inc-p2", false, 600)
 	h2.bt.processSync(triggerEvent{IncidentID: "inc-p2", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if _, ok := h2.e.AnalysisStatus("inc-p2"); !ok {
 		t.Fatal("还在出问题的马上做")
@@ -181,13 +182,13 @@ func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 // 同一起事件排着一次时，又来的触发（升级）不另排：到点只判一次
 func TestAnalysisHold_OnePendingPerIncident(t *testing.T) {
 	h := newHoldHarness(t, "inc-o")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "high", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
-	h.clock = holdOpened.Add(40 * time.Second)
+	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "high", Trigger: aiops.TriggerIncidentCreated, At: casefiletest.HoldOpened})
+	h.clock = casefiletest.HoldOpened.Add(40 * time.Second)
 	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "critical", Trigger: aiops.TriggerSeverityRaised, FromSeverity: "medium", At: h.clock})
 	if len(h.due) != 1 {
 		t.Fatalf("只排一次：%d", len(h.due))
 	}
-	h.details["inc-o"] = holdDetail("inc-o", false, 120)
+	h.details["inc-o"] = casefiletest.HoldDetail("inc-o", false, 120)
 	h.fireDue(t)
 	if _, ok := h.e.AnalysisStatus("inc-o"); !ok {
 		t.Fatal("到点照常做")
@@ -202,12 +203,12 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 	ctx := context.Background()
 	for _, id := range []string{"inc-done", "inc-noted"} {
 		if err := h.db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "incident", Severity: "critical",
-			Subject: "_cluster/host/" + id + ".example.com", Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable", StartedAt: holdOpened, CreatedAt: holdOpened}); err != nil {
+			Subject: "_cluster/host/" + id + ".example.com", Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable", StartedAt: casefiletest.HoldOpened, CreatedAt: casefiletest.HoldOpened}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	report := func(id, role, trigger string) {
-		if err := h.db.AIReport.Create(ctx, &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: role, Trigger: trigger, Summary: "s", CreatedAt: holdOpened.Add(10 * time.Second)}); err != nil {
+		if err := h.db.AIReport.Create(ctx, &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: role, Trigger: trigger, Summary: "s", CreatedAt: casefiletest.HoldOpened.Add(10 * time.Second)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -215,15 +216,15 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 	report("inc-done", ai.RoleBackground, aiops.TriggerIncidentCreated)
 	report("inc-done", ai.RoleAnalysis, aiops.TriggerAutoEscalation)
 	report("inc-noted", ai.RoleBackground, aiops.TriggerIncidentCreated)
-	h.e.recordSkip(ctx, "inc-noted", holdOpened.Add(2*time.Minute), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipQuickRecovery})
+	h.e.recordSkip(ctx, "inc-noted", casefiletest.HoldOpened.Add(2*time.Minute), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipQuickRecovery})
 
-	h.clock = holdOpened.Add(50 * time.Second) // 开立后 50 秒重启
+	h.clock = casefiletest.HoldOpened.Add(50 * time.Second) // 开立后 50 秒重启
 	h.e.bgTrigger = h.bt
 	h.e.resumeDueAnalyses(ctx, mustRecent(t, h.db), h.clock, map[string]bool{})
 	if len(h.due) != 1 || h.due[0].IncidentID != "inc-r" || h.waits[0] != 70*time.Second {
 		t.Fatalf("只重新排 inc-r、按开立时刻还要等 70 秒：%v %v", h.due, h.waits)
 	}
-	h.details["inc-r"] = holdDetail("inc-r", false, 120)
+	h.details["inc-r"] = casefiletest.HoldDetail("inc-r", false, 120)
 	h.fireDue(t)
 	if _, ok := h.e.AnalysisStatus("inc-r"); !ok {
 		t.Fatal("到点还没回落的照常做深度分析")
@@ -233,7 +234,7 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 
 func mustRecent(t *testing.T, db *database.DB) []*database.AIOpsIncident {
 	t.Helper()
-	rows, err := db.AIOpsIncident.ListForCoGroups(context.Background(), holdOpened.Add(-time.Minute))
+	rows, err := db.AIOpsIncident.ListForCoGroups(context.Background(), casefiletest.HoldOpened.Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}

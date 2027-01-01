@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -13,12 +15,12 @@ import (
 // 主体在名单命名空间里的事件：不自动调查（不调模型），时间线记一条 test_tool；名单外的照常自动调查
 func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	now := time.Now().UTC()
-	inc := &database.AIOpsIncident{ID: "inc-t", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: hiddenNS + "/deployment/tool",
+	inc := &database.AIOpsIncident{ID: "inc-t", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: casefiletest.HiddenNS + "/deployment/tool",
 		StartedAt: now, CreatedAt: now}
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &reportsByIncident{}, svc)
-	e.SetTestTools(hiddenList)
+	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
+	e.SetTestTools(casefiletest.HiddenList)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
@@ -32,17 +34,17 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	if err := json.Unmarshal([]byte(repo.added[0].Detail), &d); err != nil || d.Reason != aiops.InvestigationSkipTestTool {
 		t.Fatalf("原因 test_tool：%+v %v", d, err)
 	}
-	if got := timelineText(repo.added[0]); got == "" || strings.Contains(got, hiddenNS) {
+	if got := casefile.TimelineText(repo.added[0]); got == "" || strings.Contains(got, casefiletest.HiddenNS) {
 		t.Errorf("给模型的时间线：%q", got)
 	}
 
 	// 阳性对照：名单外的主体照常自动调查
 	inc2 := &database.AIOpsIncident{ID: "inc-s", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: "shop/deployment/web",
 		StartedAt: now, CreatedAt: now}
-	repo2 := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc2, entities: makeTestEntities(), timeline: makeTestTimeline()}}
+	repo2 := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc2, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc2 := newMockAIService(throttleSummary)
-	e2 := NewEnricher(repo2, &reportsByIncident{}, svc2)
-	e2.SetTestTools(hiddenList)
+	e2 := NewEnricher(repo2, &casefiletest.ReportsByIncident{}, svc2)
+	e2.SetTestTools(casefiletest.HiddenList)
 	bt2 := &backgroundTrigger{enricher: e2, seen: map[autoDedupKey]time.Time{}}
 	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
 	if svc2.callCount.Load() == 0 {

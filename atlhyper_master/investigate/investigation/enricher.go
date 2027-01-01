@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -35,8 +36,8 @@ const (
 
 // Enricher AIOps 事件 AI 增强编排服务
 type Enricher struct {
-	// sources 写材料与判断要不要查都用的只读依赖（只此一份，各个 Set* 写进它的字段；sources.go）
-	sources sources
+	// sources 写材料与判断要不要查都用的只读依赖（只此一份，各个 Set* 写进它的字段；casefile/sources.go）
+	sources casefile.Sources
 
 	aiService    ai.AIService          // 通过接口调用 AI 能力
 	regroup      regroupOnce           // 一组的代表因组员加入自动重查过的（每组最多一次）
@@ -76,7 +77,7 @@ type Enricher struct {
 }
 
 // SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文
-func (e *Enricher) SetPlanSource(src PlanLister) { e.sources.planSource = src }
+func (e *Enricher) SetPlanSource(src casefile.PlanLister) { e.sources.PlanSource = src }
 
 // NewEnricher 创建 AIOps 事件 AI 增强编排服务
 func NewEnricher(
@@ -85,7 +86,7 @@ func NewEnricher(
 	aiService ai.AIService,
 ) *Enricher {
 	return &Enricher{
-		sources:        sources{incidentRepo: incidentRepo, reportRepo: reportRepo},
+		sources:        casefile.Sources{IncidentRepo: incidentRepo, ReportRepo: reportRepo},
 		aiService:      aiService,
 		concurrencySem: make(chan struct{}, maxConcurrentAnalysis),
 		lastCalls:      make(map[string]time.Time),
@@ -111,46 +112,46 @@ func (e *Enricher) SetNotifyPolicy(describer NotifyPolicyDescriber) {
 
 // SetStore 设置数据存储（用于读取 OTelSnapshot 丰富事件上下文）
 func (e *Enricher) SetStore(store datahub.Store) {
-	e.sources.store = store
+	e.sources.Store = store
 }
 
 // SetEventSource 注入持久化 event 读取（可选；未注入时上下文不出现该节）
-func (e *Enricher) SetEventSource(reader EventHistoryReader) {
-	e.sources.events = reader
+func (e *Enricher) SetEventSource(reader casefile.EventHistoryReader) {
+	e.sources.Events = reader
 }
 
 // SetConditionTargets 接上告警条件：条件开的事件，调查与复盘的上下文写出条件盯的对象（一种错误时是哪一种）
-func (e *Enricher) SetConditionTargets(d ConditionTargetDescriber) { e.sources.targets = d }
+func (e *Enricher) SetConditionTargets(d casefile.ConditionTargetDescriber) { e.sources.Targets = d }
 
 // SetProbeTargets 接上探测配置：自带检测开的事件，调查与复盘的上下文写出检测目标的路径、期望与门槛
-func (e *Enricher) SetProbeTargets(r ProbeTargetReader) { e.sources.probeTargets = r }
+func (e *Enricher) SetProbeTargets(r casefile.ProbeTargetReader) { e.sources.ProbeTargets = r }
 
 // SetEntryPaths 接上入口路径：入口事件的调查与复盘上下文写出从外面到入口经过的组件
-func (e *Enricher) SetEntryPaths(p entrypath.IncidentPaths) { e.sources.entryPaths = p }
+func (e *Enricher) SetEntryPaths(p entrypath.IncidentPaths) { e.sources.EntryPaths = p }
 
 // SetLinks 接上归并关系：调查与复盘的上下文写明这起事件归到哪个源头下、或哪些事件归到它下面；
 // 现在归在源头下的一起不另外自动调查（不接时都没有）
-func (e *Enricher) SetLinks(r LinkReader) { e.sources.links = r }
+func (e *Enricher) SetLinks(r casefile.LinkReader) { e.sources.Links = r }
 
 // SetPlatformHealth 接上集群底层的判断：节点与入口的事件，上下文里带上那四行
-func (e *Enricher) SetPlatformHealth(r PlatformHealthReader) { e.sources.platform = r }
+func (e *Enricher) SetPlatformHealth(r casefile.PlatformHealthReader) { e.sources.Platform = r }
 
 // SetPodMetrics 接上 Pod 的资源曲线：调查上下文写事件 Pod 的内存走势，没采到时写明
-func (e *Enricher) SetPodMetrics(r PodSeriesReader) { e.sources.podSeries = r }
+func (e *Enricher) SetPodMetrics(r casefile.PodSeriesReader) { e.sources.PodSeries = r }
 
 // SetNodeHistory 接上经 Agent 的节点历史：调查上下文的节点走势在快照盖不住时查
-func (e *Enricher) SetNodeHistory(src AgentQuerySource) { e.sources.nodeHistory = src }
+func (e *Enricher) SetNodeHistory(src casefile.AgentQuerySource) { e.sources.NodeHistory = src }
 
 // SetTools 接上 AI 工具：初步看法的材料带上容器上一次运行的日志（不接时没有这一节）
-func (e *Enricher) SetTools(t ToolInvoker) { e.sources.tools = t }
+func (e *Enricher) SetTools(t casefile.ToolInvoker) { e.sources.Tools = t }
 
 // SetCodeLocations 接上定位到代码：调查与复盘的上下文多「代码位置」一节，交报告时核对代码位置（host 为 nil = 不核对路径与行）
-func (e *Enricher) SetCodeLocations(locator CodeLocator, errs IncidentErrorReader, host codehost.CodeHost) {
-	e.sources.code = newCodeContext(locator, errs, host)
+func (e *Enricher) SetCodeLocations(locator casefile.CodeLocator, errs casefile.IncidentErrorReader, host codehost.CodeHost) {
+	e.sources.Code = casefile.NewCodeContext(locator, errs, host)
 }
 
 // SetWritingLanguage 接上写作语言的设置；不接时按默认语言写
-func (e *Enricher) SetWritingLanguage(src WritingLanguageSource) { e.sources.writing = src }
+func (e *Enricher) SetWritingLanguage(src casefile.WritingLanguageSource) { e.sources.Writing = src }
 
 // PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
 type PlanSink interface {
@@ -168,13 +169,13 @@ func (e *Enricher) SetPlanSink(sink PlanSink) { e.plans = sink }
 
 // SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）：level 是这一级，allow 是它的权限
 func (e *Enricher) SetAnalysisToolPolicy(level int, allow ai.PermissionCheck) {
-	e.sources.analysisLevel, e.sources.analysisAllow = level, allow
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = level, allow
 }
 
 // requester 分析与复盘替谁做：手动发起的人；自动触发（nil）为 AtlHyper 自己，按被授权的那一级记
 func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 	if by == nil || by.Kind != toolbase.ActorUser {
-		return toolbase.SystemActor(e.sources.analysisLevel)
+		return toolbase.SystemActor(e.sources.AnalysisLevel)
 	}
 	return *by
 }
@@ -182,14 +183,14 @@ func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 // EnableBackgroundTrigger 启用后台自动触发器
 //
 // SetTestTools 设测试工具名单（装配期调用）
-func (e *Enricher) SetTestTools(l testtools.List) { e.sources.testTools = l }
+func (e *Enricher) SetTestTools(l testtools.List) { e.sources.TestTools = l }
 
 // SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
-func (e *Enricher) SetTimeZone(loc *time.Location) { e.sources.location = loc }
+func (e *Enricher) SetTimeZone(loc *time.Location) { e.sources.Location = loc }
 
 // forModel 交给模型的用户消息：里面的 RFC 3339 时刻统一换到显示时区（各节已按它写，这里兜住快照等处带来的 UTC）
 func (e *Enricher) forModel(prompt string) string {
-	return modeltime.Localize(prompt, e.sources.displayZone())
+	return modeltime.Localize(prompt, e.sources.DisplayZone())
 }
 
 // location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读

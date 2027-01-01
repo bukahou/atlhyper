@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/cluster"
 )
@@ -12,10 +13,10 @@ import (
 // 一台节点重启（12-09 那一次的形状：节点那一起 + 38 起组员）：组员各记一条 grouped、不调模型；只有节点那一起调一次
 func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	rows := nodeGroupRows(now, 38)
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: rows[0], entities: makeTestEntities(), timeline: makeTestTimeline(), coGroup: rows}}
+	rows := casefiletest.NodeGroupRows(now, 38)
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: rows[0], Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(), CoGroup: rows}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &reportsByIncident{}, svc)
+	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
 	holds := fixedHolds{"inc-node": {GroupID: "inc-node", Representative: true}}
 	for _, row := range rows[1:] {
 		holds[row.ID] = aiops.CoGroupHold{GroupID: "inc-node"}

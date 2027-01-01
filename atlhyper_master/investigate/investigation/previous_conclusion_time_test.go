@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -20,14 +22,14 @@ func TestReinvestigationNote_TimeInDisplayZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertOneOffset(t, "重新调查时上一次的结论", prompts.BuildReinvestigationNote("ops", "看一下", prev), "+09:00")
+	casefiletest.AssertOneOffset(t, "重新调查时上一次的结论", prompts.BuildReinvestigationNote("ops", "看一下", prev), "+09:00")
 }
 
 // previousConclusionFor 重新调查时上一次的结论（读库里的分析报告，时间按显示时区写）
 func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousConclusion, error) {
-	e := NewEnricher(&mockIncidentRepo{}, &reportsByIncident{runs: map[string][]*database.AIReport{
+	e := NewEnricher(&casefiletest.MockIncidentRepo{}, &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
 		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
 	}}, newMockAIService("{}"))
 	e.SetTimeZone(loc)
-	return e.previousConclusion(context.Background(), &incidentEvidence{incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
+	return e.previousConclusion(context.Background(), &casefile.IncidentEvidence{Incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
 }

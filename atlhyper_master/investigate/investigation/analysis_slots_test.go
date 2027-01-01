@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -40,7 +41,7 @@ func (s *gatedAI) Analyze(ctx context.Context, _ *ai.AnalyzeRequest) (*ai.Analyz
 
 // parallelRepo 几起一起查时共用的事件仓库：列表不记条件（那个替身的 List 会写自己），时间线只数条数
 type parallelRepo struct {
-	*mockIncidentRepo
+	*casefiletest.MockIncidentRepo
 	added *atomic.Int32
 }
 
@@ -68,7 +69,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 func slotsSetup(t *testing.T, limit int) (*Enricher, *gatedAI) {
 	t.Helper()
 	svc := &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{}, 16)}
-	e := NewEnricher(parallelRepo{mockIncidentRepo: sandboxIncident()}, &safeReportRepo{}, svc)
+	e := NewEnricher(parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, &safeReportRepo{}, svc)
 	e.SetMaxAutoInvestigations(limit)
 	t.Cleanup(e.Stop)
 	return e, svc
@@ -143,7 +144,7 @@ func TestAutoInvestigations_ManualDoesNotWait(t *testing.T) {
 // 停机时前面的那起也在结束、名额跟着空出来：名额与停机同时等到，排着的一次都不开始
 func TestAutoInvestigations_SlotFreedByStop(t *testing.T) {
 	for range 50 {
-		e := NewEnricher(parallelRepo{mockIncidentRepo: sandboxIncident()}, &safeReportRepo{}, newMockAIService(""))
+		e := NewEnricher(parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, &safeReportRepo{}, newMockAIService(""))
 		e.SetMaxAutoInvestigations(1)
 		req := autoRequest("inc-1")
 		entry := e.jobs.start(req, 1)
@@ -163,7 +164,7 @@ func TestAutoInvestigations_SlotFreedByStop(t *testing.T) {
 // 排着队时停机：不调模型，也不记「没有完成」（重启后按没做的再定）
 func TestAutoInvestigations_StopWhileQueued(t *testing.T) {
 	svc := &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{})}
-	repo := parallelRepo{mockIncidentRepo: sandboxIncident(), added: &atomic.Int32{}}
+	repo := parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident(), added: &atomic.Int32{}}
 	e := NewEnricher(repo, &safeReportRepo{}, svc)
 	e.SetMaxAutoInvestigations(1)
 	e.TriggerAnalysis(autoRequest("inc-0"))

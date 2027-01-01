@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -22,7 +24,7 @@ type dedupAI struct {
 
 func (d *dedupAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	d.analyses.Add(1)
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -41,8 +43,8 @@ type dedupFixture struct {
 
 func newDedupFixture(t *testing.T, id, background, analysis string) *dedupFixture {
 	t.Helper()
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, id)
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, id)
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: background})
 	putBudget(t, db, analysisAuto(analysis, "auto"))
 	svc := &dedupAI{mockAIService: newMockAIService(throttleSummary)}
@@ -124,7 +126,7 @@ func TestAutoDedup_SameTriggerBlockedAndNotedOnce(t *testing.T) {
 		t.Errorf("记下上次的时刻、哪一种触发、间隔：%+v", d)
 	}
 	want := "这次升级没有再自动调查：同一种触发 " + fmt.Sprintf("%d 分钟", int(autoDedupWindow.Minutes())) + " 内刚自动调查过（上次在 2026-12-14T03:00:00Z）"
-	if got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: mustJSON(t, d)}); got != want {
+	if got := casefile.TimelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: mustJSON(t, d)}); got != want {
 		t.Errorf("给模型的时间线：%q，want %q", got, want)
 	}
 }

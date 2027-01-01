@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -23,7 +25,7 @@ func (s *changingAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.A
 	if s.before != nil {
 		s.before()
 	}
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	if s.after != nil {
@@ -56,8 +58,8 @@ type currencyFixture struct {
 
 func newCurrencyFixture(t *testing.T) *currencyFixture {
 	t.Helper()
-	f := &currencyFixture{t: t, db: openResumeDB(t), id: "inc-now", plans: &recordingPlanSink{}}
-	createBudgetIncident(t, f.db, f.id)
+	f := &currencyFixture{t: t, db: casefiletest.OpenResumeDB(t), id: "inc-now", plans: &recordingPlanSink{}}
+	casefiletest.CreateBudgetIncident(t, f.db, f.id)
 	return f
 }
 
@@ -190,7 +192,7 @@ func TestAsOfNote(t *testing.T) {
 		"新的一轮也恢复了": {&database.AIOpsIncident{State: "recovery", StartedAt: start, Recurrence: 1}, []*database.AIOpsIncidentTimeline{recoverAt(20), recurAt(200), recoverAt(230)},
 			[]string{"上一轮的结论"}, nil},
 	} {
-		got := asOfNote(rep, c.inc, c.timeline, time.UTC)
+		got := casefile.AsOfNote(rep, c.inc, c.timeline, time.UTC)
 		for _, w := range c.want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s：要写 %q：%s", name, w, got)

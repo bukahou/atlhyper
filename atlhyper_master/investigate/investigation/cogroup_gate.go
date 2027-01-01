@@ -1,5 +1,5 @@
 // 一起出问题的一组（detect/aiops/cogroup）：只自动调查代表那一起，其余的在时间线记一条为什么没查、调查见哪一起；
-// 代表的调查上下文写明这一组，让它找共同的原因（cogroup_context.go）。人点的调查不经这里
+// 代表的调查上下文写明这一组，让它找共同的原因（casefile/cogroup_context.go）。人点的调查不经这里
 package investigation
 
 import (
@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -29,7 +30,7 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 	}
 	h := e.coGroups.CoGroupHold(evt.IncidentID)
 	if h.GroupID != "" && !h.Representative {
-		if h.Kind == model.CoGroupKindRelease && e.releaseMemberAlone(evt, h.GroupID) || oneCauseKinds[h.Kind] && e.representativeEnded(h.GroupID) {
+		if h.Kind == model.CoGroupKindRelease && e.releaseMemberAlone(evt, h.GroupID) || casefile.OneCauseKinds[h.Kind] && e.representativeEnded(h.GroupID) {
 			return 0, ""
 		}
 		return 0, h.GroupID
@@ -45,7 +46,7 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
 	ctx, cancel := context.WithTimeout(e.lifetime(), 10*time.Second)
 	defer cancel()
-	rep, err := e.sources.incidentRepo.GetByID(ctx, groupID)
+	rep, err := e.sources.IncidentRepo.GetByID(ctx, groupID)
 	if err != nil || rep == nil {
 		log.Warn("读同一次发布的代表失败，这一起照组里的规则不自动调查", "incident", evt.IncidentID, "group", groupID, "err", err)
 		return false
@@ -63,7 +64,7 @@ func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
 func (e *Enricher) representativeEnded(groupID string) bool {
 	ctx, cancel := context.WithTimeout(e.lifetime(), 10*time.Second)
 	defer cancel()
-	rep, err := e.sources.incidentRepo.GetByID(ctx, groupID)
+	rep, err := e.sources.IncidentRepo.GetByID(ctx, groupID)
 	if err != nil || rep == nil {
 		log.Warn("读这一件的代表失败，照组里的规则不自动调查", "group", groupID, "err", err)
 		return false
@@ -76,7 +77,7 @@ func (e *Enricher) skipGrouped(ctx context.Context, incidentID, groupID string) 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	size, kind := 0, ""
-	if rows, err := e.sources.incidentRepo.ListCoGroup(ctx, groupID); err != nil {
+	if rows, err := e.sources.IncidentRepo.ListCoGroup(ctx, groupID); err != nil {
 		log.Warn("读同时发生的一组失败，时间线不写组里几起", "incident", incidentID, "group", groupID, "err", err)
 	} else {
 		size = len(rows)

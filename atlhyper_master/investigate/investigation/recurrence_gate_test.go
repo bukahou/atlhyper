@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -66,7 +67,7 @@ func TestAutoRunsOf(t *testing.T) {
 
 // timelineRepo 记下写进时间线的条目
 type timelineRepo struct {
-	mockIncidentRepo
+	casefiletest.MockIncidentRepo
 	added []*database.AIOpsIncidentTimeline
 }
 
@@ -79,9 +80,9 @@ func (r *timelineRepo) AddTimeline(_ context.Context, e *database.AIOpsIncidentT
 // 没复发过的（建事件、第一次升级）照常
 func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	last := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
-	inc := makeTestIncident()
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	reports := &historyReportRepo{earlier: []*database.AIReport{
+	inc := casefiletest.MakeTestIncident()
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
+	reports := &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{
 		{IncidentID: inc.ID, Role: "background", Trigger: aiops.TriggerStateEscalated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: last},
 	}}
 	svc := newMockAIService(throttleSummary)
@@ -102,22 +103,22 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	}
 
 	// 成员变多：照常查
-	repo.entities = append(makeTestEntities(), &database.AIOpsIncidentEntity{IncidentID: inc.ID, EntityKey: "default/pod/api-new"})
+	repo.Entities = append(casefiletest.MakeTestEntities(), &database.AIOpsIncidentEntity{IncidentID: inc.ID, EntityKey: "default/pod/api-new"})
 	bt.seen = map[autoDedupKey]time.Time{}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerStateEscalated, Recurrence: 2})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
 		t.Fatalf("成员变多照常查：调了 %d 次、时间线 %d 条", svc.callCount.Load(), len(repo.added))
 	}
-	if n := len(reports.saved); n != 1 || reports.saved[0].IncidentSeverity != inc.Severity || reports.saved[0].IncidentMembers != 4 {
-		t.Errorf("报告记下调查时的严重度与成员数：%+v", reports.saved)
+	if n := len(reports.Saved); n != 1 || reports.Saved[0].IncidentSeverity != inc.Severity || reports.Saved[0].IncidentMembers != 4 {
+		t.Errorf("报告记下调查时的严重度与成员数：%+v", reports.Saved)
 	}
 }
 
 // 没复发过的升级不受限（建事件后第一次升级照常查）
 func TestBackgroundTrigger_FirstEscalationNotThrottled(t *testing.T) {
-	inc := makeTestIncident()
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	reports := &historyReportRepo{earlier: []*database.AIReport{
+	inc := casefiletest.MakeTestIncident()
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
+	reports := &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{
 		{IncidentID: inc.ID, Role: "background", Trigger: aiops.TriggerIncidentCreated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: time.Now().Add(-10 * time.Minute)},
 	}}
 	svc := newMockAIService(throttleSummary)

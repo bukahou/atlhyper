@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -17,9 +18,9 @@ const throttleSummary = `{"verdict":"likely","likely":"内存上限不够用","b
 // 同一起事件刚做完后台分析（冷却时间内，例如人刚点过）又自动触发：错误码是自己的（不是调用模型失败），
 // 不调模型、不记「自动调查没有完成」，重启后不算已定（接着定时照常查）
 func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-cd")
+	casefiletest.CreateBudgetIncident(t, db, "inc-cd")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	// 只看后台分析这一段：深度分析设成手动（冷却挡下后照常判断要不要带出深度分析，见下一条）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
@@ -59,8 +60,8 @@ func fillBackgroundSlots(e *Enricher) func() {
 
 // 同时进行的后台分析已满：等空位再查（不是直接放弃）；空出来之后这一次照常做完、存下自动调查的报告
 func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-busy")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-busy")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	// 只看后台分析：深度分析设成手动，不随后自动带出（否则它在自己的协程里跑到测试结束之后）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
@@ -93,9 +94,9 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 // 等空位等到了时限：错误码是自己的（不是调用模型失败），不调模型、不记没查完，重启后不算已定
 func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-full")
+	casefiletest.CreateBudgetIncident(t, db, "inc-full")
 	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	release := fillBackgroundSlots(e)
@@ -131,8 +132,8 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 		{"严重度不够", "medium", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			db := openResumeDB(t)
-			createBudgetIncident(t, db, "inc-cd2")
+			db := casefiletest.OpenResumeDB(t)
+			casefiletest.CreateBudgetIncident(t, db, "inc-cd2")
 			putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 			putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 			svc := failingAnalyzeService{mockAIService: newMockAIService(throttleSummary), err: errors.New("桩：深度分析不真的跑")}

@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -23,7 +24,7 @@ func TestPostmortemUserPrompt_Times(t *testing.T) {
 
 // 模型没交复盘稿：归为「没交报告」（ai_no_report），⛔ 不说成模型服务出错
 func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	e := NewEnricher(repo, nil, &textOnlyAIService{newMockAIService(`{}`)})
 	_, err := e.DraftPostmortem(context.Background(), "inc-test-001", model.PostmortemTimes{}, nil)
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {

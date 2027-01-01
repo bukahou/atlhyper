@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -74,7 +75,7 @@ func autoReportsOf(t *testing.T, db *database.DB, id string) int {
 // 只有它自己的（等 5 秒的那种）照样查。再重启一次：已查过的不再查，组员不重复记。
 // 很久以前开立的、系统自己发现的不在接着定的范围里
 func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
 	at := now.Add(-130 * time.Second)
@@ -84,7 +85,7 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 		}
 	}
 	for _, x := range []struct{ id, host string }{{"inc-a", "a.example.com"}, {"inc-b", "b.example.com"}, {"inc-c", "c.example.com"}} {
-		inc := probeIncident(x.id, x.host, at)
+		inc := casefiletest.ProbeIncident(x.id, x.host, at)
 		inc.CoGroupID = ""
 		create(inc)
 	}
@@ -94,7 +95,7 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 	alone := &database.AIOpsIncident{ID: "inc-x", ClusterID: "cluster-1", State: "warning", Severity: "high", Subject: "shop/deployment/web",
 		Source: database.IncidentSourceCondition, ConditionID: "cond-1", StartedAt: now.Add(-60 * time.Second), CreatedAt: now.Add(-60 * time.Second)}
 	create(alone)
-	old := probeIncident("inc-old", "old.example.com", now.Add(-3*time.Hour))
+	old := casefiletest.ProbeIncident("inc-old", "old.example.com", now.Add(-3*time.Hour))
 	old.CoGroupID = ""
 	create(old)
 	create(&database.AIOpsIncident{ID: "inc-risk", ClusterID: "cluster-1", State: "incident", Severity: "high", Subject: "shop/deployment/api",
@@ -131,11 +132,11 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 
 // 代表的窗口还没结束就重启：重启后先不查（到窗口结束再交回队列），也不算已触发
 func TestResumeAutoInvestigations_RepresentativeStillWaits(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Truncate(time.Second).Add(-20 * time.Second)
 	for _, x := range []struct{ id, host string }{{"inc-a", "a.example.com"}, {"inc-b", "b.example.com"}, {"inc-c", "c.example.com"}} {
-		inc := probeIncident(x.id, x.host, at)
+		inc := casefiletest.ProbeIncident(x.id, x.host, at)
 		inc.CoGroupID = ""
 		if err := db.AIOpsIncident.CreateIncident(ctx, inc); err != nil {
 			t.Fatal(err)

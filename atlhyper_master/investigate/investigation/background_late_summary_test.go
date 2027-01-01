@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -13,8 +14,8 @@ import (
 // 摘要在深度分析落库之后才失败（如摘要卡到超时）：落库时深度分析记成 auto_escalation（由摘要代表这次自动调查），
 // 摘要失败后改记成这次开立的触发，这次自动调查算一次（复发限次、按对象每天上限按它数）
 func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-late")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-late")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()
@@ -50,8 +51,8 @@ func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
 
 // 阳性对照：摘要在深度分析落库之后做成了 —— 深度分析仍是 auto_escalation，算一次的是摘要那一份（不改）
 func TestAutoDeepAnalysis_SummarySucceedsAfterAnalysisSaved(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-ok")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-ok")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()

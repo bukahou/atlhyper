@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -14,8 +15,8 @@ import (
 // raisedSetup 一起事件、后台额度用完（不做摘要）、深度分析门槛 high、自动；返回深度分析记成哪些触发
 func raisedSetup(t *testing.T, id string) (*database.DB, *Enricher, *backgroundTrigger) {
 	t.Helper()
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, id)
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, id)
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
@@ -137,7 +138,7 @@ func TestSeverityRaised_RecurrenceGateStillApplies(t *testing.T) {
 // 受影响的事件（归在源头下）不因升档触发：时间线记 linked
 func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 	db, e, bt := raisedSetup(t, "inc-l")
-	e.SetLinks(fakeLinks{active: map[string]string{"inc-l": "inc-root"}})
+	e.SetLinks(casefiletest.FakeLinks{Active: map[string]string{"inc-l": "inc-root"}})
 	bt.processSync(triggerEvent{IncidentID: "inc-l", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised})
 	if _, ok := e.AnalysisStatus("inc-l"); ok {
 		t.Fatal("归在源头下的不因升档自动调查")
@@ -150,7 +151,7 @@ func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 // 事件变化 → 触发：单独升档、复发时一起升档的都交成 severity_raised（带升档之前的那一档）；复发没升档、关闭等不交。
 // 复发另交一条「又出问题」（不是调查触发）
 func TestOnIncidentTransition_SeverityRaisedSubmitted(t *testing.T) {
-	e := NewEnricher(&mockIncidentRepo{}, nil, newMockAIService(""))
+	e := NewEnricher(&casefiletest.MockIncidentRepo{}, nil, newMockAIService(""))
 	e.bgTrigger = &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 8)}
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionSeverityRaised, IncidentID: "inc-1", Severity: "high", PreviousSeverity: "medium"})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecurred, IncidentID: "inc-2", Severity: "high", PreviousSeverity: "low", Recurrence: 2})

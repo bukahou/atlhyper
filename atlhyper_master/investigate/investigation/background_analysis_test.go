@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -48,8 +49,8 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			db := openResumeDB(t)
-			createBudgetIncident(t, db, "inc-x")
+			db := casefiletest.OpenResumeDB(t)
+			casefiletest.CreateBudgetIncident(t, db, "inc-x")
 			putBudget(t, db, c.background)
 			putBudget(t, db, analysisAuto("high", "auto"))
 			svc, _ := routedAI(t, db)
@@ -90,8 +91,8 @@ func (a *analyzeAfterSummary) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.
 
 // 摘要调模型出错：失败照记（后台分析），深度分析照样判断；深度分析落库时摘要已确定没做成 ⇒ 记成这次升级的自动调查
 func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-err")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-err")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	mock := newMockAIService(throttleSummary)
@@ -134,8 +135,8 @@ func TestAutoDeepAnalysis_SummaryNotDoneStillFollowsAnalysisRules(t *testing.T) 
 		{"深度分析 off", analysisAuto("off", "auto")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			db := openResumeDB(t)
-			createBudgetIncident(t, db, "inc-y")
+			db := casefiletest.OpenResumeDB(t)
+			casefiletest.CreateBudgetIncident(t, db, "inc-y")
 			putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 			putBudget(t, db, c.analysis)
 			svc, _ := routedAI(t, db)
@@ -157,8 +158,8 @@ func TestAutoDeepAnalysis_SummaryNotDoneStillFollowsAnalysisRules(t *testing.T) 
 
 // 后台额度也用完、深度分析额度也用完：两个用途各记一条，不调模型
 func TestAutoDeepAnalysis_BothBudgetsExhausted(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-z")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-z")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 	svc, _ := routedAI(t, db)
@@ -182,8 +183,8 @@ func TestAutoDeepAnalysis_BothBudgetsExhausted(t *testing.T) {
 
 // 后台额度够：与原来相同——先做摘要，再带出一次深度分析（记成 auto_escalation）；同一次开立的重复提交不再带出
 func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-ok")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-ok")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
@@ -230,9 +231,9 @@ func TestAutoRunsOf_CountsDeepAnalysisWithoutSummary(t *testing.T) {
 
 // 复发后的升级：上一次是摘要没做成时直接做的深度分析，6 小时内不重跑（与有摘要时同一条节流）
 func TestAutoDeepAnalysis_RecurrenceGateCountsDeepOnlyRun(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-r")
+	casefiletest.CreateBudgetIncident(t, db, "inc-r")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	if err := db.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-r", ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerIncidentCreated,

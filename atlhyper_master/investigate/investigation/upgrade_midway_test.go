@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -19,9 +20,9 @@ const releasedSchema = 83
 // 旧版存下的报告（没有取证据的时刻）照样读得出，复发限次照样按它算
 func TestUpgrade_AnalysisInterrupted(t *testing.T) {
 	ctx := context.Background()
-	old := openResumeDB(t)
-	createBudgetIncident(t, old, "inc-half") // 一分钟前开立，自动调查正在查
-	createBudgetIncident(t, old, "inc-done") // 旧版已经查完
+	old := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, old, "inc-half") // 一分钟前开立，自动调查正在查
+	casefiletest.CreateBudgetIncident(t, old, "inc-done") // 旧版已经查完
 	putBudget(t, old, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, old, analysisAuto("medium", "auto"))
 	written := time.Now().UTC().Add(-30 * time.Second).Truncate(time.Second)
@@ -63,7 +64,7 @@ func TestUpgrade_AnalysisInterrupted(t *testing.T) {
 // 已经恢复的、开立太久的不再为它查
 func TestResume_QueuedForLongStillInvestigated(t *testing.T) {
 	ctx := context.Background()
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	now := time.Now().UTC().Truncate(time.Second)
 	for id, x := range map[string]struct {
 		ago   time.Duration

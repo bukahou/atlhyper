@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -29,10 +31,10 @@ func (r *recordingComplete) Complete(ctx context.Context, req *ai.CompleteReques
 
 // 深度分析、复盘起草、后台摘要按设置的语言写：语言那一行在用户消息末尾，系统提示词逐字不变；读不到设置时按中文写
 func TestWritingLanguageFollowsSetting(t *testing.T) {
-	analysis := func(src WritingLanguageSource) *ai.AnalyzeRequest {
+	analysis := func(src casefile.WritingLanguageSource) *ai.AnalyzeRequest {
 		svc := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-		e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, &historyReportRepo{}, svc)
-		e.SetAnalysisToolPolicy(2, allowAll)
+		e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, svc)
+		e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
 		if src != nil {
 			e.SetWritingLanguage(src)
 		}
@@ -57,8 +59,8 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 	}
 
 	pm := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(sandboxIncident(), &historyReportRepo{}, pm)
-	e.SetAnalysisToolPolicy(2, allowAll)
+	e := NewEnricher(casefiletest.SandboxIncident(), &casefiletest.HistoryReportRepo{}, pm)
+	e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
 	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
@@ -68,7 +70,7 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 	}
 
 	bg := &recordingComplete{mockAIService: newMockAIService(throttleSummary)}
-	e = NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, nil, bg)
+	e = NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, nil, bg)
 	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
 	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {
 		t.Fatal(err)

@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"testing"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 开立时只有一个弱信号：开立这次不调模型，时间线记一条 weak_signal（再来一次开立也只记一条）；之后的升级照常查
 func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	bt, repo, svc, _ := linkedTrigger(map[string]string{})
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: aiops.TriggerIncidentCreated, WeakOpening: true})
@@ -24,7 +26,7 @@ func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
 	if err := json.Unmarshal([]byte(repo.added[0].Detail), &d); err != nil || d.Reason != aiops.InvestigationSkipWeakSignal {
 		t.Errorf("weak_signal：%+v %v", d, err)
 	}
-	if got := timelineText(repo.added[0]); got != "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查" {
+	if got := casefile.TimelineText(repo.added[0]); got != "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查" {
 		t.Errorf("给模型的时间线：%q", got)
 	}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerStateEscalated})
@@ -35,7 +37,7 @@ func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
 
 // 对照：开立时不是只有一个弱信号的（硬信号、两个信号，引擎不标）照常查
 func TestBackgroundTrigger_NotWeakOpeningInvestigated(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	bt, repo, svc, _ := linkedTrigger(map[string]string{})
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
@@ -45,7 +47,7 @@ func TestBackgroundTrigger_NotWeakOpeningInvestigated(t *testing.T) {
 
 // 引擎发来的建事件带着 WeakOpening：交进队列的触发也带着（别的变化不带）
 func TestOnIncidentTransition_CarriesWeakOpening(t *testing.T) {
-	e := NewEnricher(&mockIncidentRepo{}, &reportsByIncident{}, newMockAIService("{}"))
+	e := NewEnricher(&casefiletest.MockIncidentRepo{}, &casefiletest.ReportsByIncident{}, newMockAIService("{}"))
 	bt := &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 4)}
 	e.bgTrigger = bt
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-1", Severity: "medium", WeakOpening: true})

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -13,8 +14,8 @@ import (
 // 通道分开（分析 / 复盘），经由这起事件
 func TestAnalysisActorSystemWhenAuto(t *testing.T) {
 	newE := func(svc *recordingAIService) *Enricher {
-		e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, &historyReportRepo{}, svc)
-		e.SetAnalysisToolPolicy(2, allowAll)
+		e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, svc)
+		e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
 		return e
 	}
 	auto := &recordingAIService{mockAIService: newMockAIService(`{}`)}
@@ -36,8 +37,8 @@ func TestAnalysisActorSystemWhenAuto(t *testing.T) {
 
 	for name, by := range map[string]*toolbase.Actor{"自动起草": nil, "手动起草": &bob} {
 		svc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-		e := NewEnricher(sandboxIncident(), &historyReportRepo{}, svc)
-		e.SetAnalysisToolPolicy(2, allowAll)
+		e := NewEnricher(casefiletest.SandboxIncident(), &casefiletest.HistoryReportRepo{}, svc)
+		e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
 		if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, by); err != nil {
 			t.Fatal(err)
 		}

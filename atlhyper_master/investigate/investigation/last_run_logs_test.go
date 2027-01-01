@@ -12,6 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/atlhyper_master/store/database"
@@ -53,12 +55,12 @@ func (p *promptKeeper) Complete(ctx context.Context, req *ai.CompleteRequest) (*
 // quickLookOn 事件的 Pod 是 api-abc：读好日志、写一次初步看法，给出交给模型的材料
 func quickLookOn(t *testing.T, tools *fakeTools, containers ...cluster.PodContainerDetail) string {
 	t.Helper()
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	svc := &promptKeeper{mockAIService: newMockAIService(throttleSummary)}
-	e := NewEnricher(&mockIncidentRepo{incident: inc, timeline: makeTestTimeline(),
-		entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"}}}, nil, svc)
-	e.SetStore(&snapshotStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{podWith("default", "api-abc", containers...),
-		podWith("default", "web-1", cluster.PodContainerDetail{Name: "web"}), podWith("default", "web-2", cluster.PodContainerDetail{Name: "web"})}}})
+	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: inc, Timeline: casefiletest.MakeTestTimeline(),
+		Entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"}}}, nil, svc)
+	e.SetStore(&casefiletest.SnapshotStore{Snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{casefiletest.PodWith("default", "api-abc", containers...),
+		casefiletest.PodWith("default", "web-1", cluster.PodContainerDetail{Name: "web"}), casefiletest.PodWith("default", "web-2", cluster.PodContainerDetail{Name: "web"})}}})
 	e.SetAnalysisToolPolicy(2, func(p string) bool { return p == toolkit.PermPodLogsRead })
 	e.SetTools(tools)
 	if _, err := e.SummarizeBackground(t.Context(), inc.ID, aiops.TriggerIncidentCreated); err != nil {
@@ -85,7 +87,7 @@ func TestQuickLook_LastRunLogs(t *testing.T) {
 	if !strings.Contains(got, untrusted.Wrap("容器日志", "Pod default/api-abc 的容器 app，上一次运行最后的日志：\nstarting\n"+why)) {
 		t.Error("日志要当外来的文字包起来")
 	}
-	if len(tools.asked) != 1 || tools.asked[0]["action"] != "get_logs" || tools.asked[0]["previous"] != true || tools.asked[0]["container"] != "app" || tools.asked[0]["tail_lines"] != float64(lastRunLines) {
+	if len(tools.asked) != 1 || tools.asked[0]["action"] != "get_logs" || tools.asked[0]["previous"] != true || tools.asked[0]["container"] != "app" || tools.asked[0]["tail_lines"] != float64(casefile.LastRunLines) {
 		t.Errorf("读的是上一次运行的末尾几行：%v", tools.asked)
 	}
 	if tools.caller.Channel != toolbase.ChannelAnalysis || tools.caller.Allow == nil || !tools.caller.Allow(toolkit.PermPodLogsRead) {
@@ -96,7 +98,7 @@ func TestQuickLook_LastRunLogs(t *testing.T) {
 // 日志太长只留末尾；没读到、读不到都写明，不当成没有日志
 func TestQuickLook_LastRunLogsUnread(t *testing.T) {
 	long := quickLookOn(t, &fakeTools{answer: func(map[string]any) (string, error) { return strings.Repeat("noise\n", 2000) + "the last line", nil }}, exited("Error", 5))
-	if !strings.Contains(long, "the last line") || strings.Count(long, "noise") > maxLastRunRunes {
+	if !strings.Contains(long, "the last line") || strings.Count(long, "noise") > casefile.MaxLastRunRunes {
 		t.Error("留末尾")
 	}
 	if got := quickLookOn(t, &fakeTools{answer: func(map[string]any) (string, error) { return "", errors.New("agent offline") }}, exited("Error", 5)); !strings.Contains(got, "没读到，不是没有日志") {
@@ -107,12 +109,12 @@ func TestQuickLook_LastRunLogsUnread(t *testing.T) {
 	}
 }
 
-// 读日志一直不回：最多等 lastRunLogsTimeout，初步看法照样写
+// 读日志一直不回：最多等 LastRunLogsTimeout，初步看法照样写
 func TestQuickLook_LastRunLogsNeverAnswer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		began := time.Now()
 		got := quickLookOn(t, &fakeTools{}, exited("OOMKilled", 2))
-		if waited := time.Since(began); waited > lastRunLogsTimeout || !strings.Contains(got, "没读到，不是没有日志") {
+		if waited := time.Since(began); waited > casefile.LastRunLogsTimeout || !strings.Contains(got, "没读到，不是没有日志") {
 			t.Errorf("等了 %v", waited)
 		}
 	})

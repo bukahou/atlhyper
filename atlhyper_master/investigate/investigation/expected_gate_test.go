@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -15,7 +16,7 @@ func planned(now time.Time) *aiops.ExpectedInterruption {
 
 // 计划内的中断从开立到关闭都不调模型、时间线只记一条；转成正常故障时按平时的规则查一次，之后的升档照常判
 func TestExpected_InvestigatedOnceWhenOverdue(t *testing.T) {
-	inc := makeTestIncident()
+	inc := casefiletest.MakeTestIncident()
 	bt, repo, svc, e := linkedTrigger(map[string]string{})
 	bt.queue = make(chan triggerEvent, 16)
 	e.bgTrigger = bt
