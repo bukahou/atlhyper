@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/notifier/alert"
+	"AtlHyper/atlhyper_master/notify/notifier/routing"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/notifier/routing"
 )
 
 // outlineCase 一种配置；接收人按先后编号 1、2、3……

@@ -5,10 +5,10 @@ package query
 import (
 	"errors"
 
+	"AtlHyper/atlhyper_master/notify/notifier/channel"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/model/convert"
-	"AtlHyper/atlhyper_master_v2/notifier/channel"
 )
 
 // receiverStates 每个接收人现在收不收得到。配没配齐问的是真正发送时用的那一个（channel.NewReceiverNotifier）

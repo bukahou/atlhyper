@@ -2,9 +2,9 @@ package atlhyper_master_v2
 
 import (
 	"AtlHyper/atlhyper_master/detect/aiops/expected"
+	"AtlHyper/atlhyper_master/notify/notifier/pipeline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 )
 
 // interruptionSources 计划内的中断从哪几种来源认：人设的维护时段（盖住的范围更大，先问）；策略只能停旧起新的发布

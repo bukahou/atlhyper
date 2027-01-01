@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master/notify/notifier/channel/channeltest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master_v2/notifier/channel/channeltest"
 )
 
 // mailRig 配了发件服务器（假的，收下的信看得到）的主控

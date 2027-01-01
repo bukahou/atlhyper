@@ -9,10 +9,10 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/auth/externallogin"
+	"AtlHyper/atlhyper_master/notify/notifier/channel"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/notifier/channel"
 )
 
 // 规格里的权限枚举与权限表一致（前端的权限类型由规格生成）

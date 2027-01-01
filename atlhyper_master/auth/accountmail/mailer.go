@@ -8,8 +8,8 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 
+	"AtlHyper/atlhyper_master/notify/notifier/channel"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/notifier/channel"
 	"AtlHyper/common/logger"
 )
 

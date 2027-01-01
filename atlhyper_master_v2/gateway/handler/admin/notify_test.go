@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/notify/notifier"
+	"AtlHyper/atlhyper_master/notify/notifier/channel"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/notifier"
-	"AtlHyper/atlhyper_master_v2/notifier/channel"
 )
 
 // 占位凭据：不是任何真实系统的地址或密码

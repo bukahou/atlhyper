@@ -3,9 +3,9 @@
 package query
 
 import (
+	"AtlHyper/atlhyper_master/notify/notifier/alert"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"context"
 	"encoding/json"
 	"fmt"

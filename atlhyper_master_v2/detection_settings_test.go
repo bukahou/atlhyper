@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
+	"AtlHyper/atlhyper_master/notify/notifier/pipeline"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 )
 
 // remembered 读过一次就记着，直到 forget
