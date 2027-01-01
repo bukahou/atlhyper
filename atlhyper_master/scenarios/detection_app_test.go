@@ -70,6 +70,8 @@ type sceneApp struct {
 	rps, swing, medianMs, spread, failing float64
 	// 出了事的变化
 	rate, slower, fails, logErrors, heap change
+	// pool 数据库连接池：大于 0 = 用到上限、还有请求在排队；nil = 没有连接池
+	pool change
 	// oneSlow 其中一个副本慢几倍；usage 每个容器用了多少内存（MiB）；waits 它调用的服务变慢时，它的请求也跟着多等
 	oneSlow, usage change
 	// ops 分接口的服务：各接口各有快慢与失败率；空 = 不分

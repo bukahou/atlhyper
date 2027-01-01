@@ -47,7 +47,7 @@ func UsualSigma(metric string, ema, variance float64) float64 {
 	return math.Max(math.Sqrt(math.Max(variance, 0)), usualSigmaFloor(metric, ema))
 }
 
-// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志、协程数与堆）：比平时低是在好转，不算异常。
+// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志、协程数与堆、占满的连接池）：比平时低是在好转，不算异常。
 // 协程数与堆是各 Pod 合起来的，副本少了、刚重启过都会低。
 // 坏得久了，坏的那段会被学成平时，修好之后回到正常就是「比平时低」
 func OnlyHigherIsWorse(metric string) bool { return metricSpecs[metric].onlyHigherIsWorse }

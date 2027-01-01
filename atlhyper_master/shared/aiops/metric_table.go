@@ -45,8 +45,9 @@ var metricSpecs = map[string]metricSpec{
 	},
 	MetricDBPoolSaturated: {
 		source: SourceRuntime, signal: SignalRuntime, label: "数据库连接池占满",
-		limit:   1, // 个数：有一个连接池占满（在用到上限且有请求排队）就是异常，不看平时
-		weights: metricWeights{"service": {0.10, ChannelStatistical}},
+		onlyHigherIsWorse: true, // 占满得久了会被学成平时，松开之后回到 0 不是坏事
+		limit:             1,    // 个数：有一个连接池占满（在用到上限且有请求排队）就是异常，不看平时
+		weights:           metricWeights{"service": {0.10, ChannelStatistical}},
 	},
 
 	// 日志：错误条数按服务、按整个集群各算一份
