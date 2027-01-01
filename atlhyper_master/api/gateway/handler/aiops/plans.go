@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// PlansHandler 方案（A1）：列表、详情、批准并执行、只要方案
+// PlansHandler 方案：列表、详情、批准并执行、只要方案
 type PlansHandler struct {
 	planner actions.Planner // nil = 方案功能没有接上（列表为空，写操作 404）
 }

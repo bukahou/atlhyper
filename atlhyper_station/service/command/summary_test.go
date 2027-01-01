@@ -456,7 +456,7 @@ func TestSummarizeList_GenericUnknownKind(t *testing.T) {
 	}
 }
 
-// A4：AI 只拿到重启次数、拿不到退出原因时会编造原因（实测 5 条全错）。
+// AI 只拿到重启次数、拿不到退出原因时会编造原因（实测 5 条全错）。
 // Pod 列表摘要要带上「最近一次退出」：所有容器里 finishedAt 最晚的 lastState.terminated
 func TestSummarizeList_PodLastExit(t *testing.T) {
 	pod := func(name string, statuses ...map[string]interface{}) map[string]interface{} {

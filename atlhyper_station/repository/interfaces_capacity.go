@@ -7,7 +7,7 @@ import (
 	"AtlHyper/model/metrics"
 )
 
-// CapacityQueryRepository 容量（S6）的两份原料：每天的最大用量、各容器的实际用量
+// CapacityQueryRepository 容量的两份原料：每天的最大用量、各容器的实际用量
 type CapacityQueryRepository interface {
 	VolumeNowRepository
 	// CapacityDaily 节点内存、节点各分区与 PVC 每天的最大用量（回看 since）

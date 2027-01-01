@@ -28,7 +28,7 @@ const (
 	TimelineSeverityRaised = "severity_raised"
 	// TimelineSeverityCapped 严重度被封顶（风险已到更高一档）；Detail 为 SeverityCap 的 JSON，每起事件一条。展示条目的种类与它同名
 	TimelineSeverityCapped = "severity_capped"
-	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
+	// 处理流程：Detail 是 OwnerChangeDetail 的 JSON
 	TimelineClaimed   = "claimed"
 	TimelineHandedOff = "handed_off"
 	TimelineReleased  = "released"

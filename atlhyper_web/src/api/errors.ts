@@ -1,5 +1,5 @@
 /**
- * 错误合并（S4）：同一种错误（服务 + 错误类型 + 出错的操作）合成一条。类型由 api/openapi.yaml 生成。
+ * 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import type { TimeRangeParams } from "@/lib/time-range";

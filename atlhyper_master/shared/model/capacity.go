@@ -1,4 +1,4 @@
-// 容量（S6）：什么东西多久会用完；申请的资源和实际用的差多少
+// 容量：什么东西多久会用完；申请的资源和实际用的差多少
 package model
 
 // 这里是两部分共用的参数、页面顶上的数与错误；预测在 capacity_forecast.go，申请与实际在 capacity_rightsizing.go

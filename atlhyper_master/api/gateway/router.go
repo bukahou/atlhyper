@@ -115,22 +115,22 @@ func (r *Router) SetConversationRetention(d time.Duration) { r.conversationReten
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 
-// SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
+// SetAutonomy 注入档位设置；nil = 档位接口返回 404
 func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
 func (r *Router) SetWritingLanguage(w settingsHandler.WritingLanguageSettings) { r.writing = w }
 
-// SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
+// SetConditions 注入告警条件；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
 
 // SetDetectors 注入自带检测的开关；nil = 接口 404
 func (r *Router) SetDetectors(d detectorswitch.Switches) { r.detectors = d }
 
-// SetProfiles 注入按需剖析（S3）；nil = 接口 404
+// SetProfiles 注入按需剖析；nil = 接口 404
 func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
 
-// SetCapacity 注入容量（S6）；nil = 接口 404
+// SetCapacity 注入容量；nil = 接口 404
 func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 
 // SetCodeChanges 注入代码改动；nil = 接口 404
@@ -142,7 +142,7 @@ func (r *Router) SetCodeSources(c codeHandler.CodeSources) { r.codeSources = c }
 // SetCodeLocate 出错的地方到代码、片段、提交、修改历史
 func (r *Router) SetCodeLocate(c codeHandler.CodeLocate) { r.codeLocate = c }
 
-// SetErrorGroups 注入错误合并（S4）；nil = 接口 404
+// SetErrorGroups 注入错误合并；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetPlatformHealth 注入集群底层的判断；nil = 接口 404
@@ -151,7 +151,7 @@ func (r *Router) SetPlatformHealth(p infraHandler.PlatformHealth) { r.platform =
 // SetEnvironment 注入环境体检；nil = 接口 404
 func (r *Router) SetEnvironment(c envcheck.Checker) { r.environment = c }
 
-// SetProbes 注入外部探测（S1）；nil = 接口 404
+// SetProbes 注入外部探测；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
 
 // SetPrograms 注入成员连着的外部程序（允许页、已连接的程序）；visibleTo 每一级经 MCP 看得到哪几样，没打开 MCP 入口时为 nil
@@ -165,7 +165,7 @@ func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
 // SetMachines 注入不在 K8s 里的机器的登记
 func (r *Router) SetMachines(m infraHandler.MachineOps) { r.machines = m }
 
-// SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
+// SetPostmortems 注入复盘；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
 
 // SetNewUsuals 注入「就当新的平时」（可选；没有时 404）
@@ -174,7 +174,7 @@ func (r *Router) SetNewUsuals(n aiopsHandler.NewUsuals) { r.newUsuals = n }
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 
-// SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
+// SetPodMetrics 注入 Pod 的资源曲线；nil = 接口 404
 func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 
 // SetAgentQueries 注入全 Master 共用的查询执行器；nil = 可观测各页自己用一个

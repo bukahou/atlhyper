@@ -11,7 +11,7 @@ import (
 )
 
 // initDefaultAIModels 初始化默认 AI 模型列表
-// 逐行 INSERT OR IGNORE（用户 2026-10-12 裁定 D2）：每次启动补齐缺失的内置模型，
+// 逐行 INSERT OR IGNORE：每次启动补齐缺失的内置模型，
 // 已有行（含用户改过的）不动。依赖 UNIQUE(provider, model)。
 func initDefaultAIModels(db *sql.DB) error {
 	now := portable.UTCStamp(time.Now())

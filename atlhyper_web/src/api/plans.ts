@@ -1,5 +1,5 @@
 /**
- * 方案（A1）：一个具体改动，经人批准后由 AtlHyper 执行并观察，没达标自动改回去。类型由 api/openapi.yaml 生成。
+ * 方案：一个具体改动，经人批准后由 AtlHyper 执行并观察，没达标自动改回去。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { get, post } from "./request";

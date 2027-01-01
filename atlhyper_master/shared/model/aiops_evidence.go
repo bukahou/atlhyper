@@ -126,7 +126,7 @@ type EvidenceRow struct {
 	Tone  Tone     `json:"tone"`
 }
 
-// EvidenceWhy 一句判断：规则生成（source = rules）；C4 有调查结果时改用调查里的那条（source = investigation）
+// EvidenceWhy 一句判断：规则生成（source = rules）；有调查结果时改用调查里的那条（source = investigation）
 type EvidenceWhy struct {
 	Tone   Tone   `json:"tone"`
 	Phrase Phrase `json:"phrase"`

@@ -2,7 +2,7 @@ package command
 
 import "time"
 
-// WriteGuard 一次写操作的护栏，由执行方在真正写的那一步自己核对（G9：不假设上游核对过，也不假设只来一次）
+// WriteGuard 一次写操作的护栏，由执行方在真正写的那一步自己核对（不假设上游核对过，也不假设只来一次）
 type WriteGuard struct {
 	// CommandID 指令号：与改动同一次写入记在对象的注解上。对象上已是它 = 这条已经写过，不再写
 	CommandID string

@@ -32,7 +32,7 @@ func newGateway(cfg *config.AppConfig, modules moduleParts, services servicePart
 		return nil, nil, err
 	}
 
-	// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
+	// 事件处理流程：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
 	incidentFlow := incidentflow.NewIncidentFlow(modules.db.IncidentOwners, modules.db.AIOpsIncident, modules.db.User, func(role int) bool {
 		return middleware.Allowed(role, middleware.PermIncidentManage)
 	})

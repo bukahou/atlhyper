@@ -121,7 +121,7 @@ var writeActions = map[string]bool{
 	ActionCordon:      true,
 	ActionUncordon:    true,
 	ActionUpdateImage: true,
-	// 方案（A1）下发的改资源同样会改动集群，变更时间线要看得到
+	// 方案下发的改资源同样会改动集群，变更时间线要看得到
 	ActionSetResources: true,
 }
 

@@ -161,7 +161,7 @@ func TestResourceInsight_OtherKindsAndMissing(t *testing.T) {
 	}
 }
 
-// E20：在跑的 Job 对照进行中的事件（开始时间相差 15 分钟以内的点名）、比平时慢一倍以上的说出来
+// 在跑的 Job 对照进行中的事件（开始时间相差 15 分钟以内的点名）、比平时慢一倍以上的说出来
 func TestResourceInsight_JobAgainstIncidents(t *testing.T) {
 	now := time.Date(2026, 12, 2, 14, 30, 0, 0, time.UTC)
 	start := now.Add(-62 * time.Minute)

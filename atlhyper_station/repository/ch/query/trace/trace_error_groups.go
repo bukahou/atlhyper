@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// trace_error_groups.go — 错误合并（S4）
+// trace_error_groups.go — 错误合并
 //
 // 同一种错误 = 服务（服务名、命名空间、环境）+ 错误类型 + 出错的操作 + 调的是谁。错误类型取 span 上第一个异常事件的 exception.type，
 // 没有时取同一段日志记录里的（TraceId + SpanId 相同、带 exception.*、WARN 及以上；errorLogsSubquery，按 TraceId, SpanId 聚合后

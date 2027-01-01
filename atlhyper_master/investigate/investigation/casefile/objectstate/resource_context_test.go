@@ -248,7 +248,7 @@ func TestResourceSections_InMessageNotSystem(t *testing.T) {
 	}
 }
 
-// A2：相似历史事件按根因实体查询，必须排除当前事件本身（曾把自己当成「相同 ID 的历史事件」）
+// 相似历史事件按根因实体查询，必须排除当前事件本身（曾把自己当成「相同 ID 的历史事件」）
 func TestExcludeIncident(t *testing.T) {
 	list := []*database.AIOpsIncident{{ID: "inc-cur"}, {ID: "inc-old-001"}, {ID: "inc-old-002"}}
 	got := ExcludeIncident(list, "inc-cur")

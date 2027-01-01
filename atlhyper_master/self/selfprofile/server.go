@@ -1,4 +1,4 @@
-// Package selfprofile Master 自己的剖析端口：只开 net/http/pprof 的几个地址，给 Agent 按需抓取（S3，AtlHyper 自己先接入）。
+// Package selfprofile Master 自己的剖析端口：只开 net/http/pprof 的几个地址，给 Agent 按需抓取（AtlHyper 自己先接入）。
 //
 // 单独一个端口、单独一个路由表（不挂在默认的 DefaultServeMux 上，也不经网关）：
 // 剖析里有函数名与代码结构，只该让集群内的 Agent 连到（网络策略只放 Agent），⛔ 不对外暴露。

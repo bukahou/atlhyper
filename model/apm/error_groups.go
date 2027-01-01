@@ -2,7 +2,7 @@ package apm
 
 import "time"
 
-// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作 + 调的是谁」分组计数，
+// error_groups.go 错误合并的查询结果：Agent 按「服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作 + 调的是谁」分组计数，
 // Master 据此算指纹与状态。
 //
 // 错误类型取 span 上异常事件的 exception.type；没有时取同一段日志记录里的；都没有为空串（仍按服务与操作分开）。

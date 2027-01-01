@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一个 K8s 对象最近 30 天的变更（C5：发布、扩缩容、改配置、定时任务、AtlHyper 下发的操作）。资源抽屉与服务详情共用。
+ * 一个 K8s 对象最近 30 天的变更（发布、扩缩容、改配置、定时任务、AtlHyper 下发的操作）。资源抽屉与服务详情共用。
  */
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";

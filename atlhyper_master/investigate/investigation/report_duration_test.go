@@ -33,7 +33,7 @@ func (d *durationAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest)
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil
 }
 
-// A6：报告耗时曾恒为 0.0s（保存报告时没写 DurationMs）
+// 报告耗时曾恒为 0.0s（保存报告时没写 DurationMs）
 func TestReports_RecordLLMDuration(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &casefiletest.CaptureReportRepo{}

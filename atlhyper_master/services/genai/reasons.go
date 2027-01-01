@@ -9,7 +9,7 @@ import (
 )
 
 // reasonOfErrorType error.type → 出错原因。error.type 是低基数的枚举值：AtlHyper 自己记的是 llm.ErrorKind，
-// 别的服务按约定常记 HTTP 状态码或错误类名。只按枚举值与状态码区间归类，⛔ 不看错误文字（G1）
+// 别的服务按约定常记 HTTP 状态码或错误类名。只按枚举值与状态码区间归类，⛔ 不看错误文字
 func reasonOfErrorType(t string) string {
 	switch t {
 	case "rate_limited", "rate_limit", "RateLimitError":

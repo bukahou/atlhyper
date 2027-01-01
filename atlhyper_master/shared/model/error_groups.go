@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/codeframe"
 )
 
-// 错误合并（S4）：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
+// 错误合并：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
 
 // ErrorCodeWindow 错误详情「这段代码最近的改动」看这一回开始后的多长（查代码改动时再往前多找发布）
 const ErrorCodeWindow = time.Hour

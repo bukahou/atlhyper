@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// SearchHandler ⌘K 搜索（C7）
+// SearchHandler ⌘K 搜索
 type SearchHandler struct {
 	svc service.QuerySearch
 }

@@ -16,7 +16,7 @@ import (
 const TracerName = "AtlHyper/atlhyper_master_v2/ai"
 
 // tracedClient 每次问模型记一段 chat（OpenTelemetry 大模型约定）：用量、停止原因、失败类别。
-// 五家共用这一处（G11：通用的契约在通用层），各家适配层不各自埋点。
+// 五家共用这一处（通用的契约在通用层），各家适配层不各自埋点。
 // 没有配置导出时全局的 tracer 是空实现，段不会被记录
 type tracedClient struct {
 	inner    LLMClient

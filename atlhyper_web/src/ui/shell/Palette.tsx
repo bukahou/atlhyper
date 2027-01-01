@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
+ * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索）、跳转到页面。
  * 输入的字正好是某一页的名字时默认选中那一页，对上某个对象的名字时选那个对象，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
  */
 import { ObjectTile } from "@/ui/identity/ObjectTile";

@@ -2,7 +2,7 @@ package origin
 
 import "AtlHyper/atlhyper_master/code/codehost"
 
-// 「新引入」看哪几行（D5）：自己代码的前 StackFrames 帧，各取出错那一行前后 LinesAround 行，取其中最新的改动
+// 「新引入」看哪几行：自己代码的前 StackFrames 帧，各取出错那一行前后 LinesAround 行，取其中最新的改动
 const (
 	StackFrames = 3
 	LinesAround = 3

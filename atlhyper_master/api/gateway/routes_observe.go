@@ -15,9 +15,9 @@ func (r *Router) registerObserveRoutes(nodeMetricsH *observeHandler.NodeMetricsH
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations/latency", handler.WithFromTo(observeH.OperationLatency))
-	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
+	// AI 应用：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
-	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
+	// 服务的运行时：服务自己上报的运行时指标，聚合值（0 级）
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/runtime/{namespace}/{service}", observeH.ServiceRuntime)
 	r.agentRoute(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))
 	r.agentRoute(mPost, pLogsRead, "/api/v2/observe/logs/query", observeH.LogsQuery) // 查询条件放请求体

@@ -1,4 +1,4 @@
-// 告警条件（A5）：用户定的线，过了线（并持续一段时间）就开立一起事件，之后和系统发现的事件走同一套流程
+// 告警条件：用户定的线，过了线（并持续一段时间）就开立一起事件，之后和系统发现的事件走同一套流程
 package model
 
 import (
@@ -13,7 +13,7 @@ import (
 	"AtlHyper/model/command"
 )
 
-// 条件看什么：指标（快照里的当前值）、从外面探测（S1）、某一种错误（S4 的指纹）
+// 条件看什么：指标（快照里的当前值）、从外面探测、某一种错误（错误合并的指纹）
 const (
 	ConditionSourceMetric     = "metric"
 	ConditionSourceProbe      = "probe"

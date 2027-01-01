@@ -87,7 +87,7 @@ export async function getIncidentInvestigation(id: string, signal?: AbortSignal)
   return { ...data, moments: data.moments ?? [], queuedBehind: data.queuedBehind ?? 0 }; // 换版那一会儿旧版主控没有这两项
 }
 
-/** 事件的处理人（A3） */
+/** 事件的处理人 */
 export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
 export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
 

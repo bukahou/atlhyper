@@ -13,7 +13,7 @@ import (
 // 白名单最多 20 条，每条很短
 const maxAutonomyBody = 16 << 10
 
-// AutonomyHandler 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」（A2）
+// AutonomyHandler 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
 type AutonomyHandler struct {
 	svc actions.AutonomySettings // nil = 没有接上（返回 404）
 }

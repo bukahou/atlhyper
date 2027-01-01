@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// A7：证据规则须覆盖全部三个 AI 角色（A5 只覆盖了对话；后台分析实测仍按 Pod 名称推测原因，
+// 证据规则须覆盖全部三个 AI 角色（原来只覆盖了对话；后台分析实测仍按 Pod 名称推测原因，
 // 并把 AIOps 状态变化写成「健康检查失败」）
 func TestAllRolePrompts_ShareEvidenceRules(t *testing.T) {
 	prompts := map[string]string{
@@ -27,7 +27,7 @@ func TestAllRolePrompts_ShareEvidenceRules(t *testing.T) {
 	}
 }
 
-// A10：Pod 容器状态作为证据段落进入后台分析的用户消息（为空时不出现）
+// Pod 容器状态作为证据段落进入后台分析的用户消息（为空时不出现）
 func TestBackgroundPrompt_IncludesPodStates(t *testing.T) {
 	with := BuildBackgroundPrompt(&IncidentPromptContext{PodStates: "ns/pod/a:\n  容器 app: 当前 waiting(CrashLoopBackOff) | 重启 5 次 | 上次退出: Error\n"})
 	if !strings.Contains(with.User, "## Pod 容器状态") || !strings.Contains(with.User, "上次退出: Error") {

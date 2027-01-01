@@ -1,5 +1,5 @@
 /**
- * 系统自带的检测（A5）：和平时比、容器出问题、Agent 失联 —— 开没开与怎么判（参数只读）。类型由 api/openapi.yaml 生成。
+ * 系统自带的检测：和平时比、容器出问题、Agent 失联 —— 开没开与怎么判（参数只读）。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { get, put } from "./request";

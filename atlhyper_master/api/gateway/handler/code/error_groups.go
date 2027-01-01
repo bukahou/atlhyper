@@ -21,7 +21,7 @@ const (
 	errorsAlignTo       = 30 * time.Second
 )
 
-// ErrorGroupsHandler 错误合并（S4）的三个接口
+// ErrorGroupsHandler 错误合并的三个接口
 type ErrorGroupsHandler struct {
 	svc errorgroups.ErrorGroups // nil = 没有接上（404）
 	now func() time.Time

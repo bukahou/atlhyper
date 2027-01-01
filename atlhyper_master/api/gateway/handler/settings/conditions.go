@@ -14,7 +14,7 @@ import (
 
 const maxConditionBody = 8 << 10
 
-// ConditionsHandler 告警条件（A5）：列表（带「现在」一列）、新建、修改、删除
+// ConditionsHandler 告警条件：列表（带「现在」一列）、新建、修改、删除
 type ConditionsHandler struct {
 	svc alertcond.Conditions // nil = 没有接上（列表为空，写操作 404）
 }

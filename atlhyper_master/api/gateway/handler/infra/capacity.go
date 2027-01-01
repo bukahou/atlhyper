@@ -12,7 +12,7 @@ import (
 	"AtlHyper/model/command"
 )
 
-// CapacityHandler 基础设施 · 容量（S6）
+// CapacityHandler 基础设施 · 容量
 type CapacityHandler struct {
 	svc capacity.Capacity // nil = 没有接上（返回 404）
 }

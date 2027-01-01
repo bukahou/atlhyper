@@ -14,7 +14,7 @@ import (
 // 抓取请求只有几个短字段
 const maxProfileBody = 4 << 10
 
-// ProfilesHandler 服务详情「剖析」页签（S3）
+// ProfilesHandler 服务详情「剖析」页签
 type ProfilesHandler struct {
 	svc profiles.Profiles // nil = 没有接上（返回 404）
 }

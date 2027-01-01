@@ -15,7 +15,7 @@ import (
 // optionalSignalsWindow 运行时指标与大模型调用的自检看多久（服务 15 秒报一次运行时指标；大模型调用按需）
 const optionalSignalsWindow = "1 HOUR"
 
-// VerifyOptionalSignals 运行时指标（S2）与大模型调用（S5）的自检。
+// VerifyOptionalSignals 运行时指标与大模型调用的自检。
 //
 // 这两类只有接入了的服务才有，「没有」不算采集断了，所以只记在哪些统一名、几个服务上收到了，
 // 不报错；查询失败才告警（查不了就说不出有没有）。

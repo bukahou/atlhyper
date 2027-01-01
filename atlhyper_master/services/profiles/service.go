@@ -1,7 +1,7 @@
-// Package profiles 按需剖析（S3）：哪些 Pod 能抓、下发抓取、解析成树与「占得最多的」、存 30 天。
+// Package profiles 按需剖析：哪些 Pod 能抓、下发抓取、解析成树与「占得最多的」、存 30 天。
 //
 // 抓取经 Agent：Agent 只连指令里那个 Pod 自己的地址与名为 pprof 的容器端口；这里先按快照核对
-// Pod 属于这个服务且有剖析端口，再下发（两边各自守门，G9）。
+// Pod 属于这个服务且有剖析端口，再下发（两边各自守门）。
 package profiles
 
 import (

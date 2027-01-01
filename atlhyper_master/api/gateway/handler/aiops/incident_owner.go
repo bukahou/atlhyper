@@ -15,7 +15,7 @@ import (
 // 转交留言的上限
 const maxHandoffNote = 500
 
-// IncidentOwnerHandler 事件的认领、转交、放手（A3）
+// IncidentOwnerHandler 事件的认领、转交、放手
 type IncidentOwnerHandler struct {
 	flow incidentflow.Owners // nil = 处理流程没有接上（写操作 404）
 }

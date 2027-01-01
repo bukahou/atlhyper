@@ -2,7 +2,7 @@
 // 状态码与证书到期时间，以 OpenTelemetry 指标发给采集器（进 ClickHouse，与其它信号一样查）。
 //
 // 只打路由资源（HTTPRoute / Ingress）里出现的域名：Master 上的配置只能改路径、期望与间隔，
-// 不能添加任意地址 —— Agent 不被当成任意地址的代理（G9）。
+// 不能添加任意地址 —— Agent 不被当成任意地址的代理。
 package probe
 
 import (
@@ -168,7 +168,7 @@ func ms(from, to time.Time) float64 {
 	return float64(to.Sub(from).Microseconds()) / 1000
 }
 
-// Probe 见 Prober。地址用 url.URL 组装（G10），host 与 path 已由目标合成那一步校验过
+// Probe 见 Prober。地址用 url.URL 组装，host 与 path 已由目标合成那一步校验过
 func (p *httpProber) Probe(ctx context.Context, scheme, host, path string) Result {
 	res := Result{Host: host, Scheme: scheme, Path: path, At: p.now()}
 	// 路径里可能带查询串：先按地址解析，再把路径与查询分别放进 url.URL（直接放进 Path 会把 ? 转义成 %3F）
@@ -219,7 +219,7 @@ func (p *httpProber) Probe(ctx context.Context, scheme, host, path string) Resul
 	return res
 }
 
-// classify 失败的类别：先按 Go 的错误类型，认不出时按走到了哪一段（⛔ 不比较错误文字，G1）
+// classify 失败的类别：先按 Go 的错误类型，认不出时按走到了哪一段（⛔ 不比较错误文字）
 func classify(err error, m marks) string {
 	var dnsErr *net.DNSError
 	var certErr *tls.CertificateVerificationError

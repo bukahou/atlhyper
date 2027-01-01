@@ -1,5 +1,5 @@
 /**
- * 按需剖析（S3）：能抓的 Pod、抓一次、列表、一次的内容。类型由 api/openapi.yaml 生成。
+ * 按需剖析：能抓的 Pod、抓一次、列表、一次的内容。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { get, post } from "./request";
