@@ -8,7 +8,7 @@ import type { NotifyReceiverProblemKey } from "@/types/i18n-notify";
 import type { NotifyReceiver, NotifyReceiverType } from "@/types/notify";
 
 /** 表单里正在编辑的接收人。两种类型的字段都留着：切换类型时已填的内容不丢 */
-interface ReceiverFormDraft {
+export interface ReceiverFormDraft {
   name: string;
   type: NotifyReceiverType;
   enabled: boolean;
@@ -35,22 +35,27 @@ export function receiverFormFrom(editing: NotifyReceiver | null): ReceiverFormDr
  * Webhook 地址在新建时必填；编辑时已配置过就可以留空（保持原值）。
  */
 export function receiverFormProblems(draft: ReceiverFormDraft, editing: NotifyReceiver | null): NotifyReceiverProblemKey[] {
-  const problems: NotifyReceiverProblemKey[] = [];
-  if (draft.name.trim() === "") problems.push("nameRequired");
+  return [...(draft.name.trim() === "" ? (["nameRequired"] as const) : []), ...channelProblems(draft, editing)];
+}
 
-  if (draft.type === "slack") {
-    const webhookAlreadySet = editing?.slack?.webhookConfigured === true;
-    if (draft.webhookUrl.trim() === "" && !webhookAlreadySet) problems.push("webhookRequired");
-    return problems;
+/** 这一种渠道自己要填的填了没有。每一种各写各的，规格里多出一种而这里没写时过不了类型检查 */
+function channelProblems(draft: ReceiverFormDraft, editing: NotifyReceiver | null): NotifyReceiverProblemKey[] {
+  switch (draft.type) {
+    case "slack":
+      return draft.webhookUrl.trim() === "" && editing?.slack?.webhookConfigured !== true ? ["webhookRequired"] : [];
+    case "email":
+      return draft.recipients.length === 0 ? ["recipientsRequired"] : [];
   }
-
-  if (draft.recipients.length === 0) problems.push("recipientsRequired");
-  return problems;
 }
 
 /** 草稿里不含凭据的部分：交给保存接收人的 mutation */
 export function receiverSettingsFromForm(draft: ReceiverFormDraft): NotifyReceiverSettings {
+  const { type, enabled } = draft;
   const name = draft.name.trim();
-  if (draft.type === "slack") return { name, type: "slack", enabled: draft.enabled };
-  return { name, type: "email", enabled: draft.enabled, email: { toAddresses: draft.recipients } };
+  switch (type) {
+    case "slack":
+      return { name, type, enabled };
+    case "email":
+      return { name, type, enabled, email: { toAddresses: draft.recipients } };
+  }
 }

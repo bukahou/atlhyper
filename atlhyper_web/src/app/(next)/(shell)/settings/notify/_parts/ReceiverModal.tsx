@@ -9,12 +9,11 @@ import { saveNotifyReceiverMutation } from "@/queries/notify-routing";
 import { receiverFormFrom, receiverFormProblems, receiverSettingsFromForm } from "@/lib/notify/notify-receiver-form";
 import { sealCredential } from "@/lib/notify/notify-receiver-input";
 import { notifyFailureText } from "@/lib/notify/notify-failure";
-import { emailValidator } from "@/lib/notify/email";
 import type { NotifyReceiver } from "@/types/notify";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
-import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { RECEIVER_CHANNELS, RECEIVER_TYPES } from "./receiver-channels";
 
 export function ReceiverModal({ editing, onClose }: { editing: NotifyReceiver | null; onClose: () => void }) {
   const { t } = useI18n();
@@ -37,25 +36,16 @@ export function ReceiverModal({ editing, onClose }: { editing: NotifyReceiver | 
       },
     );
   };
-  const keepHint = editing?.slack?.webhookConfigured ? n.credentialKeepHint : n.webhookUrlHint;
+  const { Fields } = RECEIVER_CHANNELS[draft.type];
   return (
     <Modal title={editing ? n.editTitle : n.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} />}>
       <Field label={n.name}>
         <input className="input" value={draft.name} placeholder={n.namePlaceholder} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </Field>
       <Field label={n.type}>
-        <Seg label={n.type} value={draft.type} onChange={(type) => setDraft({ ...draft, type })} options={[{ value: "slack", label: n.typeSlack }, { value: "email", label: n.typeEmail }]} />
+        <Seg label={n.type} value={draft.type} onChange={(type) => setDraft({ ...draft, type })} options={RECEIVER_TYPES.map((value) => ({ value, label: RECEIVER_CHANNELS[value].name(t) }))} />
       </Field>
-      {draft.type === "slack" ? (
-        <Field label={n.webhookUrl} hint={keepHint}>
-          <input className="input" type="password" autoComplete="off" value={draft.webhookUrl} placeholder="https://hooks.slack.com/services/…" onChange={(e) => setDraft({ ...draft, webhookUrl: e.target.value })} />
-        </Field>
-      ) : (
-        <>
-          <ListInput label={n.recipients} values={draft.recipients} onChange={(recipients) => setDraft({ ...draft, recipients })} placeholder={n.recipientsPlaceholder} validate={emailValidator} invalidText={n.tagInputInvalidFormat} duplicateText={n.tagInputDuplicate} />
-          <p className="sm mut">{n.emailSenderHint}</p>
-        </>
-      )}
+      <Fields draft={draft} editing={editing} onChange={(part) => setDraft({ ...draft, ...part })} />
       <Field label={t.ui.notify.afterSave}>
         <Seg label={t.ui.notify.afterSave} value={draft.enabled ? "on" : "off"} onChange={(v) => setDraft({ ...draft, enabled: v === "on" })} options={[{ value: "on", label: t.ui.notify.enableNow }, { value: "off", label: t.ui.notify.enableLater }]} />
       </Field>
