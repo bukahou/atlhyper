@@ -20,7 +20,7 @@ import (
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/agentproto"
 	"AtlHyper/model/apm"
@@ -83,7 +83,7 @@ func sendMachineApps(t *testing.T, now time.Time) {
 // 与集群里同名的那个永远是两个：各数各的，写着在哪几台机器上；一条链路跨着两边的连得上
 func checkMachineApps(t *testing.T, client sdk.ClickHouseClient) {
 	ctx := context.Background()
-	traces := query.NewTraceQueryRepository(client)
+	traces := tracequery.NewTraceQueryRepository(client)
 	services, err := traces.ListServices(ctx, time.Hour, "", "")
 	if err != nil {
 		t.Fatal(err)

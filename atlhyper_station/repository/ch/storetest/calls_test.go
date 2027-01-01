@@ -19,6 +19,7 @@ import (
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/model/apm"
@@ -84,14 +85,14 @@ func as[T any](v T) repo { return repo{v, reflect.TypeFor[T]()} }
 func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
 		"NewSLOQueryRepository":          as(query.NewSLOQueryRepository(client, traefikBackends{})),
-		"NewServiceWorkloadRepository":   as(query.NewServiceWorkloadRepository(client)),
+		"NewServiceWorkloadRepository":   as(tracequery.NewServiceWorkloadRepository(client)),
 		"NewMachineLogRepository":        as(query.NewMachineLogRepository(client)),
 		"NewMachineContainerRepository":  as(query.NewMachineContainerRepository(client)),
 		"NewMachineScriptRepository":     as(query.NewMachineScriptRepository(client)),
 		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
 		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
 		"NewLogQueryRepository":          as(logquery.NewLogQueryRepository(client)),
-		"NewRuntimeQueryRepository":      as(query.NewRuntimeQueryRepository(client)),
+		"NewRuntimeQueryRepository":      as(tracequery.NewRuntimeQueryRepository(client)),
 		"NewPodSeriesQueryRepository":    as(podquery.NewPodSeriesQueryRepository(client)),
 		"NewCollectorIntakeRepository":   as(query.NewCollectorIntakeRepository(client)),
 		"NewCapacityQueryRepository":     as(podquery.NewCapacityQueryRepository(client, nodes())),
@@ -99,9 +100,9 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewMiddlewareRepository":        as(query.NewMiddlewareRepository(client)),
 		"NewMiddlewareHistoryRepository": as(query.NewMiddlewareHistoryRepository(client)),
 		"NewStoredDataRepository":        as(query.NewStoredDataRepository(client)),
-		"NewTraceQueryRepository":        as(query.NewTraceQueryRepository(client)),
+		"NewTraceQueryRepository":        as(tracequery.NewTraceQueryRepository(client)),
 		"NewSiteHistoryRepository":       as(query.NewSiteHistoryRepository(client)),
-		"NewGenAIQueryRepository":        as(query.NewGenAIQueryRepository(client)),
+		"NewGenAIQueryRepository":        as(tracequery.NewGenAIQueryRepository(client)),
 		"NewFreshnessQueryRepository":    as(query.NewFreshnessQueryRepository(client)),
 		"NewProbeQueryRepository":        as(query.NewProbeQueryRepository(client)),
 		"NewStoreGate":                   as(query.NewStoreGate(client)),

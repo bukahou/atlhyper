@@ -27,6 +27,7 @@ import (
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/scheduler"
 	sdkpkg "AtlHyper/atlhyper_station/sdk"
@@ -136,7 +137,7 @@ func New() (*Agent, error) {
 			chClient = opened
 			memory = memorytables.NewKeeper(opened, cfg.ClickHouse.HoldInMemory())
 			store = chquery.NewStoreGate(chClient)
-			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
+			traceQueryRepo = tracequery.NewTraceQueryRepository(chClient)
 			logQueryRepo = logquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
 			capacityQueryRepo = podquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
@@ -144,13 +145,13 @@ func New() (*Agent, error) {
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
-			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
+			runtimeRepo := tracequery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
-				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
+				snapshotsvc.WithServiceWorkloads(tracequery.NewServiceWorkloadRepository(chClient)),
 				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
-				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
+				commandsvc.WithGenAIQuery(tracequery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(chquery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(podquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),

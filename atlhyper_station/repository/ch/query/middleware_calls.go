@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/middleware"
@@ -33,13 +34,13 @@ func middlewareCallsQuery(where []string) string {
 		GROUP BY ServiceName, ns, env, k8sNs, dbSystem, host, port
 		ORDER BY calls DESC, ServiceName, ns, env, k8sNs, dbSystem, host, port
 		LIMIT %d`,
-		sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""), system, peerHostExpr(), peerPortExpr(),
+		sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""), system, tracequery.PeerHostExpr(), tracequery.PeerPortExpr(),
 		middleware.MaxCallNames, name, name, apm.SQLStatusCodeError, sqlpart.EstimatedCount(""), strings.Join(where, " AND "), maxMiddlewareCalls)
 }
 
 // RecentCalls 见 repository.MiddlewareRepository
 func (r *middlewareRepository) RecentCalls(ctx context.Context) ([]middleware.Call, error) {
-	where, args := traceTimeCondition("Timestamp", middleware.CallWindow, "", "")
+	where, args := tracequery.TraceTimeCondition("Timestamp", middleware.CallWindow, "", "")
 	rows, err := r.client.Query(ctx, middlewareCallsQuery(where), args...)
 	if err != nil {
 		return nil, fmt.Errorf("查各服务连了哪几处数据库: %w", err)

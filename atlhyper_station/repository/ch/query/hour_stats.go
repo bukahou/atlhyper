@@ -11,13 +11,14 @@ import (
 	"slices"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	"AtlHyper/atlhyper_station/repository"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 	"AtlHyper/model/log"
+
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -44,11 +45,11 @@ func NewHourStatsRepository(client sdk.ClickHouseClient) repository.HourStatsRep
 
 // hourWindow 要查的几段时间，换成条件与参数
 func hourWindow(ranges []command.HourRange, before, after time.Duration) (string, []any) {
-	rs := make([]timeRange, len(ranges))
+	rs := make([]tracequery.TimeRange, len(ranges))
 	for i, r := range ranges {
-		rs[i] = timeRange{from: r.From.UTC().Add(-before), to: r.To.UTC()}
+		rs[i] = tracequery.TimeRange{From: r.From.UTC().Add(-before), To: r.To.UTC()}
 	}
-	return spanRangesCond(rs, after)
+	return tracequery.SpanRangesCond(rs, after)
 }
 
 // TraceHours 链路的几份统计。个数先数：之后几份读到的只会不少于它，主控据此认得出后来又到的段
@@ -147,8 +148,8 @@ func scanHours[T any](ctx context.Context, r *hourStatsRepository, q repository.
 
 func scanHourService(scan func(...any) error) (s apm.HourService, err error) {
 	var at, latest, slow time.Time
-	var st requestStatsScan
-	dest := append([]any{&at, &s.Name, &s.Namespace, &s.Environment}, st.dest()...)
+	var st tracequery.RequestStatsScan
+	dest := append([]any{&at, &s.Name, &s.Namespace, &s.Environment}, st.Dest()...)
 	if err = scan(append(dest, &s.Workload, &s.K8sNamespace, &s.WorkloadRef, &s.Pod, &latest, &slow)...); err != nil {
 		return s, err
 	}
@@ -156,42 +157,42 @@ func scanHourService(scan func(...any) error) (s apm.HourService, err error) {
 	if slow.Unix() > 0 { // 一个慢请求都没有时 maxIf 给的是 1970-01-01
 		s.LatestSlowNs = slow.UnixNano()
 	}
-	s.RequestStats, err = st.read()
+	s.RequestStats, err = st.Read()
 	return s, err
 }
 
 func scanHourOperation(scan func(...any) error) (o apm.HourOperation, err error) {
 	var at time.Time
-	var st requestStatsScan
-	if err = scan(append([]any{&at, &o.Service, &o.Namespace, &o.Environment, &o.Operation}, st.dest()...)...); err != nil {
+	var st tracequery.RequestStatsScan
+	if err = scan(append([]any{&at, &o.Service, &o.Namespace, &o.Environment, &o.Operation}, st.Dest()...)...); err != nil {
 		return o, err
 	}
 	o.Hour = at.Unix()
-	o.RequestStats, err = st.read()
+	o.RequestStats, err = st.Read()
 	return o, err
 }
 
 func scanHourEdge(scan func(...any) error) (e apm.HourEdge, err error) {
 	var at time.Time
-	var st requestStatsScan
+	var st tracequery.RequestStatsScan
 	dest := []any{&at, &e.SourceNamespace, &e.Source, &e.SourceEnvironment, &e.TargetNamespace, &e.Target, &e.TargetEnvironment}
-	if err = scan(append(dest, st.dest()...)...); err != nil {
+	if err = scan(append(dest, st.Dest()...)...); err != nil {
 		return e, err
 	}
 	e.Hour = at.Unix()
-	e.RequestStats, err = st.read()
+	e.RequestStats, err = st.Read()
 	return e, err
 }
 
 func scanHourClient(scan func(...any) error) (c apm.HourClientCall, err error) {
 	var at time.Time
-	var st requestStatsScan
+	var st tracequery.RequestStatsScan
 	dest := []any{&at, &c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort}
-	if err = scan(append(append(dest, st.dest()...), &c.ErrorSpans)...); err != nil {
+	if err = scan(append(append(dest, st.Dest()...), &c.ErrorSpans)...); err != nil {
 		return c, err
 	}
 	c.Hour = at.Unix()
-	c.RequestStats, err = st.read()
+	c.RequestStats, err = st.Read()
 	return c, err
 }
 
