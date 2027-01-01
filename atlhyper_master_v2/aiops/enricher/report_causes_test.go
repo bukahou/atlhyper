@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // reportWithCauses 一份只有原因两栏不同的报告
@@ -134,7 +135,8 @@ func TestReportCauses_Stored(t *testing.T) {
 func TestCombinedCause_WritingLanguages(t *testing.T) {
 	c := model.InvestigationCauses{Direct: model.InvestigationCause{Statement: "A", Clear: true}, Root: model.InvestigationCause{Statement: "B"}, Gap: "C"}
 	seen := map[string]bool{}
-	for _, lang := range prompts.WritingLanguages() {
+	for _, language := range wording.Languages() {
+		lang := string(language)
 		w, ok := causeWordsByLanguage[lang]
 		if !ok || w.direct == "" || w.directUnclear == "" || w.root == "" || w.rootUnclear == "" || w.gap == "" || strings.Count(w.likely, "%s") != 1 {
 			t.Errorf("%s 没有说法或缺一项：%+v", lang, w)

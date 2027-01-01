@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
-	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/goldenfile"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var updateChatRequest = flag.Bool("update-chat-request", false, "按现在的代码重写 testdata/chat_request.golden")
@@ -64,16 +64,13 @@ func TestChatRequest_SameAsRecorded(t *testing.T) {
 	var b strings.Builder
 	section := func(title, body string) { fmt.Fprintf(&b, "=== %s ===\n%s\n", title, body) }
 	section("系统提示词", goldenfile.Text(full.SystemPrompt))
-	for _, language := range prompts.WritingLanguages() {
+	for _, lang := range wording.Languages() {
+		language := string(lang)
 		asked := ask(middleware.RoleAdmin, func(r *ChatRequest) { r.Language = language })
 		if asked.SystemPrompt != full.SystemPrompt {
 			t.Errorf("系统提示词随界面语言（%s）变了", language)
 		}
 		section("提问，界面语言 "+language, goldenfile.Text(lastMessage(asked)))
-		section("分析选中的告警，界面语言 "+language, goldenfile.Text(lastMessage(ask(middleware.RoleAdmin, func(r *ChatRequest) {
-			r.Message, r.Language = "", language
-			r.Alerts = []prompts.Alert{{Kind: "Pod", Namespace: "shop", Name: "checkout-7c9f-abcde", Reason: "BackOff", Message: "Back-off restarting failed container", Timestamp: "2000-01-01T00:00:00Z"}}
-		}))))
 	}
 	section("没有设备时区时的提问", goldenfile.Text(lastMessage(ask(middleware.RoleAdmin, func(r *ChatRequest) { r.TimeZone = nil }))))
 	b.WriteString(goldenfile.ToolList("3 级", recordedTools(full.Tools), nil))

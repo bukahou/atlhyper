@@ -19,15 +19,6 @@ func AskerTimeZone(loc *time.Location, now time.Time) string {
 // DefaultWritingLanguage 后台写作语言没设过时用的语言
 const DefaultWritingLanguage = string(wording.Default)
 
-// WritingLanguages AI 能用来写的语言代码。对话跟提问人的界面语言、后台调查与复盘按设置，都只认 wording 那一张表
-func WritingLanguages() []string {
-	var out []string
-	for _, lang := range wording.Languages() {
-		out = append(out, string(lang))
-	}
-	return out
-}
-
 // languageName 给模型看的写法（「用 X 写」）；认不出的代码 ok 为假
 func languageName(code string) (string, bool) {
 	lang, ok := wording.Parse(code)

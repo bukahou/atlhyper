@@ -100,7 +100,7 @@ func (r *report) fillFromCauses(lang string) {
 	r.Confidence = c.Root.Confidence
 }
 
-// causeWords 把两样原因拼成一段话用的说法，按写作语言（prompts.WritingLanguages 里的都要有）
+// causeWords 把两样原因拼成一段话用的说法，按写作语言（wording.Languages 里的都要有）
 type causeWords struct{ direct, directUnclear, root, rootUnclear, likely, gap, stop string }
 
 var causeWordsByLanguage = map[string]causeWords{

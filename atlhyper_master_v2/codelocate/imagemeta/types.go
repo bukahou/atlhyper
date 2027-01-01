@@ -7,7 +7,6 @@ package imagemeta
 
 import (
 	"context"
-	"strings"
 	"time"
 )
 
@@ -64,19 +63,6 @@ func (p Platform) IndexKey() string {
 		return s
 	}
 	return UnknownPlatform
-}
-
-// ParsePlatform os/arch[/variant] → Platform
-func ParsePlatform(s string) Platform {
-	parts := strings.SplitN(s, "/", 3)
-	p := Platform{}
-	if len(parts) >= 2 {
-		p.OS, p.Architecture = parts[0], parts[1]
-	}
-	if len(parts) == 3 {
-		p.Variant = parts[2]
-	}
-	return p
 }
 
 // Meta 一个摘要读到的结果

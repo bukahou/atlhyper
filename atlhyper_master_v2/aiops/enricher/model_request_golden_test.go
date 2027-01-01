@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/goldenfile"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var updateModelRequest = flag.Bool("update-model-request", false, "按现在的代码重写 testdata/model_request.golden")
@@ -108,8 +109,8 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	user("复盘起草的用户消息，因失联关闭的", prompts.BuildPostmortemUserPrompt(&prompts.IncidentPromptContext{}, prompts.PostmortemTimes{LostClosedAt: "（几点）"}, "", nil))
 	material.PreviousRepeats = true
 	user("初步看法的用户消息，同一件事以前查过", prompts.BuildBackgroundPrompt(material).User)
-	for _, language := range prompts.WritingLanguages() {
-		user("用户消息的最后一行，写作语言 "+language, prompts.WritingLanguageLine(language))
+	for _, language := range wording.Languages() {
+		user("用户消息的最后一行，写作语言 "+string(language), prompts.WritingLanguageLine(string(language)))
 	}
 
 	b.WriteString(goldenfile.ToolList("深入调查", analysisTools, nil))

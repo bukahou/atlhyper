@@ -6,10 +6,8 @@ package aiops
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -199,9 +197,7 @@ type chatRequest struct {
 	ConversationID int64  `json:"conversationId"`
 	ClusterID      string `json:"clusterId"`
 	Message        string `json:"message"`
-	// Alerts 告警分析（与 message 二选一）：只传结构化的告警，提示词由后端按 language 拼
-	Alerts   []prompts.Alert `json:"alerts"`
-	Language string          `json:"language"`
+	Language       string `json:"language"`
 	// TimeZone 提问人设备的时区（IANA 名）：只附在这一次发给模型的消息里，回答里的时间按它写；不带时回答写明 UTC
 	TimeZone string `json:"timeZone"`
 }
@@ -225,12 +221,8 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.ConversationID == 0 || (req.Message == "" && len(req.Alerts) == 0) {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "conversationId and message (or alerts) required")
-		return
-	}
-	if len(req.Alerts) > prompts.MaxAlertsPerAnalysis {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("alerts 最多 %d 条", prompts.MaxAlertsPerAnalysis))
+	if req.ConversationID == 0 || req.Message == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "conversationId and message required")
 		return
 	}
 
@@ -255,7 +247,6 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		Username:       principal.Name,
 		Level:          level,
 		Message:        req.Message,
-		Alerts:         req.Alerts,
 		Language:       req.Language,
 		TimeZone:       asker,
 		Allow: func(p string) bool {
