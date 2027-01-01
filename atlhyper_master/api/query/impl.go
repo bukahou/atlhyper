@@ -6,6 +6,7 @@
 package query
 
 import (
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -18,7 +19,7 @@ type QueryService struct {
 	*ResourceDetailQuery
 	*OTelQuery
 	*SLOQuery
-	*AIOpsQuery
+	*incidentsquery.AIOpsQuery
 	*OverviewQuery
 	*AdminQuery
 	*GitHubQuery
@@ -69,7 +70,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		K8sQuery:      NewK8sQuery(deps.Store),
 		OTelQuery:     NewOTelQuery(deps.Store, deps.AIOpsEngine),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
-		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
+		AIOpsQuery:    incidentsquery.NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
 			deps.AdminRepos.AIKey, deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
@@ -88,12 +89,12 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	if deps.Now != nil {
 		q.ChangeQuery.clock = deps.Now
 	}
-	q.ChangeQuery.watch, q.AIOpsQuery.watch = deps.WatchStart, deps.WatchStart
+	q.ChangeQuery.watch, q.AIOpsQuery.Watch = deps.WatchStart, deps.WatchStart
 	if deps.AdminRepos.Audit != nil {
 		q.ChangeQuery.audit = deps.AdminRepos.Audit
 	}
-	q.AIOpsQuery.plans = deps.ActionPlanRepo
-	q.AIOpsQuery.planTitles = deps.ActionPlanRepo
+	q.AIOpsQuery.Plans = deps.ActionPlanRepo
+	q.AIOpsQuery.PlanTitles = deps.ActionPlanRepo
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ResourceDetailQuery.probes, q.SLOQuery.probes = deps.ProbeStatus, deps.ProbeList
 	q.ResourceDetailQuery.sloDomains = q.SLOQuery
@@ -107,22 +108,22 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	if deps.ErrorGroups != nil {
 		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
 	}
-	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
-	q.AIOpsQuery.conditions = deps.AlertConditionRepo
-	q.AIOpsQuery.targets = deps.ConditionTargets
-	q.AIOpsQuery.postmortems = deps.PostmortemRepo
-	q.AIOpsQuery.deliveries = deps.DeliveryRepo
-	q.AIOpsQuery.podSeries = deps.PodSeries
-	q.AIOpsQuery.probeSeries = deps.ProbeSeries
-	q.AIOpsQuery.entryPaths = deps.EntryPaths
-	q.AIOpsQuery.history = deps.History
-	q.AIOpsQuery.runtime = deps.RuntimeSeries
-	q.AIOpsQuery.changes = q.ChangeQuery
-	q.AIOpsQuery.evidence = deps.Evidence
-	q.AIOpsQuery.hardware = q.OTelQuery
-	q.AIOpsQuery.startedAt = deps.About.StartedAt
-	q.AIOpsQuery.toolView = deps.AIToolView
-	q.AIOpsQuery.errorNames, q.OTelQuery.health = deps.ErrorGroupNames, deps.Machines.Health
+	q.AIOpsQuery.Owners = deps.IncidentOwnerRepo
+	q.AIOpsQuery.Conditions = deps.AlertConditionRepo
+	q.AIOpsQuery.Targets = deps.ConditionTargets
+	q.AIOpsQuery.Postmortems = deps.PostmortemRepo
+	q.AIOpsQuery.Deliveries = deps.DeliveryRepo
+	q.AIOpsQuery.PodSeries = deps.PodSeries
+	q.AIOpsQuery.ProbeSeries = deps.ProbeSeries
+	q.AIOpsQuery.EntryPaths = deps.EntryPaths
+	q.AIOpsQuery.History = deps.History
+	q.AIOpsQuery.Runtime = deps.RuntimeSeries
+	q.AIOpsQuery.Changes = q.ChangeQuery
+	q.AIOpsQuery.Evidence = deps.Evidence
+	q.AIOpsQuery.Hardware = q.OTelQuery
+	q.AIOpsQuery.StartedAt = deps.About.StartedAt
+	q.AIOpsQuery.ToolView = deps.AIToolView
+	q.AIOpsQuery.ErrorNames, q.OTelQuery.health = deps.ErrorGroupNames, deps.Machines.Health
 	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
 	return q
 }

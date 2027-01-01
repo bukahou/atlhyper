@@ -5,8 +5,8 @@ var oversized = map[string]int{
 	"atlhyper_master/api/gateway/routes.go":                      508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master/api/insight/rules_resource.go":              343,
 	"atlhyper_master/api/operations/command.go":                  346,
-	"atlhyper_master/api/query/chain/evidence.go":                320,
-	"atlhyper_master/api/query/chain/history.go":                 334,
+	"atlhyper_master/api/query/incidents/chain/evidence.go":      320,
+	"atlhyper_master/api/query/incidents/chain/history.go":       334,
 	"atlhyper_master/api/query/changes.go":                       370,
 	"atlhyper_master/api/query/metrics_hardware.go":              322,
 	"atlhyper_master/api/query/overview.go":                      431,

@@ -4,6 +4,7 @@ package service
 
 import (
 	"AtlHyper/atlhyper_master/api/query"
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 )
 
@@ -16,7 +17,7 @@ var (
 	_ QueryMiddleware      = (*query.MiddlewareQuery)(nil)
 	_ QueryHistory         = (*query.HistoryQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
-	_ QueryAIOps           = (*query.AIOpsQuery)(nil)
+	_ QueryAIOps           = (*incidentsquery.AIOpsQuery)(nil)
 	_ QueryOverview        = (*query.OverviewQuery)(nil)
 	_ QueryAdmin           = (*query.AdminQuery)(nil)
 	_ QueryGitHub          = (*query.GitHubQuery)(nil)

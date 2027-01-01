@@ -5,7 +5,8 @@ package query
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master/api/query/chain"
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	"AtlHyper/atlhyper_master/api/query/incidents/chain"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -59,13 +60,13 @@ type QueryServiceDeps struct {
 
 	About AboutDeps // 关于页：表结构版本、启动时间
 
-	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
-	WatchStart      watchStartReader               // 可选：从什么时候开始看各个集群
+	ChangeEventRepo database.ChangeEventRepository  // 必需（变更时间线）
+	WatchStart      incidentsquery.WatchStartReader // 可选：从什么时候开始看各个集群
 
 	IncidentOwnerRepo  database.IncidentOwnerRepository  // 可选（事件列表与详情的处理人），nil = 不补
 	AlertConditionRepo database.AlertConditionRepository // 可选（条件开立的事件补条件名），nil = 不补
 	// ConditionTargets 条件盯的对象（alertcond.Service 满足）；nil = 事件详情不带 conditionTarget
-	ConditionTargets ConditionTargetDescriber
+	ConditionTargets incidentsquery.ConditionTargetDescriber
 	PostmortemRepo   database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
 	DeliveryRepo     database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 	PodSeries        chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
@@ -77,10 +78,10 @@ type QueryServiceDeps struct {
 	ProbeList        ProbeListReader                       // 可选（SLO 页各个网址从外面打不打得开），nil = 没有探测那一段
 	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
-	ErrorGroupNames  ErrorGroupNamer                       // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
+	ErrorGroupNames  incidentsquery.ErrorGroupNamer        // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
 	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 	LongHistory      LongHistoryReader                     // 可选（更长的历史：主控存着的按小时、按天），nil = 问到就报没有接上
-	Evidence         EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
+	Evidence         incidentsquery.EvidenceSources        // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
 	AIToolView       toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
 	Now              func() time.Time                      // 可选：「刚发布几分钟」按它算，nil = time.Now
 }
