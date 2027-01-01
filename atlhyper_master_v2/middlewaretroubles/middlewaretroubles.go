@@ -10,7 +10,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
-	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -68,7 +67,7 @@ type systemKey struct{ clusterID, id string }
 
 func (k systemKey) setting() string { return settingPrefix + k.clusterID + "/" + k.id }
 
-// round 一轮里看到的（alertcond.MachineTroubles）
+// round 一轮里看到的（aiops.MachineTroubles）
 type round struct {
 	all  []aiops.MachineTrouble
 	seen map[string]*middleware.Report // 这一轮说得出怎样的集群
@@ -78,7 +77,7 @@ type round struct {
 }
 
 // MiddlewareTroubles 见 alertcond.MiddlewareSource
-func (w *Watcher) MiddlewareTroubles() alertcond.MachineTroubles {
+func (w *Watcher) MiddlewareTroubles() aiops.MachineTroubles {
 	r := &round{seen: map[string]*middleware.Report{}, blind: map[systemKey]bool{}, w: w}
 	if err := w.load(); err != nil {
 		log.Warn("读各套数据库、缓存说过什么失败，这一轮不判", "err", err)
@@ -138,7 +137,7 @@ func (w *Watcher) look(r *round, clusterID string, report *middleware.Report) {
 
 func (r *round) All() []aiops.MachineTrouble { return r.all }
 
-// Over 见 alertcond.MachineTroubles
+// Over 见 aiops.MachineTroubles
 func (r *round) Over(_, clusterID, target string) (over string, known bool) {
 	report := r.seen[clusterID]
 	key := systemKey{clusterID, target}
@@ -230,5 +229,3 @@ func (rec *record) trouble(key systemKey, facts []aiops.MiddlewareFact) *aiops.M
 	}
 	return t
 }
-
-var _ alertcond.MiddlewareSource = (*Watcher)(nil)

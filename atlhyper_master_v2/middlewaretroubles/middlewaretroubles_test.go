@@ -8,12 +8,16 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/middlewarehealth"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/middleware"
 )
+
+// 检测那边要的接口由它满足
+var _ alertcond.MiddlewareSource = (*Watcher)(nil)
 
 const cacheID, tidbID = "redis/shop/cache", "tidb/shop/orders"
 

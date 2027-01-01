@@ -14,7 +14,7 @@ type fakeDisks struct {
 	told     bool // 问过 node-1/data 时，答的是不是说过
 }
 
-func (f *fakeDisks) DiskTroubles(told func(clusterID, target string) bool) MachineTroubles {
+func (f *fakeDisks) DiskTroubles(told func(clusterID, target string) bool) aiops.MachineTroubles {
 	f.told = told("c1", "node-1/data")
 	return &f.troubles
 }

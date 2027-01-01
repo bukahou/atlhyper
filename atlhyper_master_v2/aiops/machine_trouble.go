@@ -213,6 +213,13 @@ type MachineTrouble struct {
 	Hardware *HardwareTrouble
 }
 
+// MachineTroubles 一轮里看到的
+type MachineTroubles interface {
+	All() []MachineTrouble
+	// Over 之前有、现在不在 All 里的那一件为什么没有了（空 = 好了）；现在说不出它怎样时 known 为假
+	Over(detector, clusterID, target string) (over string, known bool)
+}
+
 // endMachineItem 这件事没有了：留着最后知道的样子，写上是为什么（跑好了的 over 为空）。主控重启之后只记得是哪一样
 func (d *DetectorTrigger) endMachineItem(over string) {
 	if c := d.ContainerOf(); c != nil {

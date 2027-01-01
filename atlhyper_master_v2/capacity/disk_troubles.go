@@ -28,7 +28,7 @@ const diskReadingOld = 5 * time.Minute
 // hostKey 一个集群里的一台节点或机器；两边的名字不会重
 type hostKey struct{ clusterID, name string }
 
-// diskRound 一轮里各台机器的盘（alertcond.MachineTroubles）
+// diskRound 一轮里各台机器的盘（aiops.MachineTroubles）
 type diskRound struct {
 	all []aiops.MachineTrouble
 	// volumes 这一轮看得到自己的盘的各台；known 是还在的、没有新读数的也算
@@ -38,7 +38,7 @@ type diskRound struct {
 }
 
 // DiskTroubles 见 alertcond.DiskSource
-func (s *Service) DiskTroubles(told func(clusterID, target string) bool) alertcond.MachineTroubles {
+func (s *Service) DiskTroubles(told func(clusterID, target string) bool) aiops.MachineTroubles {
 	round := &diskRound{volumes: map[hostKey][]model.NodeVolume{}, known: map[hostKey]bool{}, seen: map[string]bool{}}
 	agents, err := s.clusters.ListAgents()
 	if err != nil {

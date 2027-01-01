@@ -11,7 +11,7 @@ import (
 
 type fakeHardware struct{ troubles fakeTroubles }
 
-func (f *fakeHardware) HardwareTroubles() MachineTroubles { return &f.troubles }
+func (f *fakeHardware) HardwareTroubles() aiops.MachineTroubles { return &f.troubles }
 
 func failingHardware(sev string, codes ...string) aiops.MachineTrouble {
 	h := &aiops.HardwareTrouble{Host: "nas-1", Outside: true}

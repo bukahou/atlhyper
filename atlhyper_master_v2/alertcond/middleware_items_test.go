@@ -11,7 +11,7 @@ import (
 
 type fakeMiddleware struct{ troubles fakeTroubles }
 
-func (f *fakeMiddleware) MiddlewareTroubles() MachineTroubles { return &f.troubles }
+func (f *fakeMiddleware) MiddlewareTroubles() aiops.MachineTroubles { return &f.troubles }
 
 func badCache(sev string, codes ...string) aiops.MachineTrouble {
 	m := aiops.NewMiddlewareTrouble("redis/shop/cache")

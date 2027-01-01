@@ -25,7 +25,7 @@ type slowMiddleware struct {
 	heldUp
 }
 
-func (m *slowMiddleware) MiddlewareTroubles() MachineTroubles {
+func (m *slowMiddleware) MiddlewareTroubles() aiops.MachineTroubles {
 	m.wait()
 	return m.fakeMiddleware.MiddlewareTroubles()
 }

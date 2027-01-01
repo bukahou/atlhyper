@@ -32,30 +32,23 @@ var (
 // MachineItemSource 机器上的东西现在的事
 type MachineItemSource interface {
 	// MachineTroubles 现在有的
-	MachineTroubles() MachineTroubles
-}
-
-// MachineTroubles 一轮里看到的
-type MachineTroubles interface {
-	All() []aiops.MachineTrouble
-	// Over 之前有、现在不在 All 里的那一件为什么没有了（空 = 好了）；现在说不出它怎样时 known 为假
-	Over(detector, clusterID, target string) (over string, known bool)
+	MachineTroubles() aiops.MachineTroubles
 }
 
 // DiskSource 各台节点与机器的盘现在的事（capacity.Service 满足）
 type DiskSource interface {
 	// DiskTroubles 现在快满了的。told 说一块盘（DiskTarget）是不是已经说过、还没有好：挂载点变了时接着用原来的名字，好得多了才算好
-	DiskTroubles(told func(clusterID, target string) bool) MachineTroubles
+	DiskTroubles(told func(clusterID, target string) bool) aiops.MachineTroubles
 }
 
 // MiddlewareSource 各套数据库、缓存现在的事（middlewaretroubles.Watcher 满足）
 type MiddlewareSource interface {
-	MiddlewareTroubles() MachineTroubles
+	MiddlewareTroubles() aiops.MachineTroubles
 }
 
 // HardwareSource 各台节点与机器的盘、软 RAID、ZFS、内存现在的事（hosthealth.Book 满足）
 type HardwareSource interface {
-	HardwareTroubles() MachineTroubles
+	HardwareTroubles() aiops.MachineTroubles
 }
 
 // SetHardware 接上各台的盘与内存；没接上时不判
@@ -99,7 +92,7 @@ func (s *Service) machineItems(out map[string]builtinItem) {
 }
 
 // itemsOf 一处给的这一轮；about 说一项检测归不归它看
-func (s *Service) itemsOf(round MachineTroubles, about func(detector string) bool, out map[string]builtinItem) {
+func (s *Service) itemsOf(round aiops.MachineTroubles, about func(detector string) bool, out map[string]builtinItem) {
 	for _, t := range round.All() {
 		spec, ok := specOf(t.Detector)
 		if !ok {

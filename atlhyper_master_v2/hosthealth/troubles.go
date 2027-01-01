@@ -34,7 +34,7 @@ type hostSeen struct {
 	outside bool
 }
 
-// round 一轮里看到的（alertcond.MachineTroubles）
+// round 一轮里看到的（aiops.MachineTroubles）
 type round struct {
 	all  []aiops.MachineTrouble
 	seen map[string]bool // 看过至少一遍的集群
@@ -44,7 +44,7 @@ type round struct {
 }
 
 // HardwareTroubles 见 alertcond.HardwareSource。说不说只看 record.Told：第一次看见就这样的不在里面
-func (b *Book) HardwareTroubles() alertcond.MachineTroubles {
+func (b *Book) HardwareTroubles() aiops.MachineTroubles {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r := &round{seen: map[string]bool{}, over: map[hostKey]string{}, unknown: map[hostKey]bool{}}
@@ -137,7 +137,7 @@ func factOf(rec *record, name string, f fact) aiops.HardwareFact {
 
 func (r *round) All() []aiops.MachineTrouble { return r.all }
 
-// Over 见 alertcond.MachineTroubles
+// Over 见 aiops.MachineTroubles
 func (r *round) Over(_, clusterID, target string) (over string, known bool) {
 	host := hostKey{clusterID, target}
 	if !r.seen[clusterID] || r.unknown[host] {
