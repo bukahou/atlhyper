@@ -1,23 +1,18 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
 	"math"
 	"time"
 
-	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/detect/aiops/memoryfill"
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
-	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/detectorswitch"
-	"AtlHyper/atlhyper_master/detect/hosthealth"
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/scripts"
-	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
 	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -28,8 +23,8 @@ import (
 	"AtlHyper/model/probe"
 )
 
-// detectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）
-func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.DetectorParams {
+// DetectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）
+func DetectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.DetectorParams {
 	return map[model.DetectorKey]model.DetectorParams{
 		model.DetectorBaseline: {
 			Sigma: aiops.AnomalyThreshold,
@@ -83,18 +78,9 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 	}
 }
 
-// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「盘或内存要坏了」由 hosthealth 判；「数据库、缓存出问题」说过什么记在设置表里
-func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, health *hosthealth.Book, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
-	forecasts.SetMachines(outside)
-	conditions.SetDisks(forecasts)
-	health.SetMachines(outside)
-	conditions.SetHardware(health)
-	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
-}
-
-// newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
-func newDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detectorswitch.SwitchService, error) {
-	s := detectorswitch.NewSwitchService(repo, detectorParams(heartbeatExpire))
+// NewDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
+func NewDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detectorswitch.SwitchService, error) {
+	s := detectorswitch.NewSwitchService(repo, DetectorParams(heartbeatExpire))
 	if err := s.Load(ctx); err != nil {
 		return nil, err
 	}

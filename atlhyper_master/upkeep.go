@@ -8,25 +8,9 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/code/codelocate/live"
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/services/profiles"
-	"AtlHyper/model/cluster"
 )
-
-// storePresence 指令服务要知道的集群现状，取自 DataHub：在不在线（不在线的不发指令）、最近的快照（判断要读的是不是自己的凭据）
-type storePresence struct {
-	store datahub.Store
-}
-
-func (p storePresence) IsClusterOnline(clusterID string) bool {
-	status, err := p.store.GetAgentStatus(clusterID)
-	return err == nil && status != nil && status.IsOnline()
-}
-
-func (p storePresence) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
-	return p.store.GetSnapshot(clusterID)
-}
 
 // retentionJob 一类只增不减的数据：保留多久、怎么删
 type retentionJob struct {

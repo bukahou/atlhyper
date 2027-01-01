@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // 主控接上的来源：库里存一条维护时段，时段里出的问题就认得出；通知管道的仓库一样不缺（漏接的一项平时不报错，只是不生效）
@@ -26,7 +27,7 @@ func TestInterruptionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := memory.NewMemoryStore(time.Hour, time.Hour)
-	sources := interruptionSources(db, store, nil)
+	sources := wiring.InterruptionSources(db, store, nil)
 	got, err := sources.Expect(context.Background(), aiops.InterruptionQuery{ClusterID: "c1", Subject: "shop/service/checkout",
 		Signal: aiops.SignalAnyOther, BrokeAt: now, State: aiops.InterruptionDown, Now: now})
 	if err != nil || got == nil || got.Kind != aiops.ExpectedKindWindow || !got.Until.Equal(end) {
@@ -41,7 +42,7 @@ func TestInterruptionWiring(t *testing.T) {
 	}
 
 	engine := core.NewEngine(core.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident})
-	repos := reflect.ValueOf(notifyPipelineRepos(db, engine))
+	repos := reflect.ValueOf(wiring.NotifyPipelineRepos(db, engine))
 	for i := range repos.NumField() {
 		if repos.Field(i).IsNil() {
 			t.Errorf("通知管道没接上 %s", repos.Type().Field(i).Name)

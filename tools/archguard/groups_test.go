@@ -12,6 +12,7 @@ var layers = [][]string{
 	{"investigate", "commands"},
 	{"resolve"},
 	{"api"},
+	{"wiring"},
 }
 
 // packageGroups 主控的包归哪一组。左边是 atlhyper_master 下面的文件夹，管它自己与它下面的各层：
@@ -38,4 +39,5 @@ var packageGroups = map[string]string{
 	"commands":    "commands",    // 命令行
 	"resolve":     "resolve",     // 处理与复盘
 	"api":         "api",         // 接口与页面
+	"wiring":      "wiring",      // 启动时把各组接起来：在最上面，哪一组都不能用它，只有最外面的 atlhyper_master 包用
 }

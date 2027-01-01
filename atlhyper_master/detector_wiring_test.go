@@ -8,11 +8,12 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // 设置页「和平时比」写的 σ 下限与异常检测实际用的同一份：按 aiops.UsualSigma 的结果核对，不只核对常量
 func TestDetectorParams_BaselineSigmaFloor(t *testing.T) {
-	p := detectorParams(time.Minute)[model.DetectorBaseline]
+	p := wiring.DetectorParams(time.Minute)[model.DetectorBaseline]
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 	// 一般指标：从没波动过时 σ 取平时值的百分之几
@@ -44,7 +45,7 @@ func TestDetectorParams_BaselineSigmaFloor(t *testing.T) {
 
 // 设置页「容器出问题」写的三个时长取自检测自己的常量：刚崩溃过算多久、重新就绪后稳定多久提前不算、之前多久内崩过的不提前
 func TestDetectorParams_ContainerRecentCrash(t *testing.T) {
-	p := detectorParams(time.Minute)[model.DetectorContainer]
+	p := wiring.DetectorParams(time.Minute)[model.DetectorContainer]
 	if p.RecentCrashSeconds != int(baseline.RecentCrashWindow.Seconds()) {
 		t.Errorf("recentCrashSeconds = %d，want %v", p.RecentCrashSeconds, baseline.RecentCrashWindow)
 	}

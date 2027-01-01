@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // newNodeAgents 各台节点上的 Agent 断没断：每份快照判一次，通知模块读
@@ -34,7 +35,7 @@ func missedTroubles(apm apmwindow.Querier, hours aiops.ServiceHourReader) source
 func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detectorswitch.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notify.Config {
 	traces, _ := engine.(source.TraceShareReader)
 	return notify.Config{
-		Repos:                  notifyPipelineRepos(db, engine),
+		Repos:                  wiring.NotifyPipelineRepos(db, engine),
 		SMTP:                   db.NotifySMTP,
 		Agents:                 store,
 		PublicURL:              cfg.Server.PublicURL,

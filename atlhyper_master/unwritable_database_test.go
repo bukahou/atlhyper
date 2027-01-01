@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/recurjournal"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // existingDataDir 以前的主控建好、正常停下之后的数据目录：两个库都在
@@ -23,7 +24,7 @@ func existingDataDir(t *testing.T) (mainPath string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journal, err := openRecurrenceJournal(mainPath)
+	journal, err := wiring.OpenRecurrenceJournal(mainPath)
 	if err != nil || journal == nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestOpenRecurrenceJournal_ReadOnlyFileRefused(t *testing.T) {
 	if err := os.Chmod(journalPath, 0o444); err != nil {
 		t.Fatal(err)
 	}
-	journal, err := openRecurrenceJournal(path)
+	journal, err := wiring.OpenRecurrenceJournal(path)
 	if journal != nil {
 		_ = journal.Close()
 	}

@@ -10,12 +10,13 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/recurjournal"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // 改版前的数据目录（只有主库）：复发日志库在主库旁边建出来
 func TestOpenRecurrenceJournal_BesideMainDB(t *testing.T) {
 	dir := t.TempDir()
-	journal, err := openRecurrenceJournal(filepath.Join(dir, "master.db"))
+	journal, err := wiring.OpenRecurrenceJournal(filepath.Join(dir, "master.db"))
 	if err != nil || journal == nil {
 		t.Fatal("打得开时应返回日志库")
 	}
@@ -34,7 +35,7 @@ func TestOpenRecurrenceJournal_UnavailableReturnsNil(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	journal, err := openRecurrenceJournal(filepath.Join(blocker, "master.db"))
+	journal, err := wiring.OpenRecurrenceJournal(filepath.Join(blocker, "master.db"))
 	if journal != nil {
 		_ = journal.Close()
 		t.Fatal("打不开时返回 nil")
@@ -62,7 +63,7 @@ func TestOpenRecurrenceJournal_NewerThanCodeFailsStartup(t *testing.T) {
 	}
 	_ = conn.Close()
 
-	got, err := openRecurrenceJournal(filepath.Join(dir, "master.db"))
+	got, err := wiring.OpenRecurrenceJournal(filepath.Join(dir, "master.db"))
 	if got != nil {
 		_ = got.Close()
 	}

@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // 四个集群同时各报 120 份快照（对象不断坏掉又恢复），同时几个协程翻事件列表与详情、另有一个不时关闭观察期满的，
@@ -49,7 +50,7 @@ func TestSnapshotStress_ManyClustersWhilePagesRead(t *testing.T) {
 	recorder := record.NewChangeRecorder(store, db.ChangeEvents)
 	events := persist.NewEventPersistService(store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 1000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents,
-		NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder), Now: now})
+		NodeReboots: recorder, Releases: recorder, Expected: wiring.InterruptionSources(db, store, recorder), Now: now})
 	var mu sync.Mutex
 	published := map[string][]aiops.IncidentTransition{}
 	engine.SubscribeTransitions(func(tr aiops.IncidentTransition) {
