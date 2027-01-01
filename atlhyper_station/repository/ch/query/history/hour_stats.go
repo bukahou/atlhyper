@@ -3,7 +3,7 @@
 // 分组键、失败的认法、耗时分布的算法都与现查的几条查询同一套表达式。改了它们要给 apm.HourStatsScheme /
 // log.HourStatsScheme 加一（守卫：hour_stats_scheme_test.go），否则主控会把新旧两种取法加在一起。
 
-package query
+package history
 
 import (
 	"context"

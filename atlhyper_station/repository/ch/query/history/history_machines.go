@@ -3,7 +3,7 @@
 // 与节点详情的历史（metrics_node_history.go）同样的算法与挑法（哪些分区、哪块主磁盘、哪个温度传感器、哪些网卡），
 // 只是一次查全部机器：机器再多也是这几条查询。每项先按分钟算，再取一小时里的最低、平均、最高。
 
-package query
+package history
 
 import (
 	"cmp"

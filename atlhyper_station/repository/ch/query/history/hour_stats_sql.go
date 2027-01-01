@@ -1,6 +1,6 @@
 // hour_stats_sql.go 按整点小时算统计的各条语句。改了要给 apm.HourStatsScheme / log.HourStatsScheme 加一（hour_stats_scheme_test.go）。
 
-package query
+package history
 
 import (
 	"fmt"

@@ -24,6 +24,7 @@ import (
 	chrepo "AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	historyquery "AtlHyper/atlhyper_station/repository/ch/query/history"
 	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
@@ -156,7 +157,7 @@ func New() (*Agent, error) {
 				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(tracequery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(middlewarequery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(middlewarequery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(historyquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(podquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(machinequery.NewMachineLogRepository(chClient)))
@@ -164,7 +165,7 @@ func New() (*Agent, error) {
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probes := probequery.NewProbeQueryRepository(chClient)
 			probeQueryRepo = probes
-			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
+			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(historyquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
 		}
 	}
