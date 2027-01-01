@@ -10,10 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// DaemonSetItem 转换为列表项（扁平）
-func DaemonSetItem(src *cluster.DaemonSet) model.DaemonSetItem { return DaemonSetItemAt(src, nil) }
-
-// DaemonSetItemAt 同上，带变更记录里每个对象最近一次发布的时间
+// DaemonSetItemAt 转换为列表项（扁平），带变更记录里每个对象最近一次发布的时间
 func DaemonSetItemAt(src *cluster.DaemonSet, latest map[string]time.Time) model.DaemonSetItem {
 	sm := src.Summary
 	return model.DaemonSetItem{

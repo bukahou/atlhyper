@@ -8,7 +8,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
 )
 
 // ==================== Mock: database.SLORepository ====================
@@ -180,109 +179,6 @@ func TestGetSLORouteMappingByServiceKey_NotFound(t *testing.T) {
 	}
 	if result != nil {
 		t.Errorf("expected nil for not-found, got %+v", result)
-	}
-}
-
-// ==================== Phase 1: 纯辅助函数测试 ====================
-
-func TestDetermineMeshStatus_Healthy(t *testing.T) {
-	// errRate ≤ 1 且 p99 ≤ 500 → healthy
-	tests := []struct {
-		errRate, p99 float64
-	}{
-		{0, 100},
-		{0.5, 500},
-		{1.0, 500},
-	}
-	for _, tt := range tests {
-		got := determineMeshStatus(tt.errRate, tt.p99)
-		if got != "healthy" {
-			t.Errorf("determineMeshStatus(%v, %v) = %q, want healthy", tt.errRate, tt.p99, got)
-		}
-	}
-}
-
-func TestDetermineMeshStatus_Warning(t *testing.T) {
-	// errRate > 1 (但 ≤ 5) 或 p99 > 500 → warning
-	tests := []struct {
-		errRate, p99 float64
-	}{
-		{1.1, 200}, // errRate > 1
-		{0.5, 501}, // p99 > 500
-		{5.0, 100}, // errRate == 5（≤ 5 但 > 1）
-	}
-	for _, tt := range tests {
-		got := determineMeshStatus(tt.errRate, tt.p99)
-		if got != "warning" {
-			t.Errorf("determineMeshStatus(%v, %v) = %q, want warning", tt.errRate, tt.p99, got)
-		}
-	}
-}
-
-func TestDetermineMeshStatus_Critical(t *testing.T) {
-	// errRate > 5 → critical（优先于 warning）
-	tests := []struct {
-		errRate, p99 float64
-	}{
-		{5.1, 100},
-		{10, 1000},
-		{100, 0},
-	}
-	for _, tt := range tests {
-		got := determineMeshStatus(tt.errRate, tt.p99)
-		if got != "critical" {
-			t.Errorf("determineMeshStatus(%v, %v) = %q, want critical", tt.errRate, tt.p99, got)
-		}
-	}
-}
-
-func TestTotalFromStatusCodes(t *testing.T) {
-	codes := []slomodel.StatusCodeCount{
-		{Code: "200", Count: 500},
-		{Code: "404", Count: 30},
-		{Code: "500", Count: 10},
-	}
-	got := totalFromStatusCodes(codes)
-	if got != 540 {
-		t.Fatalf("totalFromStatusCodes = %d, want 540", got)
-	}
-}
-
-func TestTotalFromStatusCodes_Empty(t *testing.T) {
-	if got := totalFromStatusCodes(nil); got != 0 {
-		t.Fatalf("totalFromStatusCodes(nil) = %d, want 0", got)
-	}
-	if got := totalFromStatusCodes([]slomodel.StatusCodeCount{}); got != 0 {
-		t.Fatalf("totalFromStatusCodes([]) = %d, want 0", got)
-	}
-}
-
-func TestGetTimeStart(t *testing.T) {
-	now := time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)
-
-	tests := []struct {
-		name      string
-		timeRange string
-		want      time.Duration // 期望的 now - result 差值
-	}{
-		{"1h", "1h", time.Hour},
-		{"6h", "6h", 6 * time.Hour},
-		{"24h", "24h", 24 * time.Hour},
-		{"1d alias", "1d", 24 * time.Hour},
-		{"7d", "7d", 7 * 24 * time.Hour},
-		{"30d", "30d", 30 * 24 * time.Hour},
-		{"unknown defaults to 24h", "unknown", 24 * time.Hour},
-		{"empty defaults to 24h", "", 24 * time.Hour},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := getTimeStart(now, tt.timeRange)
-			diff := now.Sub(result)
-			if diff != tt.want {
-				t.Errorf("getTimeStart(now, %q): diff = %v, want %v", tt.timeRange, diff, tt.want)
-			}
-		})
 	}
 }
 

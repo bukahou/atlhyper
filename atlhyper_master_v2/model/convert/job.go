@@ -69,17 +69,3 @@ func JobItems(src []cluster.Job) []model.JobItem {
 	}
 	return result
 }
-
-// jobStatus 计算 Job 状态文本
-func jobStatus(src *cluster.Job) string {
-	if src.Complete {
-		return "Complete"
-	}
-	if src.Active > 0 {
-		return "Running"
-	}
-	if src.IsFailed() {
-		return "Failed"
-	}
-	return "Complete"
-}

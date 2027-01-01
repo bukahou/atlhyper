@@ -138,11 +138,3 @@ func markIncidentPath(m *model.ServiceMapView, roots map[string]string) {
 		}
 	}
 }
-
-// rowEnv 服务清单一行的环境：有链路数据的行按它的环境；没有链路数据的（K8s Service）不知道哪个环境，为 nil
-func rowEnv(row model.ServiceRow) *string {
-	if !row.Traced {
-		return nil
-	}
-	return &row.Environment
-}

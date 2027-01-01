@@ -10,12 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// StatefulSetItem 转换为列表项（扁平）
-func StatefulSetItem(src *cluster.StatefulSet) model.StatefulSetItem {
-	return StatefulSetItemAt(src, nil)
-}
-
-// StatefulSetItemAt 同上，带变更记录里每个对象最近一次发布的时间
+// StatefulSetItemAt 转换为列表项（扁平），带变更记录里每个对象最近一次发布的时间
 func StatefulSetItemAt(src *cluster.StatefulSet, latest map[string]time.Time) model.StatefulSetItem {
 	counts := StatefulSetCounts(src)
 	return model.StatefulSetItem{

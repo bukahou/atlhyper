@@ -53,15 +53,6 @@ func NotifyAlertItem(src *database.NotifyAlert) model.NotifyAlert {
 	}
 }
 
-// NotifyAlertItems 批量转换
-func NotifyAlertItems(src []*database.NotifyAlert) []model.NotifyAlert {
-	result := make([]model.NotifyAlert, len(src))
-	for i := range src {
-		result[i] = NotifyAlertItem(src[i])
-	}
-	return result
-}
-
 // NotifyDeliveryItem 一条送达记录
 func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 	var title *model.NotifyTitle

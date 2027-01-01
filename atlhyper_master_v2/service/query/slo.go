@@ -7,32 +7,10 @@ package query
 
 import (
 	"context"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	slomodel "AtlHyper/model_v3/slo"
 )
-
-// determineMeshStatus 根据错误率和延迟判断服务状态
-func determineMeshStatus(errRatePct, p99Ms float64) string {
-	if errRatePct > 5 {
-		return "critical"
-	}
-	if errRatePct > 1 || p99Ms > 500 {
-		return "warning"
-	}
-	return "healthy"
-}
-
-// totalFromStatusCodes 从状态码计算总请求数
-func totalFromStatusCodes(codes []slomodel.StatusCodeCount) int64 {
-	var total int64
-	for _, sc := range codes {
-		total += sc.Count
-	}
-	return total
-}
 
 // ==================== SLO DB 查询方法 ====================
 
@@ -115,22 +93,4 @@ func toModelRouteMappings(src []*database.SLORouteMapping) []*model.SLORouteMapp
 		result[i] = toModelRouteMapping(src[i])
 	}
 	return result
-}
-
-// getTimeStart 根据时间范围计算起始时间
-func getTimeStart(now time.Time, timeRange string) time.Time {
-	switch timeRange {
-	case "1h":
-		return now.Add(-time.Hour)
-	case "6h":
-		return now.Add(-6 * time.Hour)
-	case "24h", "1d":
-		return now.Add(-24 * time.Hour)
-	case "7d":
-		return now.Add(-7 * 24 * time.Hour)
-	case "30d":
-		return now.Add(-30 * 24 * time.Hour)
-	default:
-		return now.Add(-24 * time.Hour)
-	}
 }

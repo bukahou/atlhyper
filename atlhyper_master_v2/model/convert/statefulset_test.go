@@ -23,7 +23,7 @@ func TestStatefulSetItem_FieldMapping(t *testing.T) {
 		},
 	}
 
-	item := StatefulSetItem(src)
+	item := StatefulSetItemAt(src, nil)
 
 	if item.Name != "mysql" {
 		t.Errorf("Name = %q, want %q", item.Name, "mysql")

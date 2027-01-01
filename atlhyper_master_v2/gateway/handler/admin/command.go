@@ -5,15 +5,10 @@ package admin
 
 import (
 	"net/http"
-	"strconv"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
-	"AtlHyper/common/logger"
 )
-
-var cmdHandlerLog = logger.Module("CommandHandler")
 
 // CommandHandler 指令 Handler
 type CommandHandler struct {
@@ -56,37 +51,4 @@ func (h *CommandHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Result = &meta
 	}
 	handler.WriteJSON(w, http.StatusOK, resp)
-}
-
-// CommandHistoryResponse 命令历史响应
-type CommandHistoryResponse struct {
-	ID              int64      `json:"id"`
-	CommandID       string     `json:"commandId"`
-	ClusterID       string     `json:"clusterId"`
-	Source          string     `json:"source"`
-	UserID          int64      `json:"userId"`
-	Action          string     `json:"action"`
-	TargetKind      string     `json:"targetKind"`
-	TargetNamespace string     `json:"targetNamespace"`
-	TargetName      string     `json:"targetName"`
-	Params          string     `json:"params"`
-	Status          string     `json:"status"`
-	Result          string     `json:"result"`
-	ErrorMessage    string     `json:"errorMessage"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	StartedAt       *time.Time `json:"startedAt"`
-	FinishedAt      *time.Time `json:"finishedAt"`
-	DurationMs      int64      `json:"durationMs"`
-}
-
-// parseIntOrDefault 解析整数，失败返回默认值
-func parseIntOrDefault(s string, defaultVal int) int {
-	if s == "" {
-		return defaultVal
-	}
-	val, err := strconv.Atoi(s)
-	if err != nil {
-		return defaultVal
-	}
-	return val
 }
