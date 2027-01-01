@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/machines/updates"

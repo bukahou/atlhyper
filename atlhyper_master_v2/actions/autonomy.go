@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 深度分析的角色名与触发方式（与分析模块读的是同一份预算）

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // failingMsgRepo 存消息时按条件失败（最终回答 = 不带工具调用的 assistant 消息）

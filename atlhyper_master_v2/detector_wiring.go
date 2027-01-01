@@ -7,12 +7,12 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/hosthealth"

@@ -3,7 +3,7 @@ package query
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // ListAIKeys 全部模型密钥（已解密，只给服务端用；给页面的是掩码）

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // A1：核心层风险是 [0,1]，界面显示 [0,100]（gateway/handler/aiops/scale_risk.go）。

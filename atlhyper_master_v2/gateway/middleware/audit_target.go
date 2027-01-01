@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 路由模式里的路径参数（{name} 或 {name...}）

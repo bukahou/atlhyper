@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/alertcond"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // MemoryNearLimit 见 service.QueryNearLimit

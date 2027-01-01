@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // gatedIncidentRepo 事件库的每一次写之前先过一道 gate：出错就不写（模拟写锁被占着）、等一会儿再写（模拟写得慢）；gate 为 nil 时照写

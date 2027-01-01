@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // region 来自 Master 配置（不来自数据库），只透传给 bedrock

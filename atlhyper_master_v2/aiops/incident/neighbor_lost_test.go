@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 前一起因失联关闭：不知道它什么时候结束，前后之间稳定了多久也不给；观察期满关闭的照常给

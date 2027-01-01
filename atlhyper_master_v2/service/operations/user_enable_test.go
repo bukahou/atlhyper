@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 重新启用一个停用着的管理员 = 多出一个管理员，和给管理员等级一样要刚确认过是本人；普通成员、本来就启用着的、停用都不用

@@ -9,13 +9,13 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount/localaccounttest"
 	"github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
 
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
 // openTestDB 真的 SQLite 文件，主控的连接参数与全部迁移

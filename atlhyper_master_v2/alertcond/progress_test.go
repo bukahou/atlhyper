@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // restart 模拟 Master 重启：同一个库、同一组事件，换一个新的服务实例并恢复进度（时钟拨到 at）

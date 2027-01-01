@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
 )

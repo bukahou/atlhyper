@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // judgeContract 每种来源都要满足的约定；新增一种来源时在它自己的测试里再调一次 runJudgeContract

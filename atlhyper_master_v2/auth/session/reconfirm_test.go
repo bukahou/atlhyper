@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 const day = 24 * time.Hour

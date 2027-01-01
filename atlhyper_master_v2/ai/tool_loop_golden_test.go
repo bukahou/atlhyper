@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 var updateToolLoop = flag.Bool("update-tool-loop", false, "按现在的代码重写 testdata/tool_loop.golden")

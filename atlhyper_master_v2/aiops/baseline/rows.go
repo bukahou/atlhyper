@@ -2,7 +2,7 @@ package baseline
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // rows.go 一条基线与库里的一行互换：学到的，与出事之后另外留着的平时（keeper.go）

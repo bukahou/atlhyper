@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // scriptedRuns 深度分析：放一次行才交一次报告；交完、存下之前先跑 after（模拟查的时候事件变了）

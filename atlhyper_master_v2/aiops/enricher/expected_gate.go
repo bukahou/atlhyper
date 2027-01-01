@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // skipExpected 计划内的中断不自动调查：时间线记一条（同一起只记一条），返回真。转成正常故障后另有一次触发，照平时的规则

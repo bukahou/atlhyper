@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 同一个对话同时有几次提问收尾：累计的 token 与工具次数一个都不丢，消息数按库里实有的算

@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"

@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // MaxRegistrationItems 一次最多登记几项

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // slowAudit 每写一条审计都要一会儿；done 数写完的

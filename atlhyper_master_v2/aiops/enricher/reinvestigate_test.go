@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // historyReportRepo 已有一份上一次的深度分析报告；新存的报告记下并给编号

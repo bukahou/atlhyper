@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // fakeRepo 只实现 Get / ResetDailyUsage / ResetMonthlyUsage

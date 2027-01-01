@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 func TestConversationTitle(t *testing.T) {

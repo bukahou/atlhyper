@@ -10,7 +10,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // localUsers 交给内核的账号存储。仓库的每条语句都限定在本地账号那一种：第三方账号读不到、按用户名与邮箱找不到，

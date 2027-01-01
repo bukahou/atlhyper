@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // raisedSetup 一起事件、后台额度用完（不做摘要）、深度分析门槛 high、自动；返回深度分析记成哪些触发

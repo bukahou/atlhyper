@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 var releaseRule = cogroup.ReleaseRule(aiops.SyncedRelease{Origin: "argocd", App: "shop", Revision: "abc1234"})

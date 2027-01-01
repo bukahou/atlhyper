@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // lastMomentRepo 核对都通过之后、写入批准之前插一段动作（事件恰好在这时变了）

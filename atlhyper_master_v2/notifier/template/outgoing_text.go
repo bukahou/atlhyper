@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/untrusted"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // outgoingText 消息里的每一段动态文字怎么处理（主体、摘要、方案标题等来自集群、用户输入与模型），与消息的格式：

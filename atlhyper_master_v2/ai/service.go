@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // ServiceConfig AI 服务的部署级配置（不随提供商存库的）

@@ -3,10 +3,10 @@ package actions
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // dbForTest 每个测试一份迁移好的空库（整个测试进程只真跑一次迁移，见 sqlitetest）

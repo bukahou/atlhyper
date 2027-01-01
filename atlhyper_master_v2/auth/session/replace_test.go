@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 又确认了一次身份：换成新的一条，旧的访问令牌当场失效，⛔ 不会跟着变成「刚确认过」；拿旧的刷新令牌来续期认得出是刚换掉的，不算被盗

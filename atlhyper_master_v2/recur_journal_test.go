@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
 // 改版前的数据目录（只有主库）：复发日志库在主库旁边建出来

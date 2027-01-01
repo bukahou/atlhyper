@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // fakeIncidentRepo 只实现 Store 用到的方法；实体按 (incident, key) 覆盖写，与表的主键一致

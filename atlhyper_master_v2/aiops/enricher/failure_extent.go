@@ -8,8 +8,8 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // SectionExtent 报告里说明「全部还是一部分」的那一栏（退回时说的栏名）

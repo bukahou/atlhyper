@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // recordingPostmortemAI 记下起草复盘时发给 Analyze 的请求，并交一份合格的稿

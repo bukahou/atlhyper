@@ -8,8 +8,8 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // socialAccounts 交给内核的账号存储：把第三方账号的仓库映射成 account.Store。

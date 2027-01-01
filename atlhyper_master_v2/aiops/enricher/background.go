@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
+	db "AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
-	db "AtlHyper/atlhyper_master_v2/database"
 )
 
 // backgroundTrigger 后台分析触发器

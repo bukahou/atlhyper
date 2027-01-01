@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
 // existingDataDir 以前的主控建好、正常停下之后的数据目录：两个库都在

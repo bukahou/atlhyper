@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 事件的通知策略写成给人读的几行：从策略与 IncidentAlert 的实际判断得出，配置变了跟着变

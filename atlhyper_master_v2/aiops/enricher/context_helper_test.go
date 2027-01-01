@@ -1,8 +1,8 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // contextOf 只有这几样证据时的完整上下文

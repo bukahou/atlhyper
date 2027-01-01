@@ -7,7 +7,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // States 成员页要的：这几个本地账号锁到什么时候。内核没有列出的方法，直接读它的计数表，锁没锁按它的规则判。

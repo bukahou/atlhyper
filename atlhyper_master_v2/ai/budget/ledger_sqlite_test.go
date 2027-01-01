@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 func openBudgetDB(t *testing.T) *database.DB {

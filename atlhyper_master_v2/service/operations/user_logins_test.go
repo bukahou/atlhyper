@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 var sessionByPassword = session.SignIn{Method: database.AuthMethodPassword}

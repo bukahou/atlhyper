@@ -6,8 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // Listed 加一个还没注册的人，返回编号

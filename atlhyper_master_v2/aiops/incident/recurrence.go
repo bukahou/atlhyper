@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // WithRecurrenceJournal 接上复发日志；nil = 不记（复发只排在内存里的写入队列，停机时没写成就丢）。须在写入开始之前调用

@@ -14,10 +14,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // mailbox 收下要寄的信，不真的寄；放到请求之外的事攒着，由测试决定什么时候做

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 没配 GitHub App 时连接状态接口照常在，明说「没配置」（不是 404，页面才分得清没配置和取失败）；其余 GitHub 接口不登记

@@ -10,7 +10,7 @@ import (
 	"time"
 	_ "time/tzdata" // 镜像里不一定有系统时区库：内嵌一份，按时区名换算才可用
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // MaxDuration 一次最长多久

@@ -11,9 +11,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 const testProgram = "https://client.example.com/oauth/app"

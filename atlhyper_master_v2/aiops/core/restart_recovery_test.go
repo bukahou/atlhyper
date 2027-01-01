@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // recoveredBeforeRestart 重启前：建事件 →（可选）升级 → 在 recoveredAt 进入恢复观察，都落进同一个库

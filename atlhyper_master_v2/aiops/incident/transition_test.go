@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 这一组用例走真实的 SQLite：要验证的是「落到库里的结果」（峰值严重度、升级时间只写一次、成员补写）

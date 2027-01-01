@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // outageTolerance 停机（两轮判断之间）超过这么久，重启后过线 / 回到线内的计时与恢复观察从现在起重新算：

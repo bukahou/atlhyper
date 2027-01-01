@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/clustertoken"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // AuthMode Agent 入口的认证模式

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 没让进来的是哪个账号：有与没有两种回答都与规格一致；内容写坏了的当没有

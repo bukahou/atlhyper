@@ -7,9 +7,9 @@ import (
 	"unicode"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master_v2/config"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
 )
 
 // repoOptions 装仓库时另外交代的：现在开着哪几家外部登录；发件设置由部署配置给了的，用哪一份。写得不对时返回错误

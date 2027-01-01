@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // analysisFailuresOf 时间线里记下的深度分析没查完（routeFakeClient 不交报告，自动带出的深度分析都以这一条结束）

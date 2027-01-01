@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // readCollect 从库里读回收什么、那台机器上装的是哪一份

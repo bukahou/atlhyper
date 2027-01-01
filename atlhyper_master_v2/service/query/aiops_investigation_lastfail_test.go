@@ -7,9 +7,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 有过结论之后再查没查完（预算用完、模型出错、超时）：上一份结论仍是当前那份（不挪进以前的调查），

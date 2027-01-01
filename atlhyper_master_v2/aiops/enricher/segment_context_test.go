@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 反复的事件：07:03 那一段 7 分钟就恢复（与后面隔了 4 小时，另一次故障）；11:11 起各段之间都不到 1 小时（同一轮），最后一段 11:37 开始

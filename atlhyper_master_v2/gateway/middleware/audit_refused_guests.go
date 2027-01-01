@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 没登录的人调要登录的写接口，一律被拒。每次都写一条审计的话，有人不停地试，库会一直长、正常的写也跟着变慢；

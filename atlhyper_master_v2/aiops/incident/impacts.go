@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // ImpactCheck 一起事件这一轮取到了某一类证据（取到过的才在页面上写「没有被连带的」，没取到过的写「没取到」）

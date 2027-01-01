@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // previousReports 按事件给调查报告（按时间倒序，与库里的读法一致）

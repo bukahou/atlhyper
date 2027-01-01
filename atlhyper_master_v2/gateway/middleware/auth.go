@@ -2,7 +2,7 @@
 // 角色常量（访问令牌的签发与核对见 auth/session，请求主体解析见 principal.go）
 package middleware
 
-import "AtlHyper/atlhyper_master_v2/database"
+import "AtlHyper/atlhyper_master/store/database"
 
 // 角色常量（数值越大权限越高；权限集合见 permission.go）
 const (

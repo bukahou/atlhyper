@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 计划内的中断到点了却读不到数据（aiops.OverdueCannotTell）：通知说的是「不知道好没好」。

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // linkedTrigger 一起事件与后台触发器；active 是现在归在哪个源头下（引擎这一轮的归并结果）

@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 外面的机器上的脚本：标题写在哪台机器、哪个脚本、退出码；好了的说好了，不是因为跑好了才结束的不说「好了」

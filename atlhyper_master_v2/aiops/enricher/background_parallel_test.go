@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // gatedAIService 摘要（Complete）等 release 关了才返回；深度分析像真的模型一样交一份报告

@@ -8,11 +8,11 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/backup"
+	"AtlHyper/atlhyper_master/store/backup"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/config"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/repo"
-	"AtlHyper/atlhyper_master_v2/database/sqlite"
 )
 
 // openMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。

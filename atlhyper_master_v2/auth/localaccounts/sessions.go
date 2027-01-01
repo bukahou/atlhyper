@@ -9,8 +9,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // kernelRevoker 内核要踢会话时踢的是我们自己的会话表。踢失败时内核只发一条事件、照样说口令换好了，

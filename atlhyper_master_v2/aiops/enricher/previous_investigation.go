@@ -15,10 +15,10 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	incidentpkg "AtlHyper/atlhyper_master_v2/aiops/incident"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/truncate"
 )
 

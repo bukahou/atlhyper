@@ -1,8 +1,8 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // withSourceRole 成员的角色按源头的判断写（incident.Source，与事件页、故障链同一个）：源头为 root_cause，原来的 root_cause 不是源头时改成 affected。

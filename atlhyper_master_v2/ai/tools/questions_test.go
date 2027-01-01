@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 首页与提问页推荐的问题、以及常问的几类问题：每道题要用到的事实，工具都给得出，且与页面取的是同一个值

@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // severityCappedWrites 严重度被封顶：一条时间线（Detail 为 SeverityCap 的 JSON）；同一起已经记过就不再记（状态机只在内存里记过没记，重启后会再报一次）

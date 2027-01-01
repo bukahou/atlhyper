@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // LastSeenEvery 同一个被连带对象没有更大的失败次数 / 错误率时，「最近」多久写一次库（每轮都写会让库每 10 秒一行一写）

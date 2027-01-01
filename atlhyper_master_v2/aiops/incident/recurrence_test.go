@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
 // openJournal 测试临时目录里的复发日志库，测试结束时关闭

@@ -7,10 +7,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
 	"AtlHyper/atlhyper_master_v2/codelocate/redact"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/truncate"
 )
 

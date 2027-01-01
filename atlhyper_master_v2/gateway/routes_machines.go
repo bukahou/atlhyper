@@ -1,7 +1,7 @@
 package gateway
 
 import (
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	observeHandler "AtlHyper/atlhyper_master_v2/gateway/handler/observe"
 )

@@ -10,7 +10,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 管理员那一面。⛔ 这里不判断「谁能对谁做」：能发设定码就等于能变成那个人，判断集中在 service/operations 的成员管理里；

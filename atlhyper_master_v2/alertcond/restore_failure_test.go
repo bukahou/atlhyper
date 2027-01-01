@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // firingThenRestart 条件开了一起事件（事件中）、一直过线；之后换一个新的服务实例按启动的流程接（读没关闭的事件先失败 openFails 次）

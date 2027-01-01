@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // auditViaMux 经真的路由表走一遍（路径参数只有路由过后才有），返回写下的审计记录

@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // withConditionNames 告警条件开立的事件补上条件的名字（条件表很小，一次读全）；没有接上条件表时不补

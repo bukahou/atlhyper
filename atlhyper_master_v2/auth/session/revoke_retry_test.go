@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // busyRepo 作废会话的头几次写不进去

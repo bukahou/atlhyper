@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/backup"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/backup"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // run 执行一次子命令

@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // ApplyK8sEvents 记下的 K8s 事件落库（经写入队列，排在建事件那一行之后；失败会重试）。每起最多 aiops.IncidentK8sEventsMax 行

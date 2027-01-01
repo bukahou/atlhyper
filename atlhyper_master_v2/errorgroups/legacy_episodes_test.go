@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 详情「以前出现过的几回」：还没按新指纹记进库的一种读旧指纹那一行的各回（与列表上的状态同一行）；

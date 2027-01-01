@@ -25,10 +25,10 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // SetPasswordPath 凭设定码设口令的页面。登录名与码放在地址的片段里（片段不发往服务器、不进访问日志）

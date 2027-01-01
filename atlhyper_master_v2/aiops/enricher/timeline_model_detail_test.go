@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 交给模型的时间线：检测记录用给模型的原文（K8s 原因名原样、自己的码带说法）；旧记录没有时退回给人的原文

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // minCommitLen 提交号至少几位才认（记下的是前 7 位）；分支名、Helm 版本这类不是提交号的不认

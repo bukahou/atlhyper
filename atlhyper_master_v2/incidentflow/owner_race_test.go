@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // hookUsers 第一次读用户时先跑 before：请求读完事件与处理人、还没写的那一刻，让另一个操作先提交

@@ -7,8 +7,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // watchedPasswords 口令的存储（内核自己的表），另记下一次登录里最后交出去的是哪一份。

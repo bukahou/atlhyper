@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）；end 是回答为什么停，

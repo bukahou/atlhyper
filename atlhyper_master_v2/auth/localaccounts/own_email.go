@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 没有邮箱的账号（有成员名单之前建的）给自己补一个；那时填过、没证明过是他的，确认它或换一个，走的是同一条路。

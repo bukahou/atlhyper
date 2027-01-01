@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // echoingSMTP 把登录那一行（与解开后的用户名）原样写进报错的发件服务器

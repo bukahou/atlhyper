@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // PasswordBy 本人改口令凭什么

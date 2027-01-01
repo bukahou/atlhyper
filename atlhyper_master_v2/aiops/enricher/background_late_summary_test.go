@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 摘要在深度分析落库之后才失败（如摘要卡到超时）：落库时深度分析记成 auto_escalation（由摘要代表这次自动调查），

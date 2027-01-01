@@ -19,9 +19,9 @@ import (
 	"context"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // Mount 两个端点的路径前缀：出发 <Mount>/federation/{provider}/start，上游回来 <Mount>/federation/{provider}/callback

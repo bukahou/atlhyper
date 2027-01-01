@@ -6,7 +6,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // emailTrusted 上游这次给的邮箱能不能当成他本人的：上游说验证过，或域名在这一家信任的域名里（Provider.TrustedDomains，

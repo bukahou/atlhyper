@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/untrusted/untrustedtest"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // K8s 事件的消息里写了什么都只占一行：不会看起来像多出来的一条事件或一节材料

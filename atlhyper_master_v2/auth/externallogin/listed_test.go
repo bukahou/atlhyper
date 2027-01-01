@@ -8,9 +8,9 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // recorded 记下并回来的次数；别的不管

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // fakeBaselineRepo 记录写入与删除，用内存 map 模拟表

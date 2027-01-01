@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // signalRecord 一个成员的一条信号 → 累计记录（只填写入需要的字段，首次 / 次数由库里累计）

@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // loopRig 跑一次提问或调查，记下四样东西：发给模型的、流给页面的、存进库的、记的账（时钟用 synctest 的假时钟）

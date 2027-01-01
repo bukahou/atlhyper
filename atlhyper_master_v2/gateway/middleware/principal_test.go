@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // fakeVerifier 按令牌字符串给出用户或错误（核对的细节在 auth/session，这里只测主体怎么解析）

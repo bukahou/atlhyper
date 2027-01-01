@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // ApplyRecovery 记下（覆盖）服务恢复时刻（经写入队列，排在这次进入恢复观察的状态变化之后；失败会重试）

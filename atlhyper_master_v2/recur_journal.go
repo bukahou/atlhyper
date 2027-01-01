@@ -3,8 +3,8 @@ package atlhyper_master_v2
 import (
 	"errors"
 
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal"
+	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
 // openRecurrenceJournal 打开主库旁边的复发日志库（没有就建）。

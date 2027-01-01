@@ -6,9 +6,9 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 名单里只有邮箱的人：凭设定码设好口令就算注册过，之后用邮箱登录（大小写不论）；锁住了能解开，成员页看得到锁到什么时候

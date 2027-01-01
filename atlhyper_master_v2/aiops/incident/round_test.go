@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // segmentsWithGaps 第一段 10 分钟；之后每一段在上一段恢复后隔 gaps[i] 开始、出问题 10 分钟

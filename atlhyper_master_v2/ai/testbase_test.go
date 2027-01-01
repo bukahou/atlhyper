@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 func allowEverything(string) bool { return true }

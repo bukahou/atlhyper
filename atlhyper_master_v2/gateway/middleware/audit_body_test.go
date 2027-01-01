@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 func waitRecord(t *testing.T, repo *recordingAuditRepo) *database.AuditLog {

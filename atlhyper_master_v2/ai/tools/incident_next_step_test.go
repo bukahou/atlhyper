@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 「这起为什么还开着、会不会自己好」：查一起事件时答得出，时刻随别的时刻一起换到问的人的时区

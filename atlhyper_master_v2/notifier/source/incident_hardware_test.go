@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 盘或内存要坏了的提醒说得出是哪台、哪块盘、型号、怎样了、该做什么；不是因为好了才结束的说明白

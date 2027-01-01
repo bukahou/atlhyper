@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 审计路由用到的动作与对象名都在规格的枚举里：界面的翻译表按枚举定义，漏一个编译不过；

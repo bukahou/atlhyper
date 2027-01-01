@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // maxEmailBytes 邮箱最长多少字节（RFC 5321 的路径上限）

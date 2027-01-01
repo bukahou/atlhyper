@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger/loggertest"
 )
 

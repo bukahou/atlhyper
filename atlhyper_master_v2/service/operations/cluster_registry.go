@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
 )
 

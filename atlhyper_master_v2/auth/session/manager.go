@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"AtlHyper/atlhyper_master/shared/opaquetoken"
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // Manager 网页登录的会话（对外唯一入口）
