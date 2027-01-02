@@ -34,7 +34,7 @@ type Client struct {
 }
 
 // NewOpenAIClient 创建 OpenAI 客户端
-// baseURL 可选，为空时使用 OpenAI 官方地址
+// baseURL 可选，为空时使用 OpenAI 官方地址；末尾写不写 /v1 都行
 func NewOpenAIClient(apiKey, model, baseURL string) (*Client, error) {
 	if apiKey == "" {
 		return nil, fmt.Errorf("openai api key is required")
@@ -44,7 +44,11 @@ func NewOpenAIClient(apiKey, model, baseURL string) (*Client, error) {
 	}
 	endpoint := defaultEndpoint
 	if baseURL != "" {
-		endpoint = strings.TrimRight(baseURL, "/") + "/v1/chat/completions"
+		base, err := llm.APIBase(baseURL, "v1")
+		if err != nil {
+			return nil, err
+		}
+		endpoint = base.JoinPath("v1", "chat", "completions").String()
 	}
 	return &Client{
 		apiKey:     apiKey,
