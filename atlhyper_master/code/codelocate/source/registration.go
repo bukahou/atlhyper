@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"AtlHyper/model/apm"
 )
 
 // Registration 人工登记的一条：（服务命名空间，服务名，环境）→ 仓库与仓库里的子目录
@@ -41,7 +43,7 @@ func RegistrationFor(regs []Registration, namespace, service, env string) *Regis
 }
 
 // MaxNameLen 登记里命名空间、服务名、环境名的长度上限
-const MaxNameLen = 255
+const MaxNameLen = apm.MaxServiceNameLen
 
 // ValidName 登记里的命名空间、服务名：1–255 个字符、没有控制字符、首尾没有空白。
 // OTel 的 service.name 没有「小写字母数字短横线」的限制，⛔ 不按 K8s 的名字规则卡

@@ -89,6 +89,9 @@ func FreshServices(rows []APMService) []APMService {
 	return out
 }
 
+// MaxServiceNameLen 服务名按 OTel 可以任意长，超过这么多字节的不登记、不落库：它是库里的键，有的数据库限长
+const MaxServiceNameLen = 255
+
 // ServiceWorkloadWindow 「最近见过」的长度：Agent 记这么久没见过的服务名就忘；
 // 一个工作负载有几个链路名时，这段时间里见过的优先
 const ServiceWorkloadWindow = 7 * 24 * time.Hour
