@@ -41,7 +41,11 @@ func TestRead_BrokenOffIsNotTheWholeList(t *testing.T) {
 	db, ctx := databasetest.Open(t), t.Context()
 	d := db.Engine.Dialect()
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	if err := newAIProviderRepo(db.Conn, d.AIProvider()).Create(ctx, &database.AIProvider{Name: "a", Provider: "anthropic", Model: "m", CreatedAt: now, UpdatedAt: now}); err != nil {
+	key := &database.AIKey{Provider: "anthropic", CreatedAt: now, UpdatedAt: now}
+	if err := newAIKeyRepo(db.Conn, d.AIKey(), d.WriteTurn()).Create(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	if err := newAIProviderRepo(db.Conn, d.AIProvider(), d.AIKey(), d.WriteTurn()).Create(ctx, &database.AIProvider{Name: "a", KeyID: key.ID, Model: "m", CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if err := newAIRoleBudgetRepo(db.Conn, d.AIRoleBudget()).Upsert(ctx, &database.AIRoleBudget{Role: "chat", UpdatedAt: now}); err != nil {
@@ -52,7 +56,7 @@ func TestRead_BrokenOffIsNotTheWholeList(t *testing.T) {
 		"型号清单":  func() error { _, err := models.ListAll(ctx); return err },
 		"一家的型号": func() error { _, err := models.ListByProvider(ctx, "anthropic"); return err },
 		"服务商清单": func() error {
-			_, err := newAIProviderRepo(db.Conn, brokenProviders{d.AIProvider()}).List(ctx)
+			_, err := newAIProviderRepo(db.Conn, brokenProviders{d.AIProvider()}, d.AIKey(), d.WriteTurn()).List(ctx)
 			return err
 		},
 		"各用途的预算": func() error {

@@ -2,6 +2,7 @@ package repo_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -164,6 +165,48 @@ func TestConcurrent_RegisterFirstCluster(t *testing.T) {
 			if err := db.Cluster.Delete(ctx, c.ClusterID); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+// 删一把没有模型在用的密钥，同时接一个用它的模型、或把别的模型换成用它：要么没删，要么没接成，不会剩下一个指着没有了的密钥的模型
+func TestConcurrent_DeleteKeyWhileModelTakesIt(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	other := &database.AIProvider{Name: "other", Provider: "ollama", Model: "m"}
+	addModel(t, db, other)
+	for round := range concurrentRounds {
+		for what, take := range map[string]func(keyID int64) error{
+			"新接": func(keyID int64) error {
+				return db.AIProvider.Create(ctx, &database.AIProvider{Name: "new", KeyID: keyID, Model: "m"})
+			},
+			"换用": func(keyID int64) error {
+				moved := *other
+				moved.KeyID = keyID
+				return db.AIProvider.Update(ctx, &moved)
+			},
+		} {
+			key := &database.AIKey{Provider: "ollama", BaseURL: "http://ollama.example.test"}
+			if err := db.AIKey.Create(ctx, key); err != nil {
+				t.Fatal(err)
+			}
+			deleted := false
+			results := together(
+				func() (err error) { deleted, err = db.AIKey.DeleteUnused(ctx, key.ID); return err },
+				func() error { return take(key.ID) },
+			)
+			refused := errors.Is(results[1], database.ErrAIKeyGone)
+			if results[0] != nil || (results[1] != nil && !refused) || deleted != refused {
+				t.Errorf("第 %d 轮，%s：删了 %v，接的那边 %v；删的那边 %v", round, what, deleted, results[1], results[0])
+			}
+		}
+	}
+	models, err := db.AIProvider.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range models {
+		if key, err := db.AIKey.GetByID(ctx, m.KeyID); err != nil || key == nil {
+			t.Errorf("模型 %d 指着已经没有的密钥 %d（%v）", m.ID, m.KeyID, err)
 		}
 	}
 }

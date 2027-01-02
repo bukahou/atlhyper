@@ -32,7 +32,7 @@ type AIMessageRepository interface {
 
 // AIProviderRepository AI 提供商配置接口
 type AIProviderRepository interface {
-	Create(ctx context.Context, p *AIProvider) error
+	Create(ctx context.Context, p *AIProvider) error // 要用的那把密钥已经没有了 → ErrAIKeyGone，Update 也是
 	Update(ctx context.Context, p *AIProvider) error
 	Delete(ctx context.Context, id int64) error // 软删除；它用的那把密钥不动
 	GetByID(ctx context.Context, id int64) (*AIProvider, error)

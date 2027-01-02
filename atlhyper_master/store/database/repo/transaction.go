@@ -57,6 +57,7 @@ type turn string
 const (
 	turnAccountMails       turn = "account_mails"
 	turnActionPlans        turn = "action_plans"
+	turnAIKeys             turn = "ai_keys"
 	turnAdmins             turn = "admins"
 	turnAPITokens          turn = "api_tokens"
 	turnDisplayNames       turn = "display_names"

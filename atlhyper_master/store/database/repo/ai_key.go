@@ -11,10 +11,11 @@ import (
 type aiKeyRepo struct {
 	db      *sql.DB
 	dialect database.AIKeyDialect
+	turns   database.WriteTurnDialect
 }
 
-func newAIKeyRepo(db *sql.DB, dialect database.AIKeyDialect) *aiKeyRepo {
-	return &aiKeyRepo{db: db, dialect: dialect}
+func newAIKeyRepo(db *sql.DB, dialect database.AIKeyDialect, turns database.WriteTurnDialect) *aiKeyRepo {
+	return &aiKeyRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *aiKeyRepo) Create(ctx context.Context, k *database.AIKey) error {
@@ -42,17 +43,17 @@ func (r *aiKeyRepo) Replace(ctx context.Context, k *database.AIKey) error {
 }
 
 func (r *aiKeyRepo) UpdateKeepingSecret(ctx context.Context, k, from *database.AIKey) (bool, error) {
-	return r.changed(ctx, func() (string, []any) { return r.dialect.UpdateKeepingSecret(k, from) })
-}
-
-func (r *aiKeyRepo) DeleteUnused(ctx context.Context, id int64) (bool, error) {
-	return r.changed(ctx, func() (string, []any) { return r.dialect.DeleteUnused(id) })
-}
-
-// changed 执行一条语句，返回它改没改到行
-func (r *aiKeyRepo) changed(ctx context.Context, statement func() (string, []any)) (bool, error) {
-	query, args := statement()
+	query, args := r.dialect.UpdateKeepingSecret(k, from)
 	return execChanged(ctx, r.db, query, args...)
+}
+
+// DeleteUnused 与接模型、给模型换密钥排在一起（见 aiProviderRepo.writeUsingKey）：看的时候没有人用、删掉时刚被用上的不会有
+func (r *aiKeyRepo) DeleteUnused(ctx context.Context, id int64) (bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.turns, turnAIKeys, func(tx *sql.Tx) (bool, bool, error) {
+		query, args := r.dialect.DeleteUnused(id)
+		deleted, err := execChanged(ctx, tx, query, args...)
+		return deleted, err == nil, err
+	})
 }
 
 func (r *aiKeyRepo) GetByID(ctx context.Context, id int64) (*database.AIKey, error) {

@@ -4,6 +4,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -143,7 +144,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	useKey(provider, key)
 	if err := h.svc.CreateAIProvider(ctx, provider); err != nil {
-		handler.WriteInternalErrorNoCause(w, "failed to create provider", err)
+		writeModelNotSaved(w, "failed to create provider", err)
 		return
 	}
 	recordCreatedID(r.Context(), provider.ID)
@@ -191,7 +192,7 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	provider.UpdatedAt = time.Now()
 
 	if err := h.svc.UpdateAIProvider(ctx, provider); err != nil {
-		handler.WriteInternalErrorNoCause(w, "failed to update provider", err)
+		writeModelNotSaved(w, "failed to update provider", err)
 		return
 	}
 
@@ -206,7 +207,7 @@ func (h *AIProviderHandler) keyForModel(ctx context.Context, w http.ResponseWrit
 		return nil, false
 	}
 	if key == nil {
-		handler.WriteFieldProblem(w, "keyId", model.ProblemNotAllowed, nil, "key not found")
+		writeKeyNotFound(w)
 		return nil, false
 	}
 	if key.Provider != vendorNow && !vendorCreatable(key.Provider) {
@@ -214,6 +215,20 @@ func (h *AIProviderHandler) keyForModel(ctx context.Context, w http.ResponseWrit
 		return nil, false
 	}
 	return key, true
+}
+
+// writeKeyNotFound 选的那把密钥没有
+func writeKeyNotFound(w http.ResponseWriter) {
+	handler.WriteFieldProblem(w, "keyId", model.ProblemNotAllowed, nil, "key not found")
+}
+
+// writeModelNotSaved 模型没有写下去：选好的密钥刚被删掉的与选了没有的一样说，别的是服务端出错
+func writeModelNotSaved(w http.ResponseWriter, message string, err error) {
+	if errors.Is(err, database.ErrAIKeyGone) {
+		writeKeyNotFound(w)
+		return
+	}
+	handler.WriteInternalErrorNoCause(w, message, err)
 }
 
 // useKey 模型改用这把密钥（响应里的厂商、地址、掩码跟着它）

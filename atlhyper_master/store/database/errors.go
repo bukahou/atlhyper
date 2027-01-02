@@ -45,6 +45,8 @@ var (
 	ErrNotifyReceiverNameTaken = errors.New("接收人名称已存在")
 	// ErrNotifyReceiverNotFound 接收人不存在
 	ErrNotifyReceiverNotFound = errors.New("接收人不存在")
+	// ErrAIKeyGone 模型要用的那把密钥已经没有了（看过之后刚被删掉）
+	ErrAIKeyGone = errors.New("模型要用的密钥已经没有了")
 	// ErrAIRoleBudgetMissing 这个 AI 用途还没有设置（没分配模型）
 	ErrAIRoleBudgetMissing = errors.New("这个 AI 用途还没有设置")
 	// ErrNotifyRuleNotFound 路由规则不存在

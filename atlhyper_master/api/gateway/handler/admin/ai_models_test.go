@@ -153,3 +153,34 @@ func postJSON(t *testing.T, h http.HandlerFunc, method, path, body string) *http
 	mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 	return rec
 }
+
+// keyVanishes 接口看过密钥还在之后、写下去之前，那把密钥刚好被删掉
+type keyVanishes struct {
+	*aiModelsSvc
+	keys database.AIKeyRepository
+}
+
+func (s keyVanishes) CreateAIProvider(ctx context.Context, p *database.AIProvider) error {
+	_, _ = s.keys.DeleteUnused(ctx, p.KeyID)
+	return s.aiModelsSvc.CreateAIProvider(ctx, p)
+}
+
+func (s keyVanishes) UpdateAIProvider(ctx context.Context, p *database.AIProvider) error {
+	_, _ = s.keys.DeleteUnused(ctx, p.KeyID)
+	return s.aiModelsSvc.UpdateAIProvider(ctx, p)
+}
+
+// 选好的密钥刚被别人删掉：与选了没有的密钥一样说，不算服务端出错；已有的那个模型还用着原来的
+func TestAIModel_KeyDeletedMeanwhile(t *testing.T) {
+	m := newAIModels(t)
+	m.h.svc = keyVanishes{m.h.svc.(*aiModelsSvc), m.db.AIKey}
+	kept := m.storedKey("anthropic", "", "")
+	id := m.storedModel("主力", kept)
+	m.refused(http.StatusBadRequest, http.MethodPost, "/api/v2/ai/providers",
+		`{"name":"新的","model":"m","keyId":`+itoa(m.storedKey("anthropic", "", ""))+`}`, "keyId", "not_allowed")
+	m.refused(http.StatusBadRequest, http.MethodPut, "/api/v2/ai/providers/"+itoa(id),
+		`{"keyId":`+itoa(m.storedKey("anthropic", "", ""))+`}`, "keyId", "not_allowed")
+	if got := m.list().Providers; len(got) != 1 || got[0].KeyID != kept {
+		t.Errorf("模型应只有原来那一个、还用着原来的密钥：%+v", got)
+	}
+}
