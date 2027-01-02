@@ -57,6 +57,15 @@ func openElsewhere(t testing.TB) *database.DB {
 
 type elsewhere struct{ database.Engine }
 
+// ElsewhereJournal 它的复发日志，就在主库里：没有自己的文件，什么都不记
+type ElsewhereJournal struct{ database.RecurrenceJournal }
+
+func (ElsewhereJournal) Close() error { return nil }
+
+func (elsewhere) OpenRecurrenceJournal(*database.DB) (database.RecurrenceJournal, string, error) {
+	return ElsewhereJournal{}, "", nil
+}
+
 func (elsewhere) KeptInLocalFile() bool { return false }
 
 func (elsewhere) DatabaseName(database.Config) string { return ElsewhereName }

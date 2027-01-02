@@ -30,7 +30,7 @@ var kindWatched = []string{"atlhyper_master", "atlhyper_station", "atlhyper_agen
 var kindExceptions = map[string]string{
 	"atlhyper_master/store/database/sqlite/":          "SQLite 的那一套就在这里",
 	"atlhyper_master/store/database/engines/":         "程序认得哪几种，在这里引用它们的包",
-	"atlhyper_master/store/recurjournal/":             "复发日志是主库旁边自己的一个 SQLite 文件，主库换成别的数据库它也还是 SQLite",
+	"atlhyper_master/store/recurjournal/":             "SQLite 的那一套的复发日志：主库旁边自己的一个文件，别的数据库不用它",
 	"atlhyper_master/store/backup/":                   "拷的是 SQLite 的库文件；别的数据库不由本程序备份（Engine.KeptInLocalFile）",
 	"atlhyper_master/store/database/databasetest/":    "只给测试用的包：哪几种数据库有测试用的库，在这里登记",
 	"atlhyper_station/repository/ch/query/querytest/": "只给测试用的包：拿 SQLite 当 ClickHouse 跑查询，站点不碰主库",

@@ -66,8 +66,14 @@ func TestOpenMainDatabase_NotInLocalFile(t *testing.T) {
 	}
 	_, local := loggertest.CaptureExport(t)
 	cfg.Database.DSN = databasetest.ElsewhereDSN(filepath.Join(t.TempDir(), "other.db"))
-	if _, err := openMainDBForTest(t, cfg); err != nil {
+	db, err := openMainDBForTest(t, cfg)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// 复发日志放在哪由它自己定：这一种就在主库里，本机没有另一个文件
+	journal, err := OpenRecurrenceJournal(db)
+	if _, its := journal.(databasetest.ElsewhereJournal); err != nil || !its || !strings.Contains(local.String(), "msg=复发日志库已打开") || !strings.Contains(local.String(), "in=主库") {
+		t.Errorf("复发日志没有照这一种的取：%T %v\n%s", journal, err, local.String())
 	}
 	if logs := local.String(); strings.Contains(logs, databasetest.ElsewherePassword) || !strings.Contains(logs, "database="+databasetest.ElsewhereName) {
 		t.Errorf("日志里应写库名、不写密码\n%s", logs)

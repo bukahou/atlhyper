@@ -16,28 +16,28 @@ import (
 )
 
 // OpenMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。
-// 返回实际打开的库路径（复发日志库放在它旁边）；失败时已打开的连接会关掉
-func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
+// 失败时已打开的连接会关掉
+func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, error) {
 	first, err := firstClusterFrom(cfg.Bootstrap) // 写得不对时在建库之前就失败
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	options, err := repoOptions(cfg)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	engine, err := database.EngineFor(cfg.Database.Type)
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to init database: %w", err)
+		return nil, fmt.Errorf("failed to init database: %w", err)
 	}
 	if err := checkSignInConfig(cfg, engine); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	dbPath := ""
 	if engine.KeptInLocalFile() {
 		dbPath = resolveDBPath(cfg.Database.Path)
 		if err := refuseUnfinishedRestore(dbPath); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 	}
 	db, err := database.NewDatabase(database.Config{
@@ -47,21 +47,21 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 		BeforeMigrate: func() error { return backUpBeforeUpgrade(engine, dbPath) },
 	})
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to init database: %w", err)
+		return nil, fmt.Errorf("failed to init database: %w", err)
 	}
 	if err := prepareStoredSecrets(cfg, db, engine.Dialect(), options); err != nil {
 		db.Conn.Close()
-		return nil, "", err
+		return nil, err
 	}
 	if err := registerFirstCluster(context.Background(), db, engine.Dialect(), first); err != nil {
 		db.Conn.Close()
-		return nil, "", err
+		return nil, err
 	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
 	if cfg.SMTP.Given() {
 		log.Info("发件设置由部署配置给（MASTER_SMTP_*），网页上只能看", "host", cfg.SMTP.Host, "port", cfg.SMTP.Port, "from", cfg.SMTP.From)
 	}
-	return db, dbPath, nil
+	return db, nil
 }
 
 // keepBeforeUpgrade 自动留备份的做法（测试里换掉）

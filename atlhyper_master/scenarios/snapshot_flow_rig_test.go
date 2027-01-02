@@ -193,7 +193,7 @@ func (r *flowRig) assemble() {
 	db := m.db
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
-	detection, err := wiring.NewDetection(wiring.DetectionConfig{DB: db, DBPath: r.dbPath, Store: m.store, HeartbeatExpire: 45 * time.Second,
+	detection, err := wiring.NewDetection(wiring.DetectionConfig{DB: db, Store: m.store, HeartbeatExpire: 45 * time.Second,
 		Events:       persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour},
 		IncidentRepo: r.incidents, FlushInterval: 2 * time.Hour})
 	r.must(err)

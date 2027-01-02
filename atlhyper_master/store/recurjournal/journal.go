@@ -1,4 +1,4 @@
-// Package recurjournal 复发日志：主库旁边另一个 SQLite 文件（database.RecurrenceJournal 的实现）。
+// Package recurjournal 主库是 SQLite 时的复发日志：主库旁边另一个 SQLite 文件（database.RecurrenceJournal 的实现）。
 //
 // 单独一个文件是为了单独一把写锁：SQLite 一个库文件只有一把写锁，主库的写锁被别的事务一直占着时，
 // 同一个库里的任何写都会一起等；日志库照样写得进。与主库放在同一个目录（同一个卷）：不加挂载，备份与清理跟主库在一处

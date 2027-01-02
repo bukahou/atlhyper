@@ -17,12 +17,11 @@ import (
 	"AtlHyper/atlhyper_master/wiring"
 )
 
-// storageParts 收下的快照、发给 Station 的指令与库放在哪
+// storageParts 收下的快照、发给 Station 的指令与主库
 type storageParts struct {
-	store  datahub.Store
-	bus    mq.CommandBus
-	db     *database.DB
-	dbPath string // 复发日志库放在它旁边
+	store datahub.Store
+	bus   mq.CommandBus
+	db    *database.DB
 }
 
 // openStorage 最先造的三样：之后每一段都要从里面读写
@@ -39,12 +38,12 @@ func openStorage(cfg *config.AppConfig) (storageParts, error) {
 	log.Info("CommandBus 初始化完成")
 
 	// 初始化 Database（打开、迁移、核对凭据加密密钥、重新加密）
-	db, dbPath, err := wiring.OpenMainDatabase(cfg)
+	db, err := wiring.OpenMainDatabase(cfg)
 	if err != nil {
 		return storageParts{}, err
 	}
 
-	return storageParts{store: store, bus: bus, db: db, dbPath: dbPath}, nil
+	return storageParts{store: store, bus: bus, db: db}, nil
 }
 
 // accessParts 谁能连进来：成员的登录、成员接的外部程序、不在 K8s 里的机器

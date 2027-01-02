@@ -19,7 +19,8 @@ type PendingRecurrence struct {
 	JournaledAt time.Time
 }
 
-// RecurrenceJournal 复发日志：主库旁边另一个 SQLite 文件，有自己的写锁——主库的写锁被别的事务一直占着时照样写得进。
+// RecurrenceJournal 复发日志：主库写不进时照样写得进的一处，放在哪由主库是哪种数据库定（Engine.OpenRecurrenceJournal）。
+// 主库是 SQLite 时是它旁边另一个文件，有自己的写锁——主库的写锁被别的事务一直占着时照样写得进。
 // 复发排进写入队列时记一行，主库写成（或放弃）之后删掉；停机时还没写进主库的，下次启动在恢复进行中的事件之前补写
 type RecurrenceJournal interface {
 	// RecordPending 记一行；同一事件号 + 时刻已有时不重复记

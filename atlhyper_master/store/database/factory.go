@@ -72,7 +72,9 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 		return nil, err
 	}
 	var location StorageLocation
+	path := ""
 	if engine.KeptInLocalFile() {
+		path = cfg.Path
 		location = storageLocationBeforeOpen(cfg.Path)
 	}
 	conn, err := Connect(engine, cfg)
@@ -116,7 +118,7 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 	} else {
 		log.Info("已连接数据库", "type", cfg.Type, "database", engine.DatabaseName(cfg), "schemaVersion", version)
 	}
-	return &DB{Conn: conn, Engine: engine, SchemaVersion: version}, nil
+	return &DB{Conn: conn, Engine: engine, Path: path, SchemaVersion: version}, nil
 }
 
 // warnNotBackedUp 已有的库这次要升级表结构、又不由本程序备份的，升级之前留一条提醒

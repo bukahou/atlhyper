@@ -25,6 +25,9 @@ type Engine interface {
 	Dialect() Dialect
 	// CodeSchemaVersion 这版代码认得的最新表结构版本
 	CodeSchemaVersion() (int64, error)
+	// OpenRecurrenceJournal 打开 db 这个主库的复发日志（没有就建），放在哪由这种数据库定。
+	// file 是它自己单独的那个文件（打不开时也写明），写进日志用；放在主库里的为空
+	OpenRecurrenceJournal(db *DB) (journal RecurrenceJournal, file string, err error)
 	// KernelDialects 身份内核自己的表用哪种写法
 	KernelDialects() KernelDialects
 	// DatabaseName 库叫什么，写进日志与报错：本机一个文件的是它的路径，别的只有库名，⛔ 不带地址、用户名、密码

@@ -25,7 +25,7 @@ import (
 // newDetection 每收一份快照要推进一遍的那几样
 func newDetection(cfg *config.AppConfig, data storageParts) (*wiring.Detection, error) {
 	return wiring.NewDetection(wiring.DetectionConfig{
-		DB: data.db, DBPath: data.dbPath, Store: data.store, HeartbeatExpire: cfg.DataHub.HeartbeatExpire,
+		DB: data.db, Store: data.store, HeartbeatExpire: cfg.DataHub.HeartbeatExpire,
 		Events: persist.EventPersistConfig{
 			RetentionDays:   cfg.Event.RetentionDays,
 			MaxCount:        cfg.Event.MaxCount,

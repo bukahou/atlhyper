@@ -42,7 +42,7 @@ var watched = []string{"atlhyper_master", "common", "model", "cmd"}
 
 // exceptions 允许自己写 SQL 的文件夹（末尾带 /）或文件，与为什么
 var exceptions = map[string]string{
-	"atlhyper_master/store/recurjournal/":                   "复发日志不在主库里：主库旁边自己的一个 SQLite 文件，主库换成别的数据库它也还是 SQLite",
+	"atlhyper_master/store/recurjournal/":                   "SQLite 的那一套的复发日志不在主库里：主库旁边自己的一个文件，别的数据库不用它",
 	"atlhyper_master/store/backup/":                         "问的是备份出来的那个 SQLite 文件，不是主库",
 	"atlhyper_master/auth/localaccounts/localaccountstest/": "只给测试用的包：往身份内核的表里放一个占位的口令，主控不引用它",
 }
