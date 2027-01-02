@@ -2,7 +2,6 @@ package gemini
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -61,9 +60,22 @@ func (b watchedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// explain 把 SDK 的错误换成可分类的：非 2xx 带上状态码；响应体中途断开的交出断开的原因；流里的错误对象按它写的代码；
-// 解不开的分段不带原文（那是模型的回答）
-func (u *upstream) explain(err error) error {
+// explain 把 SDK 的错误换成可分类的：
+//   - 调用方停了、到时限了：按停的原因（可能正等着再试，手里还有上一次的状态码）
+//   - 没收到响应（连不上等）：原样
+//   - 非 2xx：带上状态码；流里的错误对象按它写的代码
+//   - 响应体中途断开：断开的原因
+//   - 其余是收到了回答却读不懂：不带 SDK 的原话，里面有那一段的原文（模型的回答）
+func (u *upstream) explain(ctx context.Context, err error) error {
+	if stopped := ctx.Err(); stopped != nil {
+		if u.status >= http.StatusBadRequest {
+			return fmt.Errorf("%w（最后一次响应是 %d）", stopped, u.status)
+		}
+		return stopped
+	}
+	if u.status == 0 {
+		return err
+	}
 	if u.status >= http.StatusBadRequest {
 		return &llm.HTTPError{Provider: "gemini", StatusCode: u.status, Err: err}
 	}
@@ -71,19 +83,11 @@ func (u *upstream) explain(err error) error {
 		return u.readErr
 	}
 	var reported genai.APIError
-	if errors.As(err, &reported) {
-		if reported.Code >= http.StatusBadRequest {
-			return &llm.HTTPError{Provider: "gemini", StatusCode: reported.Code, Err: err}
-		}
-		return fmt.Errorf("%w：%w", llm.ErrStreamMalformed, err)
+	if !errors.As(err, &reported) {
+		return fmt.Errorf("%w：有一段不是 Gemini 的格式", llm.ErrStreamMalformed)
 	}
-	var syntax *json.SyntaxError
-	var mismatch *json.UnmarshalTypeError
-	if errors.As(err, &syntax) {
-		return fmt.Errorf("%w：%w", llm.ErrStreamMalformed, syntax)
+	if reported.Code >= http.StatusBadRequest {
+		return &llm.HTTPError{Provider: "gemini", StatusCode: reported.Code, Err: err}
 	}
-	if errors.As(err, &mismatch) {
-		return fmt.Errorf("%w：%w", llm.ErrStreamMalformed, mismatch)
-	}
-	return err
+	return fmt.Errorf("%w：%w", llm.ErrStreamMalformed, err)
 }

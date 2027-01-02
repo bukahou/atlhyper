@@ -1,6 +1,7 @@
 package gemini_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -88,6 +89,7 @@ func TestChatStream_Failures(t *testing.T) {
 		"流里报限流":      {answer{body: `data: {"error":{"code":429,"message":"slow down"}}` + "\n\n"}, llm.ErrKindRateLimited},
 		"流里报错没写代码":   {answer{body: `data: {"error":{"message":"oops"}}` + "\n\n"}, llm.ErrKindProviderError},
 		"一段解不开":      {answer{body: `data: {"candidates":[{"content":"机密"` + "\n\n"}, llm.ErrKindProviderError},
+		"回的不是事件流":    {answer{body: `[{"candidates":[{"content":"机密"}]}]`}, llm.ErrKindProviderError},
 		"一段写到一半断开":   {answer{body: `data: {"candidates":[{"content":"机密`, cut: true}, llm.ErrKindConnectionLost},
 	} {
 		_, asked, err := ask(t, c.answer)
@@ -117,6 +119,35 @@ func TestChatStream_Retries(t *testing.T) {
 	start := time.Now()
 	if _, err := askAt(t, gone.URL); llm.Classify(err) != llm.ErrKindUnreachable || time.Since(start) > 900*time.Millisecond {
 		t.Errorf("连不上要当场报：%v 之后 %v", time.Since(start), err)
+	}
+}
+
+// 等着再试 503 的时候调用方停了、到时限了，当场收尾，按停的原因算，不按最后一次的状态码算
+func TestChatStream_StoppedWhileRetrying(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
+	defer srv.Close()
+	c, err := gemini.NewGeminiClient(redactTestKey, "gemini-test", srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	late, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer stop()
+	for want, ctx := range map[llm.ErrorKind]context.Context{llm.ErrKindCanceled: canceled, llm.ErrKindTimeout: late} {
+		start := time.Now()
+		stream, err := c.ChatStream(ctx, &llm.Request{Messages: []llm.Message{{Role: "user", Content: "hi"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for chunk := range stream {
+			if kind := llm.Classify(chunk.Error); kind != want {
+				t.Errorf("分类 %q，应为 %q：%v", kind, want, chunk.Error)
+			}
+		}
+		if took := time.Since(start); took > 900*time.Millisecond {
+			t.Errorf("%s：%v 之后才收尾", want, took)
+		}
 	}
 }
 

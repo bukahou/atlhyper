@@ -22,7 +22,7 @@ func (c *Client) readStream(ctx context.Context, stream iter.Seq2[*genai.Generat
 	calledTools := false
 	for resp, err := range stream {
 		if err != nil {
-			err = redactAPIKey(watched.explain(err), c.apiKey) // 写日志、往上交之前先抹掉密钥
+			err = redactAPIKey(watched.explain(ctx, err), c.apiKey) // 写日志、往上交之前先抹掉密钥
 			log.Error("流式读取错误", "err", err)
 			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: err})
 			return
