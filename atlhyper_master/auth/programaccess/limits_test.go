@@ -2,6 +2,7 @@ package programaccess
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -87,8 +88,17 @@ func TestAuthorize_WaitingRequestsAreBounded(t *testing.T) {
 	r := newRig(t)
 	fill := func(n int, expires time.Time) {
 		t.Helper()
-		if _, err := r.db.Conn.Exec(`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ?)
-			INSERT INTO idp_mcp_requests (handle_hash, request, expires_at) SELECT ? || n, '/oauth/authorize?', ? FROM i`, n, expires.String(), expires.Unix()); err != nil {
+		tx, err := r.db.Conn.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		for i := range n {
+			if _, err := tx.Exec(`INSERT INTO idp_mcp_requests (handle_hash, request, expires_at) VALUES (?, '/oauth/authorize?', ?)`, fmt.Sprintf("%d-%d", expires.Unix(), i), expires.Unix()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -298,8 +299,10 @@ func TestSetPasswordByCode_ChangedWhileSetting(t *testing.T) {
 			}
 			var before string
 			roster.do = func() {
-				if _, err := r.db.Conn.Exec(change); err != nil {
-					t.Fatal(err)
+				for statement := range strings.SplitSeq(change, "; ") {
+					if _, err := r.db.Conn.Exec(statement); err != nil {
+						t.Fatal(err)
+					}
 				}
 				before = r.leftovers()
 			}
