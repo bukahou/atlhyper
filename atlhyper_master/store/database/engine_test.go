@@ -19,7 +19,7 @@ import (
 // 没登记的数据库类型打不开，报错写出类型；盘上什么都不建。大小写要一样，空的也不当成默认的那种（默认值由配置给）
 func TestNewDatabase_UnknownType(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
-	for _, kind := range []string{"mysql", "SQLite", ""} {
+	for _, kind := range []string{"no-such-database", "SQLite", ""} {
 		_, err := database.NewDatabase(database.Config{Type: kind, Path: filepath.Join(dir, "master.db")})
 		if err == nil || err.Error() != "unsupported database type: "+kind {
 			t.Errorf("%q：%v", kind, err)

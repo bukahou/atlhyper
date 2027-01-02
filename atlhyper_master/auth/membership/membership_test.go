@@ -77,7 +77,7 @@ func TestRegisterExternal(t *testing.T) {
 	if s, err := r.Find(t.Context(), r.db.Conn, "alice@EXAMPLE.com"); err != nil || s != (membership.Standing{UserID: id}) {
 		t.Errorf("还没注册：%+v %v", s, err)
 	}
-	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('setup', CAST(? AS TEXT), 'c', x'00', 0)`, id)
+	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('setup', CAST(? AS CHAR), 'c', x'00', 0)`, id)
 	got, err := r.register("ALICE@example.com", "sub-alice")
 	if err != nil || got != id {
 		t.Fatalf("%d %v，应为 %d", got, err, id)
@@ -104,7 +104,7 @@ func TestRegisterExternal_Refused(t *testing.T) {
 	}
 	off, half := membershiptest.Listed(t, r.db, "off@example.com", 1), membershiptest.Listed(t, r.db, "half@example.com", 1)
 	r.exec(`UPDATE users SET status = 0 WHERE id = ?`, off)
-	r.exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES (CAST(? AS TEXT), 'h')`, half) // 口令存下了，注册时间还没记上
+	r.exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES (CAST(? AS CHAR), 'h')`, half) // 口令存下了，注册时间还没记上
 	r.exec(`INSERT INTO users (kind, username, password_hash, email, created_at, updated_at) VALUES ('service', 'bot', '!', 'bot@example.com', '', '')`)
 	before := r.count(`SELECT COUNT(*) FROM users`)
 	for email, want := range map[string][2]string{
@@ -233,7 +233,7 @@ func TestRejoin(t *testing.T) {
 	membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "ops", Role: 3})
 	id := membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "alice", Role: 3})
 	next := membershiptest.Listed(t, r.db, "alice@new.example", 1)
-	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('setup', CAST(? AS TEXT), 'c', x'00', 0)`, next)
+	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('setup', CAST(? AS CHAR), 'c', x'00', 0)`, next)
 	r.exec(`UPDATE users SET added_by = 'carol', added_by_id = 9 WHERE id = ?`, next)
 	joined, err := r.rejoin(id, "Alice@New.example")
 	if err != nil || joined == nil || *joined != (membership.Rejoined{Role: 1, AddedBy: "carol"}) {
@@ -294,8 +294,8 @@ func TestResetSignIn(t *testing.T) {
 	if err := r.db.LocalAccount.Create(t.Context(), local); err != nil {
 		t.Fatal(err)
 	}
-	r.exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES (CAST(? AS TEXT), 'h')`, local.ID)
-	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('recovery', CAST(? AS TEXT), 'c', x'00', 0)`, local.ID)
+	r.exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES (CAST(? AS CHAR), 'h')`, local.ID)
+	r.exec(`INSERT INTO idp_local_codes (purpose, subject, id, code_hash, expires_at) VALUES ('recovery', CAST(? AS CHAR), 'c', x'00', 0)`, local.ID)
 	for id, email := range map[int64]string{id: "Alice@New.example", local.ID: "bob@example.com"} {
 		if err := r.InTx(t.Context(), func(on database.Queryer) error { return r.ResetSignIn(t.Context(), on, id, email) }); err != nil {
 			t.Fatal(err)
@@ -357,7 +357,8 @@ func TestAdd(t *testing.T) {
 	if u == nil || u.Role != 1 || u.RegisteredAt != nil || u.AddedBy != "ops" || u.AddedByID != 7 || u.CanSignIn() {
 		t.Errorf("%+v", u)
 	}
-	r.exec(`CREATE TRIGGER stuck BEFORE INSERT ON users WHEN NEW.email = 'dana@example.com' BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
+	r.exec(`CREATE TABLE stuck_on (email VARCHAR(320), CHECK (email <> 'dana@example.com'))`)
+	r.exec(`CREATE TRIGGER stuck BEFORE INSERT ON users FOR EACH ROW BEGIN INSERT INTO stuck_on (email) VALUES (NEW.email); END`)
 	if _, err := add(database.NewMember{Email: "carol@example.com", Role: 1}, database.NewMember{Email: "dana@example.com", Role: 1}); err == nil {
 		t.Error("有一个写不进去，应当报错")
 	}

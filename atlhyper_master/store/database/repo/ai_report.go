@@ -61,8 +61,7 @@ func (r *aiReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int6
 }
 
 func (r *aiReportRepo) ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error) {
-	query, args := r.dialect.ClearStepContentBefore(before)
-	return execAffected(ctx, r.db, query, args...)
+	return r.dialect.ClearStepContent(ctx, r.db, before)
 }
 
 func (r *aiReportRepo) ClearOutdated(ctx context.Context, id int64, from string) (bool, error) {

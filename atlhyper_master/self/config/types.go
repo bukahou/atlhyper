@@ -46,7 +46,7 @@ type DataHubConfig struct {
 
 // DatabaseConfig 数据库配置
 type DatabaseConfig struct {
-	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`         // 类型：目前只实现了 sqlite
+	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`         // 类型：sqlite，或 mysql（TiDB 也用它）
 	Path string `env:"MASTER_DB_PATH" envDefault:"data/master.db"` // SQLite 路径（默认值即 DefaultDBPath；同目录还有复发日志库）
 	// DSN 连接地址：库不是本机一个文件的那几种必填（由 database.Config.Check 核对）。里面带着密码，没有默认值，⛔ 不写进日志、报错、接口
 	DSN string `env:"MASTER_DB_DSN"`

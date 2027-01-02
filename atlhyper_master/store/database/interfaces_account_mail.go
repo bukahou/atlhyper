@@ -53,8 +53,8 @@ type AccountMailRepository interface {
 
 // AccountMailDialect 给成员寄的信的 SQL 方言
 type AccountMailDialect interface {
-	// Begin 返回新的编号；到了上限时一行都不写、不返回
-	Begin(kind string, at, since time.Time, limit int) (query string, args []any)
+	// Begin 返回新的编号；到了上限时一行都不写、返回 0。数与写在一句里
+	Begin(ctx context.Context, on Queryer, kind string, at, since time.Time, limit int) (int64, error)
 	Finish(id int64, status, errorKind string) (query string, args []any)
 	CountSince(kind string, since time.Time) (query string, args []any)
 	NoteOverLimit(kind string, at, since time.Time) (query string, args []any)

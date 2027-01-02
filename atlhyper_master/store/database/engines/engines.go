@@ -3,5 +3,6 @@
 package engines
 
 import (
+	_ "AtlHyper/atlhyper_master/store/database/mysql"
 	_ "AtlHyper/atlhyper_master/store/database/sqlite"
 )

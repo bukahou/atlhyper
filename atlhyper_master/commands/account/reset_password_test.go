@@ -344,9 +344,9 @@ func init() { databasetest.RegisterElsewhere() }
 func TestResetPassword_DatabaseType(t *testing.T) {
 	db, _, accounts := runningMaster(t)
 	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
-	t.Setenv("MASTER_DB_TYPE", "mysql")
+	t.Setenv("MASTER_DB_TYPE", "no-such-database")
 	exit, stdout, stderr := run("ops")
-	if exit != exitUsage || stdout != "" || !strings.Contains(stderr, "MASTER_DB_TYPE: unsupported database type: mysql") {
+	if exit != exitUsage || stdout != "" || !strings.Contains(stderr, "MASTER_DB_TYPE: unsupported database type: no-such-database") {
 		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
 	}
 	if _, err := accounts.SignIn(context.Background(), "ops", "the-forgotten-password", localaccounts.Client{}); err != nil {

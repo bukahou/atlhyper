@@ -80,20 +80,15 @@ func (r *machineRepo) NoteSeen(ctx context.Context, id string, at time.Time) err
 }
 
 func (r *machineRepo) BeginSilence(ctx context.Context, machineID, leadID string, startedAt time.Time) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		query, args := r.dialect.InsertSilence(machineID, leadID, startedAt)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+		query, args = r.dialect.TrimSilences(machineID, keptSilences)
+		_, err := tx.ExecContext(ctx, query, args...)
 		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交过的再退回是空操作
-	query, args := r.dialect.InsertSilence(machineID, leadID, startedAt)
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return err
-	}
-	query, args = r.dialect.TrimSilences(machineID, keptSilences)
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 func (r *machineRepo) EndSilence(ctx context.Context, machineID string, endedAt time.Time) error {

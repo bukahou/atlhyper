@@ -24,6 +24,7 @@ const (
 var testsAboutSQLite = map[string]string{
 	storeDir + "sqlite/":            "SQLite 的那一套自己的测试",
 	storeDir + "engine_test.go":     "登记与取用数据库的测试：SQLite 是被登记的那一种",
+	mysqlDir:                        "两边的表与列要一样，拿 SQLite 的来对",
 	"atlhyper_master/store/backup/": "拷的是 SQLite 的库文件",
 }
 

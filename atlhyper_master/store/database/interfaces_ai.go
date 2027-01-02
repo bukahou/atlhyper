@@ -152,7 +152,8 @@ type AIReportDialect interface {
 	SelectByIncident(incidentID string) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
-	ClearStepContentBefore(before time.Time) (query string, args []any)
+	// ClearStepContent 见 AIReportRepository.ClearStepContentBefore；有的数据库写不成一句，所以在 on 上自己做完
+	ClearStepContent(ctx context.Context, on Queryer, before time.Time) (int64, error)
 	ReplaceTrigger(id int64, from, to string) (query string, args []any)
 	ClearOutdated(id int64, from string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)

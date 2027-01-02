@@ -49,22 +49,12 @@ func (r *memberRepo) one(ctx context.Context, on database.Queryer, query string,
 }
 
 func (r *memberRepo) Add(ctx context.Context, on database.Queryer, m database.NewMember) (int64, error) {
-	query, args := r.dialect.Insert(m, time.Now())
-	return returnedID(on.QueryRowContext(ctx, query, args...))
-}
-
-// returnedID 带 RETURNING id 的一条写：一行都没写返回 0
-func returnedID(row *sql.Row) (id int64, err error) {
-	if err = row.Scan(&id); errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	return id, err
+	return r.dialect.Insert(ctx, on, m, time.Now())
 }
 
 func (r *memberRepo) ClaimExternal(ctx context.Context, on database.Queryer, email string, user *database.SocialUser, identity *database.SocialIdentity) (bool, error) {
 	now := time.Now().UTC().Truncate(time.Second) // 与存进库的同一精度
-	query, args := r.dialect.ClaimExternal(email, user, now)
-	id, err := returnedID(on.QueryRowContext(ctx, query, args...))
+	id, err := r.dialect.ClaimExternal(ctx, on, email, user, now)
 	switch {
 	case err != nil && r.dialect.IsDuplicate(err): // 这条语句写的唯一的一列就是稳定键
 		return false, fmt.Errorf("%w: %w", database.ErrInternalIDTaken, err)
@@ -75,7 +65,7 @@ func (r *memberRepo) ClaimExternal(ctx context.Context, on database.Queryer, ema
 	}
 	claimed := *identity
 	claimed.UserID, claimed.CreatedAt = id, now
-	query, args = r.identities.InsertIdentity(&claimed)
+	query, args := r.identities.InsertIdentity(&claimed)
 	claimed.ID, err = insertedID(on.ExecContext(ctx, query, args...))
 	switch {
 	case err != nil && r.dialect.IsDuplicate(err):
@@ -94,12 +84,11 @@ func (r *memberRepo) ClaimLocal(ctx context.Context, on database.Queryer, id int
 }
 
 func (r *memberRepo) Absorb(ctx context.Context, on database.Queryer, id int64, email string) (*database.User, error) {
-	query, args := r.dialect.TakeUnregistered(email)
-	taken, err := r.one(ctx, on, query, args)
+	taken, err := r.dialect.TakeUnregistered(ctx, on, email)
 	if err != nil || taken == nil {
 		return nil, err
 	}
-	query, args = r.dialect.DeleteCodes(taken.ID)
+	query, args := r.dialect.DeleteCodes(taken.ID)
 	if _, err := on.ExecContext(ctx, query, args...); err != nil {
 		return nil, fmt.Errorf("删那一行没用掉的码: %w", err)
 	}

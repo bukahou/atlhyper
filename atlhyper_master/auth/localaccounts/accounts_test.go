@@ -464,8 +464,8 @@ func TestDelete_LeavesNothingBehind(t *testing.T) {
 	}
 	left := func(id int64) (n int) {
 		uid := string(kernelID(id))
-		if err := r.db.Conn.QueryRow(`SELECT (SELECT COUNT(*) FROM users WHERE id = ?1) + (SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = ?1)
-			+ (SELECT COUNT(*) FROM idp_local_codes WHERE subject = ?1) + (SELECT COUNT(*) FROM auth_sessions WHERE user_id = ?1)`, uid).Scan(&n); err != nil {
+		if err := r.db.Conn.QueryRow(`SELECT (SELECT COUNT(*) FROM users WHERE id = ?) + (SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = ?)
+			+ (SELECT COUNT(*) FROM idp_local_codes WHERE subject = ?) + (SELECT COUNT(*) FROM auth_sessions WHERE user_id = ?)`, uid, uid, uid, uid).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n

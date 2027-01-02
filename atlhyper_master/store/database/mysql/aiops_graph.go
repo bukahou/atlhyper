@@ -1,0 +1,16 @@
+// AIOps 依赖图快照 MySQL 方言实现
+package mysql
+
+import "AtlHyper/atlhyper_master/store/database/portable"
+
+type aIOpsGraphDialect struct{ portable.AIOpsGraphDialect }
+
+// Upsert 插入或更新图快照
+func (d *aIOpsGraphDialect) Upsert(clusterID string, snapshot []byte) (string, []any) {
+	return `INSERT INTO aiops_dependency_graph_snapshots (cluster_id, snapshot, created_at)
+		VALUES (?, ?, CURRENT_TIMESTAMP)
+		ON DUPLICATE KEY UPDATE
+			snapshot = VALUES(snapshot),
+			created_at = CURRENT_TIMESTAMP`,
+		[]any{clusterID, snapshot}
+}

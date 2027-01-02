@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -12,9 +13,9 @@ type accountMailDialect struct{ portable.AccountMailDialect }
 // AccountMail 方言没有状态
 func (d *Dialect) AccountMail() database.AccountMailDialect { return accountMailDialect{} }
 
-func (accountMailDialect) Begin(kind string, at, since time.Time, limit int) (string, []any) {
-	return `INSERT INTO account_mails (kind, status, sent_at) SELECT ?, ?, ? WHERE ? <= 0 OR (` + portable.MailsSent + `) < ? RETURNING id`,
-		[]any{kind, database.AccountMailSending, portable.UTCStamp(at), limit, kind, portable.UTCStamp(since), limit}
+func (accountMailDialect) Begin(ctx context.Context, on database.Queryer, kind string, at, since time.Time, limit int) (int64, error) {
+	return returnedID(on.QueryRowContext(ctx, `INSERT INTO account_mails (kind, status, sent_at) SELECT ?, ?, ? WHERE ? <= 0 OR (`+portable.MailsSent+`) < ? RETURNING id`,
+		kind, database.AccountMailSending, portable.UTCStamp(at), limit, kind, portable.UTCStamp(since), limit))
 }
 
 func (accountMailDialect) NoteOverLimit(kind string, at, since time.Time) (string, []any) {

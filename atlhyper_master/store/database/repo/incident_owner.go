@@ -40,11 +40,10 @@ func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[s
 
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
 func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error { return r.change(ctx, tx, c) })
+}
+
+func (r *incidentOwnerRepo) change(ctx context.Context, tx *sql.Tx, c database.OwnerChange) error {
 	q, args := r.dialect.AdvanceVersion(c.IncidentID, c.Expected)
 	n, err := execAffected(ctx, tx, q, args...)
 	if err != nil {
@@ -61,11 +60,11 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	if n, err = execAffected(ctx, tx, q, args...); err != nil {
 		return fmt.Errorf("改处理人: %w", err)
 	}
-	if n != 1 {
+	if n == 0 { // 按主键改，改到的只会是一行；换掉已有的处理人时 MySQL 报 2
 		if c.Owner == nil {
 			return database.ErrOwnerAbsent
 		}
-		return fmt.Errorf("改处理人影响了 %d 行", n)
+		return fmt.Errorf("改处理人没有改到任何一行")
 	}
 	q, args = r.insertTimeline(c.Timeline)
 	if n, err = execAffected(ctx, tx, q, args...); err != nil {
@@ -74,7 +73,7 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	if n != 1 {
 		return database.ErrOwnerTimelineNotWritten
 	}
-	return tx.Commit()
+	return nil
 }
 
 // whyNotAdvanced 版本没能前进的原因（在同一个事务里读，与核对时看到的是同一份）

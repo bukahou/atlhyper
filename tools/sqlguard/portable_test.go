@@ -58,7 +58,7 @@ func TestPortable_OnlySharedSyntax(t *testing.T) {
 			}
 		}
 		for _, f := range unportableIn(file, set) {
-			t.Errorf("%s:%d 不是几种数据库都一样的写法：%s。换成都认的写法，或把这个方法放进 %s", path, f.line, f.what, sqliteDir)
+			t.Errorf("%s:%d 不是几种数据库都一样的写法：%s。换成都认的写法，或把这个方法放进各种数据库自己的文件夹（%s、%s）", path, f.line, f.what, sqliteDir, mysqlDir)
 		}
 	})
 	if statements < minPortableStatements {

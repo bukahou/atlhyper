@@ -23,11 +23,14 @@ type Config struct {
 	BeforeMigrate func() error
 }
 
-// Check 连这种数据库要的那一项填了没有：本机一个文件的要路径，别的要连接地址。报错写明是哪个环境变量
+// Check 连这种数据库要的那一项填了没有：本机一个文件的要路径、不能另填着连接地址，别的要连接地址。报错写明是哪个环境变量
 func (cfg Config) Check(engine Engine) error {
 	if engine.KeptInLocalFile() {
 		if cfg.Path == "" {
 			return fmt.Errorf("MASTER_DB_PATH: 没有填（MASTER_DB_TYPE 是 %s，库是本机的一个文件，要写它放在哪）", cfg.Type)
+		}
+		if strings.TrimSpace(cfg.DSN) != "" {
+			return fmt.Errorf("MASTER_DB_DSN 与 MASTER_DB_TYPE 对不上：填了连接地址，类型却是 %s（本机的一个文件，用不上地址）。要连那个库就把 MASTER_DB_TYPE 改成它的类型，不连就把 MASTER_DB_DSN 去掉", cfg.Type)
 		}
 		return nil
 	}

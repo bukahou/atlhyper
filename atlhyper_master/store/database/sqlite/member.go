@@ -2,7 +2,9 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -19,25 +21,37 @@ const unregistered = portable.IsLocal + ` AND registered_at IS NULL AND status =
 	AND NOT EXISTS (SELECT 1 FROM idp_local_passwords p WHERE p.user_id = CAST(users.id AS TEXT) AND p.password_hash <> '')`
 
 // Insert 只有唯一约束撞了才跳过，别的约束照样报错
-func (memberDialect) Insert(m database.NewMember, now time.Time) (string, []any) {
+func (memberDialect) Insert(ctx context.Context, on database.Queryer, m database.NewMember, now time.Time) (int64, error) {
 	stamp := portable.UTCStamp(now)
-	return `INSERT INTO users (kind, password_hash, email, role, status, added_by_id, added_by, created_at, updated_at)
+	return returnedID(on.QueryRowContext(ctx, `INSERT INTO users (kind, password_hash, email, role, status, added_by_id, added_by, created_at, updated_at)
 		VALUES (?, '', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
-		[]any{database.UserKindLocal, portable.NullString(database.NormalizeEmail(m.Email)), m.Role, database.UserStatusActive, m.AddedByID, m.AddedBy, stamp, stamp}
+		database.UserKindLocal, portable.NullString(database.NormalizeEmail(m.Email)), m.Role, database.UserStatusActive, m.AddedByID, m.AddedBy, stamp, stamp))
+}
+
+// returnedID 带 RETURNING id 的一条写：一行都没写返回 0
+func returnedID(row *sql.Row) (id int64, err error) {
+	if err = row.Scan(&id); errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // ClaimExternal 名字按上游给的；原来有账号名的留着
-func (memberDialect) ClaimExternal(email string, u *database.SocialUser, now time.Time) (string, []any) {
+func (memberDialect) ClaimExternal(ctx context.Context, on database.Queryer, email string, u *database.SocialUser, now time.Time) (int64, error) {
 	stamp := portable.UTCStamp(now)
-	return `UPDATE users SET kind = ?, internal_id = ?, upstream = ?, display_name = ?, upstream_email = ?, upstream_email_verified = ?, avatar_url = ?,
+	return returnedID(on.QueryRowContext(ctx, `UPDATE users SET kind = ?, internal_id = ?, upstream = ?, display_name = ?, upstream_email = ?, upstream_email_verified = ?, avatar_url = ?,
 			email_verified = 0, registered_at = ?, updated_at = ?
-		WHERE email = ? AND ` + unregistered + ` RETURNING id`,
-		[]any{database.UserKindSocial, portable.NullString(u.InternalID), portable.NullString(u.Upstream), u.DisplayName, portable.NullString(u.Email), portable.BoolToInt(u.EmailVerified), portable.NullString(u.AvatarURL),
-			stamp, stamp, database.NormalizeEmail(email)}
+		WHERE email = ? AND `+unregistered+` RETURNING id`,
+		database.UserKindSocial, portable.NullString(u.InternalID), portable.NullString(u.Upstream), u.DisplayName, portable.NullString(u.Email), portable.BoolToInt(u.EmailVerified), portable.NullString(u.AvatarURL),
+		stamp, stamp, database.NormalizeEmail(email)))
 }
 
-func (memberDialect) TakeUnregistered(email string) (string, []any) {
-	return `DELETE FROM users WHERE email = ? AND ` + unregistered + ` RETURNING ` + portable.UserColumns, []any{database.NormalizeEmail(email)}
+func (d memberDialect) TakeUnregistered(ctx context.Context, on database.Queryer, email string) (*database.User, error) {
+	taken, err := d.ScanMember(on.QueryRowContext(ctx, `DELETE FROM users WHERE email = ? AND `+unregistered+` RETURNING `+portable.UserColumns, database.NormalizeEmail(email)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return taken, err
 }
 
 func (memberDialect) AdoptRow(id int64, from *database.User, open database.OpenUpstreams, now time.Time) (string, []any) {

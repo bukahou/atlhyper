@@ -6,6 +6,7 @@ var crowded = map[string]string{
 	"atlhyper_master/shared/model":            "一种返回内容一个文件",
 	"atlhyper_master/api/convert":             "一种对象的换算一个文件",
 	"atlhyper_master/store/database":          "一张表的读写接口一个文件",
+	"atlhyper_master/store/database/mysql":    "一张表一个文件",
 	"atlhyper_master/store/database/portable": "一张表一个文件",
 	"atlhyper_master/store/database/repo":     "一张表一个文件",
 	"atlhyper_master/store/database/sqlite":   "一张表一个文件",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"reflect"
@@ -34,14 +35,21 @@ type readRig struct {
 	unanswered map[string]bool
 }
 
+// freePort 挑一个现在空着的端口。不用系统给的（:0）：那是出站连接用的那一段里的，
+// 从挑出来到真的监听之间，别的测试往外连的时候会把它占去
 func freePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatal(err)
+	for range 200 {
+		port := 20000 + rand.IntN(10000)
+		l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+		if err != nil {
+			continue // 有人在用，换一个
+		}
+		l.Close()
+		return port
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	t.Fatal("20000–29999 里没有挑到空着的端口")
+	return 0
 }
 
 // cleanConfig 只用写在这里的配置：本机的环境变量（里面有别的项目的）一个也不带进来

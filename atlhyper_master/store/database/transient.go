@@ -26,3 +26,14 @@ func IsTransientWriteError(err error) bool {
 	}
 	return false
 }
+
+// IsRolledBack 一次写入失败是否是与别的写撞上、整个事务已经被退回：什么都没写进去，从头再做一次多半就成。
+// 各种数据库自己认（Engine.IsRolledBack），SQLite 没有这回事
+func IsRolledBack(err error) bool {
+	for _, engine := range engines {
+		if err != nil && engine.IsRolledBack(err) {
+			return true
+		}
+	}
+	return false
+}

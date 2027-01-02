@@ -60,7 +60,7 @@ func readRawSecrets(t *testing.T, db *database.DB) rawSecrets {
 	scan("SELECT id, api_key FROM ai_keys", out.apiKeys)
 	scan("SELECT id, config FROM notify_receivers", out.receivers)
 	_ = db.Conn.QueryRow("SELECT config FROM notify_smtp WHERE id = 1").Scan(&out.smtp)
-	_ = db.Conn.QueryRow("SELECT value FROM settings WHERE key = ?", keyCheckSettingKey).Scan(&out.keyCheck)
+	_ = db.Conn.QueryRow("SELECT value FROM settings WHERE settings.key = ?", keyCheckSettingKey).Scan(&out.keyCheck)
 	return out
 }
 
