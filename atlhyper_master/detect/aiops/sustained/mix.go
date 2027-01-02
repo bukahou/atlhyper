@@ -174,9 +174,13 @@ func operationReading(row *apm.OperationStats) reading {
 	return reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), weight: row.Weight, meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
 }
 
-// noteOperations 这一份快照里各服务的各接口
-func (c *clusterTrack) noteOperations(otel *cluster.OTelSnapshot) {
+// noteOperations 这一份快照里各服务的各接口；at 是这一份快照的时刻（站点自己的）。
+// 沿用着很久以前的一份时不收：拿出事之前的占比说现在，会点错接口，或把换了一批接口当成变差
+func (c *clusterTrack) noteOperations(otel *cluster.OTelSnapshot, at time.Time) {
 	c.operations = map[string][]*apm.OperationStats{}
+	if otel.Outdated(cluster.OTelSignalAPMOperations, at) {
+		return
+	}
 	for i := range otel.APMOperations {
 		row := &otel.APMOperations[i]
 		key := aiops.ServiceKey(row.Namespace, row.ServiceName, row.Environment)

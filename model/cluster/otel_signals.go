@@ -40,3 +40,13 @@ func (o *OTelSnapshot) ReusedFrom(signal string) (at time.Time, reused bool) {
 	}
 	return o.StaleSignals[i].LastSuccessAt, true
 }
+
+// ReusedMax 沿用着的一份最多当成现在的多久；再久的说的已经是另一个时候
+const ReusedMax = 5 * time.Minute
+
+// Outdated 这一路（OTelSignal*）沿用着的那一份比 now 早 ReusedMax 以上：拿它说「现在」的地方当成没查到。
+// now 用站点自己的时刻（快照的 FetchedAt），与那一份的时刻是同一个时钟
+func (o *OTelSnapshot) Outdated(signal string, now time.Time) bool {
+	at, reused := o.ReusedFrom(signal)
+	return reused && now.Sub(at) > ReusedMax
+}

@@ -4,7 +4,6 @@ package capacity
 
 import (
 	"slices"
-	"time"
 
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -23,7 +22,7 @@ const (
 )
 
 // diskReadingOld 这么久没有新读数的不判：查监控数据的那一头断了时，送来的一直是同一份旧的
-const diskReadingOld = 5 * time.Minute
+const diskReadingOld = cluster.ReusedMax
 
 // hostKey 一个集群里的一台节点或机器；两边的名字不会重
 type hostKey struct{ clusterID, name string }

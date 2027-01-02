@@ -38,12 +38,7 @@ func usualFor(usual *sustained.UsualHours, snap *cluster.ClusterSnapshot, id ser
 		}
 	}
 	key := aiops.ServiceKey(id.Namespace, id.Name, env)
-	var operations []*apm.OperationStats
-	for i := range snap.OTel.APMOperations {
-		if o := &snap.OTel.APMOperations[i]; o.ServiceName == id.Name && o.Namespace == id.Namespace && o.Environment == env {
-			operations = append(operations, o)
-		}
-	}
+	operations := operationsNow(snap, id, env)
 	return func(m verdictMetric, w *model.ReleaseWindow, high float64) (why usualReason) {
 		from, err1 := time.Parse(time.RFC3339, w.From)
 		to, err2 := time.Parse(time.RFC3339, w.To)
@@ -65,4 +60,18 @@ func usualFor(usual *sustained.UsualHours, snap *cluster.ClusterSnapshot, id ser
 		}
 		return why
 	}
+}
+
+// operationsNow 快照里这个服务的各接口；沿用着很久以前的一份时不要，说的可能是发布之前的占比
+func operationsNow(snap *cluster.ClusterSnapshot, id serviceresolve.TracedIdentity, env string) []*apm.OperationStats {
+	if snap.OTel.Outdated(cluster.OTelSignalAPMOperations, snap.FetchedAt) {
+		return nil
+	}
+	var out []*apm.OperationStats
+	for i := range snap.OTel.APMOperations {
+		if o := &snap.OTel.APMOperations[i]; o.ServiceName == id.Name && o.Namespace == id.Namespace && o.Environment == env {
+			out = append(out, o)
+		}
+	}
+	return out
 }
