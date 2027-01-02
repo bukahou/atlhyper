@@ -2,17 +2,15 @@
 package mysql
 
 import (
-	"strings"
-
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyReceiverDialect struct{ portable.NotifyReceiverDialect }
 
-// IsDuplicateName MySQL 的唯一约束冲突文案形如 "UNIQUE constraint failed: notify_receivers.name"
+// IsDuplicateName 这张表的唯一约束只有名字，另一个是自增的编号
 func (d *notifyReceiverDialect) IsDuplicateName(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: notify_receivers.name")
+	return violatesUnique(err)
 }
 
 var _ database.NotifyReceiverDialect = (*notifyReceiverDialect)(nil)

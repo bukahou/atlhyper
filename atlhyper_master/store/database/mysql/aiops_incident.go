@@ -75,7 +75,8 @@ func (d *aIOpsIncidentDialect) SaveLink(link *database.AIOpsIncidentLink) (strin
 		[]any{link.IncidentID, link.ClusterID, link.RootIncidentID, link.Path, portable.UTCStamp(link.LinkedAt)}
 }
 
-const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE " + portable.ResolvedBefore
+// resolvedBeforeIDs 要删的事件，先取成临时的一张：里面看了方案，删方案的那一句不能直接读正在删的表
+const resolvedBeforeIDs = "SELECT id FROM (SELECT DISTINCT id FROM aiops_incidents WHERE " + portable.ResolvedBefore + ") r"
 
 func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 	return []string{

@@ -3,6 +3,7 @@ package repo_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -117,16 +118,22 @@ func TestUserDelete_RemovesIdentitiesTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := db.Conn.Exec(`CREATE TRIGGER block_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'blocked'); END`); err != nil {
-		t.Fatal(err)
+	// 另有一张表指着他：外部身份删掉之后，删账号的那一句被外键挡下（外键几种数据库都有，触发器各写各的）
+	for _, statement := range []string{
+		`CREATE TABLE block_delete (user_id BIGINT, FOREIGN KEY (user_id) REFERENCES users(id))`,
+		fmt.Sprintf(`INSERT INTO block_delete (user_id) VALUES (%d)`, u.ID),
+	} {
+		if _, err := db.Conn.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := db.User.Delete(ctx, u.ID); err == nil || !strings.Contains(err.Error(), "blocked") {
+	if err := db.User.Delete(ctx, u.ID); err == nil || !strings.Contains(strings.ToLower(err.Error()), "foreign key") {
 		t.Fatalf("删账号应失败：%v", err)
 	}
 	if identity, _ := db.SocialAccount.FindIdentity(ctx, testIssuer, "sub-1"); identity == nil {
 		t.Error("账号没删成，外部身份却没了：这个人再登录会另建一个号")
 	}
-	if _, err := db.Conn.Exec(`DROP TRIGGER block_delete`); err != nil {
+	if _, err := db.Conn.Exec(`DROP TABLE block_delete`); err != nil {
 		t.Fatal(err)
 	}
 
