@@ -1,16 +1,15 @@
 package repo_test
 
 import (
-	"path/filepath"
 	"testing"
 
 	"AtlHyper/atlhyper_master/store/database"
-	_ "AtlHyper/atlhyper_master/store/database/sqlite" // 登记 SQLite
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
-func openAt(t *testing.T, path string) *database.DB {
+func openConfigured(t *testing.T, cfg database.Config) *database.DB {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
+	db, err := database.NewDatabase(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,9 +18,8 @@ func openAt(t *testing.T, path string) *database.DB {
 
 // 模型目录种子逐行幂等：已有库重启后补齐缺失的内置模型，已有行不动
 func TestModelCatalogSeed_IdempotentAndBackfills(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "seed.db")
-
-	db := openAt(t, path)
+	cfg := databasetest.Empty(t)
+	db := openConfigured(t, cfg)
 	// 模拟「旧版本建的库」：没有 bedrock 行，且某个内置行被改过
 	if _, err := db.Conn.Exec(`DELETE FROM ai_provider_models WHERE provider = 'bedrock'`); err != nil {
 		t.Fatal(err)
@@ -31,7 +29,7 @@ func TestModelCatalogSeed_IdempotentAndBackfills(t *testing.T) {
 	}
 	db.Conn.Close()
 
-	db = openAt(t, path) // 再次启动：执行迁移与种子
+	db = openConfigured(t, cfg) // 再次启动：执行迁移与种子
 	defer db.Conn.Close()
 
 	rows, err := db.Conn.Query(`SELECT model, context_window FROM ai_provider_models WHERE provider = 'bedrock' ORDER BY sort_order`)

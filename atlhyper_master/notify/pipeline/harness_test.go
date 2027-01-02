@@ -15,9 +15,8 @@ import (
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 占位：不是任何真实系统的地址
@@ -197,8 +196,8 @@ func newHarness(t *testing.T) *harness {
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}, plans: &fakePlans{status: map[string]string{}}}
 	h.p = h.newPipeline()

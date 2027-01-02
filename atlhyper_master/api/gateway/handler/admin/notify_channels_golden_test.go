@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -25,8 +24,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/common/crypto"
 )
 
@@ -50,12 +49,8 @@ func newNotifyChannels(t *testing.T, slack http.HandlerFunc) *notifyChannels {
 	if err := repo.SetEncryptionKeys(channelsTestKey); err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	// Webhook 只收 https：发送时认得假服务器的证书
 	server := httptest.NewTLSServer(slack)

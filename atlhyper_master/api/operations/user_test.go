@@ -17,9 +17,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 const memberPassword = "correct horse battery"
@@ -73,8 +72,8 @@ func (k *memberKicks) RevokeOthers(ctx context.Context, id int64, keep, reason s
 
 func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *members {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	mgr := session.NewSessionManager(session.Config{Secret: "operations-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, mgr)
 	var used LocalAccounts = accounts

@@ -28,13 +28,13 @@ var kindWatched = []string{"atlhyper_master", "atlhyper_station", "atlhyper_agen
 
 // kindExceptions 可以认 SQLite 的文件夹（末尾带 /）或文件，与为什么
 var kindExceptions = map[string]string{
-	"atlhyper_master/store/database/sqlite/":                           "SQLite 的那一套就在这里",
-	"atlhyper_master/store/database/engines/":                          "程序认得哪几种，在这里引用它们的包",
-	"atlhyper_master/store/recurjournal/":                              "复发日志是主库旁边自己的一个 SQLite 文件，主库换成别的数据库它也还是 SQLite",
-	"atlhyper_master/store/backup/":                                    "拷的是 SQLite 的库文件；别的数据库不由本程序备份（Engine.KeptInLocalFile）",
-	"atlhyper_master/investigate/investigation/casefile/casefiletest/": "只给测试用的包，主控不引用它",
-	"atlhyper_station/repository/ch/query/querytest/":                  "只给测试用的包：拿 SQLite 当 ClickHouse 跑查询，站点不碰主库",
-	"model/apm/embedded_database.go":                                   "说的是被看着的应用自己用的数据库，不是主库",
+	"atlhyper_master/store/database/sqlite/":          "SQLite 的那一套就在这里",
+	"atlhyper_master/store/database/engines/":         "程序认得哪几种，在这里引用它们的包",
+	"atlhyper_master/store/recurjournal/":             "复发日志是主库旁边自己的一个 SQLite 文件，主库换成别的数据库它也还是 SQLite",
+	"atlhyper_master/store/backup/":                   "拷的是 SQLite 的库文件；别的数据库不由本程序备份（Engine.KeptInLocalFile）",
+	"atlhyper_master/store/database/databasetest/":    "只给测试用的包：哪几种数据库有测试用的库，在这里登记",
+	"atlhyper_station/repository/ch/query/querytest/": "只给测试用的包：拿 SQLite 当 ClickHouse 跑查询，站点不碰主库",
+	"model/apm/embedded_database.go":                  "说的是被看着的应用自己用的数据库，不是主库",
 }
 
 // knowsSQLite 一个文件里认出是 SQLite 的地方：引用驱动、引用 SQLite 那个包（造它的方言也要先引用）、给身份内核指定 SQLite 的写法、写着 "sqlite" 这个名字

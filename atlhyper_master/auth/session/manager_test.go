@@ -10,9 +10,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // fakeClock 可拨动的时钟（不真等）
@@ -29,8 +28,8 @@ func testConfig(c *fakeClock) Config {
 // newTestManager 真实的 SQLite（与生产同一种库）+ 可拨动的时钟；库里一个启用中的人 alice
 func newTestManager(t *testing.T) (*Manager, *database.DB, *fakeClock, *database.User) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	u := &database.User{Username: "alice", Role: 1, Status: 1}
 	if err := db.LocalAccount.Create(context.Background(), u); err != nil {
 		t.Fatal(err)

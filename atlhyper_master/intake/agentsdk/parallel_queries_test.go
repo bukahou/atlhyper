@@ -15,9 +15,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq/memory"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/scheduler"
 	"AtlHyper/model/cluster"
@@ -108,8 +107,8 @@ type channelRig struct {
 
 func newChannelRig(t *testing.T, cost func(*command.Command) time.Duration) *channelRig {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	bus := memory.NewMemoryBus()
 	srv := agentsdk.NewServer(agentsdk.Config{CommandTimeout: 2 * time.Second, Bus: bus, CmdRepo: db.Command, AuthMode: agentsdk.AuthModeOff,
 		Parallel: agentsdk.ParallelReads{Ops: 4, AI: 2}})

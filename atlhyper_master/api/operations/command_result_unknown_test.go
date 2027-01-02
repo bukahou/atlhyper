@@ -10,9 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/mq/memory"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/command"
 )
 
@@ -194,8 +193,8 @@ func TestMarkLostResults_Pages(t *testing.T) {
 
 // 用 SQLite 的指令历史跑一遍：重启前已被取走的记为结果未知，已有结论的不动
 func TestMarkLostResults_SQLite(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	ctx := context.Background()
 	now := time.Now()
 	for _, r := range []*database.CommandHistory{row("before-restart", command.StatusRunning, now.Add(-3*time.Minute)), row("done", command.StatusSuccess, now.Add(-3*time.Minute))} {

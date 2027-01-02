@@ -11,9 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/kube"
@@ -173,8 +172,8 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	h := &harness{sink: &fakeSink{}, snaps: &fakeSnaps{snap: snapWith(1)}, clock: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC), db: db}
 	h.svc = NewConditionService(db.AlertConditions, h.sink, h.snaps)
 	h.svc.now = func() time.Time { return h.clock }

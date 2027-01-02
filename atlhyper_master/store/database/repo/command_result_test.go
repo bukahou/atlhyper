@@ -6,9 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/command"
 )
 
@@ -16,8 +15,8 @@ import (
 // 没有历史、不属于回报方的集群时说清是哪一种；确定没执行（没被取走、已撤回）的，报失败算一致、报成功算相反
 func TestRecordResult_Outcomes(t *testing.T) {
 	ctx := context.Background()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	record := func(id, reporter, status, result string) database.ResultOutcome {
 		t.Helper()

@@ -16,6 +16,7 @@ import (
 // 原来的 db 关掉，不能再用；仓库由调用方自己接
 func UpgradeFrom(t testing.TB, db *database.DB, version int64, asOld func(conn *sql.DB)) *database.DB {
 	t.Helper()
+	onlySQLite(t, db.Conn)
 	var seq int
 	var name, path string
 	if err := db.Conn.QueryRow(`PRAGMA database_list`).Scan(&seq, &name, &path); err != nil {

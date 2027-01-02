@@ -7,7 +7,6 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 func firstCluster(id, tokenHash string) *database.Cluster {
@@ -17,7 +16,7 @@ func firstCluster(id, tokenHash string) *database.Cluster {
 
 func registerFirst(t *testing.T, db *database.DB, cluster *database.Cluster) repo.FirstClusterOutcome {
 	t.Helper()
-	outcome, err := repo.RegisterFirstCluster(context.Background(), db, sqlite.NewDialect(), cluster)
+	outcome, err := repo.RegisterFirstCluster(context.Background(), db, db.Engine.Dialect(), cluster)
 	if err != nil {
 		t.Fatal(err)
 	}

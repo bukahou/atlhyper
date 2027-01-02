@@ -18,9 +18,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	agentmodel "AtlHyper/model/agent"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
@@ -118,8 +117,8 @@ func (w *probedWorld) ListAgents() ([]agentmodel.AgentInfo, error) {
 
 func newProbedWorld(t *testing.T, agent *probedAgent) *probedWorld {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	w := &probedWorld{t: t, db: db, agent: agent}
 	t.Cleanup(w.stop)
 	w.start()

@@ -10,7 +10,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
@@ -33,7 +32,7 @@ func TestUpgrade_AnalysisInterrupted(t *testing.T) {
 	}
 
 	db := sqlitetest.UpgradeFrom(t, old, releasedSchema, nil)
-	repo.Init(db, sqlite.NewDialect())
+	repo.Init(db, db.Engine.Dialect())
 	svc, plans := &dedupAI{mockAIService: newMockAIService(throttleSummary)}, &recordingPlanSink{}
 	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.SetPlanSink(plans)

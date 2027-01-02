@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -17,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/wiring"
 )
@@ -27,8 +26,8 @@ import (
 // 写事件库时快时慢、快结束时写锁被占着一阵（之后的写入积压到停机前补上）：不锁死、不丢变化——每起事件的变化先后合理，最后库里的状态就是最后一次变化的
 func TestSnapshotStress_ManyClustersWhilePagesRead(t *testing.T) {
 	const clusters, rounds = 4, 120
-	db := sqlitetest.OpenAt(t, filepath.Join(t.TempDir(), "main.db"))
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	busy := sqlitetest.BusyError(t)
 	var writes atomic.Int64
 	var locked atomic.Bool

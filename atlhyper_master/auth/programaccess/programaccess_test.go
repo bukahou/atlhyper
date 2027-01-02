@@ -18,9 +18,8 @@ import (
 
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -44,8 +43,8 @@ type rig struct {
 
 func newRig(t *testing.T, change ...func(*Config)) *rig {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	site := clientmetatest.NewServer(t)
 	site.ServeJSON(`{"client_id":"`+program+`","client_name":"Example Assistant","redirect_uris":["`+callback+`"]}`, "")
 	r := &rig{t: t, db: db, site: site, alice: membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "alice", Name: "Alice"})}

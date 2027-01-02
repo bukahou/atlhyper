@@ -10,9 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/kube"
 )
@@ -86,8 +85,8 @@ func TestSync_SameMessageClassStillMerges(t *testing.T) {
 // 写进库再读出：同一消息反复出现（K8s 的累计次数涨）仍是一行、次数跟着涨；另一类消息另起一行；
 // 改版前按旧去重键（不含消息类别）写下的行不动
 func TestSync_PersistedRowsByMessageClass(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	ctx := context.Background()
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 

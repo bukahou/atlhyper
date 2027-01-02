@@ -21,9 +21,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // sessionFlow 真实的 SQLite、服务层、会话模块与路由（装配与 master.go 一致），时钟可拨
@@ -37,8 +36,8 @@ type sessionFlow struct {
 
 func newSessionFlow(t *testing.T) *sessionFlow {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	f := &sessionFlow{t: t, db: db, now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}
 	mgr := session.NewSessionManager(session.Config{Secret: "flow-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: func() time.Time { return f.now }}, db.AuthSessions)

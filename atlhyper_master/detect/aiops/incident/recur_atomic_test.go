@@ -8,16 +8,16 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // openSQLiteStoreWithConn 同 openSQLiteStore，另外交出库连接（测试另开连接占住写锁模拟存储卡住）
 func openSQLiteStoreWithConn(t *testing.T) (*Store, database.AIOpsIncidentRepository, *sql.DB) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return NewStore(db.AIOpsIncident), db.AIOpsIncident, db.Conn
 }
 

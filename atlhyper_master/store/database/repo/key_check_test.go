@@ -8,14 +8,13 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 const keyCheckSettingKey = "encryption.key_check"
 
 func checkKey(t *testing.T, db *database.DB) (repo.KeyCheckResult, error) {
 	t.Helper()
-	return repo.CheckEncryptionKey(context.Background(), db, sqlite.NewDialect(), repo.KeyCheckOptions{})
+	return repo.CheckEncryptionKey(context.Background(), db, db.Engine.Dialect(), repo.KeyCheckOptions{})
 }
 
 func mustCheckKey(t *testing.T, db *database.DB, want repo.KeyCheckOutcome) repo.KeyCheckResult {

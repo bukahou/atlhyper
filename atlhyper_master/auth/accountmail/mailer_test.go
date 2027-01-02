@@ -13,9 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -37,8 +36,8 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	r := &rig{t: t, db: db, server: channeltest.StartSMTP(t), at: time.Date(2026, 12, 29, 1, 0, 0, 0, time.UTC)}
 	r.settings = &smtpSettings{&database.NotifySMTP{Host: "127.0.0.1", Port: r.server.Port(), User: "atlhyper@example.com", Password: "placeholder-smtp-password"}}
 	r.Mailer = NewMailer(Config{SMTP: r.settings, Log: db.AccountMail, PublicURL: site + "/", Now: func() time.Time { return r.at }})

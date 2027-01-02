@@ -14,9 +14,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 var t0 = time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
@@ -84,8 +83,8 @@ func detail(state aiops.EntityState, sev string) *aiops.IncidentDetail {
 
 func newService(t *testing.T, d *aiops.IncidentDetail, drafter Drafter, level int) (*Service, *database.DB) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	s := NewPostmortemService(Deps{Repo: db.Postmortems, Incidents: &fakeIncidents{d: d},
 		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{Kind: "repeat", UpdatedAt: t0.Add(7 * time.Minute)}, {Kind: "firing", UpdatedAt: t0.Add(5 * time.Minute)}}},
 		Users:      fakeUsers{}, Drafter: drafter, Level: fakeLevel{level: level}})

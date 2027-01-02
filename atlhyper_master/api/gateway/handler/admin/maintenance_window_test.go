@@ -15,9 +15,8 @@ import (
 	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/detect/maintenance"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 const weeklyWindowBody = `{"name":"每周重启路由器","clusterId":"","namespace":"","subject":"","kind":"weekly","weekdays":[1],"startTime":"07:00","durationMinutes":20,"timeZone":"Asia/Tokyo","enabled":true}`
@@ -25,8 +24,8 @@ const weeklyWindowBody = `{"name":"每周重启路由器","clusterId":"","namesp
 // maintenanceHandler 真的服务层与 SQLite；now 是算状态用的时刻
 func maintenanceHandler(t *testing.T, now time.Time) (*MaintenanceWindowHandler, *database.DB) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return NewMaintenanceWindowHandler(
 		settingsquery.NewNotifyQuery(settingsquery.NotifyRepos{Windows: db.MaintenanceWindows}, func() time.Time { return now }),
 		operations.NewNotifyService(operations.NotifyRepos{Windows: db.MaintenanceWindows}, operations.RecentIdentity{})), db

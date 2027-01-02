@@ -21,7 +21,7 @@ import (
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 // fakeProvider 照几家的写法配的一家，对着 up
@@ -165,7 +165,7 @@ func TestExternalLogin_OneProviderDown(t *testing.T) {
 
 // 只有一家时的写法换成几家的写法，库还是那个库：原来的人还是原来的账号，等级都在，要登记的回调地址也没变
 func TestExternalLogin_SwitchingToSeveralProvidersKeepsThePeople(t *testing.T) {
-	db := sqlitetest.Open(t)
+	db := databasetest.Open(t)
 	before := newRigOn(t, db)
 	id := before.member(aliceUpstream, 2)
 	before.waitAvailable(true)

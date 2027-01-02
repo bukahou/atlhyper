@@ -17,9 +17,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 服务账号与访问令牌的完整流程，接真实的 SQLite（装配方式与 master.go 一致）：
@@ -27,8 +26,8 @@ import (
 // 关注的是各层接起来之后的行为：管理接口签发的令牌，校验器经统一 Service 认得出；改动立即生效。
 func TestServiceAccountFlow(t *testing.T) {
 	ctx := context.Background()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	sessions := session.NewSessionManager(session.Config{Secret: "service-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, sessions)
@@ -126,8 +125,8 @@ func TestServiceAccountFlow(t *testing.T) {
 // 人的账号即使有令牌行也通不过校验：令牌只属于服务账号
 func TestServiceAccountFlow_HumanCannotUseAPIToken(t *testing.T) {
 	ctx := context.Background()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
 	svc := service.NewService(q, nil, nil, nil, nil, nil, nil, nil, operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(nil, "google")))
 

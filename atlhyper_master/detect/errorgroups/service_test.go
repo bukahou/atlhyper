@@ -13,9 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	agentmodel "AtlHyper/model/agent"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -26,8 +25,8 @@ import (
 
 func openRepo(t *testing.T) database.ErrorGroupRepository {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return db.ErrorGroups
 }
 

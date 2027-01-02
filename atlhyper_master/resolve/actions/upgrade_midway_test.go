@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/command"
 )
@@ -21,7 +20,7 @@ func (l *linkHarness) upgrade(t *testing.T, asOld func(conn *sql.DB)) {
 	t.Helper()
 	l.svc.Stop()
 	l.db = sqlitetest.UpgradeFrom(t, l.db, releasedSchema, asOld)
-	repo.Init(l.db, sqlite.NewDialect())
+	repo.Init(l.db, l.db.Engine.Dialect())
 	svc := NewPlanService(l.db.ActionPlans, nil, l.snaps, l.db.AIOpsIncident, l.policy, l.audit)
 	svc.now = func() time.Time { return l.clock }
 	svc.SetCommandRecords(l.db.Command)

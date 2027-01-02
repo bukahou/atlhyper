@@ -9,9 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 这一组用例走真实的 SQLite：要验证的是「落到库里的结果」（峰值严重度、升级时间只写一次、成员补写）
@@ -27,8 +26,8 @@ var transitionEpoch = time.Date(2026, 1, 1, 8, 0, 0, 0, time.UTC)
 
 func openSQLiteStore(t *testing.T) (*Store, database.AIOpsIncidentRepository) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return NewStore(db.AIOpsIncident), db.AIOpsIncident
 }
 

@@ -12,9 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 	logmodel "AtlHyper/model/log"
@@ -24,8 +23,8 @@ var testNow = time.Date(2026, 12, 20, 9, 25, 3, 0, time.UTC)
 
 func openDB(t *testing.T) *database.DB {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return db
 }
 

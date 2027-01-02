@@ -6,15 +6,14 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 服务页与依赖图的源头：计划内的中断不算；转成正常故障后也算
 func TestActiveIncidentRoots_Expected(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	started := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	until := started.Add(10 * time.Minute)

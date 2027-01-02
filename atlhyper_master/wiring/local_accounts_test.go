@@ -16,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -268,7 +268,7 @@ func TestLocalAccounts_UpgradedDatabase(t *testing.T) {
 	for _, from := range []int64{110, 109, 101} {
 		t.Run(fmt.Sprintf("from v%d", from), func(t *testing.T) {
 			old, _ := bcrypt.GenerateFromPassword([]byte("old-pass"), bcrypt.DefaultCost)
-			db := sqlitetest.UpgradeFrom(t, sqlitetest.Open(t), from, func(conn *sql.DB) {
+			db := sqlitetest.UpgradeFrom(t, databasetest.Open(t), from, func(conn *sql.DB) {
 				kind := "'local'"
 				if from < 109 {
 					kind = "'human'"
@@ -293,7 +293,7 @@ func TestLocalAccounts_UpgradedDatabase(t *testing.T) {
 					}
 				}
 			})
-			repo.Init(db, sqlite.NewDialect())
+			repo.Init(db, db.Engine.Dialect())
 			r := newRigOn(t, db, withFirstAdmin)
 			ops := r.tab()
 			ops.login("ops", opsPassword).want("配置里的初始口令不会盖掉原来的", 401, "bad_credentials")

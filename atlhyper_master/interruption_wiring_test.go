@@ -10,16 +10,15 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/wiring"
 )
 
 // 主控接上的来源：库里存一条维护时段，时段里出的问题就认得出；通知管道的仓库一样不缺（漏接的一项平时不报错，只是不生效）
 func TestInterruptionWiring(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	now := time.Now().UTC().Truncate(time.Second)
 	start, end := now.Add(-time.Minute), now.Add(time.Hour)
 	if err := db.MaintenanceWindows.Create(context.Background(), &database.MaintenanceWindow{Name: "换交换机", Kind: database.MaintenanceOnce,

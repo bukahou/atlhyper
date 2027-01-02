@@ -4,15 +4,14 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 库里记成编号的换成邮箱；后来填了名字的写名字；别的写法、查不到的人照原样
 func TestNameForPages(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	nameless := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "lin", Role: 2})
 	named := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "kim", Name: "Kim", Role: 2})
 	q := NewUserQuery(db.User, db.UserIdentity, nil)

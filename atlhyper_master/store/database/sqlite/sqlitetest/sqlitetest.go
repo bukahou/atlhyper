@@ -57,6 +57,12 @@ func Open(t testing.TB) *database.DB {
 	return OpenAt(t, filepath.Join(t.TempDir(), "t.db"))
 }
 
+// Empty 一个还没有的库文件怎么打开（在这个测试的临时目录里）：第一次打开时才建，真跑全部迁移
+func Empty(t testing.TB) database.Config {
+	t.Helper()
+	return database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "empty.db")}
+}
+
 // OpenAt 在 path 放一份迁移好的空库再打开，测试结束时关闭（要再次打开同一个文件的测试用）
 func OpenAt(t testing.TB, path string) *database.DB {
 	t.Helper()

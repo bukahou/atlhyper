@@ -6,13 +6,12 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 func TestWorkloadImages_SaveReplacesAndRemoves(t *testing.T) {
-	db := sqlitetest.Open(t)
-	Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	Init(db, db.Engine.Dialect())
 	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
 	save := func(rows []database.WorkloadImages, gone ...string) {
 		t.Helper()

@@ -21,7 +21,6 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -42,7 +41,7 @@ func runningMaster(t *testing.T) (*database.DB, *session.Manager, *localaccounts
 	}
 	path := filepath.Join(t.TempDir(), "master.db")
 	db := sqlitetest.OpenAt(t, path)
-	repo.Init(db, sqlite.NewDialect())
+	repo.Init(db, db.Engine.Dialect())
 	sessions := session.NewSessionManager(session.Config{Secret: "command-test-secret-placeholder", AccessTTL: time.Hour, IdleTimeout: time.Hour, MaxLifetime: time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, sessions)
 	t.Setenv("MASTER_DB_PATH", path)

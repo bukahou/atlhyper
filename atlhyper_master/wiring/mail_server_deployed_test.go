@@ -16,7 +16,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -132,8 +131,8 @@ func newMailRigOn(t *testing.T, configure func(*config.AppConfig)) *mailRig {
 		t.Fatal(err)
 	}
 	r := &mailRig{externalLoginRig: newLocalRig(t, configure), smtp: channeltest.StartSMTP(t)}
-	before := &database.DB{Conn: r.db.Conn}
-	repo.Init(before, sqlite.NewDialect())
+	before := &database.DB{Conn: r.db.Conn, Engine: r.db.Engine}
+	repo.Init(before, before.Engine.Dialect())
 	if err := before.NotifySMTP.Save(t.Context(), &database.NotifySMTP{Host: "127.0.0.1", Port: r.smtp.Port(), User: "atlhyper@example.com", Password: "stored-placeholder"}); err != nil {
 		t.Fatal(err)
 	}

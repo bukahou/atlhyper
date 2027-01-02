@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,8 +14,8 @@ import (
 	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 // aiModels 模型与密钥的接口接着真的服务与库；每个响应都按规格核对
@@ -40,13 +39,8 @@ func newAIModels(t *testing.T) *aiModels {
 	if err := repo.SetEncryptionKeys("placeholder-encryption-key-not-real-0000"); err != nil {
 		t.Fatal(err)
 	}
-	dialect := sqlite.NewDialect()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Conn.Close() })
-	repo.Init(db, dialect)
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return &aiModels{t: t, db: db, h: NewAIProviderHandler(&aiModelsSvc{
 		AdminQuery:   settingsquery.NewAdminQuery(db.Event, db.Audit, db.AIKey, db.AIProvider, db.AIModel, db.AIRoleBudget),
 		AdminService: operations.NewAdminService(db.AIKey, db.AIProvider, db.AIRoleBudget),
