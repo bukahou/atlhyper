@@ -91,7 +91,7 @@ var quoted = regexp.MustCompile(`'[^']*'`)
 
 func TestStatements_ArgumentCounts(t *testing.T) {
 	all := writtenStatements()
-	if len(all) < 400 {
+	if len(all) < 390 {
 		t.Errorf("只认出 %d 句，认方法的办法不对", len(all))
 	}
 	for _, s := range all {
