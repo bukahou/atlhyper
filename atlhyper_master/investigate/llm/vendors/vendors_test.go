@@ -102,7 +102,7 @@ func TestVendors_MatchSeededModels(t *testing.T) {
 		}
 		seeded := defaults[v.ID]
 		if len(seeded) != 1 || v.DefaultModel != "" && seeded[0] != v.DefaultModel {
-			t.Errorf("%s：型号目录（store/database/sqlite/seed.go）里标成默认的是 %v，应正好一个；说明里写的是 %q", v.ID, seeded, v.DefaultModel)
+			t.Errorf("%s：型号目录（store/database/seeddata）里标成默认的是 %v，应正好一个；说明里写的是 %q", v.ID, seeded, v.DefaultModel)
 		}
 	}
 }
