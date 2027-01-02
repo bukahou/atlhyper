@@ -255,8 +255,9 @@ func TestVerify_WithdrawsAutoBeforeTaken(t *testing.T) {
 	if code, err := h.svc.mootCode(context.Background(), p); code != "" || err != nil {
 		t.Fatalf("前置条件：理由还在：%q %v", code, err)
 	}
-	if _, err := h.db.Conn.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at, needs_verification)
-		VALUES ('plan-old', 'c1', 'manual', 't', '{"kind":"scale"}', 600, 1, 'succeeded', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z', 'receipt_contradicts')`, p.Change.EntityKey()); err != nil {
+	if _, err := h.db.Conn.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at, needs_verification,
+			rationale, before_json, approved_by, criteria_note, reason_json, approval_gaps, after_rollback, evidence_json)
+		VALUES ('plan-old', 'c1', 'manual', 't', '{"kind":"scale"}', 600, 1, 'succeeded', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z', 'receipt_contradicts', '', '', '', '', '', '', '', '')`, p.Change.EntityKey()); err != nil {
 		t.Fatal(err)
 	}
 	if code, err := h.svc.mootCode(context.Background(), p); code != model.PlanCodePreviousUnverified || err != nil {

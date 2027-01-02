@@ -21,7 +21,7 @@ const (
 	connectTimeout = 10 * time.Second
 	// silenceLimit 连接地址里没写 readTimeout、writeTimeout 时，服务端多久不回话算断了：提交那一步不看 ctx，
 	// 没有时限的话会一直占着这条连接
-	silenceLimit = 30 * time.Second
+	silenceLimit   = 30 * time.Second
 	maxConnections = 20
 	// connectionLife 一条连接最多用多久：比服务端与中间的转发断开闲置连接的时间短，不会拿到已经断了的
 	connectionLife = 3 * time.Minute

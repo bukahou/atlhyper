@@ -25,11 +25,12 @@ func TestPlan_PurgeDetachedBefore(t *testing.T) {
 		{"cap-old-watching", "", model.PlanWatching, old},
 		{"inc-old-done", "inc-1", model.PlanFailed, old},
 	} {
-		if _, err := db.Conn.Exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
-			VALUES (?, 'c1', ?, 'capacity', 't', '{}', 600, 1, ?, ?, ?, ?)`, p.id, p.incident, p.status, "data/deployment/"+p.id, old, p.updated); err != nil {
+		if _, err := db.Conn.Exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at,
+				rationale, before_json, approved_by, criteria_note, reason_json, approval_gaps, after_rollback, evidence_json, needs_verification)
+			VALUES (?, 'c1', ?, 'capacity', 't', '{}', 600, 1, ?, ?, ?, ?, '', '', '', '', '', '', '', '', '')`, p.id, p.incident, p.status, "data/deployment/"+p.id, old, p.updated); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Conn.Exec(`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor) VALUES (?, 1, ?, 'proposed', 'alice')`, p.id, old); err != nil {
+		if _, err := db.Conn.Exec(`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, code, confirmed_by, unmet, detail) VALUES (?, 1, ?, 'proposed', 'alice', '', '', '', '')`, p.id, old); err != nil {
 			t.Fatal(err)
 		}
 	}

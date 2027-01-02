@@ -30,8 +30,8 @@ func (d *AIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 		source = database.IncidentSourceDetected
 	}
 	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id,
-			expected_kind, expected_ref, expected_label, expected_until, times_real)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			expected_kind, expected_ref, expected_label, expected_until, times_real, cogroup_rule, happened, blamed)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '')`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
 			UTCStamp(inc.StartedAt), inc.Summary, UTCStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID,
 			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, NullableStamp(inc.ExpectedUntil), inc.TimesReal}
