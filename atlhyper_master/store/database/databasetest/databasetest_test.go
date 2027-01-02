@@ -8,24 +8,13 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// elsewhere 一种假的数据库：不在本机文件里，其余照 SQLite
-type elsewhere struct{ database.Engine }
-
-func (elsewhere) KeptInLocalFile() bool { return false }
-
 func init() {
-	sqlite, err := database.EngineFor(defaultKind)
+	RegisterElsewhere()
+	engine, err := database.EngineFor(ElsewhereKind)
 	if err != nil {
 		panic(err)
 	}
-	database.RegisterEngine("elsewhere", elsewhere{sqlite})
-	database.RegisterEngine("no-test-database", elsewhere{sqlite})
-	empty := func(t testing.TB) database.Config {
-		cfg := kinds[defaultKind].Empty(t)
-		cfg.Type = "elsewhere"
-		return cfg
-	}
-	kinds["elsewhere"] = Kind{Empty: empty, Open: func(t testing.TB) *database.DB { return openConfigured(t, empty(t)) }}
+	database.RegisterEngine("no-test-database", engine)
 }
 
 func openConfigured(t testing.TB, cfg database.Config) *database.DB {

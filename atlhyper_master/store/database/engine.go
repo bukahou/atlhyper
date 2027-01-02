@@ -11,7 +11,8 @@ import (
 
 // Engine 一种数据库的一套。是哪一种只由 EngineFor 按 MASTER_DB_TYPE 定，之后因种类而不同的事都问它，⛔ 别处不认是哪一种
 type Engine interface {
-	// Open 打开 cfg 指的库（没有就建），不迁移；因为没有权限打不开时返回 ErrNotWritable（写明怎么办）
+	// Open 打开 cfg 指的库（没有就建），不迁移；因为没有权限打不开时返回 ErrNotWritable（写明怎么办）。
+	// 报错里 ⛔ 不带 cfg.DSN 里的密码。调用方用 Connect
 	Open(cfg Config) (*sql.DB, error)
 	// OpenPlaceholder 占位的连接：只用来把要库的模块装配一遍、看配置写没写对，不读写
 	OpenPlaceholder() (*sql.DB, error)
@@ -26,8 +27,10 @@ type Engine interface {
 	CodeSchemaVersion() (int64, error)
 	// KernelDialects 身份内核自己的表用哪种写法
 	KernelDialects() KernelDialects
+	// DatabaseName 库叫什么，写进日志与报错：本机一个文件的是它的路径，别的只有库名，⛔ 不带地址、用户名、密码
+	DatabaseName(cfg Config) string
 	// KeptInLocalFile 库就是 cfg.Path 指的那一个文件，由本程序拷着备份与还原（store/backup）。
-	// 为假时：升级前不自动留备份，backup / restore 子命令拒绝，启动日志不写库文件在哪
+	// 为假时：连接地址必填（cfg.DSN），升级前不自动留备份，backup / restore 子命令拒绝，启动日志写库名、不写库文件在哪
 	KeptInLocalFile() bool
 }
 

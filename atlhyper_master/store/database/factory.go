@@ -3,8 +3,10 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"AtlHyper/common/logger"
 )
@@ -15,13 +17,56 @@ var log = logger.Module("Database")
 type Config struct {
 	Type string // 哪一种，见 EngineFor；没登记的启动失败
 	Path string // 库文件的路径（Engine.KeptInLocalFile 的才看它）
+	// DSN 连接地址（别的那几种才看它）。里面带着密码，⛔ 不写进日志、报错、接口
+	DSN string
 	// BeforeMigrate 库打开了、写得进，执行迁移之前调一次；返回错误就不迁移、打开失败。nil = 不做什么
 	BeforeMigrate func() error
 }
 
+// Check 连这种数据库要的那一项填了没有：本机一个文件的要路径，别的要连接地址。报错写明是哪个环境变量
+func (cfg Config) Check(engine Engine) error {
+	if engine.KeptInLocalFile() {
+		if cfg.Path == "" {
+			return fmt.Errorf("MASTER_DB_PATH: 没有填（MASTER_DB_TYPE 是 %s，库是本机的一个文件，要写它放在哪）", cfg.Type)
+		}
+		return nil
+	}
+	if strings.TrimSpace(cfg.DSN) == "" {
+		return fmt.Errorf("MASTER_DB_DSN: 没有填（MASTER_DB_TYPE 是 %s，要写怎么连到它）", cfg.Type)
+	}
+	return nil
+}
+
+// Connect 核对要的那一项填了没有，再打开，不迁移；报错里不带连接地址
+func Connect(engine Engine, cfg Config) (*sql.DB, error) {
+	if err := cfg.Check(engine); err != nil {
+		return nil, err
+	}
+	conn, err := engine.Open(cfg)
+	return conn, hideAddress(err, cfg.DSN)
+}
+
+// hideAddress 报错里带着连接地址的遮掉（地址里有密码，有的驱动会把它原样带进报错）；原来的错误照样认得出
+func hideAddress(err error, dsn string) error {
+	if err == nil || dsn == "" || !strings.Contains(err.Error(), dsn) {
+		return err
+	}
+	return &addressHiddenError{text: strings.ReplaceAll(err.Error(), dsn, "（连接地址，不写出来）"), cause: err}
+}
+
+type addressHiddenError struct {
+	text  string
+	cause error
+}
+
+func (e *addressHiddenError) Error() string { return e.text }
+
+func (e *addressHiddenError) Unwrap() error { return e.cause }
+
 // NewDatabase 创建数据库实例
 // 打开连接并执行迁移，Repository 通过 repo.Init() 注入
-func NewDatabase(cfg Config) (*DB, error) {
+func NewDatabase(cfg Config) (_ *DB, err error) {
+	defer func() { err = hideAddress(err, cfg.DSN) }()
 	engine, err := EngineFor(cfg.Type)
 	if err != nil {
 		return nil, err
@@ -30,7 +75,7 @@ func NewDatabase(cfg Config) (*DB, error) {
 	if engine.KeptInLocalFile() {
 		location = storageLocationBeforeOpen(cfg.Path)
 	}
-	conn, err := engine.Open(cfg)
+	conn, err := Connect(engine, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
@@ -61,9 +106,11 @@ func NewDatabase(cfg Config) (*DB, error) {
 		return nil, fmt.Errorf("failed to read schema version: %w", err)
 	}
 
-	log.Info("已连接数据库", "type", cfg.Type, "schemaVersion", version)
 	if engine.KeptInLocalFile() {
+		log.Info("已连接数据库", "type", cfg.Type, "schemaVersion", version)
 		logStorageLocation(location.withFilesystem())
+	} else {
+		log.Info("已连接数据库", "type", cfg.Type, "database", engine.DatabaseName(cfg), "schemaVersion", version)
 	}
 	return &DB{Conn: conn, Engine: engine, SchemaVersion: version}, nil
 }

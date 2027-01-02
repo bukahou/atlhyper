@@ -48,6 +48,8 @@ type DataHubConfig struct {
 type DatabaseConfig struct {
 	Type string `env:"MASTER_DB_TYPE" envDefault:"sqlite"`         // 类型：目前只实现了 sqlite
 	Path string `env:"MASTER_DB_PATH" envDefault:"data/master.db"` // SQLite 路径（默认值即 DefaultDBPath；同目录还有复发日志库）
+	// DSN 连接地址：库不是本机一个文件的那几种必填（由 database.Config.Check 核对）。里面带着密码，没有默认值，⛔ 不写进日志、报错、接口
+	DSN string `env:"MASTER_DB_DSN"`
 
 	CommandHistoryRetention time.Duration `env:"MASTER_COMMAND_HISTORY_RETENTION" envDefault:"2160h"` // 90 天
 	AuditRetention          time.Duration `env:"MASTER_AUDIT_RETENTION" envDefault:"4320h"`           // 180 天

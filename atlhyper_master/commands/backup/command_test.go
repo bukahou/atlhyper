@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/store/backup"
-	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
@@ -182,18 +182,7 @@ func TestRun_Usage(t *testing.T) {
 	}
 }
 
-// elsewhere 不由本程序备份的数据库；其余照 SQLite
-type elsewhere struct{ database.Engine }
-
-func (elsewhere) KeptInLocalFile() bool { return false }
-
-func init() {
-	engine, err := database.EngineFor("sqlite")
-	if err != nil {
-		panic(err)
-	}
-	database.RegisterEngine("elsewhere", elsewhere{engine})
-}
+func init() { databasetest.RegisterElsewhere() }
 
 // 数据库配置写错时按参数不对退出，并指出变量名
 func TestRun_BadConfig(t *testing.T) {

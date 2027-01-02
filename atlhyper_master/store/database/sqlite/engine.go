@@ -36,4 +36,6 @@ func (Engine) KernelDialects() database.KernelDialects {
 	return database.KernelDialects{LocalAccounts: accountstore.SQLite, ProgramAccess: programstore.SQLite}
 }
 
+func (Engine) DatabaseName(cfg database.Config) string { return cfg.Path }
+
 func (Engine) KeptInLocalFile() bool { return true }

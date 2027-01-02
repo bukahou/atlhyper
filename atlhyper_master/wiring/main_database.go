@@ -33,13 +33,17 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err := checkSignInConfig(cfg, engine); err != nil {
 		return nil, "", err
 	}
-	dbPath := resolveDBPath(cfg.Database.Path)
-	if err := refuseUnfinishedRestore(dbPath); err != nil {
-		return nil, "", err
+	dbPath := ""
+	if engine.KeptInLocalFile() {
+		dbPath = resolveDBPath(cfg.Database.Path)
+		if err := refuseUnfinishedRestore(dbPath); err != nil {
+			return nil, "", err
+		}
 	}
 	db, err := database.NewDatabase(database.Config{
 		Type:          cfg.Database.Type,
 		Path:          dbPath,
+		DSN:           cfg.Database.DSN,
 		BeforeMigrate: func() error { return backUpBeforeUpgrade(engine, dbPath) },
 	})
 	if err != nil {
