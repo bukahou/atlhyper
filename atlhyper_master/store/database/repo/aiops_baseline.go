@@ -21,20 +21,16 @@ func newAIOpsBaselineRepo(db *sql.DB, dialect database.AIOpsBaselineDialect) *ai
 
 // BatchUpsert 批量插入或更新基线状态
 func (r *aiopsBaselineRepo) BatchUpsert(ctx context.Context, states []*database.AIOpsBaselineState) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	for _, state := range states {
-		query, args := r.dialect.Upsert(state)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, state := range states {
+			query, args := r.dialect.Upsert(state)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
 
-	return tx.Commit()
+		return nil
+	})
 }
 
 // ListAll 查询所有基线状态
@@ -48,20 +44,16 @@ func (r *aiopsBaselineRepo) DeleteEntities(ctx context.Context, clusterID string
 	if len(entityKeys) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	for _, entityKey := range entityKeys {
-		query, args := r.dialect.DeleteEntity(clusterID, entityKey)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, entityKey := range entityKeys {
+			query, args := r.dialect.DeleteEntity(clusterID, entityKey)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
 
-	return tx.Commit()
+		return nil
+	})
 }
 
 // 确保实现了接口

@@ -86,7 +86,7 @@ type AuthSessionRepository interface {
 	// Create 建会话并写入第一枚刷新令牌（同一事务）
 	Create(ctx context.Context, session *AuthSession, firstTokenHash string) error
 	// UseRefreshToken 同一事务里：把这枚令牌记为已用（没用过时）→ 读出令牌、会话与用户 → decide 决定 → 照做。
-	// 没有这枚令牌时不调用 decide，返回 (nil, nil)
+	// 没有这枚令牌时不调用 decide，返回 (nil, nil)。与别的写撞上被退回时从头再做，decide 会再问一次：带出去的每次重新赋值
 	UseRefreshToken(ctx context.Context, tokenHash string, now time.Time, decide func(*RefreshTokenUse) RefreshDecision) (*RefreshTokenUse, error)
 	// GetWithUser 一条会话与它的用户（访问令牌每次请求的核对：按主键的一条查询）；没有时返回 (nil, nil, nil)
 	GetWithUser(ctx context.Context, sessionID string) (*AuthSession, *User, error)

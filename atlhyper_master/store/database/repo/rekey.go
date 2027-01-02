@@ -75,18 +75,15 @@ func execStatementsInTx(ctx context.Context, conn *sql.DB, statements []func() (
 	if len(statements) == 0 {
 		return nil
 	}
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // 提交成功后 Rollback 是空操作
-	for _, statement := range statements {
-		query, args := statement()
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+	return inTransaction(ctx, conn, func(tx *sql.Tx) error {
+		for _, statement := range statements {
+			query, args := statement()
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func rekeyAIKeys(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {

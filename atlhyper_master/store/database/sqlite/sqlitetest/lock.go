@@ -17,7 +17,7 @@ const heldBusyTimeout = 20 * time.Millisecond
 // conn 的连接池临时收成一条、忙等超时改短，解除时恢复。返回解除的函数；测试结束时没解除的也会解除
 func HoldWriteLock(t testing.TB, conn *sql.DB) (release func()) {
 	t.Helper()
-	onlySQLite(t, conn)
+	OnlySQLite(t, conn)
 	ctx := context.Background()
 	var seq int
 	var name, path string

@@ -1,13 +1,17 @@
 package servicememory
 
 import (
+	"bytes"
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
+	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 )
@@ -183,6 +187,38 @@ func TestEnrich_ForgetsAfterDeploymentGone(t *testing.T) {
 }
 
 // 写库只写有意义的变化：最近一次见到、确认的时刻在 1 小时内的往后挪不写
+// 应用报来的服务名可以任意长：太长的那一条不存、留一条提醒，同一批别的照存；下一分钟不再提醒。每种数据库都一样
+func TestFlush_LeavesOutTooLongServiceName(t *testing.T) {
+	var lines bytes.Buffer
+	logger.Init(logger.Config{Format: "json", Output: &lines})
+	t.Cleanup(func() { logger.Init(logger.Config{}) })
+	r := openRepo(t)
+	m := newTestMemory(r)
+	ctx := context.Background()
+	longest, tooLong := strings.Repeat("a", apm.MaxServiceNameLen), strings.Repeat("b", apm.MaxServiceNameLen+1)
+	m.EnrichSnapshot("c1", snapWith([]string{"gateway", "orders", "stock"}, row("gateway-dev", "gateway", t0), row(longest, "orders", t0), row(tooLong, "stock", t0)))
+	m.envs[envKey{"c1", "shop", tooLong, "shop-dev"}] = envSeen{env: "dev", lastSeen: t0}
+	m.envs[envKey{"c1", "shop", "gateway-dev", "shop-dev"}] = envSeen{env: "dev", lastSeen: t0}
+	for range 2 {
+		if err := m.flush(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := r.ListAll(ctx)
+	if err != nil || len(rows) != 2 || slices.ContainsFunc(rows, func(w database.TracedServiceWorkload) bool { return w.Service == tooLong }) {
+		t.Errorf("应存下别的两条：%d 条（%v）", len(rows), err)
+	}
+	if envs, err := r.ListKnownEnvs(ctx); err != nil || len(envs) != 1 || envs[0].Service != "gateway-dev" {
+		t.Errorf("见过的环境应只存下一条：%d 条（%v）", len(envs), err)
+	}
+	if got := strings.Count(lines.String(), `"length":256`); got != 2 {
+		t.Errorf("两张表各提醒一次，写明长度：有 %d 条\n%s", got, lines.String())
+	}
+	if !strings.Contains(lines.String(), `"startsWith":"`+tooLong[:nameShown]+`"`) {
+		t.Error("提醒里只写名字开头的一小段")
+	}
+}
+
 func TestFlush_SkipsSmallTimeChanges(t *testing.T) {
 	r := openRepo(t)
 	m := newTestMemory(r)

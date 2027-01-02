@@ -4,6 +4,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -18,39 +19,25 @@ func newNotifyRuleRepo(db *sql.DB, dialect database.NotifyRuleDialect) *notifyRu
 	return &notifyRuleRepo{db: db, dialect: dialect}
 }
 
-// Create 新规则排在最后。取最大位置与插入放在同一事务里，并发创建不会拿到相同的位置
+// Create 新规则排在最后。位置由写进去的那一句自己取，再读回来：同时加的两条不会拿到相同的位置
 func (r *notifyRuleRepo) Create(ctx context.Context, rule *database.NotifyRule) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	var maxPosition int
-	query, args := r.dialect.SelectMaxPosition()
-	if err := tx.QueryRowContext(ctx, query, args...).Scan(&maxPosition); err != nil {
-		return err
-	}
-
-	now := time.Now()
-	query, args = r.dialect.Insert(rule, maxPosition+1, now)
-	result, err := tx.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-
-	rule.ID = id
-	rule.Position = maxPosition + 1
-	rule.CreatedAt = now.UTC().Truncate(time.Second)
-	rule.UpdatedAt = rule.CreatedAt
-	return nil
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		query, args := r.dialect.Insert(rule, time.Now())
+		id, err := insertedID(tx.ExecContext(ctx, query, args...))
+		if err != nil {
+			return err
+		}
+		query, args = r.dialect.SelectByID(id)
+		written, found, err := queryRow(ctx, tx, r.dialect.ScanRow, query, args...)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return database.ErrNotifyRuleNotFound
+		}
+		rule.ID, rule.Position, rule.CreatedAt, rule.UpdatedAt = id, written.Position, written.CreatedAt, written.UpdatedAt
+		return nil
+	})
 }
 
 func (r *notifyRuleRepo) Update(ctx context.Context, rule *database.NotifyRule) error {
@@ -93,39 +80,33 @@ func (r *notifyRuleRepo) List(ctx context.Context) ([]*database.NotifyRule, erro
 	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
-// Reorder 按给定顺序把位置改写为 1、2、3…。校验与改写在同一事务里：
-// 校验通过之后、改写完成之前，规则集合不会被别的写入改变
+// Reorder 按给定顺序把位置改写为 1、2、3…。先改写再核对：第一条是写，先占住锁再读（见 authSessionRepo.UseRefreshToken），
+// 核对之后到提交之前，别人加不了也删不了；核对不上时整个退回
 func (r *notifyRuleRepo) Reorder(ctx context.Context, ids []int64) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	query, args := r.dialect.SelectIDs()
-	existing, err := queryMap(ctx, tx, scanMember[int64], query, args...)
-	if err != nil {
-		return err
-	}
-
-	if len(ids) != len(existing) {
-		return database.ErrNotifyRuleOrderMismatch
-	}
-	seen := make(map[int64]bool, len(ids))
+	given := make(map[int64]bool, len(ids))
 	for _, id := range ids {
-		if !existing[id] || seen[id] {
+		if given[id] {
 			return database.ErrNotifyRuleOrderMismatch
 		}
-		seen[id] = true
+		given[id] = true
 	}
-
-	for index, id := range ids {
-		query, args := r.dialect.UpdatePosition(id, index+1)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for index, id := range ids {
+			query, args := r.dialect.UpdatePosition(id, index+1)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
+		}
+		query, args := r.dialect.SelectIDs()
+		existing, err := queryMap(ctx, tx, scanMember[int64], query, args...)
+		if err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		if !maps.Equal(given, existing) {
+			return database.ErrNotifyRuleOrderMismatch
+		}
+		return nil
+	})
 }
 
 var _ database.NotifyRuleRepository = (*notifyRuleRepo)(nil)

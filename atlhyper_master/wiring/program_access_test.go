@@ -206,7 +206,7 @@ func TestPrograms_CutWhenTheyShouldBe(t *testing.T) {
 	}
 	// 删了的人在库里一行都不留
 	var rows int
-	if err := r.db.Conn.QueryRow(`SELECT (SELECT COUNT(*) FROM idp_mcp_refresh_tokens WHERE user_id NOT IN (SELECT CAST(id AS TEXT) FROM users)) + (SELECT COUNT(*) FROM idp_mcp_consents WHERE user_id NOT IN (SELECT CAST(id AS TEXT) FROM users))`).Scan(&rows); err != nil || rows != 0 {
+	if err := r.db.Conn.QueryRow(`SELECT (SELECT COUNT(*) FROM idp_mcp_refresh_tokens WHERE user_id NOT IN (SELECT CAST(id AS CHAR) FROM users)) + (SELECT COUNT(*) FROM idp_mcp_consents WHERE user_id NOT IN (SELECT CAST(id AS CHAR) FROM users))`).Scan(&rows); err != nil || rows != 0 {
 		t.Errorf("删了的人还留着 %d 行 %v", rows, err)
 	}
 }

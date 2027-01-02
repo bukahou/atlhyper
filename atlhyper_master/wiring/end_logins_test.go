@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 // 退出登录，两种账号都有：本人退出别处的、这台留着；管理员退出一个成员的全部。连着的外部程序一起断开，账号不动、还能再登录
@@ -71,13 +72,7 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	here, id := r.local("alice")
 	there := r.tab()
 	there.login("alice", alicePassword).want("登录", 200, "")
-	exec := func(statement string) {
-		t.Helper()
-		if _, err := r.db.Conn.Exec(statement); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions WHEN NEW.revoke_reason = 'credentials' BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
+	lift := databasetest.RefuseWrites(t, r.db, "UPDATE", "auth_sessions", "NEW.revoke_reason = 'credentials'")
 
 	var changed account.PasswordChangedResponse
 	const next = "a brand new password"
@@ -91,16 +86,16 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 		t.Errorf("再退一次之后，那台是 %q，这台是 %q", there.me(), here.me())
 	}
 
-	exec(`DROP TRIGGER stuck`)
-	exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions WHEN NEW.revoke_reason = 'sign_in_reset' BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
+	lift()
+	lift = databasetest.RefuseWrites(t, r.db, "UPDATE", "auth_sessions", "NEW.revoke_reason = 'sign_in_reset'")
 	reset := admin.ChangeEmailRequest{UserID: id, Email: "alice@example.com"}
 	r.ops.post("/api/v2/user/change-email", reset).want("让他重新注册", 503, "sessions_kept")
-	if here.me() != "alice" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 1 {
+	if here.me() != "alice" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS CHAR)`, id) != 1 {
 		t.Errorf("没退出成就停在那里，密码还在：%q", here.me())
 	}
-	exec(`DROP TRIGGER stuck`)
+	lift()
 	r.ops.post("/api/v2/user/change-email", reset).want("再做一次", 200, "")
-	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 0 {
+	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS CHAR)`, id) != 0 {
 		t.Error("再做一次之后还登录着，或密码还在")
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -209,16 +210,16 @@ func TestMembers_EmailChangedUpstream(t *testing.T) {
 
 // 该断的没断干净：不放他进来，也不说成已经退出（页面上是服务端出错，审计里写着是哪一样）；再来一次接着断
 func TestMembers_EmailChangedButSomethingRemains(t *testing.T) {
-	for what, c := range map[string]struct{ trigger, audited string }{
-		"登录没退出成": {`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions BEGIN SELECT RAISE(ABORT, 'stuck'); END`, "sessions_kept"},
-		"程序没断干净": {`CREATE TRIGGER stuck BEFORE UPDATE ON idp_mcp_refresh_tokens BEGIN SELECT RAISE(ABORT, 'stuck'); END`, "programs_kept"},
+	for what, c := range map[string]struct{ stuck, audited string }{
+		"登录没退出成": {"auth_sessions", "sessions_kept"},
+		"程序没断干净": {"idp_mcp_refresh_tokens", "programs_kept"},
 	} {
 		t.Run(what, func(t *testing.T) {
 			r := newProgramRig(t)
 			here, id := r.social(aliceUpstream)
 			program := r.connect(here, programaccesstest.Web)
 			moved := changed(aliceUpstream, "alice@elsewhere.example")
-			r.exec(c.trigger)
+			lift := databasetest.RefuseWrites(t, r.db, "UPDATE", c.stuck, "")
 			r.wantRefused("第一次", r.newBrowser().signIn(moved, "/slo"), "internal")
 			if !r.auditHas(func(e *database.AuditLog) bool { return e.ErrorMessage == c.audited && !e.Success && e.UserID == id }) {
 				t.Errorf("审计里没写是哪一样没断：%+v", r.audits(1))
@@ -226,7 +227,7 @@ func TestMembers_EmailChangedButSomethingRemains(t *testing.T) {
 			if (here.me() == "") != (c.audited == "programs_kept") {
 				t.Errorf("另一样照做：还登录着 = %q", here.me())
 			}
-			r.exec(`DROP TRIGGER stuck`)
+			lift()
 			r.wantRefused("再来一次", r.newBrowser().signIn(moved, "/slo"), "email_changed")
 			if here.me() != "" {
 				t.Error("以前的登录还能用")
@@ -304,7 +305,7 @@ func TestMembers_ResetWhileSigningIn(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
 	id := r.member(aliceUpstream, 1)
-	r.exec(`CREATE TRIGGER reset_now AFTER INSERT ON auth_sessions BEGIN
+	r.exec(`CREATE TRIGGER reset_now AFTER INSERT ON auth_sessions FOR EACH ROW BEGIN
 		DELETE FROM user_identities WHERE user_id = NEW.user_id;
 		UPDATE users SET kind = 'local', registered_at = NULL, internal_id = NULL, upstream = NULL WHERE id = NEW.user_id;
 	END`)

@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
@@ -271,6 +272,7 @@ func TestRecurrence_ConcurrentRecurrencesJournaled(t *testing.T) {
 func TestRecurrenceJournal_WritableWhileMainDBLocked(t *testing.T) {
 	ctx := context.Background()
 	_, _, conn := openSQLiteStoreWithConn(t)
+	sqlitetest.OnlySQLite(t, conn) // 一个文件只有一把写锁，才要把复发日志另放一个文件
 	holder, err := conn.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)

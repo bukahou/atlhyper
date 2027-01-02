@@ -24,15 +24,12 @@ func newMemberRepo(db *sql.DB, dialect database.Dialect, open database.OpenUpstr
 }
 
 func (r *memberRepo) InTx(ctx context.Context, do func(on database.Queryer) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() // 提交后为空操作
-	if err := do(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		if err := do(tx); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 func (r *memberRepo) FindByEmail(ctx context.Context, on database.Queryer, email string) (*database.User, error) {

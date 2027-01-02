@@ -34,18 +34,15 @@ func (r *machineItemRepo) together(ctx context.Context, n int, statement func(i 
 	if n == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交过的再退回是空操作
-	for i := range n {
-		query, args := statement(i)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for i := range n {
+			query, args := statement(i)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *machineItemRepo) SetQuiet(ctx context.Context, ref database.MachineItemRef, quiet bool) error {

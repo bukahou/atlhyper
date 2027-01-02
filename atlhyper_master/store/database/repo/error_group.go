@@ -138,20 +138,17 @@ func (r *errorGroupRepo) IncidentFingerprints(ctx context.Context, clusterID, in
 
 // DeleteBefore 几条删除放在同一个事务里（先删回合再删种类）
 func (r *errorGroupRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交后再回滚是空操作
-	var total int64
-	for _, q := range r.dialect.DeleteBefore() {
-		n, err := execAffected(ctx, tx, q, database.Stamp(before))
-		if err != nil {
-			return 0, err
+	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (int64, bool, error) {
+		var total int64
+		for _, q := range r.dialect.DeleteBefore() {
+			n, err := execAffected(ctx, tx, q, database.Stamp(before))
+			if err != nil {
+				return 0, false, err
+			}
+			total += n
 		}
-		total += n
-	}
-	return total, tx.Commit()
+		return total, true, nil
+	})
 }
 
 var _ database.ErrorGroupRepository = (*errorGroupRepo)(nil)

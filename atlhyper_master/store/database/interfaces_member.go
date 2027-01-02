@@ -44,7 +44,7 @@ type NewMember struct {
 //
 // 能不能放进来的判断集中在 auth/membership，⛔ 别处不直接用它来放人
 type MemberRepository interface {
-	// InTx 开一个事务做 do 里的几件，do 返回错误就整个退回
+	// InTx 开一个事务做 do 里的几件，do 返回错误就整个退回。与别的写撞上被退回时 do 会从头再做一次：⛔ 不在里面改外面的东西，要带出去的每次重新赋值
 	InTx(ctx context.Context, do func(on Queryer) error) error
 	// FindByEmail 名单里这个邮箱的那一行；没有返回 (nil, nil)
 	FindByEmail(ctx context.Context, on Queryer, email string) (*User, error)

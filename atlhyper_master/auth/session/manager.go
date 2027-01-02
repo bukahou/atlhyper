@@ -90,6 +90,7 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 	var refused error
 	var rotated database.AuthSession
 	use, err := m.repo.UseRefreshToken(ctx, opaquetoken.Hash(refreshToken), now, func(use *database.RefreshTokenUse) database.RefreshDecision {
+		refused = nil // 事务被退回重做时，上一次的不算
 		s := use.Session
 		switch {
 		case s.RevokedAt != nil && s.RevokeReason == database.SessionRevokeReplaced:

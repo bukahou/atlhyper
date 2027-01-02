@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 func recurEntry(at time.Time) *database.AIOpsIncidentTimeline {
@@ -34,10 +35,7 @@ func TestRecordRecurrence_AllOrNothing(t *testing.T) {
 	t.Run("复发时间线没写上", func(t *testing.T) {
 		s, r, conn := openSQLiteStoreWithConn(t)
 		recoveredIncident(t, s)
-		if _, err := conn.Exec(`CREATE TRIGGER ignore_recurrence BEFORE INSERT ON aiops_incident_timeline
-			WHEN NEW.event_type = 'recurrence' BEGIN SELECT RAISE(IGNORE); END`); err != nil {
-			t.Fatal(err)
-		}
+		sqlitetest.IgnoreInserts(t, conn, "aiops_incident_timeline", "NEW.event_type = 'recurrence'")
 		if err := r.RecordRecurrence(ctx, "inc-1", string(aiops.StateWarning), recurEntry(at)); err == nil {
 			t.Error("时间线没写上时应失败")
 		}

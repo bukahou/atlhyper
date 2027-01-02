@@ -8,8 +8,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-func (Dialect) NotifyRule() database.NotifyRuleDialect { return &notifyRuleDialect{} }
-
 func (Dialect) NotifySilence() database.NotifySilenceDialect { return &notifySilenceDialect{} }
 
 // nullableInt 可空整数 → 列值

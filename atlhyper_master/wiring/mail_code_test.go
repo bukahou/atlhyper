@@ -405,8 +405,8 @@ func TestMailCode_GoneInBetween(t *testing.T) {
 func (r *mailRig) leftovers(id int64) string {
 	r.t.Helper()
 	var out string
-	if err := r.db.Conn.QueryRow(`SELECT COALESCE((SELECT kind || '/' || status || '/' || COALESCE(email, '') || '/' || email_verified || '/' || (registered_at IS NOT NULL) FROM users WHERE id = ?), 'gone')
-		|| '/' || (SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT) AND password_hash <> '')`, id, id).Scan(&out); err != nil {
+	if err := r.db.Conn.QueryRow(`SELECT CONCAT(COALESCE((SELECT CONCAT(kind, '/', status, '/', COALESCE(email, ''), '/', email_verified, '/', registered_at IS NOT NULL) FROM users WHERE id = ?), 'gone'),
+		'/', (SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS CHAR) AND password_hash <> ''))`, id, id).Scan(&out); err != nil {
 		r.t.Fatal(err)
 	}
 	return out

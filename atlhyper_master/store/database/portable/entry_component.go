@@ -7,37 +7,26 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-type entryComponentDialect struct{}
-
-func (Dialect) EntryComponent() database.EntryComponentDialect { return &entryComponentDialect{} }
+// EntryComponentDialect 写法通用的语句。数条数、查重与写在一句里的那条（Insert）各种数据库自己写
+type EntryComponentDialect struct{}
 
 const entryComponentColumns = `id, cluster_id, namespace, kind, name, note, created_by, created_at`
 
-func (d *entryComponentDialect) SelectByCluster(clusterID string) (string, []any) {
+func (d *EntryComponentDialect) SelectByCluster(clusterID string) (string, []any) {
 	return `SELECT ` + entryComponentColumns + ` FROM cluster_entry_components WHERE cluster_id = ?
 		ORDER BY namespace, kind, name`, []any{clusterID}
 }
 
-func (d *entryComponentDialect) CountByCluster(clusterID string) (string, []any) {
-	return `SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = ?`, []any{clusterID}
-}
-
-func (d *entryComponentDialect) Exists(c *database.EntryComponent) (string, []any) {
+func (d *EntryComponentDialect) Exists(c *database.EntryComponent) (string, []any) {
 	return `SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = ? AND namespace = ? AND kind = ? AND name = ?`,
 		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name}
 }
 
-func (d *entryComponentDialect) Insert(c *database.EntryComponent) (string, []any) {
-	return `INSERT INTO cluster_entry_components (cluster_id, namespace, kind, name, note, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name, c.Note, c.CreatedBy, UTCStamp(c.CreatedAt)}
-}
-
-func (d *entryComponentDialect) Delete(clusterID string, id int64) (string, []any) {
+func (d *EntryComponentDialect) Delete(clusterID string, id int64) (string, []any) {
 	return `DELETE FROM cluster_entry_components WHERE cluster_id = ? AND id = ?`, []any{clusterID, id}
 }
 
-func (d *entryComponentDialect) ScanRow(row interface{ Scan(...any) error }) (*database.EntryComponent, error) {
+func (d *EntryComponentDialect) ScanRow(row interface{ Scan(...any) error }) (*database.EntryComponent, error) {
 	c := &database.EntryComponent{}
 	var at string
 	if err := row.Scan(&c.ID, &c.ClusterID, &c.Namespace, &c.Kind, &c.Name, &c.Note, &c.CreatedBy, &at); err != nil {
@@ -50,5 +39,3 @@ func (d *entryComponentDialect) ScanRow(row interface{ Scan(...any) error }) (*d
 	c.CreatedAt = parsed
 	return c, nil
 }
-
-var _ database.EntryComponentDialect = (*entryComponentDialect)(nil)

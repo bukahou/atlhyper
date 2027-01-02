@@ -29,26 +29,23 @@ func (r *aiAutonomyRepo) Get(ctx context.Context) (*database.AIAutonomy, error) 
 
 // SaveWithTriggerMode 见接口：只改触发方式这一列，不整行覆盖（用量计数在并发累加）
 func (r *aiAutonomyRepo) SaveWithTriggerMode(ctx context.Context, a *database.AIAutonomy, role, mode string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if mode != "" {
-		q, args := r.dialect.SetTriggerMode(role, mode, a.UpdatedAt)
-		n, err := execAffected(ctx, tx, q, args...)
-		if err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		if mode != "" {
+			q, args := r.dialect.SetTriggerMode(role, mode, a.UpdatedAt)
+			n, err := execAffected(ctx, tx, q, args...)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return database.ErrAIRoleBudgetMissing
+			}
+		}
+		q, args := r.dialect.Upsert(a)
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 			return err
 		}
-		if n == 0 {
-			return database.ErrAIRoleBudgetMissing
-		}
-	}
-	q, args := r.dialect.Upsert(a)
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-		return err
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 var _ database.AIAutonomyRepository = (*aiAutonomyRepo)(nil)

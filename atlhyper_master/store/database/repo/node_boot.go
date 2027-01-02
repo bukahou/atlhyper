@@ -26,18 +26,15 @@ func (r *nodeBootRepo) Upsert(ctx context.Context, rows []database.NodeBoot) err
 	if len(rows) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	for _, b := range rows {
-		q, args := r.dialect.Upsert(b)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("写节点开机编号 %s/%s: %w", b.ClusterID, b.Node, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, b := range rows {
+			q, args := r.dialect.Upsert(b)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return fmt.Errorf("写节点开机编号 %s/%s: %w", b.ClusterID, b.Node, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 var _ database.NodeBootRepository = (*nodeBootRepo)(nil)

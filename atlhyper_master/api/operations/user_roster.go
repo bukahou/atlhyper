@@ -65,6 +65,7 @@ func (s *UserService) AddMembers(ctx context.Context, by model.Operator, emails 
 	err = s.roster.InTx(ctx, func(on database.Queryer) error {
 		added, err := s.roster.Add(ctx, on, members)
 		for i, ok := range added {
+			results[at[i]].Result = model.MemberAlreadyListed // 事务被退回重做时，上一次的不算
 			if ok {
 				results[at[i]].Result = model.MemberAddedNew
 			}

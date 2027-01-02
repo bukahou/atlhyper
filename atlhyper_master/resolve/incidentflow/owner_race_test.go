@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // hookUsers 第一次读用户时先跑 before：请求读完事件与处理人、还没写的那一刻，让另一个操作先提交
@@ -171,9 +172,7 @@ func TestFlow_TimelineIgnoredRollsBack(t *testing.T) {
 			}
 			seen := r.seen(t)
 			before := ownerOf(t, r.db, "inc-live")
-			if _, err := r.db.Conn.ExecContext(ctx, `CREATE TRIGGER ignore_timeline BEFORE INSERT ON aiops_incident_timeline BEGIN SELECT RAISE(IGNORE); END`); err != nil {
-				t.Fatal(err)
-			}
+			sqlitetest.IgnoreInserts(t, r.db.Conn, "aiops_incident_timeline", "")
 			if err := tc.call(r, seen); err == nil {
 				t.Fatal("时间线没写上时应失败")
 			}

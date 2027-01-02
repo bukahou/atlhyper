@@ -85,15 +85,12 @@ func (r *tracedServiceWorkloadRepo) DeleteKnownEnvsSeenBefore(ctx context.Contex
 
 // inTx 在一个事务里执行；fn 出错时回滚（提交之后的回滚是空操作）
 func (r *tracedServiceWorkloadRepo) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := fn(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		if err := fn(tx); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 var _ database.TracedServiceWorkloadRepository = (*tracedServiceWorkloadRepo)(nil)
