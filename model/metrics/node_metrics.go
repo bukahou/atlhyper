@@ -115,6 +115,8 @@ type NodeMemory struct {
 	// OOMKillTotal 内核 OOM 杀进程的累计次数。USE 里内存的「错误」项 ——
 	// 使用率回落后现场就没了，只有这个计数留得住痕迹。
 	OOMKillTotal int64 `json:"oomKillTotal"`
+	// OOMKillsRecent 最近 24 小时里新增的；没有采样、没查到、旧版 Station 为 nil（不知道，⛔ 不当成没有）
+	OOMKillsRecent *OOMKills `json:"oomKillsRecent,omitempty"`
 }
 
 type NodeDisk struct {

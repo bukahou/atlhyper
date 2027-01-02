@@ -84,7 +84,7 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 	if systemTone == model.ToneCrit || systemTone == model.ToneWarn && out.Tone != model.ToneCrit {
 		out.Tone = systemTone
 	}
-	if killed := oomPhrase(node); killed != nil {
+	if killed := phrases.NodeOOMKilled(node, now); killed != nil { // 已经过去的事，不改结论
 		out.Detail = append(out.Detail, *killed)
 	}
 	if restarting != nil {

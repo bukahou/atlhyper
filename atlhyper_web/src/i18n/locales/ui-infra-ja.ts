@@ -53,7 +53,7 @@ export const infraJa: typeof infraZh = {
     more: "ほか {n} 件",
     missing: "K8s ノードの測定値を取得できませんでした",
     roles: { "control-plane": "コントロールプレーン", worker: "ワーカー" },
-    status: { memory_tight: "メモリ逼迫", disk: "ディスク", offline: "オフライン", ok: "正常", unknown: "測定値なし" },
+    status: { memory_tight: "メモリ逼迫", disk: "ディスク", conntrack: "接続追跡テーブル逼迫", clock_unsynced: "時刻が未同期", offline: "オフライン", ok: "正常", unknown: "測定値なし" },
     empty: "ノードのメトリクスはまだありません。",
     emptyUnheard: "ノードのメトリクスはまだありません。各ノードに Agent は入っているので、Station に届いていない可能性が高いです。いずれかの Agent の collector のログを確認してください。",
     noReading: "—",

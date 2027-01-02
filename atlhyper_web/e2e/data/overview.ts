@@ -11,7 +11,7 @@ export const homeApps = appsOf(apps);
 export const homeAppsTrouble = appsOf(troubledApps);
 
 const machine = (name: string, more: Partial<Schemas["HomeMachine"]> = {}): Schemas["HomeMachine"] => ({
-  name, outside: false, cpuPending: false, cpuPct: 24, memoryPct: 43, diskPct: 24, diskTone: "ok", health: null, namedVolume: null, status: { tone: "ok", code: "ok" }, state: "", silentSince: null, ...more,
+  name, outside: false, cpuPending: false, cpuPct: 24, memoryPct: 43, diskPct: 24, diskTone: "ok", health: null, namedVolume: null, status: { tone: "ok", code: "ok" }, system: [], state: "", silentSince: null, ...more,
 });
 
 const bad = services.filter((x) => x.status.tone === "crit" || x.status.tone === "warn");

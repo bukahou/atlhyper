@@ -131,6 +131,13 @@
       }
     },
     {
+      "code": "node.oom_killed",
+      "params": {
+        "count": 9,
+        "hours": 1
+      }
+    },
+    {
       "code": "node.pod_restarted_at",
       "params": {
         "at": "1999-12-31T23:56:00Z",

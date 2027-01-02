@@ -1481,6 +1481,9 @@ snapshot.otel.machines[].memory.buffersBytes: int64
 snapshot.otel.machines[].memory.cachedBytes: int64
 snapshot.otel.machines[].memory.freeBytes: int64
 snapshot.otel.machines[].memory.oomKillTotal: int64
+snapshot.otel.machines[].memory.oomKillsRecent.count: int64
+snapshot.otel.machines[].memory.oomKillsRecent.from: 时刻
+snapshot.otel.machines[].memory.oomKillsRecent: 对象?（空则不带）
 snapshot.otel.machines[].memory.swapFreeBytes: int64
 snapshot.otel.machines[].memory.swapTotalBytes: int64
 snapshot.otel.machines[].memory.swapUsagePct: 小数
@@ -1647,6 +1650,9 @@ snapshot.otel.metricsNodes[].memory.buffersBytes: int64
 snapshot.otel.metricsNodes[].memory.cachedBytes: int64
 snapshot.otel.metricsNodes[].memory.freeBytes: int64
 snapshot.otel.metricsNodes[].memory.oomKillTotal: int64
+snapshot.otel.metricsNodes[].memory.oomKillsRecent.count: int64
+snapshot.otel.metricsNodes[].memory.oomKillsRecent.from: 时刻
+snapshot.otel.metricsNodes[].memory.oomKillsRecent: 对象?（空则不带）
 snapshot.otel.metricsNodes[].memory.swapFreeBytes: int64
 snapshot.otel.metricsNodes[].memory.swapTotalBytes: int64
 snapshot.otel.metricsNodes[].memory.swapUsagePct: 小数

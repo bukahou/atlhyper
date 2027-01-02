@@ -71,6 +71,7 @@ func (r *metricsRepository) fillScalarGauges(ctx context.Context, ip string, nm 
 		nm.Memory.SwapUsagePct = sqlpart.RoundTo(sqlpart.Clamp(
 			(1-float64(nm.Memory.SwapFreeBytes)/float64(nm.Memory.SwapTotalBytes))*100, 0, 100), 2)
 	}
+	nm.Memory.OOMKillsRecent = r.recentOOMKills(ctx, ip)
 	return nil
 }
 

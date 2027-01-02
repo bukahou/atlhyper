@@ -47,6 +47,8 @@ type HomeMachines struct {
 type HomeMachine struct {
 	Name    string `json:"name"`
 	Outside bool   `json:"outside"`
+	// System 连接跟踪表快满、系统时钟没在对时，与节点表那一行同一份；都没有为空数组
+	System []ViewStatus `json:"system"`
 	// CPUPending 刚接上：CPU 要两次采样才算得出
 	CPUPending bool     `json:"cpuPending"`
 	CPUPct     *float64 `json:"cpuPct"`

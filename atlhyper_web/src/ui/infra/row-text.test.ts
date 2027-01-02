@@ -6,12 +6,18 @@ import { rowTroubles, type MachineRow } from "./row-text";
 
 const now = new Date("2026-12-31T00:20:00Z");
 const row = (over: Partial<MachineRow>): MachineRow => ({
-  name: "vm-1", outside: true, role: "", tone: "ok", status: { tone: "ok", code: "ok" }, state: "ok", silentSince: null, lastSeenAt: "2026-12-31T00:19:50Z",
+  name: "vm-1", outside: true, role: "", tone: "ok", status: { tone: "ok", code: "ok" }, system: [], state: "ok", silentSince: null, lastSeenAt: "2026-12-31T00:19:50Z",
   gauges: { items: [], absent: [] }, namedVolume: null, health: null, tempC: null, issues: [], nic: null, pods: null, scripts: null, containers: null, docker: "off", ...over,
 });
 const said = (over: Partial<MachineRow>) => rowTroubles(row(over), now, zh).map((x) => `${x.tone} ${x.text}`);
 
 describe("一台机器有没有事", () => {
+  it("连接跟踪表快满、没在对时各写一样，已经是状态的那一样不写两遍", () => {
+    const full = { tone: "crit", code: "conntrack" } as const, clock = { tone: "warn", code: "clock_unsynced" } as const;
+    expect(said({ status: full, system: [full, clock] })).toEqual(["crit 连接跟踪表快满", "warn 系统时钟没在对时"]);
+    expect(said({ status: { tone: "warn", code: "memory_tight" }, system: [clock] })).toEqual(["warn 内存吃紧", "warn 系统时钟没在对时"]);
+  });
+
   it("几样都有时一样一句，要紧的先说；没有事是空的", () => {
     expect(said({
       status: { tone: "warn", code: "memory_tight" }, nic: { state: "dropped", tone: "warn", drops: 2 }, scripts: { own: 3, failed: 1, late: 0 },

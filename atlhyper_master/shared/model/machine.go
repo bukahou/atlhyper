@@ -105,6 +105,8 @@ type MachineDetail struct {
 	Gauges *NodeGauges `json:"gauges"`
 	// Hardware 硬件有没有要注意的；没有读数时 checks 为 0
 	Hardware HardwareFindings `json:"hardware"`
+	// Notes 系统里不对的几句：连接跟踪表快满、没在对时、最近有进程因为内存不够被终止；没有为空数组
+	Notes    []Phrase         `json:"notes"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
 	Scripts  []MachineScript  `json:"scripts"`  // 自己加的在前，系统自带的在后
 	// Containers 算出了事的在前；删掉了的不在里面

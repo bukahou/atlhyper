@@ -239,7 +239,7 @@ type NodeMetricsView struct {
 	Role         string      `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
 	Pods         int         `json:"pods"`         // 这个节点上还没结束的 Pod
 	FinishedPods int         `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-	Status       ViewStatus  `json:"status"`       // code：memory_tight / disk / ok / unknown
+	Status       ViewStatus  `json:"status"`       // code：NodeStatus*
 	NIC          NodeNICView `json:"nic"`          // 物理网卡最近断过没有
 }
 
@@ -247,6 +247,8 @@ type NodeMetricsView struct {
 const (
 	NodeStatusMemoryTight = "memory_tight"
 	NodeStatusDisk        = "disk"
+	NodeStatusConntrack   = "conntrack"      // 连接跟踪表快满了
+	NodeStatusClock       = "clock_unsynced" // 系统时钟没有在对时
 	NodeStatusOK          = "ok"
 	NodeStatusOffline     = "offline" // K8s 说它不在线，这一轮也没有读数
 	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常

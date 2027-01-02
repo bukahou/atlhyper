@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/agent"
 	"AtlHyper/model/cluster"
@@ -110,7 +111,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	if err != nil {
 		return nil, err
 	}
-	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil)}
+	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil), Notes: []model.Phrase{}}
 	out.Machine, out.Node = q.view(m, snap)
 	out.Scripts, out.Machine.Scripts = scriptViews(q.registry.Scripts(ctx, m))
 	out.Containers, out.Machine.Containers, out.Machine.Docker = q.dockerView(m, out.Machine.CPUCores)
@@ -120,6 +121,10 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 		gauges := nodeGauges(out.Node, nil) // 外面的机器还没有学平时的样子
 		out.Gauges = &gauges
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
+		out.Notes = append(out.Notes, phrases.NodeSystemNow(out.Node)...)
+		if killed := phrases.NodeOOMKilled(out.Node, q.clock()); killed != nil {
+			out.Notes = append(out.Notes, *killed)
+		}
 	}
 	for _, s := range silences {
 		end := q.clock()

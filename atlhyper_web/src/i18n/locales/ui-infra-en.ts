@@ -53,7 +53,7 @@ export const infraEn: typeof infraZh = {
     more: "{n} more",
     missing: "Couldn’t read the K8s nodes",
     roles: { "control-plane": "Control plane", worker: "Worker node" },
-    status: { memory_tight: "Low memory", disk: "Disk", offline: "Offline", ok: "OK", unknown: "No readings" },
+    status: { memory_tight: "Low memory", disk: "Disk", conntrack: "Connection table nearly full", clock_unsynced: "Clock not synced", offline: "Offline", ok: "OK", unknown: "No readings" },
     empty: "No node metrics yet.",
     emptyUnheard: "No node metrics yet. Every node has an Agent, so most likely the Agents cannot reach the Station: check the collector log of any Agent.",
     noReading: "—",

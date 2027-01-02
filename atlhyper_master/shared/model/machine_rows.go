@@ -20,6 +20,8 @@ type MachineRow struct {
 	Tone Tone `json:"tone"`
 	// Status 与节点表同一套，另有 offline（K8s 说它不在线）
 	Status ViewStatus `json:"status"`
+	// System 连接跟踪表快满、系统时钟没在对时（NodeMetricsView.SystemTroubles）；都正常、没有读数为空数组
+	System []ViewStatus `json:"system"`
 	// State 不在 K8s 里的机器有没有声音；K8s 节点为空串
 	State       MachineState `json:"state"`
 	SilentSince *string      `json:"silentSince"`

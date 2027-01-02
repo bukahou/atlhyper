@@ -53,7 +53,7 @@ export const infraZh = {
     more: "另有 {n} 样",
     missing: "K8s 节点的读数没取到",
     roles: { "control-plane": "控制面", worker: "工作节点" } as Record<string, string>,
-    status: { memory_tight: "内存吃紧", disk: "磁盘", offline: "不在线", ok: "正常", unknown: "没有读数" } as Record<string, string>,
+    status: { memory_tight: "内存吃紧", disk: "磁盘", conntrack: "连接跟踪表快满", clock_unsynced: "系统时钟没在对时", offline: "不在线", ok: "正常", unknown: "没有读数" } as Record<string, string>,
     empty: "还没有节点的指标。",
     /** 各台节点上装着 Agent，却一直没送到（后端判） */
     emptyUnheard: "还没有节点的指标。各台节点上都装着 Agent，多半是它们连不到 Station：看任意一个 Agent 的 collector 日志。",

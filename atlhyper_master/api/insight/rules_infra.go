@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
@@ -60,7 +61,8 @@ func infraInsight(in infraInput) *model.Insight {
 	}
 	tight := tightNode(in.views)
 	platformPhrase, platformTone := platformAttention(in.platform)
-	attention := append(platformPhrase, hardwarePhrases(in.health)...)
+	systemPhrase, systemTone := systemAttention(in.views)
+	attention := slices.Concat(platformPhrase, systemPhrase, hardwarePhrases(in.health))
 
 	noReadings := phrases.CodeInfraNoReadings
 	switch {
@@ -114,7 +116,7 @@ func infraInsight(in infraInput) *model.Insight {
 		out.Detail = append(out.Detail, model.NewPhrase(noReadings, nil))
 	}
 	switch {
-	case platformTone == model.ToneCrit:
+	case platformTone == model.ToneCrit || systemTone == model.ToneCrit:
 		out.Tone = model.ToneCrit
 	case len(attention) > 0 && (out.Tone == model.ToneOK || out.Tone == model.ToneUnknown):
 		out.Tone = model.ToneWarn
@@ -131,6 +133,9 @@ func tightNode(views []model.NodeMetricsView) *model.NodeMetricsView {
 	var best *model.NodeMetricsView
 	score := func(v *model.NodeMetricsView) int {
 		s := 0
+		if v.Status.Code != model.NodeStatusMemoryTight && v.Status.Code != model.NodeStatusDisk {
+			return 0 // 别的不是吃紧，另外说
+		}
 		switch v.Status.Tone {
 		case model.ToneCrit:
 			s = 20

@@ -45,7 +45,7 @@ func nodeRole(n *cluster.Node) string {
 	return "worker"
 }
 
-// nodeStatus 内存吃紧优先于磁盘；颜色取对应读数的等级。磁盘看每一块（与详情里那一格同一个判断），系统盘另看 inode 与忙不忙
+// nodeStatus 内存吃紧优先于磁盘，再是连接跟踪表、对时；颜色取对应读数的等级。磁盘看每一块（与详情里那一格同一个判断），系统盘另看 inode 与忙不忙
 func nodeStatus(v *model.NodeMetricsView) model.ViewStatus {
 	if worse(v.Levels.Memory) {
 		return model.ViewStatus{Tone: model.Tone(v.Levels.Memory), Code: model.NodeStatusMemoryTight}
@@ -55,6 +55,9 @@ func nodeStatus(v *model.NodeMetricsView) model.ViewStatus {
 	}
 	if d := primaryVolume(v); v.Levels.Memory == model.HardwareUnknown && (d == nil || d.Level == model.HardwareUnknown) {
 		return model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown}
+	}
+	if s := v.SystemTroubles(); len(s) > 0 {
+		return s[0]
 	}
 	return model.ViewStatus{Tone: model.ToneOK, Code: model.NodeStatusOK}
 }

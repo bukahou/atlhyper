@@ -18,5 +18,7 @@ export const nodeCodesZh = {
   "node.hardware_ok": "硬件检查全部通过。",
   "node.conntrack": "连接跟踪表用到 {pct}%，满了之后新的连接建不起来。",
   "node.clock_unsynced": "系统时钟没有在对时，这台上的日志、链路写的时刻可能不准，请检查对时（NTP）。",
-  "node.oom_killed": "开机以来有 {count} 个进程因为内存不够被系统终止（容器超过自己的内存上限也算）。",
+  "node.oom_killed": "最近 {hours} 小时有 {count} 个进程因为内存不够被系统终止（容器超过自己的内存上限也算）。",
+  "infra.conntrack": "{count} 个节点的连接跟踪表快满了，最满的 {node} 用到 {pct}%。",
+  "infra.clock_unsynced": "{count} 个节点的系统时钟没有在对时（{node} 等）。",
 };

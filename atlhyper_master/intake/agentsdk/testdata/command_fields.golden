@@ -465,6 +465,9 @@ result.output（query_metrics/get_node）.memory.buffersBytes: int64
 result.output（query_metrics/get_node）.memory.cachedBytes: int64
 result.output（query_metrics/get_node）.memory.freeBytes: int64
 result.output（query_metrics/get_node）.memory.oomKillTotal: int64
+result.output（query_metrics/get_node）.memory.oomKillsRecent.count: int64
+result.output（query_metrics/get_node）.memory.oomKillsRecent.from: 时刻
+result.output（query_metrics/get_node）.memory.oomKillsRecent: 对象?（空则不带）
 result.output（query_metrics/get_node）.memory.swapFreeBytes: int64
 result.output（query_metrics/get_node）.memory.swapTotalBytes: int64
 result.output（query_metrics/get_node）.memory.swapUsagePct: 小数
@@ -749,6 +752,9 @@ result.output（query_metrics/list_all）[].memory.buffersBytes: int64
 result.output（query_metrics/list_all）[].memory.cachedBytes: int64
 result.output（query_metrics/list_all）[].memory.freeBytes: int64
 result.output（query_metrics/list_all）[].memory.oomKillTotal: int64
+result.output（query_metrics/list_all）[].memory.oomKillsRecent.count: int64
+result.output（query_metrics/list_all）[].memory.oomKillsRecent.from: 时刻
+result.output（query_metrics/list_all）[].memory.oomKillsRecent: 对象?（空则不带）
 result.output（query_metrics/list_all）[].memory.swapFreeBytes: int64
 result.output（query_metrics/list_all）[].memory.swapTotalBytes: int64
 result.output（query_metrics/list_all）[].memory.swapUsagePct: 小数
