@@ -65,7 +65,7 @@ Station を設定する変数の名前は、いまも `AGENT_*` です。
 
 ## 自動化と AI
 
-AI の機能はすべてモデルを必要とします。管理者が **設定 → AI** でモデルのプロバイダーを追加し用途に割り当てるまで、AI の機能は動きません。対応プロバイダーは OpenAI（と互換 API）、Anthropic、Google Gemini、Ollama、AWS Bedrock です。モデルは自由に設定でき、AtlHyper は特定のモデルに依存しません。
+AI の機能はすべてモデルを必要とします。管理者が **設定 → AI** でモデルのプロバイダーを追加し用途に割り当てるまで、AI の機能は動きません。対応プロバイダーは OpenAI、OpenAI 互換のサービス（vLLM、LM Studio、ゲートウェイ）、Anthropic、Google Gemini、Ollama、AWS Bedrock です。モデルは自由に設定でき、AtlHyper は特定のモデルに依存しません。
 
 | 用途 | 使われる場所 |
 |------|--------------|
@@ -1046,7 +1046,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_MCP_ENABLED` | いいえ | `false` | MCP エンドポイント（Streamable HTTP、読み取り専用ツール）を `<MASTER_PUBLIC_URL>/mcp` で有効にします。Web UI と同じポートです。[Claude の接続](#claude-の接続mcp)を参照してください。有効にすると `MASTER_PUBLIC_URL` が必須になり、`https` のアドレスでなければなりません（`http` は localhost のみ） |
 | `MASTER_MCP_TRUSTED_PROGRAMS` | いいえ | - | Claude のほかに接続を認めるプログラム。プログラムのクライアント メタデータ ドキュメントの `https` アドレスの先頭部分を、カンマ区切りで指定します（例 `https://client.example.com/oauth/`） |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | いいえ | 設定を参照 | MCP エンドポイントの制限 |
-| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama`）。用途の割り当ては **設定 → AI** で行います |
+| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama` / `bedrock` / `openai-compatible`。最後のものは `MASTER_AI_SEED_BASE_URL` が必須）。用途の割り当ては **設定 → AI** で行います |
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |

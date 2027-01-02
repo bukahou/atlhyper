@@ -53,7 +53,7 @@ export const aiEn: typeof aiZh = {
     customModelPlaceholder: "For example: claude-sonnet-5-6",
     description: "Note",
     descriptionPlaceholder: "What it’s for",
-    problems: { nameRequired: "Enter a name", modelRequired: "Select or enter a model", apiKeyRequired: "This provider needs a key" },
+    problems: { nameRequired: "Enter a name", modelRequired: "Select or enter a model", apiKeyRequired: "This provider needs a key", baseUrlRequired: "This provider needs an API address" },
     createdToast: "Model added",
     updatedToast: "Model saved",
     deleteTitle: "Delete model",

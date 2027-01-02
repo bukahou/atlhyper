@@ -10,7 +10,7 @@ import (
 type AIKey struct {
 	ID       int64
 	Name     string // 备注名，可空
-	Provider string // 厂商：gemini / openai / anthropic / ollama / bedrock
+	Provider string // 哪一家厂商（llm.Vendor 的 ID）
 	BaseURL  string // 自定义 API 地址；空 = 这家的默认地址
 	APIKey   string // 没有密钥（集群身份、自己部署的服务）为空；存着但解不开时也为空，见 Unreadable
 	// Unreadable 库里存着密钥，但现有的加密密钥解不开（读出来时才有意义）

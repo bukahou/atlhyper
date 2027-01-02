@@ -10,7 +10,7 @@ import (
 
 // AIProviderSeed 第一个 AI Provider 的种子配置（字段与 config.AISeed 相同，由装配处转换）
 type AIProviderSeed struct {
-	Provider string // 提供商类型：gemini / openai / anthropic / ollama；空 = 不初始化
+	Provider string // 哪一家厂商（llm.Vendor 的 ID）；空 = 不初始化
 	Name     string
 	APIKey   string
 	Model    string

@@ -4,14 +4,15 @@ import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
 import { credentialsZh } from "@/i18n/locales/ui-credentials-zh";
 import { credentialsJa } from "@/i18n/locales/ui-credentials-ja";
 import { credentialsEn } from "@/i18n/locales/ui-credentials-en";
-import { keyCreateBody, keyDraftOf, keyFailureText, keyLabel, keyRequirementOf, keyUpdateChanges, newKeyMissing, vendorName, vendorOptions } from "./ai-key-form";
+import { addressMissing, keyCreateBody, keyDraftOf, keyFailureText, keyLabel, keyRequirementOf, keyUpdateChanges, newKeyMissing, vendorName, vendorOptions } from "./ai-key-form";
 
 const models = [
-  { provider: "gemini", name: "Google Gemini", models: ["gemini-a"], keyRequirement: "required", creatable: false },
-  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
-  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
-  { provider: "ollama", name: "Ollama", models: ["q-a"], keyRequirement: "selfHosted", creatable: true },
-  { provider: "bedrock", name: "AWS Bedrock", models: ["b-a"], keyRequirement: "required", creatable: false },
+  { provider: "gemini", name: "Google Gemini", models: ["gemini-a"], keyRequirement: "required", baseUrlRequired: false, creatable: false },
+  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", baseUrlRequired: false, creatable: true },
+  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a"], keyRequirement: "clusterIdentity", baseUrlRequired: false, creatable: true },
+  { provider: "ollama", name: "Ollama", models: ["q-a"], keyRequirement: "selfHosted", baseUrlRequired: false, creatable: true },
+  { provider: "bedrock", name: "AWS Bedrock", models: ["b-a"], keyRequirement: "required", baseUrlRequired: false, creatable: false },
+  { provider: "openai-compatible", name: "OpenAI-compatible", models: [], keyRequirement: "selfHosted", baseUrlRequired: true, creatable: true },
 ] as ProviderModelInfo[];
 
 const saved = (over: Partial<AIKey> = {}): AIKey => ({ id: 4, name: "", provider: "openai", baseUrl: "https://api.example.com/v1", state: "set", masked: "sk-a****5678", usedBy: [], updatedAt: "2026-12-01T00:00:00Z", ...over });
@@ -20,8 +21,8 @@ const refusal = (status: number, data: unknown) => new AxiosError("x", undefined
 
 describe("vendorOptions", () => {
   it("新建只列可选的；编辑已接入的不可新建厂商时仍列出它自己（按清单的顺序）", () => {
-    expect(vendorOptions(models, null).map((v) => v.provider)).toEqual(["openai", "anthropic", "ollama"]);
-    expect(vendorOptions(models, "bedrock").map((v) => v.provider)).toEqual(["openai", "anthropic", "ollama", "bedrock"]);
+    expect(vendorOptions(models, null).map((v) => v.provider)).toEqual(["openai", "anthropic", "ollama", "openai-compatible"]);
+    expect(vendorOptions(models, "bedrock").map((v) => v.provider)).toEqual(["openai", "anthropic", "ollama", "bedrock", "openai-compatible"]);
   });
 });
 
@@ -48,16 +49,16 @@ describe("请求体", () => {
 });
 
 describe("keyLabel", () => {
-  const copy = { state: { set: "", none: "none", unreadable: "unreadable", needed: "needed" }, vendorSelfHosted: "{name} (self-hosted)" };
+  const copy = { state: { set: "", none: "none", unreadable: "unreadable", needed: "needed" }, vendorSelfHosted: "{name} (self-hosted)", vendorNotes: {} };
   it("厂商与掩码；有备注名的放最前，没有密钥的写明", () => {
     expect(keyLabel(saved(), models, copy)).toBe("OpenAI · sk-a****5678");
     expect(keyLabel(saved({ name: "work", state: "none", masked: "", provider: "anthropic" }), models, copy)).toBe("work · Anthropic Claude · none");
   });
   it("自己部署的在厂商名后面写明，说法按界面的语言；名字本身不分语言", () => {
     expect(keyLabel(saved({ state: "none", masked: "", provider: "ollama" }), models, copy)).toBe("Ollama (self-hosted) · none");
-    expect([credentialsZh, credentialsJa, credentialsEn].map((c) => vendorName(models, "ollama", c.keys.vendorSelfHosted))).toEqual(["Ollama (本地部署)", "Ollama（セルフホスト）", "Ollama (self-hosted)"]);
-    expect(vendorName(models, "openai", credentialsZh.keys.vendorSelfHosted)).toBe("OpenAI");
-    expect(vendorName(models, "unknown", credentialsZh.keys.vendorSelfHosted)).toBe("unknown");
+    expect([credentialsZh, credentialsJa, credentialsEn].map((c) => vendorName(models, "ollama", c.keys))).toEqual(["Ollama (本地部署)", "Ollama（セルフホスト）", "Ollama (self-hosted)"]);
+    expect(vendorName(models, "openai", credentialsZh.keys)).toBe("OpenAI");
+    expect(vendorName(models, "unknown", credentialsZh.keys)).toBe("unknown");
   });
 });
 
@@ -72,10 +73,21 @@ describe("keyFailureText", () => {
     for (const error of [refusal(500, { error: "x" }), refusal(400, { field: "x", problem: "new_kind" }), new Error("x")]) expect(keyFailureText(error, credentialsZh.keys, "、")).toBe("");
   });
   it("三种语言都写全了后端会给的几种", () => {
-    const codes = ["secret_again", "required", "format", "has_credentials", "too_long", "not_allowed", "not_creatable", "key_in_use", "just_changed"];
+    const codes = ["secret_again", "required", "address_required", "format", "has_credentials", "too_long", "not_allowed", "not_creatable", "key_in_use", "just_changed"];
     for (const copy of [credentialsZh, credentialsJa, credentialsEn]) {
       expect(codes.filter((code) => !copy.keys.problems[code])).toEqual([]);
       expect(["apiKey", "baseUrl", "name", "provider"].filter((field) => !copy.keys.fields[field])).toEqual([]);
     }
+  });
+});
+
+describe("必须填接口地址的厂商", () => {
+  it("没填就拦下，新建、修改都一样；别家可以不填", () => {
+    const draft = { ...keyDraftOf(null, "openai-compatible"), baseUrl: " " };
+    expect([addressMissing(draft, models), addressMissing({ ...draft, baseUrl: "http://llm.example.com" }, models), addressMissing({ ...draft, provider: "ollama" }, models)]).toEqual([true, false, false]);
+  });
+  it("名字后面写明是哪些服务，三种语言都有", () => {
+    const names = [credentialsZh, credentialsJa, credentialsEn].map((c) => vendorName(models, "openai-compatible", c.keys));
+    expect(names).toEqual(["OpenAI-compatible (vLLM、LM Studio 等)", "OpenAI-compatible（vLLM、LM Studio など）", "OpenAI-compatible (vLLM, LM Studio and others)"]);
   });
 });

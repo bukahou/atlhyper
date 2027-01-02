@@ -23,6 +23,8 @@ export const credentialsZh = {
     vendor: "厂商",
     // 厂商自己部署的（后端给 keyRequirement = selfHosted），写在名字后面
     vendorSelfHosted: "{name} (本地部署)",
+    // 某一家自己的说明，写了就用它（键是后端给的 provider）
+    vendorNotes: { "openai-compatible": "{name} (vLLM、LM Studio 等)" } as Record<string, string>,
     name: "备注名",
     namePlaceholder: "可以不填，比如：公司账号",
     key: "密钥",
@@ -32,6 +34,7 @@ export const credentialsZh = {
     keySelfHosted: "自部署的可以留空",
     baseUrl: "接口地址",
     baseUrlHint: "自部署（比如 Ollama）或走代理时填；留空 = 厂商默认地址",
+    baseUrlNeeded: "必须填：自己部署的服务（vLLM、LM Studio 等）或网关的地址，末尾写不写 /v1 都行",
     affects: "保存后，用着它的模型都用新的设置：{models}",
     vendorChanged: "厂商换了，用着它的模型要跟着改模型名：{models}",
     savedToast: "密钥已保存",
@@ -46,6 +49,7 @@ export const credentialsZh = {
     problems: {
       secret_again: "换了厂商或接口地址，密钥要重新填：存着的不会发到新的地方去",
       key_for_address: "自己填接口地址时要填密钥。用集群身份（不填密钥）只能用厂商的官方地址",
+      address_required: "这个厂商没有默认的地址，接口地址要填",
       required: "这个厂商需要密钥",
       format: "{field}的写法不对",
       has_credentials: "接口地址里不能带账号密码",

@@ -24,6 +24,8 @@ type Vendor struct {
 	KeyRequirement KeyRequirement
 	// OfficialURL 官方地址。用集群身份的（KeyClusterIdentity）要写：那张令牌只能发到这里
 	OfficialURL string
+	// AddressRequired 接口地址必须填：没有默认的去处（New 里同样要核对，库里可能存着没填的）
+	AddressRequired bool
 	// CleanKey 去掉首尾空白之后，这家的密钥还要怎么规整、什么样的不收；nil = 照原样。
 	// 错误的文字会给填的人看，⛔ 不带密钥原文
 	CleanKey func(key string) (string, error)
@@ -33,6 +35,8 @@ type Vendor struct {
 	Creatable bool
 	// Preselected 新建时默认选中它（须是新建时可选的）；只有一家
 	Preselected bool
+	// ModelsTyped 没有型号目录，型号由人填（各处部署的不一样）；上下文窗口按未知算
+	ModelsTyped bool
 	// DefaultModel 没写型号时用的；空 = 适配层不补。与库里的型号目录标成默认的那个相同
 	DefaultModel string
 	// New 建客户端
@@ -78,6 +82,9 @@ func VendorOf(id string) (Vendor, bool) {
 
 // GenAIProviderName 一家在链路里的名字
 func GenAIProviderName(id string) string { return cmp.Or(vendors[id].GenAIName, id) }
+
+// AddressMissing 这家必须填接口地址，却没填
+func AddressMissing(id, baseURL string) bool { return baseURL == "" && vendors[id].AddressRequired }
 
 // KeylessAddressAllowed 没有密钥时能不能用这个地址：用集群身份的厂商只能是官方地址（不写地址就是它），那张令牌也是一把密钥；
 // 别的厂商（自己部署的服务）没有密钥就什么都不带，地址随便填

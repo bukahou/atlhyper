@@ -62,6 +62,35 @@ func TestProvider_GeminiAndBedrock(t *testing.T) {
 	}
 }
 
+// 兼容 OpenAI 的服务：没有预设型号、型号自己填；密钥可以不填，接口地址必须填，改的时候也不能去掉
+func TestProvider_OpenAICompatible(t *testing.T) {
+	m := newAIModels(t)
+	const keys = "/api/v2/ai/keys"
+	listed := ProviderModelInfo{}
+	for _, v := range m.list().Models {
+		if v.Provider == "openai-compatible" {
+			listed = v
+		}
+	}
+	if !listed.Creatable || !listed.BaseURLRequired || listed.Models == nil || len(listed.Models) != 0 {
+		t.Errorf("清单里的这一家：%+v", listed)
+	}
+	for _, body := range []string{`{"provider":"openai-compatible"}`, `{"provider":"openai-compatible","apiKey":"placeholder-0001","baseUrl":"  "}`} {
+		m.refused(http.StatusBadRequest, http.MethodPost, keys, body, "baseUrl", "address_required")
+	}
+	key := m.key(`{"provider":"openai-compatible","baseUrl":"http://vllm.example.com:8000/v1"}`)
+	var got ProviderResponse
+	m.must(http.StatusCreated, http.MethodPost, "/api/v2/ai/providers", `{"name":"vllm","keyId":`+itoa(key.ID)+`,"model":"my-model"}`, &got)
+	if got.KeyState != aiKeyNone || got.Model != "my-model" || got.BaseURL != "http://vllm.example.com:8000/v1" {
+		t.Errorf("接入的模型：%+v", got)
+	}
+	path := keys + "/" + itoa(key.ID)
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"baseUrl":""}`, "baseUrl", "address_required")
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"baseUrl":"","apiKey":"placeholder-0002"}`, "baseUrl", "address_required")
+	openAI := m.storedKey("openai", "", "")
+	m.refused(http.StatusBadRequest, http.MethodPut, keys+"/"+itoa(openAI), `{"provider":"openai-compatible"}`, "baseUrl", "address_required")
+}
+
 // 不可新建的厂商：不能加密钥、不能在它们的密钥下再加模型，也不能把别家的模型换过去；已接入的照常能改
 func TestProvider_NotCreatableVendor(t *testing.T) {
 	m := newAIModels(t)

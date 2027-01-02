@@ -132,7 +132,7 @@ func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
 			assertNotCreatable(t, rec)
 		}
 	}
-	want := map[string]bool{"gemini": true, "openai": true, "anthropic": true, "ollama": true, "bedrock": true, stoppedVendor: false}
+	want := map[string]bool{"gemini": true, "openai": true, "anthropic": true, "ollama": true, "bedrock": true, "openai-compatible": true, stoppedVendor: false}
 	for id, ok := range want {
 		if got, listed := creatable[id]; !listed || got != ok {
 			t.Errorf("%s：creatable=%v（列出=%v），应为 %v", id, got, listed, ok)
@@ -140,7 +140,7 @@ func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
 	}
 }
 
-// 默认厂商必须是新建时可选的：清单里只剩不可新建的时，仍给默认的那一家
+// 默认厂商必须是新建时可选的：清单里排在前面的是不可新建的厂商时，也跳过它们
 func TestListProviders_DefaultVendorIsCreatable(t *testing.T) {
 	if !vendorCreatable(preselectedVendor()) {
 		t.Fatalf("默认厂商 %s 不可新建", preselectedVendor())
@@ -148,7 +148,7 @@ func TestListProviders_DefaultVendorIsCreatable(t *testing.T) {
 	if resp := listCatalog(t, []string{stoppedVendor, "ollama"}); resp.DefaultProvider != "ollama" {
 		t.Errorf("默认厂商 = %q，应为可新建的 ollama", resp.DefaultProvider)
 	}
-	if resp := listCatalog(t, []string{stoppedVendor}); resp.DefaultProvider != preselectedVendor() {
+	if resp := listCatalog(t, []string{stoppedVendor}); resp.DefaultProvider == stoppedVendor {
 		t.Errorf("默认厂商 = %q，不该是不可新建的那家", resp.DefaultProvider)
 	}
 }

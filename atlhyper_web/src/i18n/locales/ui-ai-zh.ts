@@ -53,7 +53,7 @@ export const aiZh = {
     customModelPlaceholder: "比如：claude-sonnet-5-6",
     description: "备注",
     descriptionPlaceholder: "用途或说明",
-    problems: { nameRequired: "请填写名称", modelRequired: "请选择或填写模型", apiKeyRequired: "这个厂商需要密钥" },
+    problems: { nameRequired: "请填写名称", modelRequired: "请选择或填写模型", apiKeyRequired: "这个厂商需要密钥", baseUrlRequired: "这个厂商要填接口地址" },
     createdToast: "模型已接入",
     updatedToast: "模型已保存",
     deleteTitle: "删除模型",

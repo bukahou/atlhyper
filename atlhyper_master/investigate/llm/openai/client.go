@@ -27,7 +27,9 @@ const (
 
 // Client OpenAI 客户端
 type Client struct {
-	apiKey     string
+	vendor     string // 报错里写的是哪一家（llm.Vendor.ID）
+	compatible bool   // 连的是兼容的服务，不是 OpenAI（见 NewCompatibleClient）
+	apiKey     string // 兼容的服务可以没有：空的不带 Authorization
 	model      string
 	endpoint   string
 	httpClient *http.Client
@@ -42,20 +44,41 @@ func NewOpenAIClient(apiKey, model, baseURL string) (*Client, error) {
 	if model == "" {
 		model = defaultModel
 	}
-	endpoint := defaultEndpoint
-	if baseURL != "" {
-		base, err := llm.APIBase(baseURL, "v1")
-		if err != nil {
-			return nil, err
-		}
-		endpoint = base.JoinPath("v1", "chat", "completions").String()
+	c := &Client{vendor: "openai", apiKey: apiKey, model: model, endpoint: defaultEndpoint, httpClient: &http.Client{}}
+	if baseURL == "" {
+		return c, nil
 	}
-	return &Client{
-		apiKey:     apiKey,
-		model:      model,
-		endpoint:   endpoint,
-		httpClient: &http.Client{},
-	}, nil
+	endpoint, err := endpointAt(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	c.endpoint = endpoint
+	return c, nil
+}
+
+// NewCompatibleClient 连兼容 OpenAI 接口的服务（自己部署的 vLLM、LM Studio，各种网关）：
+// 地址与型号必填，没有默认的；密钥可以没有
+func NewCompatibleClient(cfg llm.Config) (*Client, error) {
+	if cfg.BaseURL == "" {
+		return nil, fmt.Errorf("%s requires base_url (e.g. http://vllm.example.com:8000)", cfg.Provider)
+	}
+	if cfg.Model == "" {
+		return nil, fmt.Errorf("%s model is required", cfg.Provider)
+	}
+	endpoint, err := endpointAt(cfg.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{vendor: cfg.Provider, compatible: true, apiKey: cfg.APIKey, model: cfg.Model, endpoint: endpoint, httpClient: &http.Client{}}, nil
+}
+
+// endpointAt 自己填的地址上，对话接口在哪里
+func endpointAt(baseURL string) (string, error) {
+	base, err := llm.APIBase(baseURL, "v1")
+	if err != nil {
+		return "", err
+	}
+	return base.JoinPath("v1", "chat", "completions").String(), nil
 }
 
 // ==================== API Request/Response Types ====================
@@ -178,6 +201,9 @@ type functionDelta struct {
 // ChatStream 发送流式对话请求
 func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.Chunk, error) {
 	apiReq := buildChatRequest(c.model, req)
+	if c.compatible && req.ToolChoice.Mode == llm.ToolChoiceRequired {
+		onlyTool(&apiReq, req.ToolChoice.Name)
+	}
 
 	// JSON エンコード
 	body, err := json.Marshal(apiReq)
@@ -192,7 +218,9 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 	}
 
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
+	if c.apiKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
+	}
 
 	// リクエスト送信
 	resp, err := c.httpClient.Do(httpReq)
@@ -203,7 +231,7 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
 		body, _ := io.ReadAll(resp.Body)
-		return nil, &llm.HTTPError{Provider: "openai", StatusCode: resp.StatusCode, Err: errors.New(truncate.Runes(string(body), 500, "…"))}
+		return nil, &llm.HTTPError{Provider: c.vendor, StatusCode: resp.StatusCode, Err: errors.New(truncate.Runes(string(body), 500, "…"))}
 	}
 
 	// ストリーム読み取り開始
@@ -343,6 +371,13 @@ func buildChatRequest(model string, req *llm.Request) chatRequest {
 		}
 	}
 	return apiReq
+}
+
+// onlyTool 「这一轮只能调 name」换成只带这一个工具、tool_choice 写 "required"：
+// 按名字指定函数的写法（一个对象）不是每种兼容服务都收，LM Studio 的说明里只有 none / auto / required 三个字串
+func onlyTool(r *chatRequest, name string) {
+	r.Tools = slices.DeleteFunc(r.Tools, func(t llm.FunctionTool) bool { return t.Function.Name != name })
+	r.ToolChoice = "required"
 }
 
 // namedToolChoice 指定这一轮只能调的函数

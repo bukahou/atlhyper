@@ -22,6 +22,7 @@ export const credentialsEn: typeof credentialsZh = {
     newOne: "Enter a new key",
     vendor: "Provider",
     vendorSelfHosted: "{name} (self-hosted)",
+    vendorNotes: { "openai-compatible": "{name} (vLLM, LM Studio and others)" } as Record<string, string>,
     name: "Label",
     namePlaceholder: "Optional, for example: company account",
     key: "Key",
@@ -31,6 +32,7 @@ export const credentialsEn: typeof credentialsZh = {
     keySelfHosted: "Can be empty for self-hosted models",
     baseUrl: "API address",
     baseUrlHint: "For self-hosted models (such as Ollama) or a proxy. Empty means the provider’s default address.",
+    baseUrlNeeded: "Required: the address of your own service (vLLM, LM Studio and others) or gateway, with or without /v1 at the end",
     affects: "Saving applies the new settings to every model that uses it: {models}",
     vendorChanged: "The provider changed, so these models need a new model name too: {models}",
     savedToast: "Key saved",
@@ -44,6 +46,7 @@ export const credentialsEn: typeof credentialsZh = {
     problems: {
       secret_again: "The provider or API address changed, so enter the key again. The saved one is never sent to a new place",
       key_for_address: "To use your own address, enter a key. The cluster’s identity (no key) only works with the vendor’s official address",
+      address_required: "This provider has no default address. Enter the API address",
       required: "This provider needs a key",
       format: "{field} isn’t valid",
       has_credentials: "The API address can’t contain a user name or password",

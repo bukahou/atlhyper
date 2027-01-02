@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { AIKey, AIProviderKind, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { keyCreateBody, keyDraftOf, keyFailureText, keyUpdateChanges, newKeyMissing } from "@/lib/ai/ai-key-form";
+import { addressMissing, keyCreateBody, keyDraftOf, keyFailureText, keyUpdateChanges, newKeyMissing } from "@/lib/ai/ai-key-form";
 import { saveAIKeyMutation } from "@/queries/ai-settings";
 import { fill } from "@/lib/format/template";
 import { Field, Note } from "@/ui/primitives/layout";
@@ -19,7 +19,7 @@ export function KeyModal({ editing, models, defaultProvider, onClose }: { editin
   const [draft, setDraft] = useState(() => keyDraftOf(editing, defaultProvider));
   const [touched, setTouched] = useState(false);
   const save = useMutation(saveAIKeyMutation());
-  const missing = editing === null && newKeyMissing(draft, models);
+  const missing = editing === null && newKeyMissing(draft, models) ? "required" : addressMissing(draft, models) ? "address_required" : null;
   const submit = () => {
     setTouched(true);
     if (missing) return;
@@ -30,7 +30,7 @@ export function KeyModal({ editing, models, defaultProvider, onClose }: { editin
       },
     });
   };
-  const failure = touched && missing ? k.problems.required : save.isError ? keyFailureText(save.error, k, t.ui.join.list) || k.failed : "";
+  const failure = touched && missing ? k.problems[missing] : save.isError ? keyFailureText(save.error, k, t.ui.join.list) || k.failed : "";
   const users = editing?.usedBy.map((u) => u.name).join(t.ui.join.list) ?? "";
   return (
     <Modal title={editing ? k.editTitle : k.add} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} />}>
