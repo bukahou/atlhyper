@@ -64,6 +64,26 @@ func open(cfg database.Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	db, err := connect(parsed)
+	if err != nil {
+		return nil, err
+	}
+	kind, err := askServer(context.Background(), db)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if !cfg.ForMigration { // 升级用的那一组与它连的是同一台，说一次就够
+		kind.warn(parsed.DBName)
+	}
+	if !kind.adapt(parsed) {
+		return db, nil
+	}
+	_ = db.Close()
+	return connect(parsed)
+}
+
+func connect(parsed *driver.Config) (*sql.DB, error) {
 	connector, err := driver.NewConnector(parsed)
 	if err != nil {
 		return nil, errBadAddress
