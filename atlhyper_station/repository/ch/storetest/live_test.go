@@ -60,6 +60,7 @@ func TestQueriesOnRealStore(t *testing.T) {
 	t.Run("Redis 平时淘汰多少", func(t *testing.T) { checkUsualEvicted(t, noted) })
 	t.Run("谁在用中间件", func(t *testing.T) { checkMiddlewareCalls(t, noted) })
 	t.Run("采样与转发", func(t *testing.T) { checkSampling(t, noted, now) })
+	t.Run("节点最近一段时间的数", func(t *testing.T) { checkNodeRecent(t, noted) })
 
 	listed := calls(noted, now)
 	names := make([]string, 0, len(listed))
