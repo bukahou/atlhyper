@@ -12,7 +12,7 @@ const defaultModel = "qwen2.5:14b"
 func init() {
 	llm.Register(llm.Vendor{
 		ID:             "ollama",
-		Name:           "Ollama (本地部署)",
+		Name:           "Ollama",
 		Order:          4,
 		KeyRequirement: llm.KeySelfHosted,
 		Creatable:      true,

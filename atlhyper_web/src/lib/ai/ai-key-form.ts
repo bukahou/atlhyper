@@ -28,7 +28,12 @@ export function vendorOptions(models: ProviderModelInfo[], current: string | nul
   return models.filter((entry) => entry.creatable || entry.provider === current);
 }
 
-export const vendorName = (models: ProviderModelInfo[], vendor: string): string => models.find((entry) => entry.provider === vendor)?.name ?? vendor;
+/** 厂商怎么叫：后端给的名字不分语言，自己部署的按界面的语言在后面写明（selfHosted 是 keys.vendorSelfHosted）；清单里没有的照原样 */
+export function vendorName(models: ProviderModelInfo[], vendor: string, selfHosted: string): string {
+  const found = models.find((entry) => entry.provider === vendor);
+  if (!found) return vendor;
+  return found.keyRequirement === "selfHosted" ? fill(selfHosted, { name: found.name }) : found.name;
+}
 
 /** 新建时对密钥的要求（后端随厂商清单给）；清单里没有的厂商按必须填算 */
 export function keyRequirementOf(models: ProviderModelInfo[], provider: string): ProviderModelInfo["keyRequirement"] {
@@ -41,8 +46,8 @@ export function newKeyMissing(draft: KeyDraft, models: ProviderModelInfo[]): boo
 }
 
 /** 下拉与卡片里怎么叫一把密钥：厂商、掩码（没有密钥时写明），有备注名的放最前 */
-export function keyLabel(key: AIKey, models: ProviderModelInfo[], stateText: Record<AIKey["state"], string>): string {
-  return [key.name, vendorName(models, key.provider), key.state === "set" ? key.masked : stateText[key.state]].filter(Boolean).join(" · ");
+export function keyLabel(key: AIKey, models: ProviderModelInfo[], copy: { state: Record<AIKey["state"], string>; vendorSelfHosted: string }): string {
+  return [key.name, vendorName(models, key.provider, copy.vendorSelfHosted), key.state === "set" ? key.masked : copy.state[key.state]].filter(Boolean).join(" · ");
 }
 
 export function keyCreateBody(draft: KeyDraft): AIKeyCreateRequest {

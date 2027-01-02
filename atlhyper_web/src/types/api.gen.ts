@@ -12102,6 +12102,7 @@ export interface components {
         AIProviderModelInfo: {
             /** @enum {string} */
             provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            /** @description 厂商的名字，不分语言；是不是自己部署的看 keyRequirement */
             name: string;
             models: string[];
             /**

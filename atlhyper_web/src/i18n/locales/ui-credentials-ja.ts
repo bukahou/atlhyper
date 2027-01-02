@@ -21,6 +21,7 @@ export const credentialsJa: typeof credentialsZh = {
     which: "使うキー",
     newOne: "新しいキーを入力",
     vendor: "ベンダー",
+    vendorSelfHosted: "{name}（セルフホスト）",
     name: "メモ名",
     namePlaceholder: "省略可。例：会社のアカウント",
     key: "キー",

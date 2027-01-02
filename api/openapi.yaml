@@ -24097,6 +24097,7 @@ components:
           enum: [gemini, openai, anthropic, ollama, bedrock]
         name:
           type: string
+          description: 厂商的名字，不分语言；是不是自己部署的看 keyRequirement
         models:
           type: array
           items:
