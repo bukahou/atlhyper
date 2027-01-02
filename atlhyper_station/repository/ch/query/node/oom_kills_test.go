@@ -1,13 +1,16 @@
 package node
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
+	"AtlHyper/common/logger"
 )
 
 type killsClient struct {
@@ -76,6 +79,31 @@ func TestRecentOOMKills_QueryFailed(t *testing.T) {
 	}
 	if c.asked != 1 {
 		t.Errorf("查失败后马上又查了：%d 次", c.asked)
+	}
+}
+
+// 读到了上限：后面的没读到，数出来的会少，按不知道处理并留一条日志；正好差一行的照常算
+func TestRecentOOMKills_RowsCut(t *testing.T) {
+	rowsOf := func(n int) [][5]any {
+		rows := [][5]any{{"node-1", 1000, 0.0, 0, 0.0}}
+		for i := 1; i < n; i++ {
+			rows = append(rows, [5]any{"node-1", 1000 + i, float64(i), 999 + i, float64(i - 1)})
+		}
+		return rows
+	}
+	var warned bytes.Buffer
+	logger.SetExport(slog.NewTextHandler(&warned, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	defer logger.SetExport(nil)
+	full := &metricsRepository{client: &killsClient{rows: rowsOf(maxOOMKillRows)}}
+	if got := full.recentOOMKills(t.Context(), "node-1"); got != nil {
+		t.Errorf("读到上限应为不知道：%+v", got)
+	}
+	if !strings.Contains(warned.String(), "level=WARN") {
+		t.Errorf("读到上限要留一条 WARN：%q", warned.String())
+	}
+	whole := &metricsRepository{client: &killsClient{rows: rowsOf(maxOOMKillRows - 1)}}
+	if got := whole.recentOOMKills(t.Context(), "node-1"); got == nil || got.Count != maxOOMKillRows-2 {
+		t.Errorf("没到上限照常算：%+v", got)
 	}
 }
 

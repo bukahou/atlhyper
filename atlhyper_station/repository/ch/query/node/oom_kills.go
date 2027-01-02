@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -20,9 +21,12 @@ const (
 	oomKillsWindow = 24 * time.Hour
 	// oomKillsTTL 查一次用多久；查失败也过这么久才再试
 	oomKillsTTL = time.Minute
-	// maxOOMKillRows 一次最多读多少行（正常是每台一行，加上每次变化一行）
+	// maxOOMKillRows 一次最多读多少行（正常是每台一行，加上每次变化一行）；读到这么多就是没读全，见 errOOMKillsCut
 	maxOOMKillRows = 20000
 )
+
+// errOOMKillsCut 读到了行数上限：后面的没读到，数出来的会少
+var errOOMKillsCut = errors.New("变化的行数到了一次最多读的上限，没有读全")
 
 // oomKills 各节点最近新增了几个（按主机标识），由 metricsRepository 持有，所有节点共用
 type oomKills struct {
@@ -76,8 +80,9 @@ func (r *metricsRepository) queryOOMKills(ctx context.Context) (map[string]metri
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]metrics.OOMKills{}
+	out, read := map[string]metrics.OOMKills{}, 0
 	for rows.Next() {
+		read++
 		var host string
 		var ts, prevTS int64
 		var value, prev float64
@@ -97,6 +102,9 @@ func (r *metricsRepository) queryOOMKills(ctx context.Context) (map[string]metri
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if read >= maxOOMKillRows {
+		return nil, errOOMKillsCut
 	}
 	return out, nil
 }
