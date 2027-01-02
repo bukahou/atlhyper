@@ -5,6 +5,7 @@
 --   排序规则一律 utf8mb4_bin：区分大小写、按字节比，时刻是 UTC 的文字，按字面比就是按先后
 --   复发日志的表也在这里（SQLite 的在主库旁边自己的一个文件里），多一列 recorded：记下的先后
 --   放大段文字的列没有默认值，空数组、空对象的写成算出来的（JSON_ARRAY()、JSON_OBJECT()）：TiDB 只认这样的。写入的语句把没有默认值的列都写上
+--   自增的表末尾都带着 AUTO_ID_CACHE 1（MySQL 当注释）：TiDB 默认每个节点各领一段号，几个节点时后写的号不一定更大，而有好几处把号当先后用
 -- 每一句都能再执行一次（IF NOT EXISTS）：MySQL 建表不在事务里，中途断掉时下次启动从头再来，已经建好的跳过
 
 CREATE TABLE IF NOT EXISTS account_mails (
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS account_mails (
   sent_at VARCHAR(40) NOT NULL,
   CHECK (status = 'failed' OR error_kind = ''),
   KEY account_mails_kind (kind, sent_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS action_plan_steps (
   plan_id VARCHAR(128) NOT NULL,
@@ -88,7 +89,7 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
   updated_at VARCHAR(40) NOT NULL,
   KEY idx_ai_conv_cluster (cluster_id),
   KEY idx_ai_conv_user (user_id, updated_at DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_keys (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -100,7 +101,7 @@ CREATE TABLE IF NOT EXISTS ai_keys (
   created_by BIGINT NOT NULL DEFAULT 0,
   updated_at VARCHAR(40) NOT NULL,
   updated_by BIGINT NOT NULL DEFAULT 0
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_messages (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -121,7 +122,7 @@ CREATE TABLE IF NOT EXISTS ai_messages (
   FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE,
   KEY idx_ai_msg_conv (conversation_id, created_at),
   KEY idx_ai_msg_retention (role, sensitivity, withheld_reason, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_provider_models (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -134,7 +135,7 @@ CREATE TABLE IF NOT EXISTS ai_provider_models (
   created_at VARCHAR(40) NOT NULL,
   UNIQUE KEY uq_ai_provider_models (provider, model),
   KEY idx_ai_models_provider (provider, sort_order)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_providers (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -159,7 +160,7 @@ CREATE TABLE IF NOT EXISTS ai_providers (
   key_id BIGINT,
   KEY idx_ai_provider_deleted (deleted_at),
   KEY idx_ai_providers_key (key_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_reports (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -189,7 +190,7 @@ CREATE TABLE IF NOT EXISTS ai_reports (
   outdated LONGTEXT NOT NULL,
   KEY idx_ai_reports_cluster (cluster_id, role, created_at DESC),
   KEY idx_ai_reports_incident (incident_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS ai_role_budget (
   role VARCHAR(32) NOT NULL PRIMARY KEY,
@@ -375,7 +376,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   KEY idx_audit_resource (resource, timestamp DESC),
   KEY idx_audit_timestamp (timestamp DESC),
   KEY idx_audit_user (user_id, timestamp DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS capacity_results (
   cluster_id VARCHAR(128) NOT NULL,
@@ -413,7 +414,7 @@ CREATE TABLE IF NOT EXISTS cluster_entry_components (
   created_by LONGTEXT NOT NULL,
   created_at VARCHAR(40) NOT NULL,
   UNIQUE KEY uq_cluster_entry_components (cluster_id, namespace, kind, name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS cluster_events (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -437,7 +438,7 @@ CREATE TABLE IF NOT EXISTS cluster_events (
   KEY idx_events_cluster_time (cluster_id, last_timestamp DESC),
   KEY idx_events_involved (cluster_id, involved_kind, involved_namespace, involved_name),
   KEY idx_events_reason (cluster_id, reason, last_timestamp DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS cluster_watch_started (
   cluster_id VARCHAR(128) NOT NULL PRIMARY KEY,
@@ -491,7 +492,7 @@ CREATE TABLE IF NOT EXISTS command_history (
   conflict_result LONGTEXT NOT NULL,
   conflict_at VARCHAR(40) NOT NULL DEFAULT '',
   KEY idx_cmd_cluster (cluster_id, created_at DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS conformance_reports (
   cluster_id VARCHAR(128) NOT NULL PRIMARY KEY,
@@ -556,7 +557,7 @@ CREATE TABLE IF NOT EXISTS github_installations (
   installation_id BIGINT NOT NULL UNIQUE,
   account_login LONGTEXT NOT NULL,
   created_at VARCHAR(40) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS hour_stats (
   cluster_id VARCHAR(128) NOT NULL,
@@ -668,7 +669,7 @@ CREATE TABLE IF NOT EXISTS maintenance_windows (
   updated_at VARCHAR(40) NOT NULL,
   CHECK (kind != 'once' OR (starts_at IS NOT NULL AND ends_at IS NOT NULL AND starts_at < ends_at)),
   CHECK (kind != 'weekly' OR (weekdays != '[]' AND start_time != '' AND duration_minutes > 0 AND time_zone != ''))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS new_usuals (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -686,7 +687,7 @@ CREATE TABLE IF NOT EXISTS new_usuals (
   ended_by LONGTEXT NOT NULL,
   KEY idx_new_usuals_accepted (accepted_at),
   KEY idx_new_usuals_incident (incident_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS node_boots (
   cluster_id VARCHAR(128) NOT NULL,
@@ -725,7 +726,7 @@ CREATE TABLE IF NOT EXISTS notify_deliveries (
   KEY idx_notify_deliveries_created (created_at DESC),
   KEY idx_notify_deliveries_fingerprint (fingerprint),
   KEY idx_notify_deliveries_status_next (status, next_attempt_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS notify_detectors (
   `key` VARCHAR(255) NOT NULL PRIMARY KEY,
@@ -770,7 +771,7 @@ CREATE TABLE IF NOT EXISTS notify_receivers (
   config LONGTEXT NOT NULL,
   created_at VARCHAR(40) NOT NULL,
   updated_at VARCHAR(40) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS notify_rules (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -786,7 +787,7 @@ CREATE TABLE IF NOT EXISTS notify_rules (
   repeat_interval_seconds BIGINT,
   created_at VARCHAR(40) NOT NULL,
   updated_at VARCHAR(40) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS notify_silences (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -798,7 +799,7 @@ CREATE TABLE IF NOT EXISTS notify_silences (
   comment LONGTEXT NOT NULL,
   created_by LONGTEXT NOT NULL,
   created_at VARCHAR(40) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS notify_smtp (
   id BIGINT NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -892,7 +893,7 @@ CREATE TABLE IF NOT EXISTS slo_route_mapping (
   UNIQUE KEY uq_slo_route_mapping (cluster_id, domain, path_hash, service_key),
   KEY idx_route_mapping_domain (cluster_id, domain),
   KEY idx_route_mapping_service (cluster_id, service_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS slo_targets (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -909,7 +910,7 @@ CREATE TABLE IF NOT EXISTS slo_targets (
   updated_at VARCHAR(40) NOT NULL,
   UNIQUE KEY uq_slo_targets (cluster_id, host),
   KEY idx_slo_targets_cluster (cluster_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS traced_service_workloads (
   cluster_id VARCHAR(128) NOT NULL,
@@ -932,7 +933,7 @@ CREATE TABLE IF NOT EXISTS user_identities (
   email LONGTEXT,
   UNIQUE KEY uq_user_identities (issuer, subject),
   KEY idx_user_identities_user (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -960,7 +961,7 @@ CREATE TABLE IF NOT EXISTS users (
   CHECK (kind = 'social' OR internal_id IS NULL),
   CHECK (kind = 'social' OR username IS NOT NULL OR (kind = 'local' AND email IS NOT NULL)),
   UNIQUE KEY users_member_email (member_email)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS workload_images (
   cluster_id VARCHAR(128) NOT NULL,
@@ -1001,7 +1002,7 @@ CREATE TABLE IF NOT EXISTS pending_recurrences (
   recorded BIGINT NOT NULL AUTO_INCREMENT,
   PRIMARY KEY (incident_id, recurred_at),
   UNIQUE KEY uq_pending_recurrences_recorded (recorded)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS aiops_incident_entities (
   incident_id VARCHAR(128) NOT NULL,
@@ -1101,7 +1102,7 @@ CREATE TABLE IF NOT EXISTS aiops_incident_timeline (
   model_detail LONGTEXT NOT NULL,
   FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE,
   KEY idx_aiops_incident_timeline_inc (incident_id, timestamp)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS api_tokens (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1116,7 +1117,7 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   revoked_at VARCHAR(40),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   KEY idx_api_tokens_user (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
   id VARCHAR(128) NOT NULL PRIMARY KEY,
@@ -1166,7 +1167,7 @@ CREATE TABLE IF NOT EXISTS machine_silences (
   FOREIGN KEY (lead_id) REFERENCES machines(id) ON DELETE CASCADE,
   KEY machine_silences_machine (machine_id, started_at),
   UNIQUE KEY machine_silences_open (open_machine_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE 1 */;
 
 CREATE TABLE IF NOT EXISTS machine_updates (
   machine_id VARCHAR(64) NOT NULL PRIMARY KEY,
