@@ -6,20 +6,20 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 // 读多行的几种结果：没有行、正常、语句不对、第二行扫描不了、读到第二行时断开（abs 对最小的整数报溢出）
 const (
-	selectNone       = `SELECT n FROM (SELECT 1 AS n) WHERE n > ?`
-	selectTwo        = `SELECT n FROM (SELECT 1 AS n UNION ALL SELECT 2) WHERE n < ?`
+	selectNone       = `SELECT n FROM (SELECT 1 AS n) numbers WHERE n > ?`
+	selectTwo        = `SELECT n FROM (SELECT 1 AS n UNION ALL SELECT 2) numbers WHERE n < ?`
 	selectInvalid    = `SELECT n FROM no_such_table WHERE n < ?`
-	selectUnscanable = `SELECT n FROM (SELECT 1 AS n UNION ALL SELECT NULL) WHERE n IS NULL OR n < ?`
-	selectBroken     = `SELECT abs(n) FROM (SELECT 1 AS n UNION ALL SELECT -9223372036854775807 - 1) WHERE n < ?`
+	selectUnscanable = `SELECT n FROM (SELECT 1 AS n UNION ALL SELECT NULL) numbers WHERE n IS NULL OR n < ?`
+	selectBroken     = `SELECT abs(n) FROM (SELECT 1 AS n UNION ALL SELECT -9223372036854775807 - 1) numbers WHERE n < ?`
 )
 
 func TestQueryRows_EmptyAndFailures(t *testing.T) {
-	conn := sqlitetest.Open(t).Conn
+	conn := databasetest.Open(t).Conn
 	ctx := context.Background()
 	scanKey := func(rows *sql.Rows) (int, bool, error) { return scanMember[int](rows) }
 	for name, c := range map[string]struct {
@@ -56,7 +56,7 @@ func TestQueryRows_EmptyAndFailures(t *testing.T) {
 }
 
 func TestQueryRow_FirstRowOnly(t *testing.T) {
-	conn := sqlitetest.Open(t).Conn
+	conn := databasetest.Open(t).Conn
 	ctx := context.Background()
 	pointer := func(rows *sql.Rows) (*int, error) {
 		n, err := scanValue[int](rows)
@@ -92,12 +92,12 @@ func TestQueryRow_FirstRowOnly(t *testing.T) {
 
 // 写语句在事务里也用同一份：撤销之后不留
 func TestExecAffected_InTx(t *testing.T) {
-	conn := sqlitetest.Open(t).Conn
+	conn := databasetest.Open(t).Conn
 	ctx := context.Background()
 	if _, err := conn.Exec(`CREATE TABLE numbers (n INTEGER PRIMARY KEY)`); err != nil {
 		t.Fatal(err)
 	}
-	const add = `INSERT OR IGNORE INTO numbers (n) VALUES (?), (?)`
+	const add = `INSERT INTO numbers (n) VALUES (?), (?)`
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -114,9 +114,12 @@ func TestExecAffected_InTx(t *testing.T) {
 	if n, err := countRows[int](ctx, conn, `SELECT COUNT(*) FROM numbers`); n != 0 || err != nil {
 		t.Errorf("撤销之后数：%d %v", n, err)
 	}
+	if _, err := conn.Exec(add, 1, 2); err != nil {
+		t.Fatal(err)
+	}
 	for _, want := range []bool{true, false} {
-		if changed, err := execChanged(ctx, conn, add, 1, 2); changed != want || err != nil {
-			t.Errorf("有没有写进去：%v %v，应是 %v", changed, err, want)
+		if changed, err := execChanged(ctx, conn, `DELETE FROM numbers WHERE n IN (?, ?)`, 1, 2); changed != want || err != nil {
+			t.Errorf("有没有删掉：%v %v，应是 %v", changed, err, want)
 		}
 	}
 	if changed, err := execChanged(ctx, conn, `DELETE FROM no_such_table`); changed || err == nil {

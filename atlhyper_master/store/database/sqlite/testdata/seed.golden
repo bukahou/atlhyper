@@ -1,0 +1,28 @@
+ai_provider_models: 1 | gemini | gemini-2.5-flash | Gemini 2.5 Flash | 1 | 1 | 1048576 | （时刻）
+ai_provider_models: 2 | gemini | gemini-2.5-flash-lite | Gemini 2.5 Flash Lite | 0 | 2 | 1048576 | （时刻）
+ai_provider_models: 3 | gemini | gemini-2.5-pro | Gemini 2.5 Pro | 0 | 3 | 1048576 | （时刻）
+ai_provider_models: 4 | openai | gpt-4o | GPT-4o | 1 | 1 | 128000 | （时刻）
+ai_provider_models: 5 | openai | gpt-4o-mini | GPT-4o Mini | 0 | 2 | 128000 | （时刻）
+ai_provider_models: 6 | openai | gpt-4-turbo | GPT-4 Turbo | 0 | 3 | 128000 | （时刻）
+ai_provider_models: 7 | openai | gpt-4 | GPT-4 | 0 | 4 | 8192 | （时刻）
+ai_provider_models: 8 | openai | o1 | o1 | 0 | 5 | 200000 | （时刻）
+ai_provider_models: 9 | openai | o1-mini | o1 Mini | 0 | 6 | 128000 | （时刻）
+ai_provider_models: 10 | anthropic | claude-haiku-5-5 | Claude Haiku 5.5 | 1 | 1 | 1000000 | （时刻）
+ai_provider_models: 11 | anthropic | claude-sonnet-5-6 | Claude Sonnet 5.6 | 0 | 2 | 1000000 | （时刻）
+ai_provider_models: 12 | anthropic | claude-sonnet-5-5 | Claude Sonnet 5.5 | 0 | 3 | 1000000 | （时刻）
+ai_provider_models: 13 | anthropic | claude-opus-5-6 | Claude Opus 5.6 | 0 | 4 | 1000000 | （时刻）
+ai_provider_models: 14 | anthropic | claude-opus-5-5 | Claude Opus 5.5 | 0 | 5 | 1000000 | （时刻）
+ai_provider_models: 15 | anthropic | claude-fable-5-2 | Claude Fable 5.2 | 0 | 6 | 1000000 | （时刻）
+ai_provider_models: 16 | ollama | qwen2.5:14b | Qwen 2.5 14B | 1 | 1 | 32768 | （时刻）
+ai_provider_models: 17 | ollama | qwen2.5:7b | Qwen 2.5 7B | 0 | 2 | 32768 | （时刻）
+ai_provider_models: 18 | ollama | qwen2.5:32b | Qwen 2.5 32B | 0 | 3 | 32768 | （时刻）
+ai_provider_models: 19 | ollama | llama3.1:8b | Llama 3.1 8B | 0 | 4 | 131072 | （时刻）
+ai_provider_models: 20 | ollama | deepseek-r1:14b | DeepSeek R1 14B | 0 | 5 | 65536 | （时刻）
+ai_provider_models: 21 | bedrock | qwen.qwen3-235b-a22b-2507-v1:0 | Qwen3 235B A22B | 1 | 1 | 256000 | （时刻）
+ai_provider_models: 22 | bedrock | openai.gpt-oss-120b-1:0 | gpt-oss 120B | 0 | 2 | 128000 | （时刻）
+ai_provider_models: 23 | bedrock | minimax.minimax-m2.5 | MiniMax M2.5 | 0 | 3 | 196000 | （时刻）
+ai_role_budget: background | 400000 | 100000 | 50 | 0 | 0 | 0 | NULL | 4000000 | 1000000 | 500 | 0 | 0 | 0 | NULL | NULL | low | auto |  |  | （时刻） | 0 | 0
+ai_role_budget: chat | 800000 | 200000 | 100 | 0 | 0 | 0 | NULL | 8000000 | 2000000 | 1000 | 0 | 0 | 0 | NULL | NULL | off | auto |  |  | （时刻） | 0 | 0
+ai_role_budget: analysis | 1600000 | 400000 | 20 | 0 | 0 | 0 | NULL | 8000000 | 2000000 | 100 | 0 | 0 | 0 | NULL | NULL | high | auto |  |  | （时刻） | 0 | 0
+idp_schema_versions: localaccount | 1
+idp_schema_versions: mcpaccess | 1

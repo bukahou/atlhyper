@@ -29,7 +29,7 @@ func TestDeployedMailServer_SendsAlerts(t *testing.T) {
 	cfg.Encryption.Key, cfg.JWT.SecretKey = localaccountstest.RootKey, "jwt-placeholder-not-real-0123456789abcdef"
 	open := func() *database.DB {
 		t.Helper()
-		db, _, err := wiring.OpenMainDatabase(cfg)
+		db, err := wiring.OpenMainDatabase(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

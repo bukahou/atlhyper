@@ -12,9 +12,8 @@ import (
 	slackchannel "AtlHyper/atlhyper_master/notify/channel/slack"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 占位凭据：不是任何真实系统的地址或密码
@@ -30,8 +29,8 @@ func newNotifyTestService(t *testing.T) (*NotifyService, *database.DB) {
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	svc := NewNotifyService(NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,

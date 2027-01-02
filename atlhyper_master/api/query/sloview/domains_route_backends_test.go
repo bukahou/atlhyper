@@ -8,9 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/cluster"
 )
 
@@ -48,8 +47,8 @@ func (s routedSource) GetSLORouteMappingsByDomain(ctx context.Context, clusterID
 // routedDomain 快照里的路由按更新器写进库，入口的读数与 twoBackendDomain 同一份（shop/gateway 不出错、shop/checkout 一小时全错）
 func routedDomain(t *testing.T, routes []cluster.HostRoute) routedSource {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	if err := persist.NewRouteUpdater(db.SLO).Sync(snapshotStore{snap: &cluster.ClusterSnapshot{Routes: routes}}, "c1"); err != nil {
 		t.Fatal(err)
 	}

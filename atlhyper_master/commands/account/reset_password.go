@@ -110,7 +110,7 @@ func loadConfig() (config.AccountRecovery, database.Engine, error) {
 	if err != nil {
 		return cfg, nil, fmt.Errorf("MASTER_DB_TYPE: %w", err)
 	}
-	return cfg, engine, nil
+	return cfg, engine, database.Config{Type: cfg.Database.Type, Path: cfg.Database.Path, DSN: cfg.Database.DSN}.Check(engine)
 }
 
 // issued 给出去的链接；was 动手之前他是什么样
@@ -221,11 +221,14 @@ func switchToPassword(ctx context.Context, db *database.DB, req request, user *d
 
 // openMasterDatabase 主控的库：要已经在、表结构就是这一版的。⛔ 不建库、不升级 —— 那是主控启动时做的事
 func openMasterDatabase(cfg config.DatabaseConfig, engine database.Engine) (*database.DB, error) {
-	path, _ := config.ResolveDBPath(cfg.Path)
-	if _, err := os.Stat(path); err != nil && engine.KeptInLocalFile() {
-		return nil, refusal(fmt.Sprintf("%s 没有主控的库（由 MASTER_DB_PATH 决定）", path))
+	path := ""
+	if engine.KeptInLocalFile() {
+		path, _ = config.ResolveDBPath(cfg.Path)
+		if _, err := os.Stat(path); err != nil {
+			return nil, refusal(fmt.Sprintf("%s 没有主控的库（由 MASTER_DB_PATH 决定）", path))
+		}
 	}
-	conn, err := engine.Open(database.Config{Type: cfg.Type, Path: path})
+	conn, err := database.Connect(engine, database.Config{Type: cfg.Type, Path: path, DSN: cfg.DSN})
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,6 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/common/crypto"
 )
 
@@ -73,7 +72,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 
 	// 换成新密钥（旧密钥只用于解密）后重新加密
 	setKeys(t, rekeyPrimaryKey, rekeyLegacyKey)
-	report, err := repo.RekeyStoredSecrets(ctx, db, sqlite.NewDialect())
+	report, err := repo.RekeyStoredSecrets(ctx, db, db.Engine.Dialect())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +109,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 
 	// 幂等：再跑一次只剩解不开的那行
 	setKeys(t, rekeyPrimaryKey, rekeyLegacyKey)
-	again, err := repo.RekeyStoredSecrets(ctx, db, sqlite.NewDialect())
+	again, err := repo.RekeyStoredSecrets(ctx, db, db.Engine.Dialect())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +128,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 func TestRekeyStoredSecrets_EmptyDatabase(t *testing.T) {
 	setKeys(t, rekeyPrimaryKey, rekeyLegacyKey)
 	db := openTestDB(t)
-	report, err := repo.RekeyStoredSecrets(context.Background(), db, sqlite.NewDialect())
+	report, err := repo.RekeyStoredSecrets(context.Background(), db, db.Engine.Dialect())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +149,7 @@ func TestRekeyStoredSecrets_RequiresKeyring(t *testing.T) {
 	db := openTestDB(t)
 	restore := repo.DisableEncryptorForTest()
 	defer restore()
-	if _, err := repo.RekeyStoredSecrets(context.Background(), db, sqlite.NewDialect()); err == nil {
+	if _, err := repo.RekeyStoredSecrets(context.Background(), db, db.Engine.Dialect()); err == nil {
 		t.Fatal("没设密钥时应报错")
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
+	"AtlHyper/atlhyper_master/store/recurjournal"
 	accountstore "github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
 	programstore "github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 )
@@ -32,8 +33,20 @@ func (Engine) Dialect() database.Dialect { return NewDialect() }
 
 func (Engine) CodeSchemaVersion() (int64, error) { return CodeSchemaVersion() }
 
+// OpenRecurrenceJournal 主库旁边自己的一个文件：一个文件只有一把写锁，和主库放在一起就会跟着主库一起等
+func (Engine) OpenRecurrenceJournal(db *database.DB) (database.RecurrenceJournal, string, error) {
+	file := recurjournal.PathBeside(db.Path)
+	journal, err := recurjournal.OpenRecurrenceJournal(file)
+	if err != nil {
+		return nil, file, err
+	}
+	return journal, file, nil
+}
+
 func (Engine) KernelDialects() database.KernelDialects {
 	return database.KernelDialects{LocalAccounts: accountstore.SQLite, ProgramAccess: programstore.SQLite}
 }
+
+func (Engine) DatabaseName(cfg database.Config) string { return cfg.Path }
 
 func (Engine) KeptInLocalFile() bool { return true }

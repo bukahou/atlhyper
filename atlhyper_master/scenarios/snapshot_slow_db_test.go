@@ -2,7 +2,6 @@ package scenarios
 
 import (
 	"context"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -15,9 +14,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // slowWindows 读维护时段每次多等一会儿
@@ -34,8 +32,8 @@ func (w slowWindows) List(ctx context.Context) ([]*database.MaintenanceWindow, e
 // 库慢的时候（写一步 20 毫秒、读一次维护时段 150 毫秒）east 一轮开三起：两个集群的 Agent 报快照都马上有回应，
 // 这期间翻事件列表、west 的检测都不跟着慢。各段用时记在日志里
 func TestSnapshotSlowDB_ResponsesAndPagesStayFast(t *testing.T) {
-	db := sqlitetest.OpenAt(t, filepath.Join(t.TempDir(), "main.db"))
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	slow := false
 	incidents := &gatedIncidentRepo{AIOpsIncidentRepository: db.AIOpsIncident, gate: func(context.Context, string, string) error {
 		if slow {

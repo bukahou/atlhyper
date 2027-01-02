@@ -21,9 +21,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // memberRig 成员管理接真的 SQLite、服务层与身份内核（与 master.go 的装配一致）。库里有管理员 ops（动手的人）、
@@ -41,8 +40,8 @@ type memberRig struct {
 
 func newMemberRig(t *testing.T) *memberRig {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	sessions := session.NewSessionManager(session.Config{Secret: "admin-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, sessions)
 	q := query.NewQueryService(query.QueryServiceDeps{

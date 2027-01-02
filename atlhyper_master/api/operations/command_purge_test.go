@@ -7,9 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/command"
 )
 
@@ -17,8 +16,8 @@ import (
 // 清掉了会被当成没发过、再下发一次。方案结束后照常清
 func TestPurgeHistory_KeepsCommandsOfOpenPlans(t *testing.T) {
 	ctx := context.Background()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	old := now.Add(-100 * 24 * time.Hour)
 

@@ -54,7 +54,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/model/agentproto"
@@ -164,7 +163,7 @@ func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 	r := &flowRig{t: t, probed: probed, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
 	r.flowMaster = &flowMaster{db: sqlitetest.OpenAt(t, r.dbPath)}
 	r.must(setTestEncryptionKeys())
-	repo.Init(r.db, sqlite.NewDialect())
+	repo.Init(r.db, r.db.Engine.Dialect())
 	r.incidents = &gatedIncidentRepo{AIOpsIncidentRepository: r.db.AIOpsIncident}
 	r.seed()
 	if probed != nil {
@@ -194,7 +193,7 @@ func (r *flowRig) assemble() {
 	db := m.db
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
-	detection, err := wiring.NewDetection(wiring.DetectionConfig{DB: db, DBPath: r.dbPath, Store: m.store, HeartbeatExpire: 45 * time.Second,
+	detection, err := wiring.NewDetection(wiring.DetectionConfig{DB: db, Store: m.store, HeartbeatExpire: 45 * time.Second,
 		Events:       persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour},
 		IncidentRepo: r.incidents, FlushInterval: 2 * time.Hour})
 	r.must(err)

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 // breakOff 照原来的语句读出第一行，接着就断开（abs 对最小的整数报溢出）
@@ -38,7 +38,7 @@ func (d brokenBudgets) SelectAll() (string, []any) {
 
 // 库读到一半断开：报错，⛔ 不拿已经读到的几行当成全部
 func TestRead_BrokenOffIsNotTheWholeList(t *testing.T) {
-	db, ctx := sqlitetest.Open(t), t.Context()
+	db, ctx := databasetest.Open(t), t.Context()
 	d := db.Engine.Dialect()
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	if err := newAIProviderRepo(db.Conn, d.AIProvider()).Create(ctx, &database.AIProvider{Name: "a", Provider: "anthropic", Model: "m", CreatedAt: now, UpdatedAt: now}); err != nil {

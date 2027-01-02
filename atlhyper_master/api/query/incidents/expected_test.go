@@ -10,15 +10,14 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 首页与侧栏的数、近 7 天的起数、反复出问题的对象：计划内的中断都不算，另给一个数；转成正常故障后全都算
 func TestExpected_NotCounted(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	q := &AIOpsQuery{aiopsEngine: engine}
 	ctx := context.Background()
@@ -59,8 +58,8 @@ func TestExpected_NotCounted(t *testing.T) {
 
 // 以前出过几起：计划内的中断不算
 func TestExpected_NotInSimilar(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-time.Hour)
@@ -119,8 +118,8 @@ func TestExpected_OwnerStatus(t *testing.T) {
 
 // 计划内的中断从库里读、收成几行：同一条时段隔周那次算第二次；转成正常故障的不算；断得最近的在前
 func TestPlannedRepeats_FromStore(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	q := &AIOpsQuery{aiopsEngine: engine}
 	ctx := context.Background()

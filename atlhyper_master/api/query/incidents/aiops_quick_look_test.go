@@ -10,9 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // oldProse 有结构之前真的模型写的样子：编号小节、条目，每行一个换行
@@ -22,8 +21,8 @@ const oldProse = "1. 已确认的现象：\n   - 指标层面：P95 从 45 升�
 // 以前存的没有结构，列表不从原文里切一句，事件页给原文、每行各成一段。
 // 有了深入查的结论就只看结论；上一轮的摘要不拿来说这一轮
 func TestQuickLook_ShownUntilInvestigated(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	q := &AIOpsQuery{aiopsEngine: engine, aiReportRepo: db.AIReport}
 	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Second)

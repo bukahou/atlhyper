@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/store/recurjournal"
 )
@@ -36,8 +36,8 @@ type recurRestartFixture struct {
 
 func newRecurRestartFixture(t *testing.T) *recurRestartFixture {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	f := &recurRestartFixture{db: db, journalPath: filepath.Join(t.TempDir(), recurjournal.FileName),
 		clock: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)}
 

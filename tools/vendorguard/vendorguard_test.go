@@ -36,8 +36,8 @@ var watched = []string{"atlhyper_master", "atlhyper_station", "atlhyper_agent", 
 
 // exceptions 可以写厂商名字的文件，与为什么
 var exceptions = map[string]string{
-	"atlhyper_master/store/database/sqlite/seed.go": "新库的型号目录：库在下层，不能反过来用各家的说明；两边对得上由 investigate/llm/vendors 的测试核对",
-	"model/apm/semconv_registry.go":                 "OpenTelemetry 约定里属性的开头，不是在认厂商",
+	"atlhyper_master/store/database/seeddata/seeddata.go": "新库的型号目录：库在下层，不能反过来用各家的说明；两边对得上由 investigate/llm/vendors 的测试核对",
+	"model/apm/semconv_registry.go":                       "OpenTelemetry 约定里属性的开头，不是在认厂商",
 }
 
 // registryCalls 从登记的说明里取东西的：用到它们的包要引用 vendors

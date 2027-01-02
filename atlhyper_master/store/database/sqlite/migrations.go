@@ -10,8 +10,8 @@ import (
 	"path"
 	"slices"
 
+	"AtlHyper/atlhyper_master/store/database/schemaguard"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schema"
-	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
 	"AtlHyper/common/logger"
 	"github.com/pressly/goose/v3"
 )
@@ -59,13 +59,7 @@ func migrate(db *sql.DB) error {
 		return fmt.Errorf("读取表结构版本: %w", err)
 	}
 
-	// 初始化默认 AI 模型列表
-	if err := initDefaultAIModels(db); err != nil {
-		return err
-	}
-
-	// 初始化默认角色预算
-	if err := initDefaultRoleBudgets(db); err != nil {
+	if err := fillSeeds(db); err != nil {
 		return err
 	}
 

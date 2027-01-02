@@ -13,9 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 集群注册表的完整流程，接真实的 SQLite 与内存 Store（与 master.go 的装配方式一致）：
@@ -24,8 +23,8 @@ import (
 func TestClusterRegistryFlow(t *testing.T) {
 	ctx := context.Background()
 
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	store := datahub.NewStore(datahub.Config{HeartbeatExpire: time.Minute, SnapshotRetention: time.Minute})
 	registryOps := operations.NewClusterRegistryService(db.Cluster)

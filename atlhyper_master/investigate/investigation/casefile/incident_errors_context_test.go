@@ -13,9 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -48,8 +47,8 @@ func checkoutTimeouts(first time.Time) apm.ErrorGroupStat {
 // errorRateIncident checkout 的错误率超过门槛开的事件（02:00 开始、02:30 恢复，时间段固定）；错误合并的库是空的 = 每分钟那一次合并还没跑到
 func errorRateIncident(t *testing.T, agent *errorsAgent, loc *codeLocatorFake) (*Sources, *time.Time) {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	inc := codeIncident()
 	inc.Subject, inc.RootCause = "shop/deployment/checkout", "shop/service/checkout"
 	incidents := &casefiletest.MockIncidentRepo{
@@ -125,7 +124,7 @@ func TestIncidentErrors_ReadFailureIsNotReused(t *testing.T) {
 
 func freshErrors(t *testing.T, agent *errorsAgent) *errorgroups.Service {
 	t.Helper()
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	return errorgroups.NewErrorGroupService(db.ErrorGroups, agent, nil, nil, nil)
 }

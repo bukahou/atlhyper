@@ -12,9 +12,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/machines"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/service/machineintake"
 	"AtlHyper/model/agentproto"
@@ -28,8 +27,8 @@ func (oneCluster) NodeNames(context.Context, string) ([]string, bool, error) { r
 // 从机器到采集器走一遍，两边都是真的：主控的转交、Station 的来取与转交；采集器是假的。
 // 回执半路丢了、机器重送的，采集器只收到一遍
 func TestMachineData_EndToEnd(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	svc, err := machines.NewMachineService(t.Context(), db.Machine, db.MachineItem, db.MachineUpdate, oneCluster{}, nil)
 	if err != nil {
 		t.Fatal(err)

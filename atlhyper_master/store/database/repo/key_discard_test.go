@@ -7,7 +7,6 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 // 测试用占位密钥（⛔ 都不是真实密钥）：丢掉的那把、配在 previous 里的旧密钥、新配的密钥
@@ -19,7 +18,7 @@ const (
 
 func checkKeyWith(t *testing.T, db *database.DB, discard string) (repo.KeyCheckResult, error) {
 	t.Helper()
-	return repo.CheckEncryptionKey(context.Background(), db, sqlite.NewDialect(), repo.KeyCheckOptions{DiscardUndecryptable: discard})
+	return repo.CheckEncryptionKey(context.Background(), db, db.Engine.Dialect(), repo.KeyCheckOptions{DiscardUndecryptable: discard})
 }
 
 // mismatchOf 不匹配的错误：errors.Is 认得出 ErrEncryptionKeyMismatch，且带这一次的指纹

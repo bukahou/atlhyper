@@ -23,7 +23,7 @@ func existingDataDir(t *testing.T) (mainPath string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journal, err := OpenRecurrenceJournal(mainPath)
+	journal, err := OpenRecurrenceJournal(&database.DB{Engine: sqliteEngine(t), Path: mainPath})
 	if err != nil || journal == nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestOpenRecurrenceJournal_ReadOnlyFileRefused(t *testing.T) {
 	if err := os.Chmod(journalPath, 0o444); err != nil {
 		t.Fatal(err)
 	}
-	journal, err := OpenRecurrenceJournal(path)
+	journal, err := OpenRecurrenceJournal(&database.DB{Engine: sqliteEngine(t), Path: path})
 	if journal != nil {
 		_ = journal.Close()
 	}

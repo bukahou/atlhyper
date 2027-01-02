@@ -9,7 +9,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 func smtpUpdateRequest(password string) *model.UpdateNotifySMTPRequest {
@@ -129,7 +128,7 @@ func TestUpdateNotifySMTP_ConfirmFirst(t *testing.T) {
 // 由部署配置给的：谁来改、填得对不对都一样不给改，也不先要他确认是本人（确认了还是改不了）
 func TestUpdateNotifySMTP_DeployedIsRefused(t *testing.T) {
 	_, db := newNotifyTestService(t)
-	repo.Init(db, sqlite.NewDialect(), repo.WithDeployedNotifySMTP(&database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "placeholder-smtp-user", Password: notifyTestPassword, TLS: true, FromAddress: "noreply@example.com"}))
+	repo.Init(db, db.Engine.Dialect(), repo.WithDeployedNotifySMTP(&database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "placeholder-smtp-user", Password: notifyTestPassword, TLS: true, FromAddress: "noreply@example.com"}))
 	svc := NewNotifyService(NotifyRepos{SMTP: db.NotifySMTP}, NewRecentIdentity(justNow{}))
 	bad := smtpUpdateRequest("")
 	bad.Port = 0

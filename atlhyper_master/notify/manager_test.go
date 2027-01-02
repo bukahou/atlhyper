@@ -15,9 +15,8 @@ import (
 	"AtlHyper/atlhyper_master/notify/pipeline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	agentmodel "AtlHyper/model/agent"
 )
 
@@ -48,8 +47,8 @@ func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *re
 	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 
 	sender := &recordingSender{delivered: make(chan struct{}, 8)}
 	manager, err := NewAlertManager(Config{

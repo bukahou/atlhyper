@@ -7,15 +7,14 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 // 同一个对话同时有几次提问收尾：累计的 token 与工具次数一个都不丢，消息数按库里实有的算
 func TestConversationStats_ConcurrentQuestionsAddUp(t *testing.T) {
-	db := sqlitetest.Open(t)
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	ctx := context.Background()
 	asked := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	conv := &database.AIConversation{UserID: 1, ClusterID: "c1", Title: "checkout 慢", CreatedAt: asked, UpdatedAt: asked}

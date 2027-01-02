@@ -20,8 +20,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -42,7 +42,7 @@ func runningMaster(t *testing.T) (*database.DB, *session.Manager, *localaccounts
 	}
 	path := filepath.Join(t.TempDir(), "master.db")
 	db := sqlitetest.OpenAt(t, path)
-	repo.Init(db, sqlite.NewDialect())
+	repo.Init(db, db.Engine.Dialect())
 	sessions := session.NewSessionManager(session.Config{Secret: "command-test-secret-placeholder", AccessTTL: time.Hour, IdleTimeout: time.Hour, MaxLifetime: time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, sessions)
 	t.Setenv("MASTER_DB_PATH", path)
@@ -338,6 +338,8 @@ func TestResetPassword_ByEmail(t *testing.T) {
 	}
 }
 
+func init() { databasetest.RegisterElsewhere() }
+
 // 库是哪一种与主控看同一个 MASTER_DB_TYPE：没登记的按配置不对退出、指出变量名，不给链接；没配时照默认的
 func TestResetPassword_DatabaseType(t *testing.T) {
 	db, _, accounts := runningMaster(t)
@@ -350,6 +352,24 @@ func TestResetPassword_DatabaseType(t *testing.T) {
 	if _, err := accounts.SignIn(context.Background(), "ops", "the-forgotten-password", localaccounts.Client{}); err != nil {
 		t.Errorf("什么都没做，原来的密码应照旧：%v", err)
 	}
+	// 不在本机文件里的那种：连接地址没填按配置不对退出；填了就连到那里，不看 MASTER_DB_PATH 有没有文件
+	path := os.Getenv("MASTER_DB_PATH")
+	t.Setenv("MASTER_DB_TYPE", databasetest.ElsewhereKind)
+	if exit, _, stderr := run("ops"); exit != exitUsage || !strings.Contains(stderr, "MASTER_DB_DSN: 没有填") {
+		t.Errorf("没填连接地址：退出码 %d\n%s", exit, stderr)
+	}
+	t.Setenv("MASTER_DB_PATH", filepath.Join(t.TempDir(), "none.db"))
+	t.Setenv("MASTER_DB_DSN", "tester:"+databasetest.ElsewherePassword+"@nowhere")
+	if exit, stdout, stderr := run("ops"); exit != exitFailed || strings.Contains(stdout+stderr, databasetest.ElsewherePassword) || !strings.Contains(stderr, "连不上") {
+		t.Errorf("连不上：退出码 %d\n%s%s", exit, stdout, stderr)
+	}
+	t.Setenv("MASTER_DB_DSN", databasetest.ElsewhereDSN(path))
+	if exit, _, stderr := run("ops"); exit != exitOK {
+		t.Errorf("填了连接地址：退出码 %d\n%s", exit, stderr)
+	}
+	t.Setenv("MASTER_DB_PATH", path)
+	t.Setenv("MASTER_DB_DSN", "")
+
 	for _, kind := range []string{"", "sqlite"} {
 		t.Setenv("MASTER_DB_TYPE", kind)
 		if exit, _, stderr := run("ops"); exit != exitOK {

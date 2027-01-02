@@ -23,9 +23,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
@@ -137,8 +136,8 @@ type play struct {
 
 func newPlay(t testing.TB, apps ...*playApp) *play {
 	t.Helper()
-	p := &play{t: t, history: 8, t0: time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), apps: apps, db: sqlitetest.Open(t), store: memory.NewMemoryStore(1000*time.Hour, 1000*time.Hour)}
-	repo.Init(p.db, sqlite.NewDialect())
+	p := &play{t: t, history: 8, t0: time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), apps: apps, db: databasetest.Open(t), store: memory.NewMemoryStore(1000*time.Hour, 1000*time.Hour)}
+	repo.Init(p.db, p.db.Engine.Dialect())
 	if err := p.store.UpdateHeartbeat(playCluster, "test"); err != nil {
 		t.Fatal(err)
 	}

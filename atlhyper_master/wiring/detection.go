@@ -45,7 +45,6 @@ type Detection struct {
 // DetectionConfig 造 Detection 要的。下面两项正式启动不填，只有模拟主控要换
 type DetectionConfig struct {
 	DB              *database.DB
-	DBPath          string // 复发日志放在主库旁边
 	Store           datahub.Store
 	Events          persist.EventPersistConfig // 里面的测试工具名单，引擎记事件成员的 K8s 事件时也照它
 	HeartbeatExpire time.Duration              // 多久没有心跳算失联
@@ -73,8 +72,8 @@ func NewDetection(cfg DetectionConfig) (*Detection, error) {
 	// 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
 	d.Changes = record.NewChangeRecorder(cfg.Store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
 
-	// 复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写
-	if d.RecurJournal, err = OpenRecurrenceJournal(cfg.DBPath); err != nil {
+	// 复发先记进复发日志，停机时没写进主库的下次启动补写
+	if d.RecurJournal, err = OpenRecurrenceJournal(db); err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
 	// 监控数据断没断：引擎每份快照判一次，通知模块读同一份；各集群、各台节点的时钟差多少；各台节点上的 Agent 断没断

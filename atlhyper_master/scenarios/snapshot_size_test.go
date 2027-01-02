@@ -2,7 +2,6 @@ package scenarios
 
 import (
 	"context"
-	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -12,9 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/persist"
 	"AtlHyper/atlhyper_master/intake/processor"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/tools/bigcluster/agentside"
 	"AtlHyper/tools/bigcluster/telemetry"
@@ -25,8 +23,8 @@ import (
 // next 交一份新的快照并等它处理完，返回处理用了多久、分配了几次
 func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 	t.Helper()
-	db := sqlitetest.OpenAt(t, filepath.Join(t.TempDir(), "main.db"))
-	repo.Init(db, sqlite.NewDialect())
+	db := databasetest.Open(t)
+	repo.Init(db, db.Engine.Dialect())
 	store := datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	recorder := record.NewChangeRecorder(store, db.ChangeEvents)
 	events := persist.NewEventPersistService(store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})

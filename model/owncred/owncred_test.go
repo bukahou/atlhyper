@@ -8,6 +8,7 @@ func TestIsValue(t *testing.T) {
 		want        bool
 	}{
 		{"MASTER_ENCRYPTION_KEY", "k", true},
+		{"MASTER_DB_DSN", "tester:test-only-password@tcp(127.0.0.1:3306)/atlhyper", true},
 		{"MASTER_ENCRYPTION_PREVIOUS_KEYS", "", false},
 		{"AGENT_MASTER_TOKEN", "t", true},
 		{"MASTER_TIMEZONE", "Asia/Tokyo", false},

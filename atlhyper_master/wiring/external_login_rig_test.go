@@ -32,9 +32,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
 const externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"
@@ -55,7 +54,7 @@ type externalLoginRig struct {
 
 func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
 	t.Helper()
-	return newRigOn(t, sqlitetest.Open(t), configure...)
+	return newRigOn(t, databasetest.Open(t), configure...)
 }
 
 // newRigOn 同上，用给的库
@@ -74,7 +73,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo.Init(r.db, sqlite.NewDialect(), options...)
+	repo.Init(r.db, r.db.Engine.Dialect(), options...)
 
 	// 登录类入口的限次读全局配置；这里一个地址要试很多次，没写就放宽
 	previous := config.GlobalConfig.Server.LoginRateLimitPerMinute
