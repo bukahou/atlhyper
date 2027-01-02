@@ -271,6 +271,17 @@ jobs:
           ./atlhyper_master/store/database ./atlhyper_master/store/database/mysql/... ./atlhyper_master/store/database/databasetest
           ./atlhyper_master/store/database/repo ./atlhyper_master/store/recurjournal ./atlhyper_master/auth/...
 
+      # 别的用到主库的包：凡是经 databasetest 取库的都跑，不在这里逐个列；scenarios 另算
+      - name: Everything else that keeps something in it
+        if: ${{ !cancelled() }}
+        env:
+          ATLHYPER_TEST_DB_TYPE: mysql
+          ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:3306)/mysql
+        run: >-
+          go test -count=1 -timeout 25m -v
+          $(grep -rlE 'databasetest\.(Open|Empty)' --include='*.go' atlhyper_master | xargs -n1 dirname | sort -u
+          | grep -vE '^atlhyper_master(/store/.*|/auth/.*|/scenarios)?$' | sed 's|^|./|')
+
       - name: Master on it
         if: ${{ !cancelled() }}
         env:

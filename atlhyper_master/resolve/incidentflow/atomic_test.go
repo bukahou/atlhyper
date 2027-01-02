@@ -6,20 +6,13 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 )
 
 // breakTimeline 让时间线写不进去（库里的触发器拒绝插入），处理人表照常可写
 func breakTimeline(t *testing.T, db *database.DB) func() {
 	t.Helper()
-	ctx := context.Background()
-	if _, err := db.Conn.ExecContext(ctx, `CREATE TRIGGER fail_timeline BEFORE INSERT ON aiops_incident_timeline BEGIN SELECT RAISE(ABORT, 'timeline unavailable'); END`); err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		if _, err := db.Conn.ExecContext(ctx, `DROP TRIGGER fail_timeline`); err != nil {
-			t.Fatal(err)
-		}
-	}
+	return databasetest.RefuseWrites(t, db, "INSERT", "aiops_incident_timeline", "")
 }
 
 func ownerOf(t *testing.T, db *database.DB, incidentID string) *database.IncidentOwner {

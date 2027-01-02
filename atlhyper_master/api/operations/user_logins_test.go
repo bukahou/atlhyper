@@ -16,7 +16,7 @@ var sessionByPassword = session.SignIn{Method: database.AuthMethodPassword}
 // pendingCodes 他没用掉的设定码有几个
 func (m *members) pendingCodes(id int64) (n int) {
 	m.t.Helper()
-	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_codes WHERE subject = CAST(? AS TEXT)`, id).Scan(&n); err != nil {
+	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_codes WHERE subject = CAST(? AS CHAR)`, id).Scan(&n); err != nil {
 		m.t.Fatal(err)
 	}
 	return n

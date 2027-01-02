@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/model/command"
 )
 
@@ -238,18 +239,14 @@ func TestLateReceipt_AllOrNothing(t *testing.T) {
 	l := newLinkHarness(t)
 	id, cmdID := l.lostAnswer(t)
 	l.concludeWith(t, id, 2, "1Gi", model.PlanSucceeded)
-	if _, err := l.db.Conn.Exec(`CREATE TRIGGER block_receipt BEFORE INSERT ON aiops_incident_timeline WHEN NEW.event_type = 'plan_receipt' BEGIN SELECT RAISE(ABORT, 'blocked'); END`); err != nil {
-		t.Fatal(err)
-	}
+	lift := databasetest.RefuseWrites(t, l.db, "INSERT", "aiops_incident_timeline", "NEW.event_type = 'plan_receipt'")
 	if code := l.report(t, command.Result{CommandID: cmdID, Success: false}); code != 503 {
 		t.Errorf("没存全：%d", code)
 	}
 	if row, got := l.history(t, cmdID), l.get(t, id); row.Status != command.StatusRunning || len(receiptSteps(got)) != 0 || got.NeedsVerification != "" {
 		t.Errorf("一样都不记：%s %v %q", row.Status, receiptSteps(got), got.NeedsVerification)
 	}
-	if _, err := l.db.Conn.Exec(`DROP TRIGGER block_receipt`); err != nil {
-		t.Fatal(err)
-	}
+	lift()
 	if code := l.report(t, command.Result{CommandID: cmdID, Success: false}); code != 200 {
 		t.Errorf("好了之后：%d", code)
 	}
