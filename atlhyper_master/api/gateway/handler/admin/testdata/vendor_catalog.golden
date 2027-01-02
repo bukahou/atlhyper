@@ -59,7 +59,7 @@
         "deepseek-r1:14b"
       ],
       "keyRequirement": "selfHosted",
-      "baseUrlRequired": false,
+      "baseUrlRequired": true,
       "creatable": true
     },
     {
@@ -156,18 +156,33 @@ state=set masked=plac****lder
 state=set masked=Bear****lder
 === POST /api/v2/ai/keys {"provider":"anthropic","apiKey":"\"placeholder\""} → 201 ===
 state=set masked="pla****der"
-=== POST /api/v2/ai/keys {"provider":"ollama"} → 201 ===
-state=none masked=
+=== POST /api/v2/ai/keys {"provider":"ollama"} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
+}
 === POST /api/v2/ai/keys {"provider":"ollama","baseUrl":"https://llm.example.com"} → 201 ===
 state=none masked=
 === POST /api/v2/ai/keys {"provider":"ollama","baseUrl":"https://api.anthropic.com/"} → 201 ===
 state=none masked=
-=== POST /api/v2/ai/keys {"provider":"ollama","apiKey":" placeholder\n"} → 201 ===
-state=set masked=plac****lder
+=== POST /api/v2/ai/keys {"provider":"ollama","apiKey":" placeholder\n"} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
+}
 === POST /api/v2/ai/keys {"provider":"ollama","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 201 ===
 state=set masked=Bear****lder
-=== POST /api/v2/ai/keys {"provider":"ollama","apiKey":"\"placeholder\""} → 201 ===
-state=set masked="pla****der"
+=== POST /api/v2/ai/keys {"provider":"ollama","apiKey":"\"placeholder\""} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
+}
 === POST /api/v2/ai/keys {"provider":"bedrock"} → 400 ===
 {
   "error": "apiKey is required",

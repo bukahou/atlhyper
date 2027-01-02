@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/llm"
+	"AtlHyper/atlhyper_master/investigate/llm/llmtest"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
@@ -56,7 +57,7 @@ func newTestClient(t *testing.T, srv *httptest.Server, cfg llm.Config) *Client {
 	t.Helper()
 	c, err := NewBedrockClient(cfg, func(o *bedrockruntime.Options) {
 		o.BaseEndpoint = aws.String(srv.URL)
-		o.HTTPClient = srv.Client()
+		o.HTTPClient = llmtest.LocalClient(srv)
 		o.RetryMaxAttempts = 1
 	})
 	if err != nil {

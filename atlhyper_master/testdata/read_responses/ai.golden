@@ -293,7 +293,7 @@
       "provider": "anthropic"
     },
     {
-      "baseUrlRequired": false,
+      "baseUrlRequired": true,
       "creatable": true,
       "keyRequirement": "selfHosted",
       "models": [

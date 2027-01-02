@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/investigate/llm/bedrock"
+	"AtlHyper/atlhyper_master/investigate/llm/llmtest"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -36,7 +37,7 @@ func TestStoredBedrock_ReachesItsAddress(t *testing.T) {
 	}))
 	defer up.Close()
 	s := &aiServiceImpl{region: "ap-northeast-1", newClient: func(cfg llm.Config) (llm.LLMClient, error) {
-		return bedrock.NewBedrockClient(cfg, func(o *bedrockruntime.Options) { o.HTTPClient, o.RetryMaxAttempts = up.Client(), 1 })
+		return bedrock.NewBedrockClient(cfg, func(o *bedrockruntime.Options) { o.HTTPClient, o.RetryMaxAttempts = llmtest.LocalClient(up), 1 })
 	}}
 	cfg := s.providerToRoleConfig(t.Context(), &database.AIProvider{Provider: "bedrock", APIKey: "ABSKplaceholder0001", Model: "m", BaseURL: up.URL})
 	client, err := s.createClient(cfg.Config)

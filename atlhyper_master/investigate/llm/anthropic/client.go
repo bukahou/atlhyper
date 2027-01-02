@@ -25,7 +25,7 @@ type Client struct {
 	model string
 }
 
-// NewAnthropicClient 创建客户端（不发请求）。
+// NewAnthropicClient 创建客户端（不发请求）。自己填的地址末尾写不写 /v1 都行（SDK 自己接）。
 //
 //   - 配了 key：用这把 key 新建 SDK 客户端。
 //   - 没配 key：交给 SDK 的凭证链。集群里是 Workload Identity Federation：环境变量 ANTHROPIC_FEDERATION_RULE_ID /
@@ -41,12 +41,20 @@ func NewAnthropicClient(cfg llm.Config) (*Client, error) {
 	if model == "" {
 		model = defaultModel
 	}
+	address := ""
+	if cfg.BaseURL != "" {
+		base, err := llm.APIBase(cfg.BaseURL, "v1")
+		if err != nil {
+			return nil, err
+		}
+		address = base.String()
+	}
 	if cfg.APIKey == "" {
-		return &Client{api: keylessClient(cfg.BaseURL), model: model}, nil
+		return &Client{api: keylessClient(address), model: model}, nil
 	}
 	options := []option.RequestOption{option.WithAPIKey(cfg.APIKey), option.WithoutOpenTelemetry()}
-	if cfg.BaseURL != "" {
-		options = append(options, option.WithBaseURL(cfg.BaseURL))
+	if address != "" {
+		options = append(options, option.WithBaseURL(address))
 	}
 	api := anthropicsdk.NewClient(options...)
 	return &Client{api: &api, model: model}, nil

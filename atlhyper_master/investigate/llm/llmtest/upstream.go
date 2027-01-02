@@ -35,7 +35,7 @@ func startUpstream(t *testing.T, resp Response, useTLS bool) *upstream {
 	}
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { close(release) }) // 先于 server.Close 执行（Cleanup 后进先出）
-	up.endpoint = Endpoint{BaseURL: server.URL, HTTPClient: server.Client()}
+	up.endpoint = Endpoint{BaseURL: server.URL, HTTPClient: LocalClient(server)}
 	return up
 }
 
