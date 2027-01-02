@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/databasetest"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	_ "AtlHyper/atlhyper_master/store/database/engines"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
 
