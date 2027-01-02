@@ -5,6 +5,7 @@ package realcluster
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // ownDatabase 主控的东西真的在那台 MySQL 里：库里有这个集群，主控没有自己的卷；换一个新的主控起来，账号照样登得进、事件一件不少
@@ -22,9 +23,7 @@ func ownDatabase(t *testing.T, c *client) {
 	}
 	kubectl(t, "rollout", "restart", "--namespace", "atlhyper", "deployment/atlhyper-controller")
 	kubectl(t, "rollout", "status", "--namespace", "atlhyper", "deployment/atlhyper-controller", "--timeout=5m")
-	if err := c.signIn(); err != nil {
-		t.Fatal(err)
-	}
+	eventually(t, time.Minute, c.signIn) // 新的 Pod 就绪之后，转发规则要过一会儿才指到它
 	kept := map[string]bool{}
 	for _, i := range c.incidents(t) {
 		kept[i.ID] = true
