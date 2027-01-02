@@ -251,7 +251,7 @@
   ],
   "models": [
     {
-      "creatable": false,
+      "creatable": true,
       "keyRequirement": "required",
       "models": [
         "gemini-2.5-flash",
@@ -303,7 +303,7 @@
       "provider": "ollama"
     },
     {
-      "creatable": false,
+      "creatable": true,
       "keyRequirement": "required",
       "models": [
         "qwen.qwen3-235b-a22b-2507-v1:0",

@@ -129,7 +129,7 @@ export const mockProviderList: ProviderListResponse = {
       provider: "gemini",
       name: "Google Gemini",
       keyRequirement: "required",
-      creatable: false,
+      creatable: true,
       models: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
     },
     {
@@ -157,7 +157,7 @@ export const mockProviderList: ProviderListResponse = {
       provider: "bedrock",
       name: "AWS Bedrock",
       keyRequirement: "required",
-      creatable: false,
+      creatable: true,
       models: ["qwen.qwen3-235b-a22b-2507-v1:0", "openai.gpt-oss-120b-1:0", "minimax.minimax-m2.5"],
     },
   ],

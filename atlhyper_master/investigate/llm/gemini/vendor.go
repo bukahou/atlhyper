@@ -9,6 +9,7 @@ func init() {
 		Order:          1,
 		GenAIName:      "gcp.gemini",
 		KeyRequirement: llm.KeyRequired,
+		Creatable:      true,
 		New: func(cfg llm.Config) (llm.LLMClient, error) {
 			return NewGeminiClient(cfg.APIKey, cfg.Model, cfg.BaseURL)
 		},
