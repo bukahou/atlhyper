@@ -27,6 +27,8 @@ const helpText = `AtlHyper 主控
       要主控自己的 MASTER_ENCRYPTION_KEY（在主控的容器里跑时已经有了）。
 
 主控的库在哪，和启动主控时一样由 MASTER_DB_PATH 决定；备份与还原不需要别的配置。
+库放在自己的 MySQL 或 TiDB 里的（MASTER_DB_TYPE=mysql），backup 与 restore 不做，升级前也不自动留：
+用那个数据库自己的备份（如 mysqldump）。reset-password 照常能用。
 
   --json   结果写成标准输出上的一个 JSON：ok、result，或 error.code 与 error.message
 

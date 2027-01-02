@@ -203,6 +203,29 @@ func TestRun_BadConfig(t *testing.T) {
 	}
 }
 
+// 主库在装的人自己的 MySQL 或 TiDB 里：备份与还原都不做，说清用什么代替；不去连它，也不把连接地址说出来
+func TestRun_DatabaseOfYourOwn(t *testing.T) {
+	t.Setenv("MASTER_DB_TYPE", "mysql")
+	t.Setenv("MASTER_DB_DSN", "atlhyper:test-only-password@tcp(192.0.2.1:3306)/atlhyper")
+	target := filepath.Join(t.TempDir(), "b1")
+	for _, args := range [][]string{{"backup", target}, {"restore", t.TempDir()}, {"backup", "--json", target}} {
+		exit, stdout, stderr := run(args...)
+		said := stdout + stderr
+		if exit != exitUsage || !strings.Contains(said, "MASTER_DB_TYPE 是 mysql") || !strings.Contains(said, "用那个数据库自己的备份") {
+			t.Errorf("%v：退出码 %d，%s", args, exit, said)
+		}
+		if strings.Contains(said, "test-only-password") || strings.Contains(said, "192.0.2.1") {
+			t.Errorf("%v：说出了连接地址：%s", args, said)
+		}
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Errorf("没有备份，却留下了 %s（%v）", target, err)
+	}
+	if !strings.Contains(helpText, "mysqldump") {
+		t.Error("--help 里没有写主库在 MySQL 里时怎么办")
+	}
+}
+
 // 每个代码的退出码与 --help 里写的一致
 func TestExitCodeOf(t *testing.T) {
 	want := map[backup.Code]int{

@@ -145,7 +145,7 @@ func configuredDatabasePath() (string, error) {
 		return "", fmt.Errorf("配置无效: %w", err)
 	}
 	if engine, err := database.EngineFor(cfg.Type); err != nil || !engine.KeptInLocalFile() {
-		return "", fmt.Errorf("MASTER_DB_TYPE 是 %s，备份与还原只支持 sqlite", cfg.Type)
+		return "", fmt.Errorf("MASTER_DB_TYPE 是 %s，备份与还原只支持 sqlite（库是本机的一个文件）：用那个数据库自己的备份与还原", cfg.Type)
 	}
 	path, _ := config.ResolveDBPath(cfg.Path)
 	return path, nil
