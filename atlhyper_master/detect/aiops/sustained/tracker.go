@@ -121,7 +121,7 @@ func (c *clusterTrack) collect(r Round) {
 	seen := map[string]bool{}
 	c.hours.operations.nextRound(r.At)
 	if !r.ServicesStale {
-		c.noteOperations(r.OTel)
+		c.noteOperations(r.OTel, r.At.Add(-r.Shift))
 		c.noteEntries(r)
 		c.newest = time.Time{}
 		upTo, before := r.OTel.APMServicesAt.Add(r.Shift), c.minuteCover

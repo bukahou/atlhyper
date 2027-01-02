@@ -23,6 +23,14 @@ type logsWindow struct {
 	To   time.Time `json:"to"`
 }
 
+// fieldsOrEmpty 一条日志的字段；站点给的是 null 时换成空的，写进响应是 {}（规格里这两项一定有）
+func fieldsOrEmpty(fields map[string]string) map[string]string {
+	if fields == nil {
+		return map[string]string{}
+	}
+	return fields
+}
+
 // pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 logmodel.DefaultWindow）换成「now 往前多久 → now」；
 // 按链路查、不带时间窗时不加时间条件（返回 nil）
 func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {

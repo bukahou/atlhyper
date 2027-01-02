@@ -10,7 +10,7 @@ import (
 )
 
 // abnormalMetrics 引擎按基线判出的这个服务的异常（分数高的在前），值换成显示单位：
-// 比例（0–1）的错误率换成百分比；*_latency 为毫秒；rps / request_rate 为每秒请求；其余为个数
+// 比例（0–1）的错误率换成百分比；*_latency 为毫秒；apm_rps 为每秒请求；其余为个数
 func abnormalMetrics(b *aiops.EntityBaseline) []model.ServiceAbnormalMetric {
 	out := []model.ServiceAbnormalMetric{}
 	if b == nil {
@@ -89,7 +89,7 @@ func metricUnit(name string) (unit string, scale float64) {
 		return "pct", 1 // 入口的错误率已是 0–100
 	case strings.Contains(name, "latency"):
 		return "ms", 1
-	case name == "apm_rps" || name == "request_rate":
+	case name == "apm_rps":
 		return "rps", 1
 	case strings.HasSuffix(name, "_bytes"):
 		return "bytes", 1

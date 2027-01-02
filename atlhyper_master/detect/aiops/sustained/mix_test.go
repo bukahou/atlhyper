@@ -215,7 +215,7 @@ func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 	c, now := &clusterTrack{hours: newHourStore("east", m)}, simEpoch.Add(simStart+10*time.Hour)
 	tr := &track{key: keyOf("app-1"), ring: ring{{at: now, n: 10000}}}
 	c.hours.operations.left = 100
-	c.noteOperations(otel)
+	c.noteOperations(otel, now)
 	held := func() uint64 {
 		var stats runtime.MemStats
 		runtime.GC()
@@ -227,9 +227,27 @@ func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 	kept := float64(held()-before) / (1 << 20) // 读过的几个小时留着占多少
 	defer func() { b.ReportMetric(kept, "MiB-kept") }()
 	for b.Loop() {
-		c.noteOperations(otel)
+		c.noteOperations(otel, now)
 		if c.mixOf(tr, now, now) == nil {
 			b.Fatal("没算出来")
+		}
+	}
+}
+
+// 各接口的统计一直查不到、沿用着上一份：几分钟内照用；再久的说的是出事之前的占比，当成不知道由哪些接口组成
+func TestNoteOperations_ReusedTooLong(t *testing.T) {
+	now, key := simEpoch.Add(simStart+10*time.Hour), keyOf("app-0")
+	for reused, want := range map[time.Duration]bool{0: true, 5 * time.Minute: true, 6 * time.Minute: false} {
+		otel := &cluster.OTelSnapshot{APMOperations: []apm.OperationStats{{ServiceName: "app-0", Namespace: "shop", Environment: "prod", OperationName: "GET /items/0", SpanCount: 100, P50Ms: 40, P95Ms: 90, P99Ms: 130}}}
+		if reused > 0 {
+			otel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalAPMOperations, LastSuccessAt: now.Add(-reused)}}
+		}
+		c := &clusterTrack{hours: newHourStore("east", &manyOperations{services: 1, each: 1, row: latencyAround(40, 0.5, 100)}),
+			tracks: map[string]*track{key: {key: key, ring: ring{{at: now, n: 100}}}}}
+		c.hours.operations.left = 100
+		c.noteOperations(otel, now)
+		if got := c.mixAt(key, now, now) != nil; got != want {
+			t.Errorf("沿用 %s：知道由哪些接口组成 = %v，应为 %v", reused, got, want)
 		}
 	}
 }

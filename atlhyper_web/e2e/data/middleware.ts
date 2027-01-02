@@ -133,13 +133,13 @@ export const withoutAddresses = (list: Schemas["MiddlewareList"]): Schemas["Midd
 });
 
 type Curve = Schemas["MiddlewareHistory"]["curves"][number];
-const curve = (pod: string, role: string, key: string, base: number, swing: number): Curve => {
+const curve = (pod: string, role: string, key: string, base: number, swing: number, quiet = false): Curve => {
   const values = wave(60, base, swing);
-  return { pod, role, key, points: timeline(60, MINUTE, (i) => Math.max(values[i], 0)).map((p) => ({ timestamp: p.at, value: p.value })) };
+  return { pod, role, key, quiet, points: timeline(60, MINUTE, (i) => Math.max(values[i], 0)).map((p) => ({ timestamp: p.at, value: p.value })) };
 };
 const curvesOf: Record<string, Curve[]> = {
   [CACHE]: [
-    ...["cache-0", "cache-1", "cache-2"].flatMap((pod, i) => [curve(pod, "redis", "memory", (1.66 - i * 0.2) * GIB, 0.05 * GIB), curve(pod, "redis", "connections", 214 / (1 + i * 20), 4), curve(pod, "redis", "commands", 840 / (1 + i), 60), curve(pod, "redis", "evicted", 0, 0)]),
+    ...["cache-0", "cache-1", "cache-2"].flatMap((pod, i) => [curve(pod, "redis", "memory", (1.66 - i * 0.2) * GIB, 0.05 * GIB), curve(pod, "redis", "connections", 214 / (1 + i * 20), 4), curve(pod, "redis", "commands", 840 / (1 + i), 60), curve(pod, "redis", "evicted", 0, 0, true)]),
     curve("cache-0", "redis", "hitPct", 91, 2),
   ],
   [stock.id]: ["stock-db-0", "stock-db-1"].flatMap((pod, i) => [curve(pod, "mysql", "connections", 41 - i * 37, 2), curve(pod, "mysql", "queries", 230 - i * 218, 9), curve(pod, "mysql", "buffer", 127 * MIB, 0)]),

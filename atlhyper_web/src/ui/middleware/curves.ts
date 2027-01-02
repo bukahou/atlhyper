@@ -1,4 +1,4 @@
-/** 一套的曲线 → 每张图画哪几条（纯函数）：一样一张，几种角色各有的（TiDB 的内存）一种角色一张；一条是一个实例，先后照后端给的（主在前） */
+/** 一套的曲线 → 每张图画哪几条（纯函数）：一样一张，几种角色各有的（TiDB 的内存）一种角色一张；一条是一个实例，先后照后端给的（主在前）；一直是 0、不占一张图的由后端标（quiet） */
 import type { MiddlewareHistory } from "@/api/middleware";
 import { toPoints } from "@/ui/infra/chart-series";
 import type { AreaLayer } from "@/ui/charts/AreaChart";
@@ -14,8 +14,6 @@ export interface CurveChart {
 
 /** 页面上的先后 */
 const ORDER = ["storage", "memory", "connections", "commands", "queries", "commits", "hitPct", "avgMs", "failedPct", "size", "buffer", "evicted"];
-/** 一直是 0 就不占一张图的：没有失败、没有淘汰 */
-const QUIET = ["failedPct", "evicted"];
 const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 /** 颜色一共七种，实例更多时从头再用 */
@@ -31,7 +29,7 @@ export function curveCharts(curves: Curve[]): { charts: CurveChart[]; quiet: str
     groups.set(id, group);
   }
   const all = [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key));
-  const still = (g: { key: string; list: Curve[] }) => QUIET.includes(g.key) && g.list.every((c) => c.points.every((p) => p.value === 0));
+  const still = (g: { list: Curve[] }) => g.list.every((c) => c.quiet);
   return {
     charts: all.filter((g) => !still(g)).map((g) => ({
       key: g.key,

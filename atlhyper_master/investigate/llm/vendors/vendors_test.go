@@ -4,7 +4,9 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"unicode"
 
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/store/database"
@@ -12,12 +14,15 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 )
 
-// 每家的说明都写全了；照下拉里的先后排，默认选中的只有一家、而且新建时可选
+// 每家的说明都写全了，名字不带哪一种语言的说明（页面按语言写）；照下拉里的先后排，默认选中的只有一家、而且新建时可选
 func TestVendors_Described(t *testing.T) {
 	preselected, places := []string{}, map[int]string{}
 	for _, v := range llm.Vendors() {
 		if v.Name == "" || v.Order == 0 || !slices.Contains([]llm.KeyRequirement{llm.KeyRequired, llm.KeyClusterIdentity, llm.KeySelfHosted}, v.KeyRequirement) {
 			t.Errorf("%s 的说明没写全：%+v", v.ID, v)
+		}
+		if strings.ContainsFunc(v.Name, func(r rune) bool { return r > unicode.MaxASCII }) {
+			t.Errorf("%s 的显示名 %q 带着某一种语言的字，别的语言的界面会照原样显示", v.ID, v.Name)
 		}
 		if other := places[v.Order]; other != "" {
 			t.Errorf("%s 与 %s 都排第 %d", v.ID, other, v.Order)

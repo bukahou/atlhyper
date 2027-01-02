@@ -124,6 +124,11 @@ station:
     # A normal restart loses nothing; when ClickHouse is killed or the node loses power, this much is lost.
     # Not used with an external ClickHouse, whose tables are not changed.
     holdInMemory: 60s
+    # Further ClickHouse configuration in XML, e.g. what a newer image needs: server settings (config.d) and the settings of users and
+    # profiles (users.d), each a whole <clickhouse> document. Read after the chart's own, the same setting here wins. ClickHouse ignores
+    # settings it does not know in the first, and refuses to start with unknown ones in profiles and merge_tree. Not for an external ClickHouse.
+    extraServerConfig: ""
+    extraUsersConfig: ""
     persistence:
       # Can be increased later when the StorageClass allows it; Kubernetes refuses to shrink a volume.
       size: 20Gi

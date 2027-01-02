@@ -76,6 +76,13 @@ spec:
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/docker_related_config.xml, subPath: listen.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+            {{- /* 用户另加的。同一个目录里按文件名的次序合并，后面的为准：叫 extra.xml 才排在 atlhyper.xml 后面 */}}
+            {{- if .Values.station.clickhouse.extraServerConfig }}
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/extra.xml, subPath: extra-server.xml, readOnly: true }
+            {{- end }}
+            {{- if .Values.station.clickhouse.extraUsersConfig }}
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/extra.xml, subPath: extra-users.xml, readOnly: true }
+            {{- end }}
             - { name: clickhouse-config, mountPath: /atlhyper/before-stop.sh, subPath: before-stop.sh, readOnly: true }
             - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }
           lifecycle:

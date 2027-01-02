@@ -47,7 +47,7 @@ export function ProviderModal({ editing, list, onClose }: { editing: AIProvider 
       {options.length > 0 && (
         <Field label={k.which}>
           <select className="input" value={draft.keyId ?? NEW_KEY} onChange={(e) => setDraft(withKeyChanged(draft, { keyId: e.target.value === NEW_KEY ? null : Number(e.target.value) }, keys, models))}>
-            {options.map((key) => <option key={key.id} value={key.id}>{keyLabel(key, models, { set: "", ...k.state })}</option>)}
+            {options.map((key) => <option key={key.id} value={key.id}>{keyLabel(key, models, { ...k, state: { set: "", ...k.state } })}</option>)}
             <option value={NEW_KEY}>{k.newOne}</option>
           </select>
         </Field>

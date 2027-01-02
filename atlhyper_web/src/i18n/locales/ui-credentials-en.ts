@@ -21,6 +21,7 @@ export const credentialsEn: typeof credentialsZh = {
     which: "Key",
     newOne: "Enter a new key",
     vendor: "Provider",
+    vendorSelfHosted: "{name} (self-hosted)",
     name: "Label",
     namePlaceholder: "Optional, for example: company account",
     key: "Key",

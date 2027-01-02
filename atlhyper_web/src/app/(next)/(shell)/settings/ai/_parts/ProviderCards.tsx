@@ -2,6 +2,7 @@
 
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
 import { aiKnownCodeMessage } from "@/lib/ai/ai-error";
+import { vendorName } from "@/lib/ai/ai-key-form";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { compactNumber, grouped } from "@/lib/format/number";
@@ -17,7 +18,6 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
   const a = t.ui.ai;
   const now = useNow(60_000);
   if (providers.length === 0) return <section className="card"><div className="empty">{a.empty}</div></section>;
-  const vendorName = (vendor: string) => models.find((m) => m.provider === vendor)?.name ?? vendor;
   return (
     <div className="prov">
       {providers.map((p) => {
@@ -35,7 +35,7 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
               </span>
             </div>
             <p className="sm">
-              {vendorName(p.provider)} · <span className="mono">{p.model}</span>
+              {vendorName(models, p.provider, t.ui.credentials.keys.vendorSelfHosted)} · <span className="mono">{p.model}</span>
             </p>
             <p className={p.keyState === "unreadable" || p.keyState === "needed" ? "sm t-warn" : "sm mut2"}>
               <Icon name="key" /> {p.keyState === "set" ? <span className="mono">{p.apiKeyMasked}</span> : t.ui.credentials.keys.state[p.keyState]}

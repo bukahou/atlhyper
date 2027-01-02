@@ -47,7 +47,7 @@
     },
     {
       "provider": "ollama",
-      "name": "Ollama (本地部署)",
+      "name": "Ollama",
       "models": [
         "qwen2.5:14b",
         "qwen2.5:7b",

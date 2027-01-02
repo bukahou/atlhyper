@@ -299,7 +299,7 @@
         "llama3.1:8b",
         "deepseek-r1:14b"
       ],
-      "name": "Ollama (本地部署)",
+      "name": "Ollama",
       "provider": "ollama"
     },
     {

@@ -14,7 +14,7 @@ import (
 type Vendor struct {
 	// ID 库里、接口里写的名字；规格的枚举里要有它
 	ID string
-	// Name 页面上的显示名
+	// Name 页面上的显示名，不分语言；自己部署的（KeySelfHosted）由页面按界面的语言在后面写明
 	Name string
 	// Order 下拉里的先后，小的在前
 	Order int

@@ -12,6 +12,16 @@
 {{- if not (or .Values.station.clickhouse.enabled .Values.station.clickhouse.externalPassword .Values.secrets.existingSecret) }}
 {{- fail "station.clickhouse.externalPassword is required with station.clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
 {{- end }}
+{{- range $key := list "extraServerConfig" "extraUsersConfig" }}
+{{- with get $.Values.station.clickhouse $key }}
+{{- if not $.Values.station.clickhouse.enabled }}
+{{- fail (printf "station.clickhouse.%s is set while station.clickhouse.enabled is false: the chart does not configure an external ClickHouse" $key) }}
+{{- end }}
+{{- if not (and (hasPrefix "<clickhouse>" (trim .)) (hasSuffix "</clickhouse>" (trim .))) }}
+{{- fail (printf "station.clickhouse.%s must be a whole document, from <clickhouse> to </clickhouse>: ClickHouse does not start with anything else" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if and .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}
 {{- fail "agent.nodeExporter.existingAddress is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
 {{- end }}

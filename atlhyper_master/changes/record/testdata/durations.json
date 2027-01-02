@@ -1,0 +1,22 @@
+[
+  { "seconds": 0, "text": "0 秒" },
+  { "seconds": 45, "text": "45 秒" },
+  { "seconds": 59, "text": "59 秒" },
+  { "seconds": 60, "text": "1 分钟" },
+  { "seconds": 89, "text": "1 分钟" },
+  { "seconds": 90, "text": "2 分钟" },
+  { "seconds": 600, "text": "10 分钟" },
+  { "seconds": 3569, "text": "59 分钟" },
+  { "seconds": 3570, "text": "1 小时" },
+  { "seconds": 3600, "text": "1 小时" },
+  { "seconds": 3659, "text": "1 小时" },
+  { "seconds": 3660, "text": "1 小时 1 分钟" },
+  { "seconds": 7199, "text": "1 小时 59 分钟" },
+  { "seconds": 7200, "text": "2 小时" },
+  { "seconds": 9600, "text": "2 小时 40 分钟" },
+  { "seconds": 86399, "text": "23 小时 59 分钟" },
+  { "seconds": 86400, "text": "1 天" },
+  { "seconds": 89999, "text": "1 天" },
+  { "seconds": 90000, "text": "1 天 1 小时" },
+  { "seconds": 183600, "text": "2 天 3 小时" }
+]

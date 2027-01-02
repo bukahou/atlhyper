@@ -148,7 +148,7 @@ export const mockProviderList: ProviderListResponse = {
     },
     {
       provider: "ollama",
-      name: "Ollama (本地部署)",
+      name: "Ollama",
       keyRequirement: "selfHosted",
       creatable: true,
       models: ["qwen2.5:14b", "qwen2.5:7b", "qwen2.5:32b", "llama3.1:8b", "deepseek-r1:14b"],

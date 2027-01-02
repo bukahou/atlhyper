@@ -1,6 +1,7 @@
 package record
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,10 +36,23 @@ func TestPhrases_SameAsChangeList(t *testing.T) {
 			assertPair(t, m.where, changeBlock, key, text)
 		}
 	}
-	// 用时：页面与事件页同一份说法（小时后面还接分钟，这里只写整小时），单位的写法一样
-	duration := strings.ReplaceAll(between(t, readLocale(t, filepath.Join(locales, "ui-incidents-zh.ts")), "\n  duration: {", "},\n"), "{h}", "{n}")
-	for key, unit := range map[string]string{"durationS": "s", "durationM": "m", "durationH": "hOnly"} {
-		assertPair(t, "duration", duration, unit, durationText[key])
+	duration := between(t, readLocale(t, filepath.Join(locales, "ui-incidents-zh.ts")), "\n  duration: {", "},\n")
+	for unit, text := range durationText {
+		assertPair(t, "duration", duration, unit, text)
+	}
+	// 用时的规则（到几秒进位、到多久换单位、零头写不写）：同一张表两边各核一遍，
+	// 页面那一边在 atlhyper_web/src/ui/resources/change-text.test.ts
+	var spans []struct {
+		Seconds int64  `json:"seconds"`
+		Text    string `json:"text"`
+	}
+	if err := json.Unmarshal([]byte(readLocale(t, filepath.Join("testdata", "durations.json"))), &spans); err != nil || len(spans) == 0 {
+		t.Fatalf("读用时的对照表: %v（%d 条）", err, len(spans))
+	}
+	for _, s := range spans {
+		if got := durationWords(&s.Seconds); got != s.Text {
+			t.Errorf("用时 %d 秒写成 %q，页面写 %q", s.Seconds, got, s.Text)
+		}
 	}
 	assertPair(t, "", resources, "none", noneText)
 
@@ -57,7 +71,7 @@ func TestDescribe(t *testing.T) {
 		{KindRollout, `{}`, "发布", []string{"镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）"}},
 		{KindRollout, `{"resourcesChanged":true,"restarted":true,"envChanged":true,"images":[{"container":"web","from":"a","to":"b"}]}`,
 			"发布", []string{"滚动重启", "web 的镜像从 a 换成 b", "改了资源申请或上限", "改了环境变量（个数没变）"}},
-		{KindRollout, `{"resourcesChanged":true,"sidecars":["store","proxy","store"]}`, "发布", []string{"改了资源申请或上限", "改到了 sidecar：proxy、store"}},
+		{KindRollout, `{"resourcesChanged":true,"sidecars":["proxy","store"]}`, "发布", []string{"改了资源申请或上限", "改到了 sidecar：proxy、store"}},
 		{KindRollout, `{"envCount":{"from":3,"to":4}}`, "发布", []string{"环境变量从 3 个变成 4 个"}},
 		{KindScale, `{"replicas":{"from":1,"to":2}}`, "副本数从 1 调到 2", nil},
 		{KindScale, `{}`, "发布", nil},

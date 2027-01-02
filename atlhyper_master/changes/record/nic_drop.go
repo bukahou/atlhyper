@@ -158,7 +158,7 @@ func describeNICDrop(d describedDetail) []string {
 	case d.SpanSeconds != nil:
 		phrase = "nicDropsSpan"
 	}
-	sub := []string{fill(phrases[phrase], "nic", d.NIC, "times", itoa(d.Times), "span", jobDuration(d.SpanSeconds))}
+	sub := []string{fill(phrases[phrase], "nic", d.NIC, "times", itoa(d.Times), "span", durationWords(d.SpanSeconds))}
 	if d.Down {
 		sub = append(sub, phrases["nicStillDown"])
 	}

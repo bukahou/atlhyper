@@ -2,8 +2,6 @@ package record
 
 import (
 	"encoding/json"
-	"math"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -121,9 +119,6 @@ var commandActionText = map[string]string{
 	command.ActionUncordon:     "解封节点",
 }
 
-// durationText Job 用了多久
-var durationText = map[string]string{"durationS": "{n} 秒", "durationM": "{n} 分钟", "durationH": "{n} 小时"}
-
 // noneText 没有值
 const noneText = "—"
 
@@ -215,7 +210,7 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 			sub = append(sub, textOr(partText, p))
 		}
 		if len(d.Sidecars) > 0 {
-			sub = append(sub, fill(phrases["sidecars"], "names", strings.Join(slices.Compact(slices.Sorted(slices.Values(d.Sidecars))), "、")))
+			sub = append(sub, fill(phrases["sidecars"], "names", strings.Join(d.Sidecars, "、")))
 		}
 		if len(sub) == 0 {
 			sub = append(sub, phrases["otherSettings"])
@@ -231,7 +226,7 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 	case KindJobFinished:
 		title = phrases[KindJobFinished]
 		if d.Result != "" {
-			sub = append(sub, textOr(jobResultText, d.Result)+" · "+jobDuration(d.DurationSeconds))
+			sub = append(sub, textOr(jobResultText, d.Result)+" · "+durationWords(d.DurationSeconds))
 		}
 	case KindCronJobStarted:
 		title = fill(phrases[KindCronJobStarted], "job", d.Job)
@@ -295,22 +290,6 @@ func scalePhrase(by string) string {
 		return "scaleHpa"
 	}
 	return KindScale
-}
-
-// jobDuration 秒数 → 「45 秒 / 3 分钟 / 2 小时」；没有时写「—」
-func jobDuration(seconds *int64) string {
-	if seconds == nil {
-		return noneText
-	}
-	sec := *seconds
-	switch {
-	case sec < 120:
-		return fill(durationText["durationS"], "n", itoa(sec))
-	case sec < 7200:
-		return fill(durationText["durationM"], "n", itoa(int64(math.Round(float64(sec)/60))))
-	default:
-		return fill(durationText["durationH"], "n", itoa(int64(math.Round(float64(sec)/3600))))
-	}
 }
 
 // fill 把 {名字} 换成值；pairs 是 名字, 值, 名字, 值……

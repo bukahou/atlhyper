@@ -21,6 +21,8 @@ export const credentialsZh = {
     which: "用哪把密钥",
     newOne: "填一把新的",
     vendor: "厂商",
+    // 厂商自己部署的（后端给 keyRequirement = selfHosted），写在名字后面
+    vendorSelfHosted: "{name} (本地部署)",
     name: "备注名",
     namePlaceholder: "可以不填，比如：公司账号",
     key: "密钥",

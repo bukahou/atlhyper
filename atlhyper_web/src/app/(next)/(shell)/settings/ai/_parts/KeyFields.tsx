@@ -3,7 +3,7 @@
 /** 填一把密钥的几项：厂商、密钥、接口地址（加密钥、改密钥、接入模型时填新的都用它） */
 import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { keyRequirementOf, vendorOptions, type KeyDraft } from "@/lib/ai/ai-key-form";
+import { keyRequirementOf, vendorName, vendorOptions, type KeyDraft } from "@/lib/ai/ai-key-form";
 import { fill } from "@/lib/format/template";
 import { Field } from "@/ui/primitives/layout";
 
@@ -24,7 +24,7 @@ export function KeyFields({ draft, editing, models, onChange }: { draft: KeyDraf
             if (picked) onChange({ ...draft, provider: picked.provider });
           }}
         >
-          {vendorOptions(models, editing?.provider ?? null).map((v) => <option key={v.provider} value={v.provider}>{v.name}</option>)}
+          {vendorOptions(models, editing?.provider ?? null).map((v) => <option key={v.provider} value={v.provider}>{vendorName(models, v.provider, k.vendorSelfHosted)}</option>)}
         </select>
       </Field>
       <Field label={k.key} hint={hint}>

@@ -100,7 +100,9 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range page.Logs {
-		page.Logs[i].Request = logmodel.RequestOf(page.Logs[i].Attributes)
+		e := &page.Logs[i]
+		e.Attributes, e.Resource = fieldsOrEmpty(e.Attributes), fieldsOrEmpty(e.Resource)
+		e.Request = logmodel.RequestOf(e.Attributes)
 	}
 	page.Window, page.MaxRows = window, command.MaxLogRows
 	if next := params.Offset + len(page.Logs); len(page.Logs) > 0 && int64(next) < page.Total && next < command.MaxLogRows {

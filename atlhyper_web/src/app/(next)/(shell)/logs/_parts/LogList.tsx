@@ -33,7 +33,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   const { t } = useI18n();
   const s = t.ui.logs;
   const times = rowTimes(e.timestamp);
-  const attrs = Object.entries(e.attributes ?? {});
+  const attrs = Object.entries(e.attributes);
   return (
     <>
       <button type="button" className={`logrow lv-${e.level}${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
