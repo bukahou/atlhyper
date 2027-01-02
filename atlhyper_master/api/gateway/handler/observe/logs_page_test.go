@@ -146,3 +146,14 @@ func TestLogsQuery_ContainerNeedsPodLogs(t *testing.T) {
 		t.Errorf("看得到容器日志的人：%d %v", rec.Code, got)
 	}
 }
+
+// 站点给的字段是 null（或没带）时给页面空对象：规格写的是一定有，页面不再另外兜底
+func TestLogsQuery_EmptyFieldsNotNull(t *testing.T) {
+	var got map[string]any
+	rec, _ := postLogs(t, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1","since":"1h"}`)
+	for _, want := range []string{`"attributes":{}`, `"resource":{}`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("应有 %s：%s", want, rec.Body)
+		}
+	}
+}
