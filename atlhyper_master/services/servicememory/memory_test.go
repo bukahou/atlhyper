@@ -214,8 +214,35 @@ func TestFlush_LeavesOutTooLongServiceName(t *testing.T) {
 	if got := strings.Count(lines.String(), `"length":256`); got != 2 {
 		t.Errorf("两张表各提醒一次，写明长度：有 %d 条\n%s", got, lines.String())
 	}
-	if !strings.Contains(lines.String(), `"startsWith":"`+tooLong[:nameShown]+`"`) {
+	if !strings.Contains(lines.String(), `"startsWith":"`+tooLong[:40]+`"`) {
 		t.Error("提醒里只写名字开头的一小段")
+	}
+}
+
+// 环境名、命名空间也是库里的键，也由应用自己报：太长的同样只少那一条
+func TestFlush_LeavesOutOtherTooLongNames(t *testing.T) {
+	r := openRepo(t)
+	m, ctx := newTestMemory(r), context.Background()
+	longEnvironment, longNamespace := strings.Repeat("e", apm.MaxEnvironmentNameLen+1), strings.Repeat("n", apm.MaxServiceNameLen+1)
+	m.EnrichSnapshot("c1", snapWith([]string{"gateway"}, row("gateway-dev", "gateway", t0)))
+	stored := m.entries[rowKey{"c1", "shop", "gateway-dev", ""}]
+	if stored == nil {
+		t.Fatalf("没有认出来：%+v", m.entries)
+	}
+	for _, key := range []rowKey{{"c1", "shop", "gateway-dev", longEnvironment}, {"c1", longNamespace, "gateway-dev", ""}} {
+		other := *stored
+		m.entries[key] = &other
+	}
+	m.envs[envKey{"c1", "shop", "orders", "shop-dev"}] = envSeen{env: longEnvironment, lastSeen: t0}
+	m.envs[envKey{"c1", "shop", "stock", "shop-dev"}] = envSeen{env: "dev", lastSeen: t0}
+	if err := m.flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := r.ListAll(ctx); err != nil || len(rows) != 1 || rows[0].Environment != "" || rows[0].Namespace != "shop" {
+		t.Errorf("应只存下不长的那一条：%d 条（%v）", len(rows), err)
+	}
+	if envs, err := r.ListKnownEnvs(ctx); err != nil || len(envs) != 1 || envs[0].Service != "stock" {
+		t.Errorf("见过的环境应只存下不长的那一条：%d 条（%v）", len(envs), err)
 	}
 }
 

@@ -458,7 +458,7 @@ CREATE TABLE IF NOT EXISTS clusters (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS code_registrations (
-  namespace VARCHAR(253) NOT NULL,
+  namespace VARCHAR(255) NOT NULL,
   service VARCHAR(255) NOT NULL,
   environment VARCHAR(128),
   repo LONGTEXT NOT NULL,
@@ -618,7 +618,7 @@ CREATE TABLE IF NOT EXISTS incident_postmortems (
 
 CREATE TABLE IF NOT EXISTS known_service_envs (
   cluster_id VARCHAR(128) NOT NULL,
-  namespace VARCHAR(253) NOT NULL,
+  namespace VARCHAR(255) NOT NULL,
   service VARCHAR(255) NOT NULL,
   k8s_namespace VARCHAR(63) NOT NULL,
   environment LONGTEXT NOT NULL,
@@ -913,7 +913,7 @@ CREATE TABLE IF NOT EXISTS slo_targets (
 
 CREATE TABLE IF NOT EXISTS traced_service_workloads (
   cluster_id VARCHAR(128) NOT NULL,
-  namespace VARCHAR(253) NOT NULL,
+  namespace VARCHAR(255) NOT NULL,
   service VARCHAR(255) NOT NULL,
   environment VARCHAR(128) NOT NULL DEFAULT '',
   k8s_namespace VARCHAR(63) NOT NULL DEFAULT '',

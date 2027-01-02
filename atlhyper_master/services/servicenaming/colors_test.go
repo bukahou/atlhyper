@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 )
@@ -120,6 +122,28 @@ func TestColors_WritesOnlyWhenSomethingChanged(t *testing.T) {
 	}
 	if store.writes != 1 {
 		t.Errorf("五份一样的快照写了 %d 次库，want 1", store.writes)
+	}
+}
+
+// 应用、服务的名字由应用自己报，可以任意长：太长的那一个不存、留一条提醒，同一批别的照存；它在内存里照样有颜色
+func TestColors_TooLongNamesAreNotStored(t *testing.T) {
+	_, logs := loggertest.CaptureExport(t)
+	now := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	store := newFakeStore()
+	c := started(t, store, &now)
+	longest, tooLong := strings.Repeat("a", apm.MaxServiceNameLen), strings.Repeat("b", apm.MaxServiceNameLen+1)
+	for range 3 {
+		c.EnrichSnapshot("c1", shopSnap("gateway", longest, tooLong))
+		now = now.Add(time.Hour)
+	}
+	if _, kept := store.rows[[3]string{"c1", "shop", tooLong}]; kept || len(store.rows) != 2 {
+		t.Errorf("应只存下不长的两个：存了 %d 个", len(store.rows))
+	}
+	if colorOf(c, tooLong) == colorOf(c, "gateway") {
+		t.Error("太长的那一个在内存里也要有自己的颜色")
+	}
+	if got := strings.Count(logs.String(), "length=256"); got != 1 {
+		t.Errorf("应提醒一次，写明长度：有 %d 条\n%s", got, logs.String())
 	}
 }
 

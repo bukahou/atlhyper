@@ -3,9 +3,9 @@ package servicememory
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/apm"
 )
@@ -95,7 +95,9 @@ func (m *memory) flush(ctx context.Context) error {
 	envUpserts := m.knownEnvsToWrite()
 	m.mu.Unlock()
 
-	if err := m.repo.UpsertKnownEnvs(ctx, storable(envUpserts, func(k database.KnownServiceEnv) (string, string) { return k.ClusterID, k.Service })); err != nil {
+	if err := m.repo.UpsertKnownEnvs(ctx, servicenaming.Storable(envUpserts, notStored, func(k database.KnownServiceEnv) servicenaming.Names {
+		return servicenaming.Names{Cluster: k.ClusterID, Namespace: k.Namespace, Service: k.Service, Environment: k.Environment}
+	})); err != nil {
 		return fmt.Errorf("写见过的服务环境 %d 行: %w", len(envUpserts), err)
 	}
 	m.mu.Lock()
@@ -111,7 +113,9 @@ func (m *memory) flush(ctx context.Context) error {
 	}
 	m.mu.Unlock()
 
-	if err := m.repo.Upsert(ctx, storable(upserts, func(w database.TracedServiceWorkload) (string, string) { return w.ClusterID, w.Service })); err != nil {
+	if err := m.repo.Upsert(ctx, servicenaming.Storable(upserts, notStored, func(w database.TracedServiceWorkload) servicenaming.Names {
+		return servicenaming.Names{Cluster: w.ClusterID, Namespace: w.Namespace, Service: w.Service, Environment: w.Environment}
+	})); err != nil {
 		return fmt.Errorf("写 %d 行: %w", len(upserts), err)
 	}
 	m.mu.Lock()
@@ -138,21 +142,5 @@ func (m *memory) flush(ctx context.Context) error {
 	return nil
 }
 
-// nameShown 提醒里写名字开头的多少个字节
-const nameShown = 40
-
-// storable 去掉服务名太长、存不进库的那几条，各留一条提醒：一条存不进，同一批都会退回。
-// 去掉的照样当作写过（隔 persistStep 才再提醒一次）；内存里一直认得，只是重启之后要重新认
-func storable[T any](rows []T, nameOf func(T) (clusterID, service string)) []T {
-	kept := make([]T, 0, len(rows))
-	for _, row := range rows {
-		clusterID, service := nameOf(row)
-		if len(service) <= apm.MaxServiceNameLen {
-			kept = append(kept, row)
-			continue
-		}
-		log.Warn("服务名太长，它与工作负载的对应不存进库，重启之后要重新认", "clusterID", clusterID,
-			"length", len(service), "limit", apm.MaxServiceNameLen, "startsWith", strings.ToValidUTF8(service[:nameShown], ""))
-	}
-	return kept
-}
+// notStored 名字太长时提醒里写的后果
+const notStored = "它与工作负载的对应不存进库，重启之后要重新认"
