@@ -305,7 +305,7 @@ func TestMembers_ResetWhileSigningIn(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
 	id := r.member(aliceUpstream, 1)
-	r.exec(`CREATE TRIGGER reset_now AFTER INSERT ON auth_sessions BEGIN
+	r.exec(`CREATE TRIGGER reset_now AFTER INSERT ON auth_sessions FOR EACH ROW BEGIN
 		DELETE FROM user_identities WHERE user_id = NEW.user_id;
 		UPDATE users SET kind = 'local', registered_at = NULL, internal_id = NULL, upstream = NULL WHERE id = NEW.user_id;
 	END`)
