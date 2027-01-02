@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/api/option"
-
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/investigate/llm/gemini"
 )
@@ -26,7 +24,7 @@ func TestChatStream_ErrorDoesNotLeakAPIKey(t *testing.T) {
 	endpoint := "http://" + listener.Addr().String()
 	listener.Close() // 关掉监听：之后连这个地址会被拒绝
 
-	client, err := gemini.NewGeminiClient(redactTestKey, "gemini-redact", option.WithEndpoint(endpoint))
+	client, err := gemini.NewGeminiClient(redactTestKey, "gemini-redact", endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
