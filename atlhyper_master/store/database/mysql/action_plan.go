@@ -30,8 +30,10 @@ func (d *actionPlanDialect) UpdateFromGuarded(p *database.ActionPlan, from strin
 		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
 	}
 	if guard.PreviousVerified {
-		cond, condArgs := d.PreviousUnverified(p)
-		q, args = q+" AND NOT ("+cond+")", append(args, condArgs...)
+		// 条件同 PreviousUnverified：MySQL 不让直接查正在改的那张表，先取成一张临时的（DISTINCT 让它不被并回外层）
+		q += ` AND NOT EXISTS (SELECT 1 FROM (SELECT DISTINCT id FROM action_plans
+			WHERE cluster_id = ? AND target_key = ? AND needs_verification != '' AND id != ?) unverified)`
+		args = append(args, p.ClusterID, p.TargetKey, p.ID)
 	}
 	return q, args
 }
