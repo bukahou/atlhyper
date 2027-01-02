@@ -2,13 +2,14 @@
 # 在这台机器上起一个空的单机 TiDB 给测试用：只有 tidb-server 一个程序，数据放在内存里，用完连容器一起删。
 # 账号密码是一眼看得出的占位，只给流水线里的这一台用。
 #   tools/realmysql/up-tidb.sh <镜像>
+#   tools/realmysql/up-tidb.sh          换一台空的，还用同一个镜像
 # 起好之后，测试照这两个变量连它（类型名与 MySQL 是同一个）：
 #   ATLHYPER_TEST_DB_TYPE=mysql
 #   ATLHYPER_TEST_DB_DSN='root:test-only-password@tcp(127.0.0.1:4000)/mysql'
 set -euo pipefail
 
-image="$1"
 name=atlhyper-realtidb
+image="${1:-$(docker inspect --format '{{.Config.Image}}' "$name")}"
 password=test-only-password
 status=http://127.0.0.1:10080/status
 

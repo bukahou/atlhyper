@@ -261,7 +261,7 @@ jobs:
       ATLHYPER_TEST_DB_TYPE: mysql
       ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:${{ matrix.kind == 'TiDB' && '4000' || '3306' }})/mysql
       # 换一台空的 TiDB。它的数据都在内存里，删掉的库也不马上腾出来，一台从头用到尾会把这台机器的内存用完、自己没了；MySQL 不用换
-      NEW_TIDB: ${{ matrix.kind == 'TiDB' && 'tools/realmysql/up-tidb.sh docker.io/pingcap/tidb:v8.5.8' || 'true' }}
+      NEW_TIDB: ${{ matrix.kind == 'TiDB' && 'tools/realmysql/up-tidb.sh' || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -275,7 +275,7 @@ jobs:
 
       - name: Start TiDB
         if: ${{ matrix.kind == 'TiDB' }}
-        run: $NEW_TIDB
+        run: tools/realmysql/up-tidb.sh docker.io/pingcap/tidb:v8.5.8
 
       - name: Main database
         run: >-
