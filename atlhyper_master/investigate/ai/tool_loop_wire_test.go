@@ -111,9 +111,6 @@ func TestToolLoop_WireBodiesSameAsRecorded(t *testing.T) {
 		fmt.Fprintf(&b, "===== %s（最后一次请求）\n", c.name)
 		for _, name := range []string{"anthropic", "openai", "gemini", "ollama", "bedrock"} {
 			body := maskNumbers(sentBody(t, clients[name], &bodies, last))
-			if name == "gemini" {
-				body = compactJSON(t, body)
-			}
 			fmt.Fprintf(&b, "%s\n  %s\n", name, withDigest(body))
 		}
 		b.WriteString("\n")
@@ -130,16 +127,6 @@ func TestToolLoop_WireBodiesSameAsRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	reportGoldenDiff(t, string(raw), got)
-}
-
-// compactJSON 去掉键值之间的空白：Gemini 的 SDK 用 protojson 编码，它有意让空白随每次构建变
-func compactJSON(t *testing.T, body string) string {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := json.Compact(&buf, []byte(body)); err != nil {
-		t.Fatal(err)
-	}
-	return buf.String()
 }
 
 // withDigest 请求体原样，后面附全文的摘要；系统提示词很长，换成摘要方便看

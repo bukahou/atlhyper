@@ -3,6 +3,7 @@ package gemini_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/llm"
@@ -21,26 +22,20 @@ func TestContract(t *testing.T) {
 		},
 		Wire:                  geminiWire{},
 		Path:                  "/v1beta/models/gemini-contract:streamGenerateContent",
-		ToolCallIDOnWire:      false, // SDK（generative-ai-go）的 FunctionCall 只有名称与参数，没有 id
+		ToolCallIDOnWire:      false, // functionCall.id 有的型号不给，适配层统一自己编
 		ToolArgsInOnePiece:    "functionCall.args 是完整的 JSON 对象，随一个 GenerateContentResponse 一次给出，不分段",
-		StopReasonIsEndMarker: "候选的 finishReason 是唯一可靠的收尾标志（SDK 读 JSON 数组流时，响应体在 ']' 之前结束也可能当作读完），没有它按未完成",
+		StopReasonIsEndMarker: "候选的 finishReason 是唯一的收尾标志（SSE 流里没有 [DONE] 之类的结尾，响应体提前结束 SDK 也当作读完），没有它按未完成",
 	})
 }
 
-// geminiWire SDK 走 REST：POST {model}:streamGenerateContent?$alt=json;enum-encoding=int，
-// 响应体是逐个写出的 JSON 数组 [resp, resp, …]，枚举按数字。最后一个 resp 的候选带 finishReason 与 usageMetadata。
+// geminiWire POST {model}:streamGenerateContent?alt=sse，每个事件一行 data: <GenerateContentResponse 的 JSON>，
+// 枚举按名字写。最后一个的候选带 finishReason 与 usageMetadata
 type geminiWire struct{}
-
-const finishReasonStop = 1 // FinishReason.STOP
 
 func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 	var frames [][]byte
-	appendElement := func(payload []byte) {
-		separator := []byte(",\r\n")
-		if len(frames) == 0 {
-			separator = []byte("[")
-		}
-		frames = append(frames, append(separator, payload...))
+	event := func(payload []byte) {
+		frames = append(frames, slices.Concat([]byte("data: "), payload, []byte("\r\n\r\n")))
 	}
 	element := func(parts []any, finished bool) {
 		candidate := map[string]any{"content": map[string]any{"role": "model", "parts": parts}, "index": 0}
@@ -48,9 +43,9 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 		if finished {
 			switch reply.Stop {
 			case llmtest.StopByContent:
-				candidate["finishReason"] = finishReasonStop
+				candidate["finishReason"] = "STOP"
 			case llmtest.StopUnrecognized:
-				candidate["finishReason"] = 999 // 没定义过的枚举值
+				candidate["finishReason"] = "NOT_A_KNOWN_REASON"
 			}
 			body["usageMetadata"] = map[string]any{
 				"promptTokenCount":     reply.Usage.InputTokens,
@@ -59,7 +54,7 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 			}
 		}
 		payload, _ := json.Marshal(body)
-		appendElement(payload)
+		event(payload)
 	}
 
 	for _, text := range reply.Texts {
@@ -72,15 +67,14 @@ func (geminiWire) Stream(reply llmtest.Reply) llmtest.Response {
 	}
 	if reply.Finished {
 		if reply.Fault == llmtest.FaultUndecodable {
-			appendElement([]byte(`{"candidates":[`))
+			event([]byte(`{"candidates":[`))
 		}
 		if reply.Fault == llmtest.FaultErrorObject {
-			appendElement([]byte(`{"error":{"code":500,"message":"contract test: interrupted","status":"INTERNAL"}}`))
+			event([]byte(`{"error":{"code":500,"message":"contract test: interrupted","status":"INTERNAL"}}`))
 		}
 		element([]any{map[string]any{"text": ""}}, true)
-		frames = append(frames, []byte("]"))
 	}
-	return llmtest.Response{Header: http.Header{"Content-Type": {"application/json; charset=UTF-8"}}, Frames: frames}
+	return llmtest.Response{Header: http.Header{"Content-Type": {"text/event-stream"}}, Frames: frames}
 }
 
 func (geminiWire) Error(status int) llmtest.Response {

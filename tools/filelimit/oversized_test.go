@@ -30,7 +30,6 @@ var oversized = map[string]int{
 	"atlhyper_master/investigate/ai/tools/workload_lookup.go":   347,
 	"atlhyper_master/investigate/investigation/analysis.go":     333,
 	"atlhyper_master/investigate/llm/anthropic/convert.go":      427,
-	"atlhyper_master/investigate/llm/gemini/client.go":          432,
 	"atlhyper_master/investigate/llm/llmtest/contract.go":       336,
 	"atlhyper_master/investigate/llm/ollama/client.go":          350,
 	"atlhyper_master/investigate/llm/openai/client.go":          446,

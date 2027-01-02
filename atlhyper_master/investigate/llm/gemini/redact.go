@@ -15,9 +15,9 @@ type redactedError struct {
 func (e *redactedError) Error() string { return e.msg }
 func (e *redactedError) Unwrap() error { return e.err }
 
-// redactAPIKey 抹掉错误文字里的 API Key。SDK 的 REST 传输把它放在请求网址的 key 参数里，
-// 传输层错误（连不上、超时、拿到响应前被取消）会带出完整网址，往上交、写日志之前都要先抹掉。
-// 按已知的密钥值替换（含网址转义后的写法），不靠解析网址格式
+// redactAPIKey 抹掉错误文字里的 API Key，往上交、写日志之前都要先过一遍：SDK 把它放在请求头里，
+// 但它报错时会带上响应体（网关可能把收到的密钥写在里面），建客户端失败时会带上整份配置。
+// 按已知的密钥值替换（含网址转义后的写法）
 func redactAPIKey(err error, apiKey string) error {
 	if err == nil || apiKey == "" {
 		return err
