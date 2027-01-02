@@ -91,6 +91,21 @@ func TestProvider_OpenAICompatible(t *testing.T) {
 	m.refused(http.StatusBadRequest, http.MethodPut, keys+"/"+itoa(openAI), `{"provider":"openai-compatible"}`, "baseUrl", "address_required")
 }
 
+// Ollama 没有默认的地址：新建、修改时接口地址必须填。以前存下的没填的照常列出来，下次改的时候补上
+func TestProvider_OllamaNeedsAddress(t *testing.T) {
+	m := newAIModels(t)
+	const keys = "/api/v2/ai/keys"
+	m.refused(http.StatusBadRequest, http.MethodPost, keys, `{"provider":"ollama"}`, "baseUrl", "address_required")
+	old := m.storedKey("ollama", "", "")
+	m.storedModel("机房那台", old)
+	if listed := m.list().Providers; len(listed) != 1 || listed[0].Name != "机房那台" || listed[0].Provider != "ollama" || listed[0].BaseURL != "" {
+		t.Errorf("以前存下的应照常列出来：%+v", listed)
+	}
+	path := keys + "/" + itoa(old)
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"name":"换个名字"}`, "baseUrl", "address_required")
+	m.must(http.StatusOK, http.MethodPut, path, `{"name":"换个名字","baseUrl":"http://ollama.example.com:11434"}`, &AIKeyResponse{})
+}
+
 // 不可新建的厂商：不能加密钥、不能在它们的密钥下再加模型，也不能把别家的模型换过去；已接入的照常能改
 func TestProvider_NotCreatableVendor(t *testing.T) {
 	m := newAIModels(t)
