@@ -61,7 +61,7 @@ func open(cfg database.Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, errBadAddress
 	}
-	db := sql.OpenDB(connector)
+	db := sql.OpenDB(retryingConnector{connector})
 	db.SetMaxOpenConns(maxConnections)
 	db.SetMaxIdleConns(maxConnections)
 	db.SetConnMaxLifetime(connectionLife)
