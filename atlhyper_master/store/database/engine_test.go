@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/databasetest"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	_ "AtlHyper/atlhyper_master/store/database/engines"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -125,5 +126,41 @@ func TestNewDatabase_AddressNotInError(t *testing.T) {
 	}
 	if !strings.Contains(cause.Error(), wrong) { // 对照：驱动给的那条里确实有地址
 		t.Errorf("这条没测到什么：%v", cause)
+	}
+}
+
+// 不由本程序备份的库要升级表结构时，升级之前留一条提醒，写明从第几版升到第几版；新库、已经是最新的不提醒。
+// 本机文件的那种有自动留的备份，不提醒
+func TestNewDatabase_WarnsBeforeUpgradeWithoutBackup(t *testing.T) {
+	const warned = "程序没有备份"
+	path := filepath.Join(t.TempDir(), "master.db")
+	elsewhere := database.Config{Type: databasetest.ElsewhereKind, DSN: databasetest.ElsewhereDSN(path)}
+	open := func(cfg database.Config) (string, int64) {
+		t.Helper()
+		_, local := loggertest.CaptureExport(t)
+		db, err := database.NewDatabase(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		return local.String(), db.SchemaVersion
+	}
+	logs, latest := open(elsewhere)
+	if strings.Contains(logs, warned) {
+		t.Errorf("新库没有要备份的\n%s", logs)
+	}
+	if logs, _ = open(elsewhere); strings.Contains(logs, warned) {
+		t.Errorf("没有要升级的\n%s", logs)
+	}
+	sqlitetest.Downgrade(t, path, latest-2)
+	logs, _ = open(elsewhere)
+	before, _, upgraded := strings.Cut(logs, "已执行表结构迁移")
+	if want := fmt.Sprintf("from=%d to=%d", latest-2, latest); !upgraded || !strings.Contains(before, "level=WARN") || !strings.Contains(before, warned) ||
+		!strings.Contains(before, want) || !strings.Contains(before, "database="+databasetest.ElsewhereName) {
+		t.Errorf("升级之前应提醒没有备份，写明 %s\n%s", want, logs)
+	}
+	sqlitetest.Downgrade(t, path, latest-2)
+	if logs, _ = open(database.Config{Type: "sqlite", Path: path}); strings.Contains(logs, warned) {
+		t.Errorf("本机文件的不在这里提醒\n%s", logs)
 	}
 }

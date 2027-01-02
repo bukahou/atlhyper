@@ -95,6 +95,10 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 
 	// 执行迁移
 	dialect := engine.Dialect()
+	if err := warnNotBackedUp(engine, conn, cfg); err != nil {
+		conn.Close()
+		return nil, err
+	}
 	if err := dialect.Migrate(conn); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
@@ -113,6 +117,26 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 		log.Info("已连接数据库", "type", cfg.Type, "database", engine.DatabaseName(cfg), "schemaVersion", version)
 	}
 	return &DB{Conn: conn, Engine: engine, SchemaVersion: version}, nil
+}
+
+// warnNotBackedUp 已有的库这次要升级表结构、又不由本程序备份的，升级之前留一条提醒
+func warnNotBackedUp(engine Engine, conn *sql.DB, cfg Config) error {
+	if engine.KeptInLocalFile() {
+		return nil
+	}
+	from, err := engine.Dialect().SchemaVersion(conn)
+	if err != nil {
+		return fmt.Errorf("failed to read schema version: %w", err)
+	}
+	to, err := engine.CodeSchemaVersion()
+	if err != nil {
+		return err
+	}
+	if from > 0 && from < to {
+		log.Warn("这一次要升级库的表结构，程序没有备份它：要退回旧版本时，只能用库自己的备份还原到升级之前",
+			"type", cfg.Type, "database", engine.DatabaseName(cfg), "from", from, "to", to)
+	}
+	return nil
 }
 
 // logStorageLocation 启动日志写明库文件的绝对路径、新建还是沿用、所在目录能不能留住数据
