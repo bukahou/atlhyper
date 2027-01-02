@@ -203,7 +203,8 @@ func stuckHeadline(evidence []aiops.IncidentEvidence) *aiops.IncidentEvidence {
 }
 
 // BuildHeadline 结论的素材：主证据取分数最高的一条，发布卡住见 stuckHeadline；
-// 同时有「工作负载不可用」与「原因」类信号时，主证据换成原因、不可用比例作为影响带上。没有证据时为 nil
+// 同时有「工作负载不可用」与「原因」类信号时，主证据换成原因、不可用比例作为影响带上；
+// 分数最高的是警告日志而同时有报错、错误日志时，主证据换成后者。没有证据时为 nil
 func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.IncidentHeadline {
 	if len(evidence) == 0 {
 		return nil
@@ -232,6 +233,14 @@ func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.I
 	if top.Signal == aiops.SignalK8sEvent { // 容器自己的原因（拉不到镜像、起来就退出）比事件的名字（Failed、BackOff）说得清楚
 		for _, e := range evidence {
 			if e.Signal == aiops.SignalContainerCrash && e.Reason != "NotReady" {
+				top = e
+				break
+			}
+		}
+	}
+	if top.Signal == aiops.SignalLogWarnings { // 警告不是出错：同时有报错、错误日志的先说那一种（取分数高的）
+		for _, e := range evidence {
+			if e.Signal == aiops.SignalLogErrors || e.Signal == aiops.SignalAPMErrors {
 				top = e
 				break
 			}

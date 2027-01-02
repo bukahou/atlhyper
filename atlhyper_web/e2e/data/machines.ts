@@ -97,10 +97,10 @@ export const machineApps: Schemas["MachineApps"] = {
 };
 
 export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail"] => ({
-  machine: m, clusterId: "demo", apps: m.name === WITH_DOCKER ? machineApps : { receiver: null, services: [], drops: [], spansPerMinute: 10_000 },
+  machine: m, clusterId: "demo", notes: [], apps: m.name === WITH_DOCKER ? machineApps : { receiver: null, services: [], drops: [], spansPerMinute: 10_000 },
   node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0, agentMemoryBytes: 62 * 1024 ** 2 } : null,
   gauges: m.state === "ok" ? machineGauges("vm") : null,
-  hardware: m.name === "report-vm" ? { checks: 5, issues: [{ nodeName: m.name, part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } : { checks: m.state === "ok" ? 4 : 0, issues: [] },
+  hardware: m.name === "report-vm" ? { checks: 5, issues: [{ nodeName: m.name, part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", probe: "", cpuTempC: null, aboveOthers: null }] } : { checks: m.state === "ok" ? 4 : 0, issues: [] },
   silences: m.state === "silent"
     ? [{ startedAt: m.silentSince!, endedAt: null, seconds: 18 * MINUTE }, { startedAt: ago(3 * DAY), endedAt: ago(3 * DAY - 23 * MINUTE), seconds: 23 * MINUTE }]
     : [],

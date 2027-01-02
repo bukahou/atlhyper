@@ -18,5 +18,8 @@ export const nodeCodesJa = {
   "node.hardware_ok": "ハードウェアの確認はすべて正常です。",
   "node.conntrack": "コネクション追跡テーブルの使用率は {pct}% です。いっぱいになると新しい接続ができなくなります。",
   "node.clock_unsynced": "システムの時計が同期されていません。このノード上のログ・トレースの時刻がずれている可能性があるため、時刻同期（NTP）を確認してください。",
-  "node.oom_killed": "起動してから {count} 個のプロセスがメモリ不足でシステムに終了させられました（コンテナ自身のメモリ上限を超えた場合も含みます）。",
+  "node.oom_killed": "直近 {hours} 時間に {count} 個のプロセスがメモリ不足でシステムに終了させられました（コンテナ自身のメモリ上限を超えた場合も含みます）。",
+  "infra.cpu_probe": "このマシンの CPU 内蔵センサーは {celsius} °C です。",
+  "infra.conntrack": "{count} 台のノードでコネクション追跡テーブルの空きが残りわずかです。最も多いのは {node} の {pct}% です。",
+  "infra.clock_unsynced": "{count} 台のノードでシステムの時計が同期されていません（{node} など）。",
 };

@@ -115,6 +115,8 @@ type NodeMemory struct {
 	// OOMKillTotal 内核 OOM 杀进程的累计次数。USE 里内存的「错误」项 ——
 	// 使用率回落后现场就没了，只有这个计数留得住痕迹。
 	OOMKillTotal int64 `json:"oomKillTotal"`
+	// OOMKillsRecent 最近 24 小时里新增的；没有采样、没查到、旧版 Station 为 nil（不知道，⛔ 不当成没有）
+	OOMKillsRecent *OOMKills `json:"oomKillsRecent,omitempty"`
 }
 
 type NodeDisk struct {
@@ -168,9 +170,12 @@ type TempSensor struct {
 	Chip     string  `json:"chip"`
 	ChipName string  `json:"chipName,omitempty"` // node_hwmon_chip_names 的可读名（coretemp / nvme / rp1_adc ...）
 	Sensor   string  `json:"sensor"`
+	Label    string  `json:"label,omitempty"` // 探头自己标的名字（node_hwmon_sensor_label，如 CPU Temperature）；没标为空
 	CurrentC float64 `json:"currentC"`
 	MaxC     float64 `json:"maxC"`
 	CritC    float64 `json:"critC"`
+	// AvgC 最近十分钟的平均，判高不高用它；采样太少、旧版 Station 为 nil（不判）
+	AvgC *float64 `json:"avgC,omitempty"`
 }
 
 type NodePSI struct {

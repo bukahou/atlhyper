@@ -20,10 +20,10 @@ beforeEach(() => void (t = zh));
 
 describe("节点结论里的三样", () => {
   it("后端给了哪一样就写哪一样", () => {
-    const said = line("node.conntrack", { pct: 92.4 }, [{ code: "node.clock_unsynced", params: {} }, { code: "node.oom_killed", params: { count: 3 } }]);
+    const said = line("node.conntrack", { pct: 92.4 }, [{ code: "node.clock_unsynced", params: {} }, { code: "node.oom_killed", params: { count: 3, hours: 24 } }]);
     expect(said).toContain("连接跟踪表用到 92.4%");
     expect(said).toContain("系统时钟没有在对时");
-    expect(said).toContain("开机以来有 3 个进程因为内存不够被系统终止");
+    expect(said).toContain("最近 24 小时有 3 个进程因为内存不够被系统终止");
   });
 
   it("都正常时一样都不提", () => {
@@ -36,7 +36,7 @@ describe("节点结论里的三样", () => {
     expect(line("node.conntrack", { pct: 92.4 })).toContain("92.4%");
     expect(line("node.clock_unsynced", {})).toContain("NTP");
     t = en;
-    expect(line("node.oom_killed", { count: 1 })).toContain("killed 1 process for");
-    expect(line("node.oom_killed", { count: 3 })).toContain("killed 3 processes for");
+    expect(line("node.oom_killed", { count: 1, hours: 24 })).toContain("In the last 24 hours, the system killed 1 process for");
+    expect(line("node.oom_killed", { count: 3, hours: 1 })).toContain("In the last 1 hour, the system killed 3 processes for");
   });
 });

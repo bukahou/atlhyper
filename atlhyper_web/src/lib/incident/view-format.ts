@@ -266,6 +266,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   alert_condition: "amber",
   runtime: "amber",
   k8s_event: "gray",
+  log_warnings: "gray",
   other: "gray",
 };
 

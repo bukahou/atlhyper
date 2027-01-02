@@ -35,6 +35,9 @@ type metricsRepository struct {
 	// 各网卡断过几次（nic_carrier.go），所有节点共用一次查询
 	carriers nicCarriers
 
+	// 最近被终止的进程（oom_kills.go），所有节点共用一次查询
+	kills oomKills
+
 	// 各盘的刷写（metrics_disk_flush.go），所有节点共用一次查询
 	flushes diskFlushes
 

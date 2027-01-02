@@ -11,13 +11,14 @@ import (
 )
 
 // tempCell 取某一类传感器里最需要关注的一个成格：先按状态取最差，同档再取最热。
-// 该类没有传感器 → nil。
+// 该类没有传感器 → nil。格子里的读数是现在的，好不好按十分钟的平均。
 //
 // 不能只取最热：同一类里各传感器的健康线可以相差 30°C 以上（机械盘 50 / NVMe 84），
 // 55°C 已超线的机械盘会藏在 58°C 仍正常的 NVMe 后面，格子和 overall 一起显示绿色。
 //
 // 一块 NVMe 只看整盘的那一个（wholeDisk）：盘里各点报几个、热多少由型号决定，也不报自己的上限，几台放在一起比不出什么。
-func tempCell(sensors []metrics.TempSensor, class metrics.TempSensorClass, fallback tempThreshold) *model.HardwareTempCell {
+func tempCell(nm *metrics.NodeMetrics, class metrics.TempSensorClass, fallback tempThreshold, peers probePeers) *model.HardwareTempCell {
+	sensors := nm.Temperature.Sensors
 	var pick *model.HardwareTempCell
 	for i := range sensors {
 		s := sensors[i]
@@ -27,13 +28,18 @@ func tempCell(sensors []metrics.TempSensor, class metrics.TempSensorClass, fallb
 		if whole := wholeDisk(sensors, s); whole != nil && whole.Sensor != s.Sensor {
 			continue
 		}
-		max, crit := resolveTempLimits(s.MaxC, s.CritC, fallback)
+		limit, status := judgeTemp(nm.NodeName, sensors, s, fallback, peers)
 		cell := &model.HardwareTempCell{
 			Value:  s.CurrentC,
-			Max:    max,
-			Crit:   crit,
+			Avg:    s.AvgC,
+			Max:    limit.max,
+			Crit:   limit.crit,
 			Label:  sensorLabel(s, class),
-			Status: tempStatus(s.CurrentC, max, crit),
+			Probe:  s.Label,
+			Status: status,
+		}
+		if above := peers.above(nm.NodeName, s); above != nil && *above > 0 {
+			cell.AboveOthers = above
 		}
 		if pick == nil || moreConcerning(cell.Status, cell.Value, pick.Status, pick.Value) {
 			pick = cell
@@ -90,29 +96,27 @@ func tempStatus(value, max, crit float64) model.HardwareStatus {
 
 // sensorCells 逐个判定所有温度传感器，供节点详情的温度卡渲染。
 // 与矩阵格共用同一套阈值来源，避免同一个读数在两处显示不同颜色。
-func sensorCells(sensors []metrics.TempSensor, th profileThresholds) []model.HardwareSensorCell {
+func sensorCells(nm *metrics.NodeMetrics, th profileThresholds, peers probePeers) []model.HardwareSensorCell {
+	sensors := nm.Temperature.Sensors
 	cells := make([]model.HardwareSensorCell, 0, len(sensors))
 	for _, s := range sensors {
 		class := s.Class()
-		max, crit := resolveTempLimits(s.MaxC, s.CritC, fallbackFor(class, th))
-		if whole := wholeDisk(sensors, s); whole != nil && s.MaxC <= 0 && s.CritC <= 0 { // 盘里的点没有自己的上限，用整盘的
-			max, crit = resolveTempLimits(whole.MaxC, whole.CritC, fallbackFor(class, th))
-		}
+		limit, status := judgeTemp(nm.NodeName, sensors, s, fallbackFor(class, th), peers)
 		cell := model.HardwareSensorCell{
 			Label:  sensorLabel(s, class),
 			Sensor: s.Sensor,
 			Class:  string(class),
 			Value:  s.CurrentC,
-			Max:    max,
-			Crit:   crit,
-			Status: tempStatus(s.CurrentC, max, crit),
+			Max:    limit.max,
+			Crit:   limit.crit,
+			Status: status,
 		}
 		cells = append(cells, cell)
 	}
 	return cells
 }
 
-// fallbackFor 传感器不自报阈值时，按类别取画像表里对应的一档
+// fallbackFor 传感器不自报阈值时，按类别取画像表里对应的一档；CPU 与盘之外的没有
 func fallbackFor(class metrics.TempSensorClass, th profileThresholds) tempThreshold {
 	switch class {
 	case metrics.TempClassCPU:
@@ -120,7 +124,7 @@ func fallbackFor(class metrics.TempSensorClass, th profileThresholds) tempThresh
 	case metrics.TempClassDisk:
 		return th.disk
 	default:
-		return th.other
+		return tempThreshold{}
 	}
 }
 
@@ -142,4 +146,12 @@ func sensorLabel(s metrics.TempSensor, class metrics.TempSensorClass) string {
 		return parts[len(parts)-1]
 	}
 	return s.Chip
+}
+
+// moreConcerning a 是否比 b 更需要关注：状态更差优先，同档比温度
+func moreConcerning(aStatus model.HardwareStatus, aValue float64, bStatus model.HardwareStatus, bValue float64) bool {
+	if ra, rb := statusRank(aStatus), statusRank(bStatus); ra != rb {
+		return ra > rb
+	}
+	return aValue > bValue
 }

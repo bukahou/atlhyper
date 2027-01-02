@@ -162,18 +162,22 @@
     "issues": [
       {
         "aboveOthers": null,
+        "cpuTempC": null,
         "device": "chip name",
         "nodeName": "backup-01",
         "part": "other_temp",
+        "probe": "label",
         "status": "crit",
         "unit": "celsius",
-        "value": 12.5
+        "value": 13.5
       },
       {
         "aboveOthers": null,
+        "cpuTempC": null,
         "device": "",
         "nodeName": "backup-01",
         "part": "undervolt",
+        "probe": "",
         "status": "crit",
         "unit": "",
         "value": null
@@ -461,6 +465,10 @@
       "cachedBytes": 35,
       "freeBytes": 35,
       "oomKillTotal": 33,
+      "oomKillsRecent": {
+        "count": 9,
+        "from": "1999-12-31T23:49:00Z"
+      },
       "swapFreeBytes": 16,
       "swapTotalBytes": 44,
       "swapUsagePct": 53.5,
@@ -564,10 +572,12 @@
       "cpuTempC": 25.5,
       "sensors": [
         {
+          "avgC": 13.5,
           "chip": "chip",
           "chipName": "chip name",
           "critC": 3.5,
           "currentC": 12.5,
+          "label": "label",
           "maxC": 7.5,
           "sensor": "sensor"
         }
@@ -609,6 +619,15 @@
       }
     ]
   },
+  "notes": [
+    {
+      "code": "node.oom_killed",
+      "params": {
+        "count": 9,
+        "hours": 1
+      }
+    }
+  ],
   "scripts": [
     {
       "builtin": false,

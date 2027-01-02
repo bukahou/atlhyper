@@ -83,6 +83,8 @@ const (
 	SignalAPMErrors           = "apm_errors"
 	SignalAPMLatency          = "apm_latency"
 	SignalLogErrors           = "log_errors"
+	// SignalLogWarnings 警告日志比平时多：不是报错，和错误日志分开列
+	SignalLogWarnings = "log_warnings"
 	// SignalRequestDrop 请求比平时少很多（Reason 为 no_requests / few_requests）
 	SignalRequestDrop = "request_drop"
 	// SignalRequestVolume 每秒请求数和平时不一样（多了或少了，统计判的）

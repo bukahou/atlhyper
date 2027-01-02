@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
@@ -60,7 +61,8 @@ func infraInsight(in infraInput) *model.Insight {
 	}
 	tight := tightNode(in.views)
 	platformPhrase, platformTone := platformAttention(in.platform)
-	attention := append(platformPhrase, hardwarePhrases(in.health)...)
+	systemPhrase, systemTone := systemAttention(in.views)
+	attention := slices.Concat(platformPhrase, systemPhrase, hardwarePhrases(in.health))
 
 	noReadings := phrases.CodeInfraNoReadings
 	switch {
@@ -114,7 +116,7 @@ func infraInsight(in infraInput) *model.Insight {
 		out.Detail = append(out.Detail, model.NewPhrase(noReadings, nil))
 	}
 	switch {
-	case platformTone == model.ToneCrit:
+	case platformTone == model.ToneCrit || systemTone == model.ToneCrit:
 		out.Tone = model.ToneCrit
 	case len(attention) > 0 && (out.Tone == model.ToneOK || out.Tone == model.ToneUnknown):
 		out.Tone = model.ToneWarn
@@ -131,6 +133,9 @@ func tightNode(views []model.NodeMetricsView) *model.NodeMetricsView {
 	var best *model.NodeMetricsView
 	score := func(v *model.NodeMetricsView) int {
 		s := 0
+		if v.Status.Code != model.NodeStatusMemoryTight && v.Status.Code != model.NodeStatusDisk {
+			return 0 // 别的不是吃紧，另外说
+		}
 		switch v.Status.Tone {
 		case model.ToneCrit:
 			s = 20
@@ -194,28 +199,37 @@ func platformAttention(p *model.PlatformHealth) ([]model.Phrase, model.Tone) {
 
 // hardwarePhrases 硬件要注意的第一处（温度写多少度、比别的节点高多少），与另外还有几个节点
 func hardwarePhrases(health *model.HardwareHealthResponse) []model.Phrase {
-	node, part, more := hardwareAttention(health)
+	node, more := hardwareAttention(health)
 	if node == "" {
 		return nil
 	}
-	params, code := map[string]any{"node": node, "part": part}, phrases.CodeInfraHardware
-	if first := health.Issues[0]; first.Unit == "celsius" && first.Value != nil {
-		params["celsius"], code = *first.Value, phrases.CodeInfraHardwareTemp
-		if first.AboveOthers != nil {
-			params["above"], code = *first.AboveOthers, phrases.CodeInfraHardwareTempAbove
-		}
-	}
-	out := []model.Phrase{model.NewPhrase(code, params)}
+	out := issuePhrases(&health.Issues[0])
 	if more > 0 {
 		out = append(out, model.NewPhrase(phrases.CodeInfraHardwareMore, map[string]any{"count": more}))
 	}
 	return out
 }
 
+// issuePhrases 一处要注意的硬件：温度写是哪个探头、十分钟平均多少度、比别的节点上同一种探头高多少，另写 CPU 自带的那个
+func issuePhrases(is *model.HardwareIssue) []model.Phrase {
+	if is.Unit != "celsius" || is.Value == nil {
+		return []model.Phrase{model.NewPhrase(phrases.CodeInfraHardware, map[string]any{"node": is.NodeName, "part": is.Part})}
+	}
+	params, code := map[string]any{"node": is.NodeName, "part": is.Part, "probe": is.Probe, "device": is.Device, "celsius": *is.Value}, phrases.CodeInfraHardwareTemp
+	if is.AboveOthers != nil {
+		params["above"], code = *is.AboveOthers, phrases.CodeInfraHardwareTempAbove
+	}
+	out := []model.Phrase{model.NewPhrase(code, params)}
+	if is.CPUTempC != nil {
+		out = append(out, model.NewPhrase(phrases.CodeInfraCPUProbe, map[string]any{"celsius": *is.CPUTempC}))
+	}
+	return out
+}
+
 // hardwareAttention 要注意的硬件里排第一的那一处，以及另外还有几个节点要注意（顺序由硬件判定给出）
-func hardwareAttention(health *model.HardwareHealthResponse) (node, part string, more int) {
+func hardwareAttention(health *model.HardwareHealthResponse) (node string, more int) {
 	if health == nil || len(health.Issues) == 0 {
-		return "", "", 0
+		return "", 0
 	}
 	first := health.Issues[0]
 	others := map[string]bool{}
@@ -224,7 +238,7 @@ func hardwareAttention(health *model.HardwareHealthResponse) (node, part string,
 			others[is.NodeName] = true
 		}
 	}
-	return first.NodeName, first.Part, len(others)
+	return first.NodeName, len(others)
 }
 
 func round1(v float64) float64 {

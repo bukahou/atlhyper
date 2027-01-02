@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/machine"
 	"AtlHyper/model/metrics"
@@ -88,6 +89,7 @@ func filledMachines(t *testing.T) *fakeMachinesAPI {
 		model.MachineProgramState(machines.ProgramByCommand), model.MachineProgramWhy(machines.WhyUnsigned), model.MachineUpdatePhase(updates.Failed), model.MachineUpdateReason(machine.ReasonExited)}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)
+	f.detail.Notes = []model.Phrase{model.NewPhrase(phrases.CodeNodeOOMKilled, map[string]any{"count": 2, "hours": 24})}
 	at := "2026-12-29T05:59:48Z"
 	for _, m := range []*model.MachineView{&f.list.Machines[0], &f.detail.Machine} {
 		m.Collect.Logs, m.Reads[0].What = "warning", model.MachineReadsFile

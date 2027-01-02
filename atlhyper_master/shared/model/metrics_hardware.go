@@ -25,6 +25,12 @@ type HardwareTempCell struct {
 	Crit   float64        `json:"crit"` // crit 阈值
 	Label  string         `json:"label,omitempty"`
 	Status HardwareStatus `json:"status"`
+	// Avg 最近十分钟的平均，Status 按它判；采样太少为 null（没判）
+	Avg *float64 `json:"avg"`
+	// Probe 探头自己标的名字；没标为空串
+	Probe string `json:"probe"`
+	// AboveOthers 十分钟平均比别的节点上同一种探头（中间那个）高多少度；不高、可比的节点不够为 null
+	AboveOthers *float64 `json:"aboveOthers"`
 }
 
 // HardwareUndervoltCell 欠压格（树莓派）
@@ -138,35 +144,6 @@ type HardwareHealthResponse struct {
 	Machines HardwareFindings `json:"machines"`
 }
 
-// HardwareFindings 一批机器的硬件：判定了多少项、要注意的是哪几项（nodeName 是机器的名字）
-type HardwareFindings struct {
-	Checks int             `json:"checks"`
-	Issues []HardwareIssue `json:"issues"`
-}
-
-// HardwareIssue 一处要注意的硬件
-type HardwareIssue struct {
-	NodeName string         `json:"nodeName"`
-	Part     string         `json:"part"` // HardwarePart*
-	Status   HardwareStatus `json:"status"`
-	Value    *float64       `json:"value"`  // 没有数值的项（如欠压）为 null
-	Unit     string         `json:"unit"`   // ms / celsius / rpm / percent；没有数值时为空串
-	Device   string         `json:"device"` // 磁盘设备名或传感器名；没有时为空串
-	// AboveOthers 温度：比别的节点同一种部件（中间那个）高多少度；不高、没有别的节点可比、不是温度时为 null
-	AboveOthers *float64 `json:"aboveOthers"`
-}
-
-// 硬件部件（顺序即同一节点里谁先说）
-const (
-	HardwarePartDiskAwait = "disk_await"
-	HardwarePartCPUTemp   = "cpu_temp"
-	HardwarePartDiskTemp  = "disk_temp"
-	HardwarePartOtherTemp = "other_temp"
-	HardwarePartUndervolt = "undervolt"
-	HardwarePartFan       = "fan"
-	HardwarePartCPUFreq   = "cpu_freq"
-)
-
 // ──────────────────────────────────────────────────────────────
 // 节点的读数与节点详情（GET /api/v2/observe/metrics/nodes/{name}）
 // ──────────────────────────────────────────────────────────────
@@ -239,7 +216,7 @@ type NodeMetricsView struct {
 	Role         string      `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
 	Pods         int         `json:"pods"`         // 这个节点上还没结束的 Pod
 	FinishedPods int         `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-	Status       ViewStatus  `json:"status"`       // code：memory_tight / disk / ok / unknown
+	Status       ViewStatus  `json:"status"`       // code：NodeStatus*
 	NIC          NodeNICView `json:"nic"`          // 物理网卡最近断过没有
 }
 
@@ -247,6 +224,8 @@ type NodeMetricsView struct {
 const (
 	NodeStatusMemoryTight = "memory_tight"
 	NodeStatusDisk        = "disk"
+	NodeStatusConntrack   = "conntrack"      // 连接跟踪表快满了
+	NodeStatusClock       = "clock_unsynced" // 系统时钟没有在对时
 	NodeStatusOK          = "ok"
 	NodeStatusOffline     = "offline" // K8s 说它不在线，这一轮也没有读数
 	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常

@@ -12277,7 +12277,7 @@ components:
           - unknown
         code:
           type: string
-          description: 各列表自己的枚举（节点：memory_tight / disk / offline / ok / unknown）
+          description: 各列表自己的枚举（节点：memory_tight / disk / conntrack / clock_unsynced / offline / ok / unknown）
     FreshnessEnvelope:
       type: object
       additionalProperties: false
@@ -12814,7 +12814,7 @@ components:
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, gauges, hardware, silences, scripts, containers, logDrop, apps]
+      required: [machine, clusterId, node, gauges, hardware, notes, silences, scripts, containers, logDrop, apps]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12830,6 +12830,11 @@ components:
           - $ref: '#/components/schemas/NodeGauges'
         hardware:
           $ref: '#/components/schemas/HardwareFindings'
+        notes:
+          type: array
+          description: 系统里不对的几句：连接跟踪表快满、没在对时、最近 24 小时有进程因为内存不够被终止；没有为空数组
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
         silences:
           type: array
           items:
@@ -16172,7 +16177,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, log_warnings, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -16381,7 +16386,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, log_warnings, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
           description: 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串
@@ -26250,7 +26255,7 @@ components:
     MachineRow:
       type: object
       additionalProperties: false
-      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, namedVolume, health, tempC, issues, nic, pods, scripts, containers, docker]
+      required: [name, outside, role, tone, status, system, state, silentSince, lastSeenAt, gauges, namedVolume, health, tempC, issues, nic, pods, scripts, containers, docker]
       properties:
         name:
           type: string
@@ -26266,6 +26271,11 @@ components:
           description: 这一台上最要紧的一样（没有声音、状态、硬件、网卡、脚本、容器），表按它排
         status:
           $ref: '#/components/schemas/ViewStatus'
+        system:
+          type: array
+          description: 连接跟踪表快满（conntrack）、系统时钟没在对时（clock_unsynced）；都正常、没有读数为空数组
+          items:
+            $ref: '#/components/schemas/ViewStatus'
         state:
           type: string
           enum: ['', waiting, ok, silent, 'off', unknown]
@@ -26347,7 +26357,7 @@ components:
     HomeMachine:
       type: object
       additionalProperties: false
-      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, diskTone, namedVolume, health, status, state, silentSince]
+      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, diskTone, namedVolume, health, status, system, state, silentSince]
       properties:
         name:
           type: string
@@ -26383,6 +26393,11 @@ components:
           - $ref: '#/components/schemas/NodeVolume'
         status:
           $ref: '#/components/schemas/ViewStatus'
+        system:
+          type: array
+          description: 连接跟踪表快满（conntrack）、系统时钟没在对时（clock_unsynced）；都正常、没有读数为空数组
+          items:
+            $ref: '#/components/schemas/ViewStatus'
         state:
           type: string
           enum: ['', ok, silent, 'off', unknown]
@@ -30957,6 +30972,9 @@ components:
       - node.conntrack
       - node.clock_unsynced
       - node.oom_killed
+      - infra.conntrack
+      - infra.clock_unsynced
+      - infra.cpu_probe
       - resource.ok
       - resource.no_judgement
       - resource.pod_image_pull
@@ -32091,6 +32109,8 @@ components:
       additionalProperties: false
       required:
       - nodeName
+      - probe
+      - cpuTempC
       - part
       - status
       - value
@@ -32098,6 +32118,14 @@ components:
       - device
       - aboveOthers
       properties:
+        probe:
+          type: string
+          description: 温度：探头自己标的名字；没标、不是温度时为空串
+        cpuTempC:
+          type: number
+          format: double
+          nullable: true
+          description: 不是 CPU 自带的探头偏高时，CPU 自带的那个同一段时间的平均；没有、不是这种情况时为 null
         aboveOthers:
           type: number
           format: double
@@ -32434,6 +32462,19 @@ components:
           description: 内核 OOM 杀进程的累计次数。USE 里内存的「错误」项 —— 使用率回落后现场就没了，只有这个计数留得住痕迹。
           format: int64
           type: integer
+        oomKillsRecent:
+          description: 最近 24 小时里新增的；没有采样、没查到、旧版 Station 不带（不知道，不等于没有）
+          type: object
+          additionalProperties: false
+          required: [count, from]
+          properties:
+            count:
+              format: int64
+              type: integer
+            from:
+              description: 这段时间里最早的一次采样；刚接上的不够 24 小时
+              format: date-time
+              type: string
         swapFreeBytes:
           format: int64
           type: integer
@@ -32995,6 +33036,13 @@ components:
     TempSensor:
       additionalProperties: false
       properties:
+        label:
+          type: string
+          description: 探头自己标的名字；没标的不带
+        avgC:
+          type: number
+          format: double
+          description: 最近十分钟的平均，判高不高用它；采样太少、旧版 Station 不带
         chip:
           type: string
         chipName:

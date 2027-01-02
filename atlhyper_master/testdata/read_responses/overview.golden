@@ -186,7 +186,8 @@
       "status": {
         "code": "ok",
         "tone": "ok"
-      }
+      },
+      "system": []
     }
   ],
   "nodesMissing": false

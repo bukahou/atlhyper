@@ -19,10 +19,10 @@ func hardwareFixtureSnapshot() *cluster.ClusterSnapshot {
 			NodeName: "node-5", HardwareProfile: metrics.ProfileRaspi5,
 			CPU: metrics.NodeCPU{UsagePct: 10, FreqHz: []float64{1.5e9, 1.5e9, 1.5e9, 1.5e9}, FreqMaxHz: 2.4e9},
 			Temperature: metrics.NodeTemperature{Sensors: []metrics.TempSensor{
-				{Chip: "thermal_thermal_zone0", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 58.95},
-				{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 49.85, MaxC: 82.85, CritC: 84.85},
-				{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp2", CurrentC: 49.85},
-				{Chip: "1000120000_pcie_1f000c8000_adc", ChipName: "rp1_adc", Sensor: "temp1", CurrentC: 61.3},
+				{Chip: "thermal_thermal_zone0", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 58.95, AvgC: new(float64(58.95))},
+				{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 49.85, AvgC: new(float64(49.85)), MaxC: 82.85, CritC: 84.85},
+				{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp2", CurrentC: 49.85, AvgC: new(float64(49.85))},
+				{Chip: "1000120000_pcie_1f000c8000_adc", ChipName: "rp1_adc", Sensor: "temp1", CurrentC: 61.3, AvgC: new(float64(61.3))},
 			}},
 			Hardware: &metrics.NodeHardware{
 				UndervoltAlarm: boolPtr(false),
@@ -39,8 +39,8 @@ func hardwareFixtureSnapshot() *cluster.ClusterSnapshot {
 			NodeName: "node-1", HardwareProfile: metrics.ProfileDesk,
 			CPU: metrics.NodeCPU{UsagePct: 80, FreqHz: []float64{0.9e9, 0.9e9}, FreqMaxHz: 3.8e9},
 			Temperature: metrics.NodeTemperature{Sensors: []metrics.TempSensor{
-				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp1", CurrentC: 62, CritC: 80},
-				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp2", CurrentC: 52, CritC: 80},
+				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp1", CurrentC: 62, AvgC: new(float64(62)), CritC: 80},
+				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp2", CurrentC: 52, AvgC: new(float64(52)), CritC: 80},
 			}},
 			Disks: []metrics.NodeDisk{{Device: "sda", AwaitReadMs: 124, AwaitWriteMs: 3}},
 		},
@@ -48,7 +48,7 @@ func hardwareFixtureSnapshot() *cluster.ClusterSnapshot {
 			NodeName: "node-7", HardwareProfile: metrics.ProfileRaspi4,
 			CPU: metrics.NodeCPU{UsagePct: 5, FreqHz: []float64{1.5e9}, FreqMaxHz: 1.5e9},
 			Temperature: metrics.NodeTemperature{Sensors: []metrics.TempSensor{
-				{Chip: "thermal_thermal_zone0", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 81},
+				{Chip: "thermal_thermal_zone0", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 81, AvgC: new(float64(81))},
 			}},
 			Hardware: &metrics.NodeHardware{UndervoltAlarm: boolPtr(true)},
 		},
@@ -92,7 +92,7 @@ func TestGetHardwareHealth_Raspi5AllGood(t *testing.T) {
 	if r.DiskTemp == nil || r.DiskTemp.Value != 49.85 || r.DiskTemp.Max != 82.85 || r.DiskTemp.Crit != 84.85 || r.DiskTemp.Label != "nvme0" {
 		t.Errorf("diskTemp = %+v", r.DiskTemp)
 	}
-	if r.OtherTemp == nil || r.OtherTemp.Value != 61.3 || r.OtherTemp.Label != "rp1_adc" || r.OtherTemp.Status != model.HardwareGood {
+	if r.OtherTemp == nil || r.OtherTemp.Value != 61.3 || r.OtherTemp.Label != "rp1_adc" || r.OtherTemp.Status != model.HardwareUnknown {
 		t.Errorf("otherTemp = %+v", r.OtherTemp)
 	}
 	if r.Undervolt == nil || r.Undervolt.Alarm || r.Undervolt.Status != model.HardwareGood {
@@ -201,11 +201,11 @@ func TestGetHardwareHealth_NoSnapshot(t *testing.T) {
 // —— 实测 node-6 的 SK hynix BC501 不上报 max/crit，用 85/95 判定等于永不报警。
 func TestTempCell_DiskFallbackUsesDiskThreshold(t *testing.T) {
 	sensors := []metrics.TempSensor{
-		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 72},
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 72, AvgC: new(float64(72))},
 	}
 	th := thresholdsFor(metrics.ProfileRaspi5)
 
-	cell := tempCell(sensors, metrics.TempClassDisk, th.disk)
+	cell := tempCell(steady(sensors), metrics.TempClassDisk, th.disk, nil)
 	if cell == nil {
 		t.Fatal("expected disk cell")
 	}
@@ -215,9 +215,9 @@ func TestTempCell_DiskFallbackUsesDiskThreshold(t *testing.T) {
 	if cell.Status != model.HardwareWarn {
 		t.Errorf("72°C 超过 70°C 应为 warn，得到 %q", cell.Status)
 	}
-	// 同样温度按「其他传感器」档判定会被漏掉 —— 这正是本用例要防的
-	if other := tempCell(sensors, metrics.TempClassDisk, th.other); other.Status != model.HardwareGood {
-		t.Errorf("对照组：other 档下 72°C 应为 good，得到 %q", other.Status)
+	// 没有给盘的线就不判 —— 这正是本用例要防的
+	if other := tempCell(steady(sensors), metrics.TempClassDisk, tempThreshold{}, nil); other.Status != model.HardwareUnknown {
+		t.Errorf("对照组：没有线的 72°C 应为 unknown，得到 %q", other.Status)
 	}
 }
 
@@ -245,8 +245,8 @@ func TestGetHardwareHealth_SensorsListed(t *testing.T) {
 	if c, ok := byLabel["cpu_thermal/temp1"]; !ok || c.Class != "cpu" || c.Max != 80 || c.Crit != 85 {
 		t.Errorf("cpu_thermal/temp1 = %+v", c)
 	}
-	// RP1 走其他档
-	if c, ok := byLabel["rp1_adc/temp1"]; !ok || c.Class != "other" || c.Max != 85 {
+	// RP1 没有自己的线，也没有别的节点可比
+	if c, ok := byLabel["rp1_adc/temp1"]; !ok || c.Class != "other" || c.Max != 0 || c.Status != model.HardwareUnknown {
 		t.Errorf("rp1_adc/temp1 = %+v", c)
 	}
 

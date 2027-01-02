@@ -22,6 +22,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 说的是哪一起的主体：没有名字的那一种（全集群的错误日志）按类型写
     if (typeof params.subject === "string" && typeof params.subjectType === "string") params.subject = objectName(params.subjectType, params.subject, t.ui.what);
     if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
+    // 温度探头：自己标了名字的后面写芯片名
+    if (typeof params.probe === "string") params.sensor = params.probe ? params.probe + fill(t.ui.join.paren, { text: params.device }) : params.device;
     if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
     if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
     // 资源的状态：state 是各类自己的代码，按资源清单的状态文字

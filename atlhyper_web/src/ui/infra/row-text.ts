@@ -21,6 +21,7 @@ export function rowTroubles(r: MachineRow, now: Date, t: Translations): MachineS
   const nic = r.nic ? nicTag(r.nic, s.nic) : null;
   return [
     ...statusTroubles(r, t),
+    ...r.system.filter((x) => x.code !== r.status.code).map((x) => ({ tone: x.tone === "crit" ? ("crit" as const) : ("warn" as const), text: s.nodes.status[x.code] ?? x.code })),
     ...(r.health && bad(r.health.finding.tone) ? [{ tone: r.health.finding.tone, text: healthNoteText(r.health, t) }] : []),
     ...r.issues.flatMap((x) => about(hardwarePart(x, s.hardware), { tone: x.status === "crit" ? "crit" : "warn", text: hardwareSymptom(x, s.hardware) })),
     ...about(s.nodes.cols.nic, nic && { tone: nic.warn ? "warn" : "", text: nic.text }),

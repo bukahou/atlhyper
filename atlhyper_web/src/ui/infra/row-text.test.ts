@@ -6,16 +6,28 @@ import { rowTroubles, type MachineRow } from "./row-text";
 
 const now = new Date("2026-12-31T00:20:00Z");
 const row = (over: Partial<MachineRow>): MachineRow => ({
-  name: "vm-1", outside: true, role: "", tone: "ok", status: { tone: "ok", code: "ok" }, state: "ok", silentSince: null, lastSeenAt: "2026-12-31T00:19:50Z",
+  name: "vm-1", outside: true, role: "", tone: "ok", status: { tone: "ok", code: "ok" }, system: [], state: "ok", silentSince: null, lastSeenAt: "2026-12-31T00:19:50Z",
   gauges: { items: [], absent: [] }, namedVolume: null, health: null, tempC: null, issues: [], nic: null, pods: null, scripts: null, containers: null, docker: "off", ...over,
 });
 const said = (over: Partial<MachineRow>) => rowTroubles(row(over), now, zh).map((x) => `${x.tone} ${x.text}`);
 
 describe("一台机器有没有事", () => {
+  it("温度写是哪个探头、十分钟平均多少，另写 CPU 自带的那个", () => {
+    const hot = { nodeName: "vm-1", part: "other_temp", status: "warn", value: 91, unit: "celsius", device: "board_sensors", probe: "CPU Temperature", aboveOthers: 16, cpuTempC: 70 } as const;
+    expect(said({ issues: [hot] })).toEqual(["warn 温度：温度偏高：CPU Temperature（board_sensors） 十分钟平均 91 °C，比别的节点高 16 °C；这台 CPU 自带的探头 70 °C"]);
+    expect(said({ issues: [{ ...hot, probe: "", aboveOthers: null, cpuTempC: null }] })).toEqual(["warn 温度：温度偏高：board_sensors 十分钟平均 91 °C"]);
+  });
+
+  it("连接跟踪表快满、没在对时各写一样，已经是状态的那一样不写两遍", () => {
+    const full = { tone: "crit", code: "conntrack" } as const, clock = { tone: "warn", code: "clock_unsynced" } as const;
+    expect(said({ status: full, system: [full, clock] })).toEqual(["crit 连接跟踪表快满", "warn 系统时钟没在对时"]);
+    expect(said({ status: { tone: "warn", code: "memory_tight" }, system: [clock] })).toEqual(["warn 内存吃紧", "warn 系统时钟没在对时"]);
+  });
+
   it("几样都有时一样一句，要紧的先说；没有事是空的", () => {
     expect(said({
       status: { tone: "warn", code: "memory_tight" }, nic: { state: "dropped", tone: "warn", drops: 2 }, scripts: { own: 3, failed: 1, late: 0 },
-      issues: [{ nodeName: "vm-1", part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }],
+      issues: [{ nodeName: "vm-1", part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", probe: "", cpuTempC: null, aboveOthers: null }],
     })).toEqual(["warn 内存吃紧", "warn 磁盘：响应变慢：平均 124 毫秒（vda）", "warn 网卡：断过 2 次", "crit 脚本：1 个失败"]);
     expect(said({ scripts: { own: 3, failed: 0, late: 0 } })).toEqual([]);
   });

@@ -80,9 +80,11 @@
     {
       "code": "infra.hardware_temp",
       "params": {
-        "celsius": 12.5,
+        "celsius": 13.5,
+        "device": "chip name",
         "node": "node-1",
-        "part": "other_temp"
+        "part": "other_temp",
+        "probe": "label"
       }
     },
     {
@@ -131,6 +133,13 @@
       }
     },
     {
+      "code": "node.oom_killed",
+      "params": {
+        "count": 9,
+        "hours": 1
+      }
+    },
+    {
       "code": "node.pod_restarted_at",
       "params": {
         "at": "1999-12-31T23:56:00Z",
@@ -139,9 +148,13 @@
       }
     },
     {
-      "code": "node.hardware",
+      "code": "infra.hardware_temp",
       "params": {
-        "part": "other_temp"
+        "celsius": 13.5,
+        "device": "chip name",
+        "node": "node-1",
+        "part": "other_temp",
+        "probe": "label"
       }
     }
   ],

@@ -2,8 +2,8 @@
 //
 // 阈值优先级（高 → 低）：
 //  1. 传感器自带的 max / crit（node_hwmon_temp_{max,crit}_celsius）—— 厂商给的最准
-//  2. 本文件的画像表 —— 按 SoC / 平台的降频点
-//  3. 通用保守值 —— 画像识别失败时兜底，宁可早报警
+//  2. 本文件的画像表 —— 按 SoC / 平台的降频点，只有 CPU 与盘有
+//  3. 都没有的（主板等）没有线：只和别的节点上同一种探头比（metrics_hardware_judge.go）
 //
 // 判定全部在 Master：Agent 只上报原始读数，前端只渲染颜色。
 package infra
@@ -24,16 +24,10 @@ type profileThresholds struct {
 	label string
 	cpu   tempThreshold
 	disk  tempThreshold
-	other tempThreshold
 }
 
-// 通用保守值：画像未识别或没有画像条目时使用
-var genericThresholds = profileThresholds{
-	label: "未识别硬件",
-	cpu:   tempThreshold{max: 70, crit: 85},
-	disk:  tempThreshold{max: 70, crit: 80},
-	other: tempThreshold{max: 85, crit: 95},
-}
+// genericThresholds 画像没认出来：哪一类都没有线
+var genericThresholds = profileThresholds{label: "未识别硬件"}
 
 // hardwareProfiles 家庭集群在用的三种硬件。
 // 消费级硬件 7/24 运行，阈值取「开始降频」而非「烧毁」。
@@ -41,15 +35,13 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 	metrics.ProfileDesk: {
 		label: "x86 小主机",
 		// Intel Tj 通常 100°C，但小机箱持续 85°C 已经不健康
-		cpu:   tempThreshold{max: 85, crit: 100},
-		disk:  tempThreshold{max: 60, crit: 70}, // SATA SSD 正常工作在 30–50°C
-		other: tempThreshold{max: 85, crit: 95},
+		cpu:  tempThreshold{max: 85, crit: 100},
+		disk: tempThreshold{max: 60, crit: 70}, // SATA SSD 正常工作在 30–50°C
 	},
 	metrics.ProfileMac: {
 		label: "Mac",
 		// 处理器没有线：Apple 不公布，满载时一直在 100 °C 上下、由系统自己降频，只写读数不判
-		disk:  tempThreshold{max: 70, crit: 80},
-		other: tempThreshold{max: 85, crit: 95},
+		disk: tempThreshold{max: 70, crit: 80},
 	},
 	metrics.ProfileRaspi5: {
 		label: "Raspberry Pi 5",
@@ -57,16 +49,14 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 		cpu: tempThreshold{max: 80, crit: 85},
 		// NVMe 多数会自报 max/crit（优先用），这里只兜底没有自报的盘：
 		// 规格上 82°C 起限速，但 Pi 5 的小空间里持续 70°C 已经该关注了
-		disk:  tempThreshold{max: 70, crit: 80},
-		other: tempThreshold{max: 85, crit: 95},
+		disk: tempThreshold{max: 70, crit: 80},
 	},
 	metrics.ProfileRaspi4: {
 		label: "Raspberry Pi 4",
 		// BCM2711 同样 80 / 85
 		cpu: tempThreshold{max: 80, crit: 85},
 		// Pi 4 只有 SD 卡，没有温度传感器；留着是为了画像表结构一致
-		disk:  tempThreshold{max: 70, crit: 80},
-		other: tempThreshold{max: 85, crit: 95},
+		disk: tempThreshold{max: 70, crit: 80},
 	},
 }
 

@@ -62,7 +62,8 @@ var NodeExporterMetrics = []string{
 	"node_network_transmit_drop_total",
 
 	// ── hwmon（温度 / 风扇 / 电压）+ thermal cooling device ──
-	"node_hwmon_chip_names", // chip 路径 → 可读名（coretemp / nvme / rp1_adc / rpi_volt / pwmfan）
+	"node_hwmon_sensor_label", // 探头自己标的名字（如 CPU Temperature）
+	"node_hwmon_chip_names",   // chip 路径 → 可读名（coretemp / nvme / rp1_adc / rpi_volt / pwmfan）
 	"node_hwmon_temp_celsius",
 	"node_hwmon_temp_max_celsius",
 	"node_hwmon_temp_crit_celsius",

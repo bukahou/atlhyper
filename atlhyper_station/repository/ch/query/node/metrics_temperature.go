@@ -5,30 +5,42 @@ package node
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
-// fillTemperature 填充温度指标：所有 hwmon 传感器 + 可读 chip 名。
+// 判温度高不高用的平均：看最近 tempAvgMinutes 分钟，里面至少有 tempAvgMinMinutes 分钟有采样才算数
+// （少于一半时，几十秒的冲高就能把平均抬过线）。按「有采样的分钟」数，不按采样个数：各处的采集间隔不一样
+const (
+	tempAvgMinutes    = 10
+	tempAvgMinMinutes = 5
+)
+
+// fillTemperature 填充温度指标：所有 hwmon 传感器 + 可读 chip 名 + 探头自己标的名字。
 // CPU 温度 / 阈值取 CPU 类传感器（coretemp / SoC thermal zone）里最热的一个，
 // 不再取 Sensors[0]（那取决于 ClickHouse 的返回顺序，NVMe 排前面就会把盘温当 CPU 温）。
 func (r *metricsRepository) fillTemperature(ctx context.Context, ip string, nm *metrics.NodeMetrics, chipNameByPath map[string]string) error {
 	skips := sqlpart.NewScanSkips("fillTemperature")
 	defer skips.Report()
-	query := `
+	query := fmt.Sprintf(`
 		SELECT Attributes['chip'] AS chip, Attributes['sensor'] AS sensor,
+		       anyIf(Attributes['label'], MetricName='node_hwmon_sensor_label') AS label,
 		       argMaxIf(Value, TimeUnix, MetricName='node_hwmon_temp_celsius') AS current,
 		       argMaxIf(Value, TimeUnix, MetricName='node_hwmon_temp_max_celsius') AS maxv,
-		       argMaxIf(Value, TimeUnix, MetricName='node_hwmon_temp_crit_celsius') AS crit
+		       argMaxIf(Value, TimeUnix, MetricName='node_hwmon_temp_crit_celsius') AS crit,
+		       avgIf(Value, MetricName='node_hwmon_temp_celsius') AS mean,
+		       uniqExactIf(toStartOfMinute(TimeUnix), MetricName='node_hwmon_temp_celsius') AS minutes
 		FROM otel_metrics_gauge
-		WHERE MetricName IN ('node_hwmon_temp_celsius', 'node_hwmon_temp_max_celsius', 'node_hwmon_temp_crit_celsius')
+		WHERE MetricName IN ('node_hwmon_temp_celsius', 'node_hwmon_temp_max_celsius', 'node_hwmon_temp_crit_celsius', 'node_hwmon_sensor_label')
 		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL 2 MINUTE
+		  AND TimeUnix >= now() - INTERVAL %d MINUTE
 		GROUP BY chip, sensor
+		HAVING countIf(MetricName='node_hwmon_temp_celsius' AND TimeUnix >= now() - INTERVAL 2 MINUTE) > 0
 		ORDER BY chip, sensor
-	`
+	`, tempAvgMinutes)
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
 		return err
@@ -38,9 +50,15 @@ func (r *metricsRepository) fillTemperature(ctx context.Context, ip string, nm *
 	var hottestCPU *metrics.TempSensor
 	for rows.Next() {
 		var s metrics.TempSensor
-		if err := rows.Scan(&s.Chip, &s.Sensor, &s.CurrentC, &s.MaxC, &s.CritC); err != nil {
+		var mean float64
+		var minutes uint64
+		if err := rows.Scan(&s.Chip, &s.Sensor, &s.Label, &s.CurrentC, &s.MaxC, &s.CritC, &mean, &minutes); err != nil {
 			skips.Add(err)
 			continue
+		}
+		s.Label = strings.TrimSpace(s.Label)
+		if minutes >= tempAvgMinMinutes {
+			s.AvgC = new(sqlpart.RoundTo(mean, 2))
 		}
 		s.ChipName = chipNameByPath[s.Chip]
 		s.CurrentC = sqlpart.RoundTo(s.CurrentC, 2)

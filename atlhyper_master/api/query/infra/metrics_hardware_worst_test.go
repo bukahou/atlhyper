@@ -11,14 +11,14 @@ import (
 // 格子必须先按状态取最差，同档才比温度 —— 否则超线的机械盘会藏在正常的 NVMe 后面。
 func hddWarnBehindHotterNVMe() []metrics.TempSensor {
 	return []metrics.TempSensor{
-		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 58, MaxC: 84, CritC: 89},
-		{Chip: "target0:0:0_0:0:0:0", ChipName: "drivetemp", Sensor: "temp1", CurrentC: 55, MaxC: 50, CritC: 60},
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 58, AvgC: new(float64(58)), MaxC: 84, CritC: 89},
+		{Chip: "target0:0:0_0:0:0:0", ChipName: "drivetemp", Sensor: "temp1", CurrentC: 55, AvgC: new(float64(55)), MaxC: 50, CritC: 60},
 	}
 }
 
 func TestTempCell_WorstStatusBeatsHotter(t *testing.T) {
 	th := thresholdsFor(metrics.ProfileDesk)
-	cell := tempCell(hddWarnBehindHotterNVMe(), metrics.TempClassDisk, th.disk)
+	cell := tempCell(steady(hddWarnBehindHotterNVMe()), metrics.TempClassDisk, th.disk, nil)
 	if cell == nil {
 		t.Fatal("expected disk cell")
 	}
@@ -29,10 +29,10 @@ func TestTempCell_WorstStatusBeatsHotter(t *testing.T) {
 
 func TestTempCell_SameStatusPicksHotter(t *testing.T) {
 	sensors := []metrics.TempSensor{
-		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 41, MaxC: 84, CritC: 89},
-		{Chip: "nvme_nvme1", ChipName: "nvme", Sensor: "temp1", CurrentC: 47, MaxC: 84, CritC: 89},
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: 41, AvgC: new(float64(41)), MaxC: 84, CritC: 89},
+		{Chip: "nvme_nvme1", ChipName: "nvme", Sensor: "temp1", CurrentC: 47, AvgC: new(float64(47)), MaxC: 84, CritC: 89},
 	}
-	cell := tempCell(sensors, metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	cell := tempCell(steady(sensors), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk, nil)
 	if cell == nil || cell.Value != 47 || cell.Label != "nvme1" {
 		t.Errorf("同档应取更热的 nvme1 47°C，得到 %+v", cell)
 	}
@@ -57,7 +57,7 @@ func TestBuildHardwareSummary_WorstStatusBeatsHotter(t *testing.T) {
 	nodes := []metrics.NodeMetrics{
 		{NodeName: "node-1", HardwareProfile: metrics.ProfileDesk,
 			Temperature: metrics.NodeTemperature{Sensors: []metrics.TempSensor{
-				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp1", CurrentC: 74, MaxC: 80, CritC: 100},
+				{Chip: "platform_coretemp_0", ChipName: "coretemp", Sensor: "temp1", CurrentC: 74, AvgC: new(float64(74)), MaxC: 80, CritC: 100},
 			}}},
 		{NodeName: "hdd-node", HardwareProfile: metrics.ProfileDesk,
 			Temperature: metrics.NodeTemperature{Sensors: hddWarnBehindHotterNVMe()}},
@@ -112,11 +112,11 @@ func nvmeWithInnerPoints(whole, inner float64) []metrics.TempSensor {
 }
 
 func TestTempCell_NVMeUsesWholeDisk(t *testing.T) {
-	cell := tempCell(nvmeWithInnerPoints(62, 72), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	cell := tempCell(steady(nvmeWithInnerPoints(62, 72)), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk, nil)
 	if cell == nil || cell.Value != 62 || cell.Max != 81 || cell.Status != model.HardwareGood {
 		t.Errorf("要整盘的 62°C、上限 81，得到 %+v", cell)
 	}
-	hot := tempCell(nvmeWithInnerPoints(81.5, 90), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	hot := tempCell(steady(nvmeWithInnerPoints(81.5, 90)), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk, nil)
 	if hot == nil || hot.Value != 81.5 || hot.Status != model.HardwareWarn {
 		t.Errorf("整盘过了它自己的上限要提醒，得到 %+v", hot)
 	}
@@ -124,8 +124,8 @@ func TestTempCell_NVMeUsesWholeDisk(t *testing.T) {
 
 // 没有整盘那一个时，有什么用什么；两块盘各看各的
 func TestTempCell_NVMeWithoutWholeDisk(t *testing.T) {
-	sensors := append(nvmeWithInnerPoints(50, 60), metrics.TempSensor{Chip: "nvme_nvme1", ChipName: "nvme", Sensor: "temp2", CurrentC: 55})
-	cell := tempCell(sensors, metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	sensors := append(nvmeWithInnerPoints(50, 60), metrics.TempSensor{Chip: "nvme_nvme1", ChipName: "nvme", Sensor: "temp2", CurrentC: 55, AvgC: new(float64(55))})
+	cell := tempCell(steady(sensors), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk, nil)
 	if cell == nil || cell.Value != 55 || cell.Label != "nvme1" {
 		t.Errorf("要 nvme1 的 55°C，得到 %+v", cell)
 	}
@@ -133,7 +133,7 @@ func TestTempCell_NVMeWithoutWholeDisk(t *testing.T) {
 
 // 节点详情里逐个列出来的，盘里的点照这块盘自己的上限判，不照通用的
 func TestSensorCells_InnerPointsUseDiskLimits(t *testing.T) {
-	for _, c := range sensorCells(nvmeWithInnerPoints(62, 72), thresholdsFor(metrics.ProfileDesk)) {
+	for _, c := range sensorCells(steady(nvmeWithInnerPoints(62, 72)), thresholdsFor(metrics.ProfileDesk), nil) {
 		if c.Max != 81 || c.Crit != 82 || c.Status != model.HardwareGood {
 			t.Errorf("%s：上限 %v/%v、%s，要 81/82、正常", c.Sensor, c.Max, c.Crit, c.Status)
 		}

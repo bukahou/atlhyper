@@ -113,6 +113,7 @@ func whatCases() map[string]aiops.Happened {
 		"46 disk wearing out":        {At: at, Detector: hardwareTrigger("node-1", false, aiops.HardwareFact{Part: "disk", Name: "sda", Model: "EXAMPLE SSD", Code: "wearing_out", Tone: "warn", Value: f64(74.6)})},
 		"47 memory":                  {At: at, Detector: hardwareTrigger("node-1", false, aiops.HardwareFact{Part: "memory", Code: "memory_uncorrected", Tone: "crit", Value: f64(2)})},
 		"48 zfs pool":                {At: at, Detector: hardwareTrigger("nas-1", true, aiops.HardwareFact{Part: "pool", Name: "tank", Code: "pool_degraded", Tone: "crit"})},
+		"49 warning logs":            problem(aiops.IncidentProblem{Signal: aiops.SignalLogWarnings}),
 		"26 other signal":            problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }

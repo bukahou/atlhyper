@@ -1481,6 +1481,9 @@ snapshot.otel.machines[].memory.buffersBytes: int64
 snapshot.otel.machines[].memory.cachedBytes: int64
 snapshot.otel.machines[].memory.freeBytes: int64
 snapshot.otel.machines[].memory.oomKillTotal: int64
+snapshot.otel.machines[].memory.oomKillsRecent.count: int64
+snapshot.otel.machines[].memory.oomKillsRecent.from: 时刻
+snapshot.otel.machines[].memory.oomKillsRecent: 对象?（空则不带）
 snapshot.otel.machines[].memory.swapFreeBytes: int64
 snapshot.otel.machines[].memory.swapTotalBytes: int64
 snapshot.otel.machines[].memory.swapUsagePct: 小数
@@ -1544,10 +1547,12 @@ snapshot.otel.machines[].tcp: 对象
 snapshot.otel.machines[].temperature.cpuCritC: 小数
 snapshot.otel.machines[].temperature.cpuMaxC: 小数
 snapshot.otel.machines[].temperature.cpuTempC: 小数
+snapshot.otel.machines[].temperature.sensors[].avgC: 小数?（空则不带）
 snapshot.otel.machines[].temperature.sensors[].chip: 字符串
 snapshot.otel.machines[].temperature.sensors[].chipName: 字符串（空则不带）
 snapshot.otel.machines[].temperature.sensors[].critC: 小数
 snapshot.otel.machines[].temperature.sensors[].currentC: 小数
+snapshot.otel.machines[].temperature.sensors[].label: 字符串（空则不带）
 snapshot.otel.machines[].temperature.sensors[].maxC: 小数
 snapshot.otel.machines[].temperature.sensors[].sensor: 字符串
 snapshot.otel.machines[].temperature.sensors[]: 对象
@@ -1647,6 +1652,9 @@ snapshot.otel.metricsNodes[].memory.buffersBytes: int64
 snapshot.otel.metricsNodes[].memory.cachedBytes: int64
 snapshot.otel.metricsNodes[].memory.freeBytes: int64
 snapshot.otel.metricsNodes[].memory.oomKillTotal: int64
+snapshot.otel.metricsNodes[].memory.oomKillsRecent.count: int64
+snapshot.otel.metricsNodes[].memory.oomKillsRecent.from: 时刻
+snapshot.otel.metricsNodes[].memory.oomKillsRecent: 对象?（空则不带）
 snapshot.otel.metricsNodes[].memory.swapFreeBytes: int64
 snapshot.otel.metricsNodes[].memory.swapTotalBytes: int64
 snapshot.otel.metricsNodes[].memory.swapUsagePct: 小数
@@ -1710,10 +1718,12 @@ snapshot.otel.metricsNodes[].tcp: 对象
 snapshot.otel.metricsNodes[].temperature.cpuCritC: 小数
 snapshot.otel.metricsNodes[].temperature.cpuMaxC: 小数
 snapshot.otel.metricsNodes[].temperature.cpuTempC: 小数
+snapshot.otel.metricsNodes[].temperature.sensors[].avgC: 小数?（空则不带）
 snapshot.otel.metricsNodes[].temperature.sensors[].chip: 字符串
 snapshot.otel.metricsNodes[].temperature.sensors[].chipName: 字符串（空则不带）
 snapshot.otel.metricsNodes[].temperature.sensors[].critC: 小数
 snapshot.otel.metricsNodes[].temperature.sensors[].currentC: 小数
+snapshot.otel.metricsNodes[].temperature.sensors[].label: 字符串（空则不带）
 snapshot.otel.metricsNodes[].temperature.sensors[].maxC: 小数
 snapshot.otel.metricsNodes[].temperature.sensors[].sensor: 字符串
 snapshot.otel.metricsNodes[].temperature.sensors[]: 对象

@@ -158,7 +158,7 @@
 
 "log_warn_count"
   来自: "logs"
-  类别: other
+  类别: log_warnings
   叫法: 警告日志条数
   有原文的写法: log_warn_count: 原文
   没有原文的写法: 警告日志条数 当前 8.00，基线 2.00（偏离 3.5σ）

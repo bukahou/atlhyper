@@ -114,7 +114,7 @@ func outsideRow(m *model.MachineView, issues []model.HardwareIssue) model.Machin
 }
 
 func newMachineRow(name string, status model.ViewStatus, issues []model.HardwareIssue) model.MachineRow {
-	row := model.MachineRow{Name: name, Status: status, Issues: []model.HardwareIssue{}, Gauges: model.NodeGauges{Items: []model.NodeGauge{}, Absent: []model.NodeGaugeAbsent{}}}
+	row := model.MachineRow{Name: name, Status: status, System: []model.ViewStatus{}, Issues: []model.HardwareIssue{}, Gauges: model.NodeGauges{Items: []model.NodeGauge{}, Absent: []model.NodeGaugeAbsent{}}}
 	for _, is := range issues {
 		if is.NodeName == name {
 			row.Issues = append(row.Issues, is)
@@ -142,14 +142,14 @@ func readRow(row *model.MachineRow, v *model.NodeMetricsView) {
 			row.Gauges.Absent = append(row.Gauges.Absent, a)
 		}
 	}
-	row.Health = v.Health.Worst
+	row.Health, row.System = v.Health.Worst, v.SystemTroubles()
 	if i := v.NamedVolume; i != nil {
 		row.NamedVolume = &v.Volumes[*i]
 	}
 	row.NIC = &model.MachineRowNIC{State: v.NIC.State, Tone: v.NIC.Tone, Drops: v.NIC.Drops}
 }
 
-// rowTone 一台上最要紧的一样：没有声音、状态、硬件、网卡、脚本、容器。CPU 一时高不算
+// rowTone 一台上最要紧的一样：没有声音、状态、连接跟踪表与对时、硬件、网卡、脚本、容器。CPU 一时高不算
 func rowTone(r *model.MachineRow) model.Tone {
 	if r.State == model.MachineSilent {
 		return model.ToneCrit
@@ -158,6 +158,9 @@ func rowTone(r *model.MachineRow) model.Tone {
 		return model.ToneUnknown
 	}
 	tones := []model.Tone{r.Status.Tone}
+	for _, s := range r.System {
+		tones = append(tones, s.Tone)
+	}
 	for _, is := range r.Issues {
 		tones = append(tones, model.ToneOfLevel(is.Status))
 	}

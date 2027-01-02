@@ -20,6 +20,7 @@ export type IncidentSignal =
   | "apm_errors"
   | "apm_latency"
   | "log_errors"
+  | "log_warnings" // 警告日志比平时多：不是报错，和错误日志分开列
   /** 用户设的告警条件过线；reason 为指标键（如 pod.memory_limit_pct） */
   | "alert_condition"
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
