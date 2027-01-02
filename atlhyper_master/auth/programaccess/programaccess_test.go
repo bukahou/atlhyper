@@ -174,6 +174,7 @@ func TestAllow_PermissionsChangedMeanwhile(t *testing.T) {
 
 // 在允许页上停太久：超过 5 分钟要重新看一遍，看过再点就成；从程序发起算起超过 10 分钟就过期了，要回到程序里重来
 func TestAllow_LeftOpenTooLong(t *testing.T) {
+	t.Setenv(databasetest.KindVariable, "") // 一直用进程里的那种：下面的钟是假的，只管得住进程里的事，等外面的库回话时它走不动
 	r := newRig(t)
 	handle := r.request()
 	real := time.Now()
