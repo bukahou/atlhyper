@@ -984,6 +984,12 @@ CREATE TABLE IF NOT EXISTS workload_revisions (
   KEY ix_workload_revisions_last_seen (last_seen)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+-- 同一件事一次只许一个人做：一件事一行，开事务的先改它那一行
+CREATE TABLE IF NOT EXISTS write_turns (
+  what VARCHAR(64) NOT NULL PRIMARY KEY,
+  taken BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS pending_recurrences (
   incident_id VARCHAR(128) NOT NULL,
   recurred_at VARCHAR(40) NOT NULL,

@@ -37,7 +37,7 @@ func columnList(t *testing.T, db *sql.DB, query string) []string {
 }
 
 // onlyHere MySQL 多出来的列：算出来的那几列 information_schema 里认得出，不用写在这里
-var onlyHere = []string{"pending_recurrences.recorded"}
+var onlyHere = []string{"pending_recurrences.recorded", "write_turns.what", "write_turns.taken"}
 
 // 两边的表与列一样：给 SQLite 加了表或列、忘了给 MySQL 加的，在这里红
 func TestSchema_SameColumnsAsSQLite(t *testing.T) {

@@ -21,6 +21,7 @@ type planReceipts struct {
 	plans     database.ActionPlanDialect
 	commands  database.CommandDialect
 	incidents database.AIOpsIncidentDialect
+	turns     database.WriteTurnDialect
 }
 
 // noteOn 按规则核对方案现在的样子要不要补记这份回执；要就补一步、标待核实、写时间线

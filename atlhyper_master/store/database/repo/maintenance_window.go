@@ -11,10 +11,11 @@ import (
 type maintenanceWindowRepo struct {
 	db      *sql.DB
 	dialect database.MaintenanceWindowDialect
+	turns   database.WriteTurnDialect
 }
 
-func newMaintenanceWindowRepo(db *sql.DB, dialect database.MaintenanceWindowDialect) *maintenanceWindowRepo {
-	return &maintenanceWindowRepo{db: db, dialect: dialect}
+func newMaintenanceWindowRepo(db *sql.DB, dialect database.MaintenanceWindowDialect, turns database.WriteTurnDialect) *maintenanceWindowRepo {
+	return &maintenanceWindowRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *maintenanceWindowRepo) Create(ctx context.Context, window *database.MaintenanceWindow, limit int) error {
@@ -23,7 +24,7 @@ func (r *maintenanceWindowRepo) Create(ctx context.Context, window *database.Mai
 	if err != nil {
 		return err
 	}
-	result, err := r.db.ExecContext(ctx, query, args...)
+	result, err := execOneAtATime(ctx, r.db, r.turns, turnMaintenanceWindows, query, args...)
 	if err != nil {
 		return err
 	}

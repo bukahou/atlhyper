@@ -32,7 +32,7 @@ func RegisterFirstCluster(ctx context.Context, db *database.DB, dialect database
 	if err != nil {
 		return "", err
 	}
-	return inTransactionWith(ctx, db.Conn, func(tx *sql.Tx) (FirstClusterOutcome, bool, error) {
+	return oneAtATimeWith(ctx, db.Conn, dialect.WriteTurn(), turnFirstCluster, func(tx *sql.Tx) (FirstClusterOutcome, bool, error) {
 		query, args := dialect.Cluster().SelectAll()
 		registered, err := hasRow(ctx, tx, query, args...)
 		if err != nil {

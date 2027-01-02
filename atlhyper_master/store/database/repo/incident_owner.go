@@ -12,12 +12,13 @@ import (
 type incidentOwnerRepo struct {
 	db      *sql.DB
 	dialect database.IncidentOwnerDialect
+	turns   database.WriteTurnDialect
 	// insertTimeline 事件时间线的插入语句（与事件仓库同一个方言），改处理人时在同一个事务里写
 	insertTimeline func(entry *database.AIOpsIncidentTimeline) (string, []any)
 }
 
-func newIncidentOwnerRepo(db *sql.DB, dialect database.IncidentOwnerDialect, insertTimeline func(*database.AIOpsIncidentTimeline) (string, []any)) *incidentOwnerRepo {
-	return &incidentOwnerRepo{db: db, dialect: dialect, insertTimeline: insertTimeline}
+func newIncidentOwnerRepo(db *sql.DB, dialect database.IncidentOwnerDialect, turns database.WriteTurnDialect, insertTimeline func(*database.AIOpsIncidentTimeline) (string, []any)) *incidentOwnerRepo {
+	return &incidentOwnerRepo{db: db, dialect: dialect, turns: turns, insertTimeline: insertTimeline}
 }
 
 func (r *incidentOwnerRepo) Get(ctx context.Context, id string) (*database.IncidentOwner, error) {
@@ -40,7 +41,7 @@ func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[s
 
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
 func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) error {
-	return inTransaction(ctx, r.db, func(tx *sql.Tx) error { return r.change(ctx, tx, c) })
+	return oneAtATime(ctx, r.db, r.turns, turnIncidentOwners, func(tx *sql.Tx) error { return r.change(ctx, tx, c) })
 }
 
 func (r *incidentOwnerRepo) change(ctx context.Context, tx *sql.Tx, c database.OwnerChange) error {

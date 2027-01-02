@@ -126,6 +126,7 @@ type SettingsRepository interface {
 // 每种数据库引擎 (SQLite, MySQL, PostgreSQL) 提供自己的实现
 // Dialect 负责 SQL 生成和行扫描（各 DB 的类型映射不同）
 type Dialect interface {
+	WriteTurn() WriteTurnDialect
 	Audit() AuditDialect
 	User() UserDialect
 	UserIdentity() UserIdentityDialect

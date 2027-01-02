@@ -16,10 +16,11 @@ import (
 type localAccountRepo struct {
 	db      *sql.DB
 	dialect database.LocalAccountDialect
+	turns   database.WriteTurnDialect
 }
 
-func newLocalAccountRepo(db *sql.DB, dialect database.LocalAccountDialect) *localAccountRepo {
-	return &localAccountRepo{db: db, dialect: dialect}
+func newLocalAccountRepo(db *sql.DB, dialect database.LocalAccountDialect, turns database.WriteTurnDialect) *localAccountRepo {
+	return &localAccountRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *localAccountRepo) one(ctx context.Context, query string, args []any) (*database.User, error) {
@@ -85,8 +86,11 @@ func (r *localAccountRepo) AddEmail(ctx context.Context, id int64, email string)
 // SetDisplayName 查重与写在同一条语句里；一行都没改时再看是哪一种
 func (r *localAccountRepo) SetDisplayName(ctx context.Context, id int64, name string) error {
 	query, args := r.dialect.SetDisplayName(id, name, time.Now())
-	n, err := execAffected(ctx, r.db, query, args...)
-	if err != nil || n > 0 {
+	written, err := execOneAtATime(ctx, r.db, r.turns, turnDisplayNames, query, args...)
+	if err != nil {
+		return err
+	}
+	if n, err := written.RowsAffected(); err != nil || n > 0 {
 		return err
 	}
 	user, err := r.GetByID(ctx, id)
