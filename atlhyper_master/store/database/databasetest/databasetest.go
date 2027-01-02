@@ -16,6 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/database"
 	_ "AtlHyper/atlhyper_master/store/database/engines" // 登记认得的那几种数据库
+	"AtlHyper/atlhyper_master/store/database/mysql/mysqltest"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
@@ -23,6 +24,7 @@ const (
 	// KindVariable 用哪一种数据库跑测试
 	KindVariable = "ATLHYPER_TEST_DB_TYPE"
 	defaultKind  = "sqlite"
+	mysqlKind    = "mysql"
 )
 
 // Kind 一种数据库怎么给测试用
@@ -36,6 +38,26 @@ type Kind struct {
 // kinds 有测试用的库的那几种，键是 MASTER_DB_TYPE 的取值；加一种数据库，在这里加一行
 var kinds = map[string]Kind{
 	defaultKind: {Open: sqlitetest.Open, Empty: sqlitetest.Empty},
+	mysqlKind:   {Open: openMySQL, Empty: emptyMySQL},
+}
+
+// emptyMySQL 点名要在 MySQL 上跑、却没给哪一台时算失败：跳过的话，整组没跑也是绿的
+func emptyMySQL(t testing.TB) database.Config {
+	t.Helper()
+	if os.Getenv(mysqltest.AddressVariable) == "" {
+		t.Fatalf("%s 是 %s，没有设 %s", KindVariable, mysqlKind, mysqltest.AddressVariable)
+	}
+	return database.Config{Type: mysqlKind, DSN: mysqltest.Address(t)}
+}
+
+func openMySQL(t testing.TB) *database.DB {
+	t.Helper()
+	db, err := database.NewDatabase(emptyMySQL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
 }
 
 // Open 一个迁移好的库（只有种子数据），测试结束时收掉。

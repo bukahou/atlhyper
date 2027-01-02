@@ -28,8 +28,8 @@ func sqliteEngine(t *testing.T) database.Engine {
 func TestOpenMainDatabase_UnknownType(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data", "master.db")
 	cfg := mainDBConfig(path, mainDBKeyA)
-	cfg.Database.Type = "mysql"
-	if _, err := openMainDBForTest(t, cfg); err == nil || err.Error() != "failed to init database: unsupported database type: mysql" {
+	cfg.Database.Type = "no-such-database"
+	if _, err := openMainDBForTest(t, cfg); err == nil || err.Error() != "failed to init database: unsupported database type: no-such-database" {
 		t.Errorf("%v", err)
 	}
 	if _, err := os.Stat(filepath.Dir(path)); !errors.Is(err, fs.ErrNotExist) {

@@ -2,10 +2,12 @@ package databasetest
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/mysql/mysqltest"
 )
 
 func init() {
@@ -29,7 +31,11 @@ func openConfigured(t testing.TB, cfg database.Config) *database.DB {
 
 // 没设、设成空的是 SQLite；设了别的就给那一种，库与语句的写法都跟着换
 func TestOpen_KindFromEnvironment(t *testing.T) {
-	for set, want := range map[string]string{"": "sqlite", "sqlite": "sqlite", "elsewhere": "elsewhere"} {
+	kinds := map[string]string{"": "sqlite", "sqlite": "sqlite", "elsewhere": "elsewhere"}
+	if os.Getenv(mysqltest.AddressVariable) != "" {
+		kinds["mysql"] = "mysql"
+	}
+	for set, want := range kinds {
 		t.Run(fmt.Sprintf("%q", set), func(t *testing.T) {
 			t.Setenv(KindVariable, set)
 			engine, err := database.EngineFor(want)
@@ -71,9 +77,9 @@ func TestOpen_EachItsOwn(t *testing.T) {
 // 换不成的说清楚：名字没登记（含大小写不同），或登记了、只是还没有给测试用的库
 func TestKindFor_NotAvailable(t *testing.T) {
 	for name, want := range map[string]string{
-		"mysql":            `ATLHYPER_TEST_DB_TYPE 是 "mysql"：unsupported database type: mysql`,
+		"no-such-database": `ATLHYPER_TEST_DB_TYPE 是 "no-such-database"：unsupported database type: no-such-database`,
 		"SQLite":           `ATLHYPER_TEST_DB_TYPE 是 "SQLite"：unsupported database type: SQLite`,
-		"no-test-database": `ATLHYPER_TEST_DB_TYPE 是 "no-test-database"：还没有给测试用的库，有的是 elsewhere、sqlite`,
+		"no-test-database": `ATLHYPER_TEST_DB_TYPE 是 "no-test-database"：还没有给测试用的库，有的是 elsewhere、mysql、sqlite`,
 	} {
 		if _, err := kindFor(name); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s：%v，应有 %s", name, err, want)

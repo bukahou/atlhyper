@@ -21,7 +21,9 @@ var mysqlWatched = []string{"atlhyper_master", "common", "model", "cmd"}
 
 // mysqlExceptions 可以认 MySQL 的文件夹，与为什么
 var mysqlExceptions = map[string]string{
-	mysqlDir: "MySQL 的那一套就在这里",
+	mysqlDir:                   "MySQL 的那一套就在这里",
+	storeDir + "engines/":      "登记：引用那个包，程序才认得这一种",
+	storeDir + "databasetest/": "测试用的库：这一种怎么给测试用",
 }
 
 // knowsMySQL 一个文件里认出主库是 MySQL 的地方：引用驱动、引用 MySQL 那个包、给身份内核指定 MySQL 的写法
