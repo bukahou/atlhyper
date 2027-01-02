@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -46,14 +47,14 @@ func argument(t reflect.Type) reflect.Value {
 	return reflect.Zero(t)
 }
 
-// 每个方法的语句都交给真的 MySQL 准备一遍：写法、表名、列名、参数个数不对的在这里红。只准备，不执行
-func TestStatements_PreparedByMySQL(t *testing.T) {
-	_, db := openEmpty(t)
-	if err := migrate(db.DB); err != nil {
-		t.Fatal(err)
-	}
+type statement struct {
+	name, query string
+	given       int
+}
+
+// writtenStatements 写了的每个方法给的语句
+func writtenStatements() (out []statement) {
 	dialect := reflect.ValueOf(NewDialect())
-	prepared := 0
 	tables := reflect.TypeFor[database.Dialect]()
 	for i := range tables.NumMethod() {
 		table := tables.Method(i)
@@ -75,22 +76,45 @@ func TestStatements_PreparedByMySQL(t *testing.T) {
 			for k := range method.Type().NumIn() {
 				args = append(args, argument(method.Type().In(k)))
 			}
-			out := method.Call(args)
-			query, given := out[0].String(), out[1].Len()
-			statement, err := db.Prepare(query)
-			if err != nil {
-				t.Errorf("%s.%s: %v\n%s", table.Name, name, err, strings.Join(strings.Fields(query), " "))
-				continue
+			call := method.Call
+			if method.Type().IsVariadic() {
+				call = method.CallSlice
 			}
-			prepared++
-			if wants := strings.Count(query, "?"); wants != given {
-				t.Errorf("%s.%s: 语句里 %d 个参数，给了 %d 个", table.Name, name, wants, given)
-			}
-			_ = statement.Close()
+			result := call(args)
+			out = append(out, statement{table.Name + "." + name, result[0].String(), result[1].Len()})
 		}
 	}
-	t.Logf("准备了 %d 句", prepared)
-	if prepared < 400 {
-		t.Errorf("只准备了 %d 句，认方法的办法不对", prepared)
+	return out
+}
+
+var quoted = regexp.MustCompile(`'[^']*'`)
+
+func TestStatements_ArgumentCounts(t *testing.T) {
+	all := writtenStatements()
+	if len(all) < 400 {
+		t.Errorf("只认出 %d 句，认方法的办法不对", len(all))
 	}
+	for _, s := range all {
+		if wants := strings.Count(quoted.ReplaceAllString(s.query, ""), "?"); wants != s.given {
+			t.Errorf("%s: 语句里 %d 个参数，给了 %d 个\n%s", s.name, wants, s.given, strings.Join(strings.Fields(s.query), " "))
+		}
+	}
+}
+
+// 每个方法的语句都交给真的 MySQL 准备一遍：写法、表名、列名不对的在这里红。只准备，不执行
+func TestStatements_PreparedByMySQL(t *testing.T) {
+	_, db := openEmpty(t)
+	if err := migrate(db.DB); err != nil {
+		t.Fatal(err)
+	}
+	all := writtenStatements()
+	for _, s := range all {
+		prepared, err := db.Prepare(s.query)
+		if err != nil {
+			t.Errorf("%s: %v\n%s", s.name, err, strings.Join(strings.Fields(s.query), " "))
+			continue
+		}
+		_ = prepared.Close()
+	}
+	t.Logf("准备了 %d 句", len(all))
 }
