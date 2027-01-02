@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -138,6 +139,119 @@ func TestConcurrent_MailLimit(t *testing.T) {
 		}
 		if (ids[0] == 0) == (ids[1] == 0) {
 			t.Errorf("第 %d 轮：应恰好记一封：%v", round, ids)
+		}
+	}
+}
+
+// 同时声明同一个共用组件：只记一条，另一个得到「已经有了」；只差一条就到上限时同时加两个：只成一个
+func TestConcurrent_EntryComponent(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	for round := range concurrentRounds {
+		cluster := fmt.Sprintf("c%d", round)
+		add := func(name string, limit int) func() error {
+			return func() error {
+				_, err := db.EntryComponents.Create(ctx, &database.EntryComponent{ClusterID: cluster, Namespace: "edge", Kind: "Deployment", Name: name, CreatedAt: notifyT0}, limit)
+				return err
+			}
+		}
+		oneWins(t, round, together(add("gateway", 10), add("gateway", 10)), database.ErrEntryComponentExists)
+		oneWins(t, round, together(add("tunnel", 2), add("proxy", 2)), database.ErrEntryComponentLimit)
+		if kept, err := db.EntryComponents.List(ctx, cluster); err != nil || len(kept) != 2 {
+			t.Errorf("第 %d 轮：记了 %d 条，应是两条（%v）", round, len(kept), err)
+		}
+	}
+}
+
+func createRule(t *testing.T, db *database.DB, name string) int64 {
+	t.Helper()
+	rule := &database.NotifyRule{Name: name, Enabled: true, MinSeverity: "low"}
+	if err := db.NotifyRule.Create(context.Background(), rule); err != nil {
+		t.Fatal(err)
+	}
+	return rule.ID
+}
+
+// ruleOrder 现在的次序；位置不是 1、2、3… 时算失败
+func ruleOrder(t *testing.T, round int, db *database.DB) (ids []int64) {
+	t.Helper()
+	rules, err := db.NotifyRule.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, rule := range rules {
+		if rule.Position != i+1 {
+			t.Errorf("第 %d 轮：第 %d 条的位置是 %d", round, i+1, rule.Position)
+		}
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
+// 同时加两条规则：都成，位置不一样
+func TestConcurrent_CreateRules(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	for round := range concurrentRounds {
+		add := func(name string) func() error {
+			return func() error { return db.NotifyRule.Create(ctx, &database.NotifyRule{Name: name, MinSeverity: "low"}) }
+		}
+		for _, err := range together(add("生产"), add("测试")) {
+			if err != nil {
+				t.Errorf("第 %d 轮：%v", round, err)
+			}
+		}
+		if kept := ruleOrder(t, round, db); len(kept) != 2*(round+1) {
+			t.Errorf("第 %d 轮：有 %d 条规则，应是 %d 条", round, len(kept), 2*(round+1))
+		}
+	}
+}
+
+// 重排时别人正在加一条：要么重排在先、新的排在最后，要么新的在先、重排说次序对不上，不会漏掉新的那一条
+func TestConcurrent_ReorderWhileCreating(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	for round := range concurrentRounds {
+		first, second := createRule(t, db, "生产"), createRule(t, db, "测试")
+		added := &database.NotifyRule{Name: "兜底", MinSeverity: "low"}
+		results := together(
+			func() error { return db.NotifyRule.Reorder(ctx, []int64{second, first}) },
+			func() error { return db.NotifyRule.Create(ctx, added) },
+		)
+		want := []int64{second, first, added.ID}
+		if errors.Is(results[0], database.ErrNotifyRuleOrderMismatch) {
+			want = []int64{first, second, added.ID}
+		} else if results[0] != nil {
+			t.Errorf("第 %d 轮：重排 %v", round, results[0])
+		}
+		if results[1] != nil {
+			t.Errorf("第 %d 轮：加一条 %v", round, results[1])
+		}
+		if got := ruleOrder(t, round, db); !slices.Equal(got, want) {
+			t.Errorf("第 %d 轮：次序是 %v，应是 %v（重排 %v）", round, got, want, results[0])
+		}
+		for _, id := range want {
+			if err := db.NotifyRule.Delete(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+// 两个人同时重排成不同的次序：后做完的那个算数，不会两边各占几条
+func TestConcurrent_ReorderTwice(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	forward := []int64{createRule(t, db, "生产"), createRule(t, db, "测试"), createRule(t, db, "兜底")}
+	backward := slices.Clone(forward)
+	slices.Reverse(backward)
+	for round := range concurrentRounds {
+		for _, err := range together(
+			func() error { return db.NotifyRule.Reorder(ctx, forward) },
+			func() error { return db.NotifyRule.Reorder(ctx, backward) },
+		) {
+			if err != nil {
+				t.Errorf("第 %d 轮：%v", round, err)
+			}
+		}
+		if got := ruleOrder(t, round, db); !slices.Equal(got, forward) && !slices.Equal(got, backward) {
+			t.Errorf("第 %d 轮：次序是 %v，两个人谁都没这样排", round, got)
 		}
 	}
 }

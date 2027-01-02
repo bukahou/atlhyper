@@ -149,14 +149,14 @@ type NotifyReceiverDialect interface {
 
 // NotifyRuleDialect 路由规则 SQL 方言
 type NotifyRuleDialect interface {
-	Insert(rule *NotifyRule, position int, now time.Time) (query string, args []any)
+	// Insert 排在最后
+	Insert(rule *NotifyRule, now time.Time) (query string, args []any)
 	Update(rule *NotifyRule, now time.Time) (query string, args []any)
 	UpdatePosition(id int64, position int) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectAll() (query string, args []any)
 	SelectIDs() (query string, args []any)
-	SelectMaxPosition() (query string, args []any)
 	ScanRow(rows *sql.Rows) (*NotifyRule, error)
 }
 

@@ -31,9 +31,9 @@ type EntryComponentRepository interface {
 // EntryComponentDialect SQL 方言
 type EntryComponentDialect interface {
 	SelectByCluster(clusterID string) (query string, args []any)
-	CountByCluster(clusterID string) (query string, args []any)
 	Exists(c *EntryComponent) (query string, args []any)
-	Insert(c *EntryComponent) (query string, args []any)
+	// Insert 数条数、查重与写在一句里；到上限或已经有时影响 0 行
+	Insert(c *EntryComponent, limit int) (query string, args []any)
 	Delete(clusterID string, id int64) (query string, args []any)
 	ScanRow(row interface{ Scan(...any) error }) (*EntryComponent, error)
 }

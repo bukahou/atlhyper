@@ -18,19 +18,17 @@ func (d *entryComponentDialect) SelectByCluster(clusterID string) (string, []any
 		ORDER BY namespace, kind, name`, []any{clusterID}
 }
 
-func (d *entryComponentDialect) CountByCluster(clusterID string) (string, []any) {
-	return `SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = ?`, []any{clusterID}
-}
-
 func (d *entryComponentDialect) Exists(c *database.EntryComponent) (string, []any) {
 	return `SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = ? AND namespace = ? AND kind = ? AND name = ?`,
 		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name}
 }
 
-func (d *entryComponentDialect) Insert(c *database.EntryComponent) (string, []any) {
+func (d *entryComponentDialect) Insert(c *database.EntryComponent, limit int) (string, []any) {
 	return `INSERT INTO cluster_entry_components (cluster_id, namespace, kind, name, note, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name, c.Note, c.CreatedBy, UTCStamp(c.CreatedAt)}
+		SELECT ?, ?, ?, ?, ?, ?, ?
+		WHERE (SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = ?) < ?
+			AND NOT EXISTS (SELECT 1 FROM cluster_entry_components WHERE cluster_id = ? AND namespace = ? AND kind = ? AND name = ?)`,
+		[]any{c.ClusterID, c.Namespace, c.Kind, c.Name, c.Note, c.CreatedBy, UTCStamp(c.CreatedAt), c.ClusterID, limit, c.ClusterID, c.Namespace, c.Kind, c.Name}
 }
 
 func (d *entryComponentDialect) Delete(clusterID string, id int64) (string, []any) {

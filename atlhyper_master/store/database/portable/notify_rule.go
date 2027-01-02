@@ -13,12 +13,13 @@ type notifyRuleDialect struct{}
 const notifyRuleColumns = `id, name, position, enabled, cluster_ids, sources, min_severity, receiver_ids,
 	group_wait_seconds, group_interval_seconds, repeat_interval_seconds, created_at, updated_at`
 
-func (d *notifyRuleDialect) Insert(rule *database.NotifyRule, position int, now time.Time) (string, []any) {
+// Insert 排在最后：取最大的位置与写在一句里
+func (d *notifyRuleDialect) Insert(rule *database.NotifyRule, now time.Time) (string, []any) {
 	stamp := UTCStamp(now)
 	query := `INSERT INTO notify_rules (name, position, enabled, cluster_ids, sources, min_severity, receiver_ids,
 		group_wait_seconds, group_interval_seconds, repeat_interval_seconds, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	return query, append([]any{rule.Name, position}, append(notifyRuleValues(rule), stamp, stamp)...)
+		SELECT ?, COALESCE(MAX(position), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM notify_rules`
+	return query, append([]any{rule.Name}, append(notifyRuleValues(rule), stamp, stamp)...)
 }
 
 func (d *notifyRuleDialect) Update(rule *database.NotifyRule, now time.Time) (string, []any) {
@@ -63,10 +64,6 @@ func (d *notifyRuleDialect) SelectAll() (string, []any) {
 
 func (d *notifyRuleDialect) SelectIDs() (string, []any) {
 	return "SELECT id FROM notify_rules", nil
-}
-
-func (d *notifyRuleDialect) SelectMaxPosition() (string, []any) {
-	return "SELECT COALESCE(MAX(position), 0) FROM notify_rules", nil
 }
 
 func (d *notifyRuleDialect) ScanRow(rows *sql.Rows) (*database.NotifyRule, error) {
