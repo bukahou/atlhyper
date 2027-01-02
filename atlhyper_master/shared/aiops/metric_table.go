@@ -57,7 +57,7 @@ var metricSpecs = map[string]metricSpec{
 		weights: metricWeights{"service": {0.05, ChannelStatistical}, "logs": {0.40, ChannelStatistical}},
 	},
 	"log_warn_count": {
-		source: SourceLogs, signal: SignalOther, label: "警告日志条数",
+		source: SourceLogs, signal: SignalLogWarnings, label: "警告日志条数",
 		sigmaFloor: countSigmaFloor, onlyHigherIsWorse: true,
 		weights: metricWeights{"logs": {0.20, ChannelStatistical}},
 	},

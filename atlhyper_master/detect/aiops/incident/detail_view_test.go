@@ -2,6 +2,7 @@ package incident
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestSignalOf(t *testing.T) {
 		"memory_pressure": aiops.SignalNodePressure, "pid_pressure": aiops.SignalNodePressure,
 		"apm_high_error_rate": aiops.SignalAPMErrors, "apm_error_rate": aiops.SignalAPMErrors, "error_rate": aiops.SignalAPMErrors,
 		"apm_high_p99_latency": aiops.SignalAPMLatency, "avg_latency": aiops.SignalAPMLatency,
-		"log_error_spike": aiops.SignalLogErrors, "log_error_count": aiops.SignalLogErrors,
+		"log_error_spike": aiops.SignalLogErrors, "log_error_count": aiops.SignalLogErrors, "log_warn_count": aiops.SignalLogWarnings,
 		"something_new": aiops.SignalOther,
 		// 告警条件的指标键：哪怕名字里带 error_rate 也归告警条件
 		"runtime_goroutines": aiops.SignalRuntime, "runtime_heap_bytes": aiops.SignalRuntime, "db_pool_saturated": aiops.SignalRuntime,
@@ -29,6 +30,33 @@ func TestSignalOf(t *testing.T) {
 	for metric, want := range cases {
 		if got := SignalOf(metric); got != want {
 			t.Errorf("%s → %s，期望 %s", metric, got, want)
+		}
+	}
+}
+
+// 警告日志自己一条证据，不和没登记的指标并在一起；结论里的先后照旧只看分数，不因为单列了就往前挪
+func TestBuildEvidence_LogWarningsOnTheirOwn(t *testing.T) {
+	record := func(metric string, score float64) *database.AIOpsIncidentSignal {
+		return &database.AIOpsIncidentSignal{EntityKey: "_cluster/logs/global", Metric: metric, MaxScore: score, Hits: 1, FirstSeen: viewT0, LastSeen: viewT0}
+	}
+	for name, c := range map[string]struct {
+		records []*database.AIOpsIncidentSignal
+		want    []string
+	}{
+		"错误日志分数高": {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.5), record("log_error_count", 0.9), record("something_new", 0.3)}, []string{aiops.SignalLogErrors, aiops.SignalLogWarnings, aiops.SignalOther}},
+		"链路报错分数高": {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.5), record("apm_error_rate", 0.6)}, []string{aiops.SignalAPMErrors, aiops.SignalLogWarnings}},
+		"只有警告日志":  {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.5)}, []string{aiops.SignalLogWarnings}},
+	} {
+		evidence := BuildEvidence(c.records)
+		var got []string
+		for _, e := range evidence {
+			got = append(got, e.Signal)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s：证据 %v，要 %v", name, got, c.want)
+		}
+		if h := BuildHeadline(evidence, 1); h.Signal != c.want[0] {
+			t.Errorf("%s：结论写的是 %s，要 %s", name, h.Signal, c.want[0])
 		}
 	}
 }

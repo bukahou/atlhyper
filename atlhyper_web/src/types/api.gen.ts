@@ -7804,7 +7804,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "log_warnings" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -7937,7 +7937,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "log_warnings" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
             /** @description 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串 */
             reason: string;
             affectedMembers: number;

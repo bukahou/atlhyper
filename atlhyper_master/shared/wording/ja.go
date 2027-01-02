@@ -13,7 +13,7 @@ var japanese = Copy{
 		Signals: map[string]string{
 			"container_crash": "コンテナ異常", "workload_unavailable": "ワークロード利用不可", "k8s_event": "K8s イベント", "restarts": "再起動回数の異常",
 			"not_ready": "コンテナ未準備", "resource": "リソース使用量の異常", "node_pressure": "ノード圧迫", "apm_errors": "トレースのエラー率上昇",
-			"apm_latency": "トレースのレイテンシ上昇", "log_errors": "エラーログ急増", "request_drop": "リクエストの大幅な減少", "request_volume": "リクエスト量が普段と違う", "alert_condition": "アラート条件",
+			"apm_latency": "トレースのレイテンシ上昇", "log_errors": "エラーログ急増", "log_warnings": "警告ログが普段より多い", "request_drop": "リクエストの大幅な減少", "request_volume": "リクエスト量が普段と違う", "alert_condition": "アラート条件",
 			"runtime": "ランタイムの異常", "job_failed": "Job の失敗", "rollout_stuck": "ロールアウトの停滞", "memory_filling": "メモリが上限に近づいています", "node_down": "ノードの NotReady・再起動",
 			"pod_network": "Pod ネットワークの不通", "disk_slow": "ディスク書き込みの遅延", "etcd": "etcd の異常", "datastore": "クラスタのデータベースの異常", "cluster_dns": "クラスタ DNS の異常",
 			"other": "その他の指標異常",

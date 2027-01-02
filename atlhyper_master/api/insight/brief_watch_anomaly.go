@@ -29,13 +29,21 @@ func anomalyNotes(risk *aiops.ClusterRisk) (notes []notedAnomaly, more int) {
 	return notes, max(0, risk.AnomalyCount-len(risk.Anomalies))
 }
 
-// anomalyNote 哪一项和平时不太一样：分数最高的、说得出来的那一项。都说不出是哪一项的 ok 为假，不列：
-// 看的人不知道该看什么
+// anomalyNote 哪一项和平时不太一样：分数最高的、说得出来的那一项。警告日志多了不是出错，别的都说不出来时才写它。
+// 都说不出是哪一项的 ok 为假，不列：看的人不知道该看什么
 func anomalyNote(signals []aiops.RiskSignal) (note model.Phrase, ok bool) {
+	var warnings *aiops.RiskSignal
 	for i := range signals {
+		if incident.SignalOf(signals[i].Metric) == aiops.SignalLogWarnings {
+			warnings = &signals[i]
+			continue
+		}
 		if note, ok = signalNote(&signals[i]); ok {
 			return note, true
 		}
+	}
+	if warnings != nil {
+		return signalNote(warnings)
 	}
 	return model.Phrase{}, false
 }

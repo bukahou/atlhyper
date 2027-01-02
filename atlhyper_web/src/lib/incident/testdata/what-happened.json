@@ -1585,5 +1585,29 @@
       "ja": "データは残っています。まずバックアップを取り、zpool status でどのディスクか確認して交換してください",
       "zh": "数据还在，先备份，再跑 zpool status 找出是哪块、换掉它"
     }
+  },
+  {
+    "name": "49 warning logs",
+    "what": {
+      "kind": "signal",
+      "signal": "log_warnings",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "More warning logs than usual",
+      "ja": "警告ログが普段より多い",
+      "zh": "警告日志比平时多"
+    }
   }
 ]

@@ -107,6 +107,29 @@ func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
 	}
 }
 
+// 警告日志比平时多说得出是哪一项，列出来；同时还有别的说得出来的，写别的那一项（哪怕警告日志的分数更高）
+func TestWatch_LogWarningsNamedLast(t *testing.T) {
+	for name, c := range map[string]struct {
+		metrics []string
+		want    string
+	}{
+		"只有警告日志":         {[]string{"log_warn_count"}, aiops.SignalLogWarnings},
+		"警告日志分数高，错误日志也多": {[]string{"log_warn_count", "log_error_count"}, aiops.SignalLogErrors},
+		"还有一项说不出是什么":     {[]string{"something_new", "log_warn_count"}, aiops.SignalLogWarnings},
+	} {
+		logs := &aiops.EntityRisk{EntityType: "logs", Namespace: "_cluster", Name: "global"}
+		for _, metric := range c.metrics {
+			logs.Signals = append(logs.Signals, aiops.RiskSignal{Metric: metric, Value: 300, Normal: 20})
+		}
+		s := calm()
+		s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{logs}}
+		items := s.brief(t).Calm.Watch.Items
+		if len(items) != 1 || len(items[0].Notes) != 1 || items[0].Notes[0].Code != phrases.CodeWatchAnomaly || items[0].Notes[0].Params["signal"] != c.want {
+			t.Errorf("%s：列的 %+v，要写 %s", name, items, c.want)
+		}
+	}
+}
+
 // 节点写出是哪一项、现在多少、平时多少；说不出是哪一项的、比平时低的不列
 func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 	signal := func(metric string, now, usual float64) aiops.RiskSignal {
