@@ -120,6 +120,9 @@ func TestRealCluster(t *testing.T) {
 	if entry == "traefik" && !oldStation { // 与入口无关，一个集群上试就够
 		t.Run("打开节点的盘的健康：读盘的起得来，读不到的说得出为什么", func(t *testing.T) { nodeDisksRead(t, c) })
 	}
+	if entry == "ingress-nginx" { // up.sh 里这一种的主库是集群外的 MySQL
+		t.Run("主库在自己的 MySQL 里：不占卷，重启主控之后账号与事件都还在", func(t *testing.T) { ownDatabase(t, c) })
+	}
 }
 
 // turnOnNginx ingress-nginx 默认不开指标：体检要说出来，给的那一行要真的跑得通、跑完就有数

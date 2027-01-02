@@ -126,10 +126,27 @@ YAML
 }
 [ "$entry" = machine ] || install_shop
 
+# 有一种入口的主库放在集群外面、自己的 MySQL 里，照给装的人看的写法来：先建好库与只管这个库的账号，连接地址放进自己的 Secret
+database=()
+if [ "$entry" = ingress-nginx ]; then
+  step "主库用的 MySQL"
+  mysql=$(sed -n 's|^.*tools/realmysql/up.sh \(docker.io/library/mysql:.*\)$|\1|p' "$here/../../.github/workflows/test.yml") # 与只跑库的那一项同一个版本
+  "$here/../realmysql/up.sh" "$mysql" "$node_ip"
+  docker exec --interactive atlhyper-realmysql mysql -uroot -ptest-only-password <<'SQL'
+CREATE DATABASE atlhyper;
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'test-only-password';
+GRANT ALL ON atlhyper.* TO 'atlhyper'@'%';
+SQL
+  kubectl create namespace atlhyper
+  kubectl --namespace atlhyper create secret generic atlhyper-database \
+    --from-literal="MASTER_DB_DSN=atlhyper:test-only-password@tcp($node_ip:3306)/atlhyper"
+  database=(--set master.database.type=mysql --set master.database.existingSecret=atlhyper-database)
+fi
+
 step "AtlHyper"
 helm install atlhyper "$chart" --namespace atlhyper --create-namespace --wait --timeout 10m \
   --set clusterId="real-$entry" --set size=small \
-  --set image.registry=example.test --set image.repository=atlhyper --set image.tag=ci \
+  --set image.registry=example.test --set image.repository=atlhyper --set image.tag=ci "${database[@]}" \
   $([ "$entry" = machine ] || echo --set agent.containerLogs.namespaces='{shop}')
 if [[ $1 == *-old ]]; then
   step "Station 换成以前的清单：官方采集器的镜像，配置先写成文件"
