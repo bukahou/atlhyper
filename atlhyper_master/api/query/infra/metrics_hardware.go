@@ -29,16 +29,20 @@ func (q *OTelQuery) GetHardwareHealth(ctx context.Context, clusterID string) (*m
 		return resp, nil
 	}
 
+	peers := probePeersOf(otel.MetricsNodes)
 	for i := range otel.MetricsNodes {
-		resp.Rows = append(resp.Rows, buildHardwareRow(&otel.MetricsNodes[i]))
+		resp.Rows = append(resp.Rows, hardwareRow(&otel.MetricsNodes[i], peers))
 	}
 	resp.Summary, resp.Machines = buildHardwareSummary(otel.MetricsNodes, resp.Rows), machineHardware(otel.Machines)
 	resp.Issues, resp.Checks = hardwareIssues(resp.Rows)
 	return resp, nil
 }
 
-// buildHardwareRow 判定单节点的每一格
-func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
+// buildHardwareRow 判定单独一台的每一格：没有别的可比，没有线的探头不判
+func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow { return hardwareRow(nm, nil) }
+
+// hardwareRow 判定一台节点的每一格；peers 是各节点上的同一种探头
+func hardwareRow(nm *metrics.NodeMetrics, peers probePeers) model.HardwareRow {
 	profile := profileOf(nm)
 	th := thresholdsFor(profile)
 
@@ -54,7 +58,7 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 		Kernel:       nm.Kernel,
 		Profile:      string(profile),
 		ProfileLabel: th.label,
-		Sensors:      sensorCells(nm.Temperature.Sensors, th),
+		Sensors:      sensorCells(nm, th, peers),
 	}
 	if nm.HasRates(metrics.SectionCPU) {
 		row.CPUUsage = usageCell(nm.CPU.UsagePct)
@@ -73,9 +77,9 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 		row.DiskAwait = awaitCell(nm.Disks)
 	}
 	if !un[metrics.SectionTemperature] {
-		row.CPUTemp = tempCell(nm.Temperature.Sensors, metrics.TempClassCPU, th.cpu)
-		row.DiskTemp = tempCell(nm.Temperature.Sensors, metrics.TempClassDisk, th.disk)
-		row.OtherTemp = tempCell(nm.Temperature.Sensors, metrics.TempClassOther, th.other)
+		row.CPUTemp = tempCell(nm, metrics.TempClassCPU, th.cpu, peers)
+		row.DiskTemp = tempCell(nm, metrics.TempClassDisk, th.disk, peers)
+		row.OtherTemp = tempCell(nm, metrics.TempClassOther, tempThreshold{}, peers)
 	}
 	if !un[metrics.SectionHardware] {
 		row.Undervolt = undervoltCell(nm.Hardware)
@@ -95,14 +99,6 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 func usageCell(pct float64) *model.HardwareUsageCell {
 	v := hwRound(pct, 1)
 	return &model.HardwareUsageCell{Value: v, Status: model.ResourceLevel(v)}
-}
-
-// moreConcerning a 是否比 b 更需要关注：状态更差优先，同档比温度
-func moreConcerning(aStatus model.HardwareStatus, aValue float64, bStatus model.HardwareStatus, bValue float64) bool {
-	if ra, rb := statusRank(aStatus), statusRank(bStatus); ra != rb {
-		return ra > rb
-	}
-	return aValue > bValue
 }
 
 func statusRank(s model.HardwareStatus) int {

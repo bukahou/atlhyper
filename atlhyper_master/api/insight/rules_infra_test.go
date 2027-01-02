@@ -93,11 +93,11 @@ func TestInfraInsight_Temperature(t *testing.T) {
 	deg, above := 78.4, 24.0
 	in := infraInput{summary: summary(6, 6), views: okViews(), health: &model.HardwareHealthResponse{Issues: []model.HardwareIssue{
 		{NodeName: "node-02", Part: model.HardwarePartCPUTemp, Status: model.HardwareWarn, Value: &deg, Unit: "celsius", AboveOthers: &above}}}}
-	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp_above","params":{"above":24,"celsius":78.4,"node":"node-02","part":"cpu_temp"}}` {
+	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp_above","params":{"above":24,"celsius":78.4,"device":"","node":"node-02","part":"cpu_temp","probe":""}}` {
 		t.Errorf("%s", d)
 	}
 	in.health.Issues[0].AboveOthers = nil
-	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp","params":{"celsius":78.4,"node":"node-02","part":"cpu_temp"}}` {
+	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp","params":{"celsius":78.4,"device":"","node":"node-02","part":"cpu_temp","probe":""}}` {
 		t.Errorf("%s", d)
 	}
 }

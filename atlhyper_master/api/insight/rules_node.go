@@ -111,17 +111,21 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		}
 	}
 
-	part := ""
+	var issue *model.HardwareIssue
 	if health != nil {
-		for _, is := range health.Issues {
-			if is.NodeName == node.NodeName {
-				part = is.Part
+		for i := range health.Issues {
+			if health.Issues[i].NodeName == node.NodeName {
+				issue = &health.Issues[i]
 				break
 			}
 		}
 	}
-	if part != "" {
-		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeHardware, map[string]any{"part": part}))
+	if issue != nil {
+		if issue.Unit == "celsius" {
+			out.Detail = append(out.Detail, issuePhrases(issue)...)
+		} else {
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeHardware, map[string]any{"part": issue.Part}))
+		}
 		if out.Tone == model.ToneOK {
 			out.Tone = model.ToneWarn
 		}

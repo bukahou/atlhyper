@@ -170,9 +170,12 @@ type TempSensor struct {
 	Chip     string  `json:"chip"`
 	ChipName string  `json:"chipName,omitempty"` // node_hwmon_chip_names 的可读名（coretemp / nvme / rp1_adc ...）
 	Sensor   string  `json:"sensor"`
+	Label    string  `json:"label,omitempty"` // 探头自己标的名字（node_hwmon_sensor_label，如 CPU Temperature）；没标为空
 	CurrentC float64 `json:"currentC"`
 	MaxC     float64 `json:"maxC"`
 	CritC    float64 `json:"critC"`
+	// AvgC 最近十分钟的平均，判高不高用它；采样太少、旧版 Station 为 nil（不判）
+	AvgC *float64 `json:"avgC,omitempty"`
 }
 
 type NodePSI struct {

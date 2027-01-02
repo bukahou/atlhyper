@@ -22,6 +22,7 @@ export const nodeCodesEn = {
   "node.conntrack": "The connection tracking table is {pct}% full. Once it fills up, new connections fail.",
   "node.clock_unsynced": "Its clock isn’t being synchronized, so times on its logs and traces may be off. Check its time sync (NTP).",
   "node.oom_killed": "In the last {hours} {hours|hour|hours}, the system killed {count} {count|process|processes} for lack of memory (containers over their own limit included).",
+  "infra.cpu_probe": "The CPU’s own sensor reads {celsius} °C.",
   "infra.conntrack": "{count} {count|node has|nodes have} a nearly full connection tracking table. {node} is the fullest, at {pct}%.",
   "infra.clock_unsynced": "{count} {count|node’s|nodes’} clock isn’t being synchronized ({node}{count|| and others}).",
 };

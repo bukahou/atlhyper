@@ -16,7 +16,7 @@ func gaugeNode(change func(nm *metrics.NodeMetrics)) *model.NodeMetricsView {
 			{Device: "/dev/sdb1", MountPoint: "/data", UsagePct: 58, TotalBytes: 8000, AvailBytes: 3360},
 		},
 		Networks:    []metrics.NodeNetwork{{Interface: "eno1", Up: true, SpeedBps: 1000, RxBytesPerSec: 180, TxBytesPerSec: 40}, {Interface: "lo", Up: true, RxBytesPerSec: 9999}},
-		Temperature: metrics.NodeTemperature{CPUTempC: 50, CPUMaxC: 80, CPUCritC: 100, Sensors: []metrics.TempSensor{{Chip: "coretemp", Sensor: "temp1", CurrentC: 50, MaxC: 80, CritC: 100}}}}
+		Temperature: metrics.NodeTemperature{CPUTempC: 50, CPUMaxC: 80, CPUCritC: 100, Sensors: []metrics.TempSensor{{Chip: "coretemp", Sensor: "temp1", CurrentC: 50, AvgC: new(float64(50)), MaxC: 80, CritC: 100}}}}
 	if change != nil {
 		change(&nm)
 	}

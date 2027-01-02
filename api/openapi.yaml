@@ -30974,6 +30974,7 @@ components:
       - node.oom_killed
       - infra.conntrack
       - infra.clock_unsynced
+      - infra.cpu_probe
       - resource.ok
       - resource.no_judgement
       - resource.pod_image_pull
@@ -32108,6 +32109,8 @@ components:
       additionalProperties: false
       required:
       - nodeName
+      - probe
+      - cpuTempC
       - part
       - status
       - value
@@ -32115,6 +32118,14 @@ components:
       - device
       - aboveOthers
       properties:
+        probe:
+          type: string
+          description: 温度：探头自己标的名字；没标、不是温度时为空串
+        cpuTempC:
+          type: number
+          format: double
+          nullable: true
+          description: 不是 CPU 自带的探头偏高时，CPU 自带的那个同一段时间的平均；没有、不是这种情况时为 null
         aboveOthers:
           type: number
           format: double
@@ -33025,6 +33036,13 @@ components:
     TempSensor:
       additionalProperties: false
       properties:
+        label:
+          type: string
+          description: 探头自己标的名字；没标的不带
+        avgC:
+          type: number
+          format: double
+          description: 最近十分钟的平均，判高不高用它；采样太少、旧版 Station 不带
         chip:
           type: string
         chipName:

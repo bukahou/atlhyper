@@ -20,7 +20,7 @@ func busyMac(platform string) *metrics.NodeMetrics {
 			{Device: "/dev/disk0", MountPoint: "/", FSType: "apfs", TotalBytes: 494e9, AvailBytes: 120e9, UsagePct: 75.7, ReadBytesPerSec: 5e6, WriteBytesPerSec: 1e6},
 			{Device: "/dev/disk8", MountPoint: "/Volumes/Camera", FSType: "exfat", TotalBytes: 1e12, AvailBytes: 4e11, UsagePct: 60},
 		},
-		Temperature: metrics.NodeTemperature{CPUTempC: 101, Sensors: []metrics.TempSensor{{Chip: "cpu_thermal", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 101}, {Chip: "nvme", ChipName: "nvme", Sensor: "temp1", CurrentC: 41}}},
+		Temperature: metrics.NodeTemperature{CPUTempC: 101, Sensors: []metrics.TempSensor{{Chip: "cpu_thermal", ChipName: "cpu_thermal", Sensor: "temp1", CurrentC: 101, AvgC: new(float64(101))}, {Chip: "nvme", ChipName: "nvme", Sensor: "temp1", CurrentC: 41, AvgC: new(float64(41))}}},
 	}
 }
 
@@ -73,7 +73,8 @@ func TestLinuxMachineIsStillJudged(t *testing.T) {
 	if v.Levels.Memory != model.HardwareCrit || v.Levels.Swap != model.HardwareCrit || v.Levels.TimeSync != model.HardwareCrit || nodeStatus(&v).Code != model.NodeStatusMemoryTight {
 		t.Errorf("%+v", v.Levels)
 	}
-	if h := machineHardware([]metrics.NodeMetrics{*busyMac("")}); len(h.Issues) == 0 {
+	nm.HardwareProfile = metrics.ProfileDesk
+	if h := machineHardware([]metrics.NodeMetrics{*nm}); len(h.Issues) == 0 {
 		t.Error("101 °C 没有说")
 	}
 }

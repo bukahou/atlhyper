@@ -20,7 +20,7 @@ func fixtureReading(name string, cpu, memory float64) metrics.NodeMetrics {
 		Memory:      metrics.NodeMemory{UsagePct: memory, TotalBytes: total, AvailableBytes: int64(float64(total) * (100 - memory) / 100)},
 		Disks:       []metrics.NodeDisk{{Device: "/dev/nvme0n1p2", MountPoint: "/", FSType: "ext4", TotalBytes: 500 * gib, AvailBytes: 230 * gib, UsagePct: 54, ReadBytesPerSec: 1.1e6, WriteBytesPerSec: 2.6e6, IOUtilPct: 4}, {Device: "/dev/nvme0n1p1", MountPoint: "/boot/efi", FSType: "vfat", TotalBytes: gib, UsagePct: 58}},
 		Networks:    []metrics.NodeNetwork{{Interface: "eth0", Up: true, SpeedBps: 125e6, RxBytesPerSec: 2.2e6, TxBytesPerSec: 4.1e6}},
-		Temperature: metrics.NodeTemperature{CPUTempC: 58, CPUMaxC: 90, CPUCritC: 100, Sensors: []metrics.TempSensor{{Chip: "coretemp", ChipName: "coretemp", Sensor: "Package id 0", CurrentC: 58, MaxC: 90, CritC: 100}}}}
+		Temperature: metrics.NodeTemperature{CPUTempC: 58, CPUMaxC: 90, CPUCritC: 100, Sensors: []metrics.TempSensor{{Chip: "coretemp", ChipName: "coretemp", Sensor: "Package id 0", CurrentC: 58, AvgC: new(float64(58)), MaxC: 90, CritC: 100}}}}
 }
 
 // fixtureTight 内存吃紧、网卡断过的那一台

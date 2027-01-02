@@ -402,7 +402,7 @@ func AllCodes() []string {
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData, CodeInfraNoReadings, CodeInfraCPUPending, CodeInfraAgentsUnheard,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeDataDiskDays, CodeNodeDataDiskLeft, CodeNodeOtherDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage, CodeNodeUsageCPUPending, CodeNodeMemoryUsage,
-		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK, CodeNodeConntrack, CodeNodeClockUnsynced, CodeNodeOOMKilled, CodeInfraConntrack, CodeInfraClock,
+		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK, CodeNodeConntrack, CodeNodeClockUnsynced, CodeNodeOOMKilled, CodeInfraConntrack, CodeInfraClock, CodeInfraCPUProbe,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,

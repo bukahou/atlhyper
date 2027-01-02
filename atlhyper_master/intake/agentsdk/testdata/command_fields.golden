@@ -531,10 +531,12 @@ result.output（query_metrics/get_node）.tcp: 对象
 result.output（query_metrics/get_node）.temperature.cpuCritC: 小数
 result.output（query_metrics/get_node）.temperature.cpuMaxC: 小数
 result.output（query_metrics/get_node）.temperature.cpuTempC: 小数
+result.output（query_metrics/get_node）.temperature.sensors[].avgC: 小数?（空则不带）
 result.output（query_metrics/get_node）.temperature.sensors[].chip: 字符串
 result.output（query_metrics/get_node）.temperature.sensors[].chipName: 字符串（空则不带）
 result.output（query_metrics/get_node）.temperature.sensors[].critC: 小数
 result.output（query_metrics/get_node）.temperature.sensors[].currentC: 小数
+result.output（query_metrics/get_node）.temperature.sensors[].label: 字符串（空则不带）
 result.output（query_metrics/get_node）.temperature.sensors[].maxC: 小数
 result.output（query_metrics/get_node）.temperature.sensors[].sensor: 字符串
 result.output（query_metrics/get_node）.temperature.sensors[]: 对象
@@ -818,10 +820,12 @@ result.output（query_metrics/list_all）[].tcp: 对象
 result.output（query_metrics/list_all）[].temperature.cpuCritC: 小数
 result.output（query_metrics/list_all）[].temperature.cpuMaxC: 小数
 result.output（query_metrics/list_all）[].temperature.cpuTempC: 小数
+result.output（query_metrics/list_all）[].temperature.sensors[].avgC: 小数?（空则不带）
 result.output（query_metrics/list_all）[].temperature.sensors[].chip: 字符串
 result.output（query_metrics/list_all）[].temperature.sensors[].chipName: 字符串（空则不带）
 result.output（query_metrics/list_all）[].temperature.sensors[].critC: 小数
 result.output（query_metrics/list_all）[].temperature.sensors[].currentC: 小数
+result.output（query_metrics/list_all）[].temperature.sensors[].label: 字符串（空则不带）
 result.output（query_metrics/list_all）[].temperature.sensors[].maxC: 小数
 result.output（query_metrics/list_all）[].temperature.sensors[].sensor: 字符串
 result.output（query_metrics/list_all）[].temperature.sensors[]: 对象
