@@ -90,12 +90,12 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	lift = databasetest.RefuseWrites(t, r.db, "UPDATE", "auth_sessions", "NEW.revoke_reason = 'sign_in_reset'")
 	reset := admin.ChangeEmailRequest{UserID: id, Email: "alice@example.com"}
 	r.ops.post("/api/v2/user/change-email", reset).want("让他重新注册", 503, "sessions_kept")
-	if here.me() != "alice" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 1 {
+	if here.me() != "alice" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS CHAR)`, id) != 1 {
 		t.Errorf("没退出成就停在那里，密码还在：%q", here.me())
 	}
 	lift()
 	r.ops.post("/api/v2/user/change-email", reset).want("再做一次", 200, "")
-	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 0 {
+	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS CHAR)`, id) != 0 {
 		t.Error("再做一次之后还登录着，或密码还在")
 	}
 }
