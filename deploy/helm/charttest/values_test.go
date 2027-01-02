@@ -46,6 +46,10 @@ func TestValues_Rejected(t *testing.T) {
 		{"收日志的命名空间写了两次", render{set: []string{"agent.containerLogs.namespaces={shop,shop}", secret}}, "/agent/containerLogs/namespaces"},
 		{"收自己的日志（采集器报的错又被收走，停不下来）", render{set: []string{"agent.containerLogs.namespaces={shop," + releaseNS + "}", secret}}, "cannot include " + releaseNS},
 		{"采集器的内存上限用了少见的写法（算不出它自己该限多少）", render{set: []string{"station.collector.resources.limits.memory=3e9", secret}}, "station.collector.resources.limits.memory"},
+		{"主库换成 mysql、没说连接地址在哪个 Secret 里", render{set: []string{"master.database.type=mysql", secret}}, "master.database.existingSecret is required"},
+		{"给了主库的 Secret、主库却还是 sqlite", render{set: []string{"master.database.existingSecret=db", secret}}, "master.database.type is sqlite"},
+		{"没有的主库种类", render{set: []string{"master.database.type=tidb", "master.database.existingSecret=db", secret}}, "/master/database/type"},
+		{"连接地址直接写在设置里", render{set: []string{"master.database.type=mysql", "master.database.dsn=placeholder", secret}}, "dsn"},
 		{"开了 Ingress 没给域名", render{set: []string{"ingress.enabled=true", secret}}, "ingress.host"},
 		{"开了 Gateway 没给挂哪个", render{set: []string{"gateway.enabled=true", secret}}, "gateway.parentRefs"},
 	}

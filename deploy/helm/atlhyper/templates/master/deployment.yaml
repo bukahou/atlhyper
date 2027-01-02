@@ -1,4 +1,5 @@
 {{- $name := printf "%s-controller" (include "atlhyper.fullname" .) }}
+{{- $ownDatabase := eq .Values.master.database.type "mysql" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -45,6 +46,14 @@ spec:
               {{- include "atlhyper.secretRef" (list . "AGENT_MASTER_TOKEN") | nindent 14 }}
             - name: MASTER_TIMEZONE
               value: {{ .Values.master.timezone | quote }}
+            {{- if $ownDatabase }}
+            # 主库在装的人自己的 MySQL 或 TiDB 里。连接地址带着密码，只从他建的 Secret 里引用
+            - name: MASTER_DB_TYPE
+              value: {{ .Values.master.database.type }}
+            - name: MASTER_DB_DSN
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.master.database.existingSecret }}, key: MASTER_DB_DSN }
+            {{- end }}
             {{- with .Values.master.publicURL }}
             - name: MASTER_PUBLIC_URL
               value: {{ . | quote }}
@@ -64,7 +73,9 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           volumeMounts:
+            {{- if not $ownDatabase }}
             - { name: data, mountPath: /app/data }
+            {{- end }}
             - { name: tmp, mountPath: /tmp }
             {{- with .Values.master.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
@@ -84,8 +95,10 @@ spec:
             periodSeconds: 10
           resources: {{- toYaml .Values.master.resources | nindent 12 }}
       volumes:
+        {{- if not $ownDatabase }}
         - name: data
           persistentVolumeClaim: { claimName: {{ include "atlhyper.controllerClaim" . }} }
+        {{- end }}
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
         {{- with .Values.master.extraVolumes }}

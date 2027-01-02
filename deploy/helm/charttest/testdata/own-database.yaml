@@ -1,0 +1,145 @@
+---
+# 与 full 相同：NetworkPolicy/atlhyper-controller
+---
+# 与 full 相同：NetworkPolicy/atlhyper-station
+---
+# 与 full 相同：ServiceAccount/atlhyper-agent
+---
+# 与 full 相同：ServiceAccount/atlhyper-station
+---
+# 与 full 相同：Secret/atlhyper-secrets
+---
+# 与 full 相同：ConfigMap/atlhyper-clickhouse
+---
+# 与 full 相同：PersistentVolumeClaim/atlhyper-station-data
+---
+# 与 full 相同：ClusterRole/observability.atlhyper-agent
+---
+# 与 full 相同：ClusterRole/observability.atlhyper-station
+---
+# 与 full 相同：ClusterRoleBinding/observability.atlhyper-agent
+---
+# 与 full 相同：ClusterRoleBinding/observability.atlhyper-station
+---
+# 与 full 相同：Service/atlhyper-controller
+---
+# 与 full 相同：Service/atlhyper-otel-collector
+---
+# 与 full 相同：Service/atlhyper-station
+---
+# 与 full 相同：DaemonSet/atlhyper-agent
+---
+# Source: atlhyper/templates/master/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlhyper-controller
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  # 数据库是单个 SQLite 文件，只能有一个写者：⛔ 不能多副本，更新时也要先停旧的再起新的
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: controller
+      annotations:
+        checksum/secret: <密钥的校验和>
+    spec:
+      automountServiceAccountToken: false # 主控不访问 K8s 接口
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: controller
+          image: ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: gateway, containerPort: 8080 }
+            - { name: agentsdk, containerPort: 8081 }
+          env:
+            - name: MASTER_ADMIN_USERNAME
+              value: "admin"
+            - name: MASTER_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_ADMIN_PASSWORD } }
+            - name: MASTER_JWT_SECRET
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_JWT_SECRET } }
+            - name: MASTER_ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_ENCRYPTION_KEY } }
+            # 首次启动时登记这个集群，令牌与 Station 用的是同一枚；之后不再起作用
+            - name: MASTER_BOOTSTRAP_CLUSTER_ID
+              value: "shop"
+            - name: MASTER_BOOTSTRAP_AGENT_TOKEN
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: AGENT_MASTER_TOKEN } }
+            - name: MASTER_TIMEZONE
+              value: "UTC"
+            # 主库在装的人自己的 MySQL 或 TiDB 里。连接地址带着密码，只从他建的 Secret 里引用
+            - name: MASTER_DB_TYPE
+              value: mysql
+            - name: MASTER_DB_DSN
+              valueFrom:
+                secretKeyRef: { name: atlhyper-database, key: MASTER_DB_DSN }
+            # 自己的链路与运行时指标；服务名与 Service 同名，页面上才能对上
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://atlhyper-otel-collector.observability.svc:4317
+            - name: OTEL_SERVICE_NAME
+              value: atlhyper-controller
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+          # 换版时要先停旧的再起新的，中间网页打不开：起来了就尽快接请求，每秒问一次。
+          # 升级表结构慢的时候最多等十分钟，这期间不算死了
+          startupProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 600
+          livenessProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 250m
+              memory: 128Mi
+      volumes:
+        - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
+          emptyDir: {}
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# 与 full 相同：StatefulSet/atlhyper-station
+---
+# full 里有、这里没有：PersistentVolumeClaim/atlhyper-controller-data

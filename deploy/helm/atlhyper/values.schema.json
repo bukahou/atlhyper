@@ -51,6 +51,14 @@
         "extraEnv": { "$ref": "#/definitions/env" },
         "extraVolumes": { "type": "array", "items": { "type": "object" } },
         "extraVolumeMounts": { "type": "array", "items": { "type": "object" } },
+        "database": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["sqlite", "mysql"] },
+            "existingSecret": { "type": "string" }
+          }
+        },
         "persistence": { "$ref": "#/definitions/volume" },
         "resources": { "type": "object" },
         "nodeSelector": { "type": "object" },

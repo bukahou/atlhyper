@@ -1,4 +1,4 @@
-{{- if not .Values.master.persistence.existingClaim }}
+{{- if and (eq .Values.master.database.type "sqlite") (not .Values.master.persistence.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

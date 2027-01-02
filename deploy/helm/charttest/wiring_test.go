@@ -67,6 +67,7 @@ func variants(t *testing.T) map[string]render {
 		"full":            {cluster: newFakeCluster(t)},
 		"lean":            {cluster: newFakeCluster(t), set: []string{"telemetry.enabled=false"}},
 		"existing-secret": {set: []string{"secrets.existingSecret=my-secret"}},
+		"own-database":    {cluster: newFakeCluster(t), set: []string{"master.database.type=mysql", "master.database.existingSecret=atlhyper-database"}},
 		"external-clickhouse": {cluster: newFakeCluster(t), set: []string{"station.clickhouse.enabled=false",
 			"station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalUsername=shop", "station.clickhouse.externalPassword=placeholder1"}},
 		"no-node-exporter": {cluster: newFakeCluster(t), set: []string{"agent.nodeExporter.enabled=false"}},
@@ -110,6 +111,9 @@ func TestWiring_ReferencesExist(t *testing.T) {
 				continue
 			}
 			for _, ref := range secretRefs(m.object) {
+				if ref.Name == "atlhyper-database" && ref.Key == "MASTER_DB_DSN" { // 装的人自己建的，里面只有这一个键
+					continue
+				}
 				if secret, ok := ms.find("Secret", ref.Name).(*corev1.Secret); ok && len(secret.Data[ref.Key]) == 0 || !ok && !slices.Contains(secretKeys, ref.Key) {
 					t.Errorf("%s 引用了 Secret 里没有的 %s", m.name, ref.Key)
 				}

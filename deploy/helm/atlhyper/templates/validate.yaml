@@ -2,6 +2,13 @@
 {{- if not .Values.clusterId }}
 {{- fail "clusterId is required: the name of this cluster in AtlHyper, e.g. --set clusterId=my-cluster" }}
 {{- end }}
+{{- $database := .Values.master.database }}
+{{- if and (eq $database.type "mysql") (not $database.existingSecret) }}
+{{- fail "master.database.existingSecret is required when master.database.type is mysql: create a Secret with the address of your database under the key MASTER_DB_DSN and give its name here" }}
+{{- end }}
+{{- if and (eq $database.type "sqlite") $database.existingSecret }}
+{{- fail "master.database.existingSecret is set while master.database.type is sqlite: set master.database.type=mysql to use that database" }}
+{{- end }}
 {{- if .Values.telemetry.enabled }}
 {{- if and .Values.station.clickhouse.enabled .Values.station.clickhouse.externalEndpoint }}
 {{- fail "station.clickhouse.externalEndpoint is set while station.clickhouse.enabled is true: set station.clickhouse.enabled=false to use the external ClickHouse" }}

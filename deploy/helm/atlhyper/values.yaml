@@ -49,6 +49,16 @@ master:
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []
+  # Where users, settings, incidents and reports are kept (not the telemetry: that is ClickHouse).
+  database:
+    # sqlite: a file on the volume of the Master, nothing to set up. mysql: a database of your own on MySQL (tested with 8.4) or TiDB
+    # (tested with 8.5); the Master then has no volume. AtlHyper creates and upgrades the tables, but does not back them up.
+    # Nothing is copied when you change this: the Master starts empty in the other one.
+    type: sqlite
+    # Required with mysql, created by you before installing: the Secret that holds the address of the database under the key MASTER_DB_DSN,
+    # written as user:password@tcp(host:3306)/name. The database must exist and the user must be allowed to create tables in it.
+    existingSecret: ""
+  # Not used with database.type mysql.
   persistence:
     # Can be increased later when the StorageClass allows it; Kubernetes refuses to shrink a volume.
     size: 1Gi

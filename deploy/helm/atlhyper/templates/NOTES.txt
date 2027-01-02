@@ -22,6 +22,11 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
    kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
 
 Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself.
+{{- if eq .Values.master.database.type "mysql" }}
+
+Users, settings and incidents are kept in your own database, the one Secret "{{ .Values.master.database.existingSecret }}" points to.
+AtlHyper does not back it up: back it up yourself, also before every upgrade.
+{{- end }}
 {{ if .Values.telemetry.enabled }}
 Send traces, logs and metrics of your applications with OpenTelemetry to:
 
