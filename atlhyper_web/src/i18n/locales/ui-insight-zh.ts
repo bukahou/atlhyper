@@ -12,6 +12,7 @@ import { releaseCodesZh } from "./ui-release-after-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { watchCodesZh, watchNodeMetricsZh } from "./ui-insight-watch-zh";
 import { incidentCodesZh } from "./ui-insight-incident-zh";
+import { nodeCodesZh } from "./ui-insight-node-zh";
 
 export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
@@ -46,22 +47,7 @@ export const insightZh = {
     "infra.no_readings": "没有节点读数，CPU、内存、磁盘现在用到多少不知道。",
     "infra.agents_unheard": "没有节点读数，CPU、内存、磁盘现在用到多少不知道。各台节点上都装着 Agent，多半是它们连不到 Station。",
     "infra.cpu_pending": "CPU 用了多少还没有数，再等半分钟。",
-    "node.memory_tight": "内存用到 {pct}%。",
-    "node.pressure_from": "压力来自 {pod}。",
-    "node.disk": "系统盘用到 {pct}%。",
-    "node.ok": "一切正常。",
-    "node.no_reading": "这个节点现在没有读数。",
-    "node.usage": "CPU 用了 {cpuPct}%，内存 {memoryPct}%。",
-    "node.usage_cpu_pending": "内存 {memoryPct}%，CPU 用了多少还没有数，再等半分钟。",
-    "node.memory_usage": "内存 {memoryPct}%。",
-    "node.pod_restarting": "{pod} 已经重启了 {restarts} 次。",
-    "node.pod_restarted_at": "{pod} 上一次重启在 {at}，累计重启 {restarts} 次。",
-    "node.others_restarted": "另外还有 {count} 个 Pod 在 {span}内也重启过。",
-    "node.others_ok": "其余 {count} 个 Pod 在 {span}内没有重启。",
-    "node.nic_dropped": "网卡 {nic} 最近断过（共 {count} 次），最近一次 {lastAt}。",
-    "node.nic_down": "网卡 {nic} 从 {lastAt} 断开，还没连回来。",
-    "node.hardware": "这个节点{part}，建议检查一下。",
-    "node.hardware_ok": "硬件检查全部通过。",
+    ...nodeCodesZh,
     "resource.ok": "现在没看到问题。",
     "resource.no_judgement": "AtlHyper 对这一类对象还不做判断。",
     "resource.pod_image_pull": "{container} 拉不到镜像 {image}。",

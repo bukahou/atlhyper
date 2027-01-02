@@ -45,7 +45,7 @@ export function PodBody({ x }: { x: PodDetail }) {
             [d.age, spanText((now.getTime() - Date.parse(x.createdAt)) / 1000, t.ui.time.span)],
             [d.restarts, x.restarts > 0 ? <span className="hot">{fill(d.restartsN, { n: x.restarts })}</span> : d.noRestart],
             [d.qos, x.qosClass ? (d.qosText[x.qosClass] ?? x.qosClass) : null],
-            [d.memory, mem !== null ? <MeterValue value={mem} tone={mem >= 90 ? "crit" : mem >= 75 ? "warn" : ""}>{Math.round(mem)}%</MeterValue> : null],
+            [d.memory, mem !== null ? <MeterValue value={mem} tone={x.usage.memoryTone}>{Math.round(mem)}%</MeterValue> : null],
           ]}
         />
       </Section>

@@ -7,6 +7,8 @@
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { useIdentity } from "@/ui/identity/useIdentity";
@@ -25,6 +27,7 @@ const LEFT_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", crit: "crit" }
 
 export function DomainsTable({ domains, selected, onSelect }: { domains: DomainSLOV2[]; selected: string; onSelect: (host: string) => void }) {
   const { t } = useI18n();
+  const now = useNow(60_000);
   const s = t.ui.slo;
   const units = t.ui.services.units;
   return (
@@ -51,7 +54,7 @@ export function DomainsTable({ domains, selected, onSelect }: { domains: DomainS
             name: <Entry d={d} />,
             bars: m && (
               <span className="bars" role="img" aria-label={fill(s.barsAria, { host: d.domain })}>
-                {d.bars7d.map((b) => <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />)}
+                {d.bars7d.map((b) => <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={shortDateTime(b.from, now)} />)}
               </span>
             ),
             availability: <span className={reading("availability", "crit")}>{m ? availabilityText(m.availability) : "—"}</span>,

@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func boxText(m *model.ServiceMapView, b model.ServiceMapBox) string {
 }
 
 func TestServiceMapBoxes_PerAppAndEnvironment(t *testing.T) {
-	q := NewServicesQuery(&querytest.SnapStore{Snap: twoEnvsSnap()}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snap: twoEnvsSnap()}, nil)
 	q.Colors = fixedColors{{App: "shop", Service: "shop-gateway"}: 1, {App: "shop", Service: "shop-media"}: 2}
 	m, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil {
@@ -103,7 +104,7 @@ func TestServiceMapBoxes_TroubleFirst(t *testing.T) {
 }
 
 func TestServiceMapWithin(t *testing.T) {
-	q := NewServicesQuery(&querytest.SnapStore{Snap: twoEnvsSnap()}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snap: twoEnvsSnap()}, nil)
 	m, _ := q.GetServiceMap(t.Context(), "c1", nil)
 	dev := m.Within("dev")
 	if len(dev.Nodes) != 3 || len(dev.Edges) != 2 || len(dev.Boxes) != 1 {
@@ -116,5 +117,43 @@ func TestServiceMapWithin(t *testing.T) {
 	}
 	if len(m.Boxes) != 3 || m.Within("") != m {
 		t.Error("原来的图被改了")
+	}
+}
+
+// 没点过时看哪一块，每组环境各一个（空串 = 全部）：出问题的第一块；都正常时是排最前的框里最忙的服务。别的框的、数据库都不算
+func TestServiceMapFocus(t *testing.T) {
+	snap := twoEnvsSnap()
+	focus := func(trouble map[string]model.Tone) string {
+		m := serviceMap(snap, nil, nil)
+		for i := range m.Nodes {
+			if tone, ok := trouble[m.Nodes[i].Name]; ok {
+				m.Nodes[i].Status.Tone = tone
+			}
+		}
+		boxServices(m, snap, nil)
+		out := []string{}
+		for _, f := range m.Focus {
+			at := slices.IndexFunc(m.Boxes, func(b model.ServiceMapBox) bool { return b.ID == f.Box })
+			tile := slices.IndexFunc(m.Boxes[at].Tiles, func(x model.ServiceMapTile) bool { return x.Key == f.Tile })
+			node := slices.IndexFunc(m.Nodes, func(n model.ServiceMapNode) bool { return n.ID == m.Boxes[at].Tiles[tile].NodeID })
+			out = append(out, fmt.Sprintf("%q=%s/%s", f.EnvGroup, f.Box, m.Nodes[node].Name))
+		}
+		return strings.Join(out, " ")
+	}
+	for _, c := range []struct {
+		name    string
+		trouble map[string]model.Tone
+		want    string
+	}{
+		{"都正常", nil, `""=shop@dev/shop-gateway-dev "dev"=shop@dev/shop-gateway-dev "production"=shop@production/shop-media`},
+		{"生产的变慢、没写环境的出错", map[string]model.Tone{"shop-gateway": model.ToneWarn, "bots-server": model.ToneCrit}, `""=bots@production/bots-server "production"=bots@production/bots-server "dev"=shop@dev/shop-gateway-dev`},
+		{"只有数据库出错", map[string]model.Tone{"mysql:shop": model.ToneCrit}, `""=shop@dev/shop-gateway-dev "dev"=shop@dev/shop-gateway-dev "production"=shop@production/shop-media`},
+	} {
+		if got := focus(c.trouble); got != c.want {
+			t.Errorf("%s：得到 %s\nwant %s", c.name, got, c.want)
+		}
+	}
+	if m := (&model.ServiceMapView{}); len(focusOf(m)) != 0 || focusOf(m) == nil {
+		t.Error("图上什么都没有时该是空的清单")
 	}
 }

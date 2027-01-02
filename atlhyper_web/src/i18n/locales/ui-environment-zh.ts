@@ -187,6 +187,7 @@ export const environmentZh = {
     "environment.drops.other": "只有 Cilium 给得出，这里用的是 {network}",
     "environment.drops.unknown": "只有 Cilium 给得出，这里没有认出它",
     "environment.drops.unread": "没有读到用的是哪种网络",
+    "environment.drops.not_queried": "这一次没查到丢包的数",
 
     "environment.store.ok": "用了 {used}，照现在的速度够 {days} 天",
     "environment.store.steady": "用了 {used}，旧的到期就删，不会一直变多",

@@ -102,6 +102,20 @@ func TestService_ProbeCondition(t *testing.T) {
 	}
 }
 
+// 证书过期之后剩余天数是负的：「现在」一列照样是整天数
+func TestService_ProbeCondition_ExpiredCert(t *testing.T) {
+	h := newHarness(t)
+	h.snaps.snap = routedSnap()
+	h.svc.SetProbes(&fakeProbes{statuses: []model.ProbeHostStatus{{Host: shopHost, Known: true, CertKnown: true, CertDaysLeft: -3}}})
+	c, err := h.svc.Create(context.Background(), probeInput("probe.cert_days_left", model.ConditionOpBelow, 14), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Current == nil || c.Current.Value != -3 || !c.Current.Breached {
+		t.Errorf("过期 3 天：%+v", c.Current)
+	}
+}
+
 // 回放连续失败：每格全失败时接着累加，有一次成功就清零（格里成功与失败的先后不知道，宁可少算）；证书没有历史，回放不了
 func TestPreview_Probe(t *testing.T) {
 	h := newHarness(t)

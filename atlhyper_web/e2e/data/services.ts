@@ -66,6 +66,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
     { name: "GET /healthz", requests: 8640, failed: 0, rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4, fewRequests: false },
     { name: "GET /api/v1/today", requests: 1, failed: 0, rps: 0, errorPct: 0, p50Ms: 345, p95Ms: 345, p99Ms: 345, fewRequests: true },
   ],
+  operationsUnread: false,
   failingOperations: [
     { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100, fewRequests: false },
     { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160, fewRequests: false },
@@ -128,12 +129,13 @@ const tile = (nodeId: string, column: number, rps: number | null = 40): Schemas[
 
 /** 一个框：入口 → web → checkout / catalog → 推荐与数据库 */
 const boxed = {
-    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
+    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], focus: [] as Schemas["ServiceMapView"]["focus"], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok", { middleware: [ordersRef] })],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
   };
 export const graph: Schemas["ServiceMapView"] = {
   ...boxed,
+  focus: ["", "production"].map((envGroup) => ({ envGroup, box: "shop@production", tile: "web" })),
   boxes: [{
     id: "shop@production", title: "shop", outside: false, envGroup: "production", environments: ["prod"], tone: "crit", rps: 40, columns: 4,
     tiles: [tile("shop.example.com", 0, null), tile("web", 1), tile("checkout", 2), tile("catalog", 2), tile("orders-db", 3), tile("recommendation-engine-worker", 3)],

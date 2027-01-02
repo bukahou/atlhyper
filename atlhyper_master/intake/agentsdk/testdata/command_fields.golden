@@ -516,6 +516,7 @@ result.output（query_metrics/get_node）.system.filefdUnlimited: 布尔（空�
 result.output（query_metrics/get_node）.system.procsBlocked: int64
 result.output（query_metrics/get_node）.system.procsRunning: int64
 result.output（query_metrics/get_node）.system.timeOffsetMs: 小数
+result.output（query_metrics/get_node）.system.timeSyncKnown: 布尔
 result.output（query_metrics/get_node）.system.timeSynced: 布尔
 result.output（query_metrics/get_node）.system: 对象
 result.output（query_metrics/get_node）.tcp.alloc: int64
@@ -799,6 +800,7 @@ result.output（query_metrics/list_all）[].system.filefdUnlimited: 布尔（空
 result.output（query_metrics/list_all）[].system.procsBlocked: int64
 result.output（query_metrics/list_all）[].system.procsRunning: int64
 result.output（query_metrics/list_all）[].system.timeOffsetMs: 小数
+result.output（query_metrics/list_all）[].system.timeSyncKnown: 布尔
 result.output（query_metrics/list_all）[].system.timeSynced: 布尔
 result.output（query_metrics/list_all）[].system: 对象
 result.output（query_metrics/list_all）[].tcp.alloc: int64

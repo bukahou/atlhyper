@@ -68,7 +68,7 @@ func TestDeployedMailServer_SendsAlerts(t *testing.T) {
 	cfg.SMTP = config.SMTPConfig{Host: "127.0.0.1", Port: config.SMTPPort(listener.Addr().(*net.TCPAddr).Port), Username: user, Password: password, From: from}
 	db := open()
 	defer db.Conn.Close()
-	alerts, err := notify.NewAlertManager(notifierConfig(cfg, db, nil, nil, nil, nil, nil, nil, nil, time.UTC, writinglang.NewWritingLanguageSettings(db.Settings)))
+	alerts, err := notify.NewAlertManager(notifierConfig(cfg, db, &wiring.Detection{}, nil, time.UTC, writinglang.NewWritingLanguageSettings(db.Settings)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -126,7 +126,7 @@ export interface AIRoleAssignment {
 export function assignAIRoleMutation() {
   return mutationOptions({
     mutationFn: async ({ role, providerId, providers }: AIRoleAssignment) => {
-      const currentHolder = providers.find((provider) => provider.roles?.includes(role));
+      const currentHolder = providers.find((provider) => provider.roles.includes(role));
       if (currentHolder) {
         await updateProviderRoles(
           currentHolder.id,
@@ -135,7 +135,7 @@ export function assignAIRoleMutation() {
       }
       const newHolder = providerId === null ? undefined : providers.find((provider) => provider.id === providerId);
       if (newHolder) {
-        await updateProviderRoles(newHolder.id, [...(newHolder.roles ?? []).filter((heldRole) => heldRole !== role), role]);
+        await updateProviderRoles(newHolder.id, [...newHolder.roles.filter((heldRole) => heldRole !== role), role]);
       }
     },
     onSettled: (_result, _error, _assignment, _onMutateResult, context) => invalidateProviderAssignments(context.client),

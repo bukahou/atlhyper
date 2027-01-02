@@ -2,7 +2,7 @@
  * AIOps API
  */
 
-import { UnreadableResponse } from "@/lib/unreadable";
+import { withFields } from "@/lib/unreadable";
 import { get, post } from "./request";
 import type { components } from "@/types/api.gen";
 
@@ -22,8 +22,7 @@ export type ConditionTargetView = import("@/types/api.gen").components["schemas"
 export type IncidentStats = Schemas["AIOpsIncidentStats"];
 
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
-  const { data } = await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal);
-  return { ...data, moments: data.moments ?? [] }; // 换版那一会儿旧版主控没有这一项
+  return (await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal)).data;
 }
 
 export async function getIncidentStats(cluster: string, period = "7d", signal?: AbortSignal): Promise<IncidentStats> {
@@ -59,9 +58,7 @@ export async function getIncidentPrograms(id: string, signal?: AbortSignal): Pro
 
 export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
   const { data } = await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal);
-  // 换版那一会儿旧版主控的故障链没有归纳与时间线：算没取到，等它换完自动重取
-  if (!data.brief || !data.timeline) throw new UnreadableResponse("incident chain has no brief or timeline");
-  return data;
+  return withFields(data, "brief", "timeline");
 }
 
 /** 故障链一环的证据（几节原始证据 + 一句判断） */
@@ -83,8 +80,7 @@ export async function getIncidentCodeFixes(id: string, signal?: AbortSignal): Pr
 export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
 export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
 export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
-  const { data } = await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal);
-  return { ...data, moments: data.moments ?? [], queuedBehind: data.queuedBehind ?? 0 }; // 换版那一会儿旧版主控没有这两项
+  return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;
 }
 
 /** 事件的处理人 */

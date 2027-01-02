@@ -32,7 +32,7 @@ export function clusterListQuery() {
 export function authProvidersQuery() {
   return queryOptions({
     queryKey: sessionKeys.authProviders(),
-    queryFn: async ({ signal }) => (await getAuthProviders(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getAuthProviders(signal)).data.data),
     refetchInterval: (query) => (query.state.data?.some((p) => !p.available) ? REFRESH.fast : false),
     staleTime: REFRESH.slow,
   });

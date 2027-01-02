@@ -35,8 +35,8 @@ export function OwnerActs({
   incidentId: string;
   /** 后端给的能做的动作（按顺序出按钮）；没有动作时为空数组 */
   actions: IncidentOwnerAction[];
-  /** 处理人版本（后端给）；旧版主控不给时按 0 提交，对不上由后端回冲突 */
-  ownerVersion?: number;
+  /** 处理人版本（后端给） */
+  ownerVersion: number;
 }) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
@@ -46,7 +46,6 @@ export function OwnerActs({
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
   const people = useQuery(assignableQuery(canHandoff && handing));
-  const seen = ownerVersion ?? 0;
   const fail = (e: unknown) => {
     const code = isAxiosError(e) ? e.response?.data?.code : undefined;
     toast.error((typeof code === "string" && s.errors[code]) || s.failed);
@@ -69,7 +68,7 @@ export function OwnerActs({
             const onClick =
               kind === "handoff"
                 ? () => setHanding(true)
-                : () => m.mutate({ kind, ownerVersion: seen }, { onSuccess: () => toast(kind === "claim" ? s.claimed : s.released), onError: fail });
+                : () => m.mutate({ kind, ownerVersion }, { onSuccess: () => toast(kind === "claim" ? s.claimed : s.released), onError: fail });
             return (
               <Btn key={a.kind} small variant={a.primary ? "primary" : ""} disabled={m.isPending} onClick={onClick}>
                 {label}
@@ -90,7 +89,7 @@ export function OwnerActs({
               disabled={to === ""}
               onConfirm={() =>
                 m.mutate(
-                  { kind: "handoff", toUserId: Number(to), note: note.trim(), ownerVersion: seen },
+                  { kind: "handoff", toUserId: Number(to), note: note.trim(), ownerVersion },
                   {
                     onSuccess: () => {
                       toast(s.handedOff);

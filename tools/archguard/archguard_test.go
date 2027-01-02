@@ -179,7 +179,7 @@ func TestMasterPackages_UseOnlyLowerGroups(t *testing.T) {
 func TestGroupOf(t *testing.T) {
 	table := map[string]string{
 		"aiops": "shared", "aiops/": "detect", "aiops/enricher": "investigate",
-		"ai": "investigate", "ai/untrusted": "shared", "service": "api", "service/sync": "intake",
+		"ai": "investigate", "ai/untrusted": "shared", "api": "api", "api/sync": "intake",
 	}
 	for pkg, want := range map[string]string{
 		"aiops":                  "shared",      // 只有它自己
@@ -188,8 +188,8 @@ func TestGroupOf(t *testing.T) {
 		"ai/llm/openai":          "investigate",
 		"ai/untrusted/whatever":  "shared",
 		"ailment":                "", // 只是开头几个字一样，不算在 ai 下面
-		"service/query/chain":    "api",
-		"service/sync":           "intake",
+		"api/query/chain":        "api",
+		"api/sync":               "intake",
 		"somewhere/without/rule": "",
 	} {
 		if got, _ := groupOf(pkg, table); got != want {

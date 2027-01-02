@@ -29,7 +29,7 @@ func TestServiceDetail_OperationsFrom(t *testing.T) {
 	asOf := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	snap := renamedDetailSnap()
 	kept := &operationsKept{at: asOf.Add(-7 * 24 * time.Hour)}
-	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	q.Stored = kept
 	detail := func(days int) *model.ServiceDetailView {
 		window := model.WindowBetween(asOf.Add(-time.Duration(days)*24*time.Hour), asOf)

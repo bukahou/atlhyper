@@ -88,10 +88,13 @@
     },
     "intake": {
       "lost": [],
+      "lostLastAt": null,
       "queueFilling": true,
       "queuePct": 60.5,
       "recent": false,
-      "refused": []
+      "refused": [],
+      "refusedFrom": null,
+      "refusedTo": null
     },
     "signals": [
       {
@@ -802,6 +805,7 @@
         "procsBlocked": 51,
         "procsRunning": 10,
         "timeOffsetMs": 8.5,
+        "timeSyncKnown": true,
         "timeSynced": true
       },
       "tcp": {
@@ -1579,6 +1583,18 @@
   ],
   "edges": [],
   "entryWindowSeconds": 300,
+  "focus": [
+    {
+      "box": "shop@production",
+      "envGroup": "",
+      "tile": "id"
+    },
+    {
+      "box": "shop@production",
+      "envGroup": "production",
+      "tile": "id"
+    }
+  ],
   "hosts": [],
   "idleAfterSeconds": 3600,
   "nodes": [
@@ -1679,6 +1695,7 @@
     }
   ],
   "operationsFrom": null,
+  "operationsUnread": false,
   "ranges": [
     {
       "baseline": -1450,
@@ -2336,6 +2353,7 @@
         ],
         "nodes": [
           {
+            "calls": 0,
             "column": 0,
             "failed": false,
             "key": "service:0",
@@ -2343,9 +2361,11 @@
             "mark": "",
             "service": 0,
             "slowest": false,
-            "target": ""
+            "target": "",
+            "waitMs": 0
           },
           {
+            "calls": 1,
             "column": 1,
             "failed": false,
             "key": "database:system",
@@ -2353,7 +2373,8 @@
             "mark": "DB",
             "service": -1,
             "slowest": true,
-            "target": "system"
+            "target": "system",
+            "waitMs": 50.5
           }
         ]
       },

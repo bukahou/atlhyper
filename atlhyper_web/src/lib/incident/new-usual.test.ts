@@ -6,7 +6,7 @@ import { levelText, newUsualText, worseText } from "./worse-than-usual";
 
 const usual = { unit: "ms" as const, now: 480, sameTime: 240, days: 7, earlier: 231, since: "2026-12-20T02:05:00Z" };
 const item = { entityKey: "shop/service/checkout", metric: "sustained_latency" as const, usual, endReason: "" as const };
-const base: IncidentNewUsual = { status: "available", action: "", items: [item], availableAt: null, blockers: [], acceptedBy: "", acceptedAt: null, until: null, undoneBy: "", endedAt: null };
+const base: IncidentNewUsual = { status: "available", action: "", since: null, items: [item], availableAt: null, blockers: [], acceptedBy: "", acceptedAt: null, until: null, undoneBy: "", endedAt: null };
 const units = { ms: "{n} ms", s: "{n} s" };
 const x = { time: (iso: string) => iso.slice(5, 16), levels: levelText(usual, worseZh, units), names: "Pod 没就绪", lasting: "25 小时" };
 

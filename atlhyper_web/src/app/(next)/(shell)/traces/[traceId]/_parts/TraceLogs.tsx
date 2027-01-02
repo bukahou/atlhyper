@@ -12,6 +12,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { traceLogsQuery } from "@/queries/observe-logs";
 import { Dot } from "@/ui/primitives/basic";
+import { rowTime } from "@/lib/format/time";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -38,7 +39,7 @@ export function TraceLogs({ traceId }: { traceId: string }) {
                 <Dot tone={logLevelTone(e.level)} />
                 <b className="mono sm">{e.body}</b>
                 <span>
-                  {new Date(e.timestamp).toLocaleTimeString([], { hour12: false })}{" "}
+                  {rowTime(e.timestamp, false)}{" "}
                   {e.serviceName && <ServiceName name={e.serviceName} namespace={logNamespace(e)} environment={logEnvironment(e)} small />}
                 </span>
               </div>

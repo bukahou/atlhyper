@@ -11771,7 +11771,7 @@ components:
                 type: string
         sidecars:
           type: array
-          description: rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们
+          description: rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个），不重复、按名字排；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们
           items:
             type: string
         resourcesChanged:
@@ -13198,6 +13198,7 @@ components:
       - environment.drops.other
       - environment.drops.unknown
       - environment.drops.unread
+      - environment.drops.not_queried
       - environment.store.ok
       - environment.store.steady
       - environment.store.new
@@ -13898,7 +13899,7 @@ components:
       type: object
       additionalProperties: false
       description: 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上
-      required: [lost, refused, queuePct, queueFilling, recent]
+      required: [lost, refused, lostLastAt, refusedFrom, refusedTo, queuePct, queueFilling, recent]
       properties:
         lost:
           type: array
@@ -13910,6 +13911,18 @@ components:
           description: 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分
           items:
             $ref: '#/components/schemas/IntakeLoss'
+        lostLastAt:
+          type: string
+          nullable: true
+          description: lost 里几种信号最后一次丢是什么时候；没有丢过时为 null
+        refusedFrom:
+          type: string
+          nullable: true
+          description: refused 里几种信号最早从什么时候起没收下；没有时为 null
+        refusedTo:
+          type: string
+          nullable: true
+          description: refused 里几种信号最后一次没收下是什么时候；没有时为 null
         queuePct:
           type: number
           nullable: true
@@ -14422,10 +14435,13 @@ components:
       properties:
         clusterId:
           type: string
+          maxLength: 63
         name:
           type: string
+          maxLength: 64
         description:
           type: string
+          maxLength: 256
     ClusterProfile:
       type: object
       additionalProperties: false
@@ -14433,8 +14449,10 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
         description:
           type: string
+          maxLength: 256
     ClusterRowResponse:
       type: object
       additionalProperties: false
@@ -15160,6 +15178,11 @@ components:
         envGroup:
           type: string
           description: 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项
+        folded:
+          type: array
+          description: 和这一起合成一行的几起（只在事件列表里给）：它自己是第一个，其余早开始的在前；没有别的时没有这一项
+          items:
+            $ref: '#/components/schemas/IncidentFoldMember'
         repeat:
           type: object
           additionalProperties: false
@@ -15855,7 +15878,7 @@ components:
           nullable: true
           description: 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过）
           additionalProperties: false
-          required: [windowDays, count, medianDurationS, maxDurationS, measuredCount, lostCount, recent]
+          required: [windowDays, count, medianDurationS, maxDurationS, measuredCount, lostCount, recent, times]
           properties:
             windowDays:
               type: integer
@@ -15874,6 +15897,27 @@ components:
             lostCount:
               type: integer
               description: 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」）
+            times:
+              type: array
+              description: 最近的几起加上这一起，各是什么时候、坏了多久：早的在前
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, startedAt, durationS, endUnknown, self]
+                properties:
+                  id:
+                    type: string
+                  startedAt:
+                    type: string
+                  durationS:
+                    type: integer
+                    description: 坏了多久；不超过从开始到现在
+                  endUnknown:
+                    type: boolean
+                    description: 因失联关闭：不知道何时结束，页面不写时长
+                  self:
+                    type: boolean
+                    description: 就是这一起
             recent:
               type: array
               description: 最近的几起，新的在前
@@ -16226,8 +16270,13 @@ components:
       type: object
       additionalProperties: false
       description: 「持续变差」的事件一直没回来，人可以把现在的水平认作新的平时
-      required: [status, action, items, availableAt, blockers, acceptedBy, acceptedAt, until, undoneBy, endedAt]
+      required: [status, action, items, since, availableAt, blockers, acceptedBy, acceptedAt, until, undoneBy, endedAt]
       properties:
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 还没认的：能认的几项里最早的从什么时候起一直这样；认过了的为 null
         status:
           type: string
           enum: [waiting, available, blocked, accepted, ended]
@@ -16419,6 +16468,53 @@ components:
       additionalProperties: false
       required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what]
       properties:
+        startedAt:
+          type: string
+          description: 什么时候开始、出了什么事；旧事件没有记下的为 null
+          format: date-time
+        what:
+          description: 出了什么事；旧事件没有记下的为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
+        incidentId:
+          type: string
+        subject:
+          type: string
+          description: 主体键，如 shop/service/api
+        subjectType:
+          type: string
+        subjectNamespace:
+          type: string
+          description: 后端由 subject 解析出的命名空间（集群级对象为空串）
+        subjectName:
+          type: string
+          description: 后端由 subject 解析出的名称
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        path:
+          type: array
+          description: 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串
+          items:
+            $ref: '#/components/schemas/AIOpsLinkPathStep'
+        linkedAt:
+          type: string
+          nullable: true
+    IncidentFoldMember:
+      type: object
+      additionalProperties: false
+      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what, afterSeconds, source]
+      properties:
+        afterSeconds:
+          type: integer
+          description: 比这一行的那一起晚开始多久（秒）；同一刻、更早的为 0
+        source:
+          type: boolean
+          description: 它是源头：别的是受它影响，或几个入口都要经过它
         startedAt:
           type: string
           description: 什么时候开始、出了什么事；旧事件没有记下的为 null
@@ -18247,8 +18343,10 @@ components:
           type: string
         endsAt:
           type: string
+          description: 终点；从起点（不给 startsAt 时为现在）起最多 30 天
         comment:
           type: string
+          maxLength: 256
     NotifyEmailInput:
       type: object
       additionalProperties: false
@@ -18576,12 +18674,18 @@ components:
         groupWaitSeconds:
           type: integer
           nullable: true
+          minimum: 0
+          maximum: 600
         groupIntervalSeconds:
           type: integer
           nullable: true
+          minimum: 30
+          maximum: 86400
         repeatIntervalSeconds:
           type: integer
           nullable: true
+          minimum: 300
+          maximum: 604800
     NotifySMTP:
       type: object
       additionalProperties: false
@@ -18827,15 +18931,23 @@ components:
         warningFlapThreshold:
           type: integer
           nullable: true
+          minimum: 0
+          maximum: 20
         groupWaitSeconds:
           type: integer
           nullable: true
+          minimum: 0
+          maximum: 600
         groupIntervalSeconds:
           type: integer
           nullable: true
+          minimum: 30
+          maximum: 86400
         repeatIntervalSeconds:
           type: integer
           nullable: true
+          minimum: 300
+          maximum: 604800
         defaultReceiverIds:
           type: array
           nullable: true
@@ -25199,7 +25311,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [key, kind, service, target, mark, column, failed, slowest]
+                required: [key, kind, service, target, mark, column, failed, slowest, calls, waitMs]
                 properties:
                   key:
                     type: string
@@ -25219,6 +25331,12 @@ components:
                     type: boolean
                   slowest:
                     type: boolean
+                  calls:
+                    type: integer
+                    description: 被调用几次（几个调用方的加起来）；没人调的为 0
+                  waitMs:
+                    type: number
+                    description: 调它的一共等了多久
             links:
               type: array
               items:
@@ -27630,7 +27748,7 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, window, operationsFrom, environments, environmentRequired, workload, series, operations, failingOperations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
+      required: [service, viaK8sService, seenInTraces, window, operationsFrom, environments, environmentRequired, workload, series, operations, operationsUnread, failingOperations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
       properties:
         release:
           description: 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null
@@ -27640,6 +27758,9 @@ components:
           description: 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
           allOf:
             - $ref: '#/components/schemas/DataWindow'
+        operationsUnread:
+          type: boolean
+          description: 接口统计从来没查到过；为 true 时 operations 空着不等于没有接口
         operationsFrom:
           type: string
           format: date-time
@@ -28023,13 +28144,29 @@ components:
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges, boxes, hosts, idleAfterSeconds, entryWindowSeconds, window]
+      required: [nodes, edges, boxes, focus, hosts, idleAfterSeconds, entryWindowSeconds, window]
       properties:
         boxes:
           type: array
           description: 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务
           items:
             $ref: '#/components/schemas/ServiceMapBox'
+        focus:
+          type: array
+          description: 没点过时先看哪一块：出问题的第一块；都正常时是排最前的框里最忙的服务。每组环境各一条，envGroup 为空串的是不分环境时的；那一组里没有可选的服务时没有它那条
+          items:
+            type: object
+            additionalProperties: false
+            required: [envGroup, box, tile]
+            properties:
+              envGroup:
+                type: string
+              box:
+                type: string
+                description: boxes[].id
+              tile:
+                type: string
+                description: 那个框里 tiles[].key
         window:
           description: 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
           allOf:
@@ -28514,7 +28651,7 @@ components:
       type: object
       additionalProperties: false
       description: 用量占上限的百分比；没有上限或没有用量读数时为 null
-      required: [cpuLimitPct, memoryLimitPct]
+      required: [cpuLimitPct, memoryLimitPct, memoryTone]
       properties:
         cpuLimitPct:
           type: number
@@ -28522,6 +28659,10 @@ components:
         memoryLimitPct:
           type: number
           nullable: true
+        memoryTone:
+          type: string
+          enum: ['', warn, crit]
+          description: 内存离上限近不近；不近、说不出时为空串
     DetailRef:
       type: object
       additionalProperties: false
@@ -29426,7 +29567,7 @@ components:
     K8sQuotaUsage:
       type: object
       additionalProperties: false
-      required: [resource, used, hard, ratio]
+      required: [resource, used, hard, ratio, tone]
       properties:
         resource:
           type: string
@@ -29438,6 +29579,10 @@ components:
           type: number
           description: 已用占上限的比例；读不懂时为 null
           nullable: true
+        tone:
+          type: string
+          enum: ['', warn, crit]
+          description: 快满了 warn、满了 crit；其余与读不懂的为空串
     LimitRangeLimit:
       type: object
       additionalProperties: false
@@ -30803,6 +30948,9 @@ components:
       - node.nic_down
       - node.hardware
       - node.hardware_ok
+      - node.conntrack
+      - node.clock_unsynced
+      - node.oom_killed
       - resource.ok
       - resource.no_judgement
       - resource.pod_image_pull
@@ -32351,6 +32499,7 @@ components:
           type: string
         kernel:
           type: string
+          description: 内核版本；没读到时没有这一项
         levels:
           $ref: '#/components/schemas/NodeLevels'
         memory:
@@ -32723,6 +32872,9 @@ components:
         timeSynced:
           type: boolean
           description: 是否已与 NTP 源同步
+        timeSyncKnown:
+          type: boolean
+          description: 有没有读到对时状态；没读到时 timeSynced 为 false 不等于没在对时
       required:
       - arpEntries
       - conntrackEntries
@@ -32734,6 +32886,7 @@ components:
       - procsRunning
       - timeOffsetMs
       - timeSynced
+      - timeSyncKnown
       type: object
     NodeTCP:
       additionalProperties: false

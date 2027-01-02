@@ -25,7 +25,7 @@ func renamedDetailSnap() *cluster.ClusterSnapshot {
 
 func detailOf(t *testing.T, snap *cluster.ClusterSnapshot, ns, name string, env *string) *model.ServiceDetailView {
 	t.Helper()
-	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	d, err := q.GetServiceDetail(context.Background(), "c1", ns, name, nil, env)
 	if err != nil {
 		t.Fatal(err)

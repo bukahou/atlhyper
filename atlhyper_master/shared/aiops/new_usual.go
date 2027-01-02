@@ -77,6 +77,8 @@ type IncidentNewUsual struct {
 	Action string `json:"action"`
 	// Items 能认的是现在变差的全部几项；认过了的是认下的那几项
 	Items []NewUsualItem `json:"items"`
+	// Since 还没认的：能认的几项里最早的从什么时候起一直这样；认过了的为 null（各项的写在 Items 里）
+	Since *time.Time `json:"since"`
 	// AvailableAt waiting：到什么时候能认
 	AvailableAt *time.Time `json:"availableAt"`
 	// Blockers blocked：还没好的是哪几种问题（与证据的 signal 同一套）
@@ -182,6 +184,7 @@ func OfferNewUsual(items []NewUsualItem, others []string, now time.Time) *Incide
 			since = i.Usual.Since
 		}
 	}
+	v.Since = &since
 	switch at := since.Add(NewUsualAfter); {
 	case now.Before(at):
 		v.Status, v.AvailableAt = NewUsualStatusWaiting, &at

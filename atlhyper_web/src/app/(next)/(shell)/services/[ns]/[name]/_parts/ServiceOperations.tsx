@@ -48,15 +48,17 @@ function useOperationCells(service: ServiceRef) {
 interface OperationsProps {
   service: ServiceRef;
   operations: ServiceDetailView["operations"];
+  /** 接口统计没查到：空着不等于没有接口 */
+  unread: boolean;
 }
 
-export function TopOperations({ service, operations, failing, href, className }: OperationsProps & { failing: ServiceDetailView["failingOperations"]; /** 「接口」页签 */ href: string; className: string }) {
+export function TopOperations({ service, operations, unread, failing, href, className }: OperationsProps & { failing: ServiceDetailView["failingOperations"]; /** 「接口」页签 */ href: string; className: string }) {
   const { t } = useI18n();
   const o = t.ui.services.detail.operations;
   const { columns: c, row } = useOperationCells(service);
   return (
     <Card title={o.title} aside={operations.length > SLOWEST ? <UiLink href={href}>{fill(o.all, { count: operations.length })} →</UiLink> : null} className={`top-ops ${className}`}>
-      {operations.length === 0 ? <Empty>{o.empty}</Empty> : (
+      {operations.length === 0 ? <Empty>{unread ? o.unread : o.empty}</Empty> : (
         <>
           <h3>{o.slowest}</h3>
           <Table ownPhone dense label={o.slowest} columns={[c.name, c.requests, c.p50, c.p95]} rows={operations.slice(0, SLOWEST).map(row)} />
@@ -72,13 +74,13 @@ export function TopOperations({ service, operations, failing, href, className }:
   );
 }
 
-export function ServiceOperations({ service, operations }: OperationsProps) {
+export function ServiceOperations({ service, operations, unread }: OperationsProps) {
   const { t } = useI18n();
   const o = t.ui.services.detail.operations;
   const { columns: c, row } = useOperationCells(service);
   return (
-    <Card title={o.title} aside={<span>{fill(o.count, { count: operations.length })}</span>} className="c12">
-      {operations.length === 0 ? <Empty>{o.empty}</Empty> : (
+    <Card title={o.title} aside={unread ? null : <span>{fill(o.count, { count: operations.length })}</span>} className="c12">
+      {operations.length === 0 ? <Empty>{unread ? o.unread : o.empty}</Empty> : (
         <Table dense label={o.title} columns={[c.name, c.requests, c.rps, c.error, c.p50, c.p95, c.p99]} rows={operations.map(row)} />
       )}
     </Card>

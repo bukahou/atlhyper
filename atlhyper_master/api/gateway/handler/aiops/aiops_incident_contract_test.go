@@ -53,6 +53,7 @@ func filledIncident() aiops.Incident {
 		fillWhat(inc.Root.What)
 	}
 	for i := range inc.Impacted {
+		inc.Impacted[i].IncidentID = "inc-impacted" // 和这一起不是同一起，才会合成一行
 		inc.Impacted[i].Severity = "medium"
 		fillWhat(inc.Impacted[i].What)
 	}

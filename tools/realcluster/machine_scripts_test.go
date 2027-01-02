@@ -170,21 +170,27 @@ func (m *outsideMachine) scriptsRun(t *testing.T) {
 }
 
 func (m *outsideMachine) scriptLate(t *testing.T) {
-	s := m.scriptNamed(t, "sync", "root")
-	if s == nil {
-		t.Fatal("没有 sync 了")
-	}
-	if s.Judging == string(scripts.JudgingWeekend) {
-		t.Skip("今天是看到它的头一个周末：周末不判，测不了")
+	// 头一个周末不判，等多久也不会说它没按时跑：等到一半跨进周末的也一样，所以每看一次都认一次
+	look := func() *model.MachineScript {
+		s := m.scriptNamed(t, "sync", "root")
+		if s == nil {
+			t.Fatal("没有 sync 了")
+		}
+		if s.Judging == string(scripts.JudgingWeekend) {
+			t.Skip("现在是看到它的头一个周末：周末不判，测不了")
+		}
+		return s
 	}
 	eventually(t, 14*time.Minute, func() error {
-		if s = m.scriptNamed(t, "sync", "root"); s.State != model.ScriptLate {
+		s := look()
+		if s.State != model.ScriptLate {
 			return fmt.Errorf("现在 %s", asJSON(s))
 		}
+		t.Logf("说它没按时跑：%s", asJSON(s))
 		return nil
 	})
-	t.Logf("说它没按时跑：%s", asJSON(s))
 	eventually(t, 2*time.Minute, func() error {
+		look()
 		got := m.scriptIncidents(t)
 		if !ongoing(got["sync"]) || got["sync"].Severity != string(severity.Medium) {
 			return fmt.Errorf("说脚本的事件 %+v", got)

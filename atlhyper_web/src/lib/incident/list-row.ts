@@ -46,10 +46,10 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
   const c = t.copy;
   const said = sayWhat(x.what, whoOf(x, c), live, t);
   const g = x.coGroup;
-  const dragged = [blamedText(x.blamed, c), draggedText(x.impacted ?? [], c)].filter(Boolean).join(c.sep);
+  const dragged = [blamedText(x.blamed, c), draggedText(x.impacted, c)].filter(Boolean).join(c.sep);
   if (!g || !g.representative || g.size < 2) return { title: said.title, notes: [...said.notes, dragged].filter(Boolean) };
   const site = g.kind === "simultaneous" && x.what?.kind === "unreachable";
-  const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : (g.kind ?? "simultaneous")];
+  const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : g.kind];
   const shared = sharedText(g.shared, c.shared);
   const oneCause = g.kind === "together" || g.kind === "dependency";
   const title = fill(template, { n: (oneCause && g.apps) || g.size, title: said.title, clause: said.clauses[0] ?? "", shared });
@@ -112,22 +112,12 @@ export interface FoldMember {
   when: string;
 }
 
-/** 合成一行的几起，点开逐条列：谁、怎么了、比源头晚多久；最早的在前 */
-export function foldMembers(x: Incident, t: WhatTexts, copy: ListCopy, u: DurationUnits): FoldMember[] {
-  const others = [...(x.coGroup?.representative ? x.coGroup.members : []), ...(x.impacted ?? [])];
-  const seen = new Set<string>();
-  const list = others.filter((m) => m.incidentId !== x.id && !seen.has(m.incidentId) && !!seen.add(m.incidentId));
-  if (list.length === 0) return [];
-  const start = Date.parse(x.startedAt);
-  const row = (m: { incidentId: string; subject: string; subjectName?: string; subjectNamespace?: string; subjectType: string; startedAt?: string; what?: IncidentWhat | null }, source: boolean): FoldMember => {
-    const said = sayWhat(m.what, whoOf(m, t.copy), false, t);
-    const late = m.startedAt ? Math.round((Date.parse(m.startedAt) - start) / 1000) : 0;
-    const when = source ? copy.source : !m.startedAt ? "" : late > 0 ? fill(copy.after, { d: durationLabel(late, u) }) : copy.same;
-    return { id: m.incidentId, who: memberName(m, t.copy), what: said.clauses.slice(0, 2).join(t.copy.sep), when };
-  };
-  const isSource = (x.impacted ?? []).length > 0 || x.coGroup?.kind === "entry"; // 共同的入口由那个组件代表，它就是源头
-  const self = row({ ...x, incidentId: x.id }, isSource);
-  return [{ ...self, when: isSource ? copy.source : "" }, ...list.sort((a, b) => Date.parse(a.startedAt ?? "") - Date.parse(b.startedAt ?? "") || 0).map((m) => row(m, false))];
+/** 合成一行的几起，点开逐条列：谁、怎么了、比这一起晚多久；有哪几起、先后由后端给 */
+export function foldMembers(x: Pick<Incident, "id" | "folded">, t: WhatTexts, copy: ListCopy, u: DurationUnits): FoldMember[] {
+  return (x.folded ?? []).map((m) => {
+    const when = m.source ? copy.source : m.incidentId === x.id ? "" : m.afterSeconds > 0 ? fill(copy.after, { d: durationLabel(m.afterSeconds, u) }) : copy.same;
+    return { id: m.incidentId, who: memberName(m, t.copy), what: sayWhat(m.what, whoOf(m, t.copy), false, t).clauses.slice(0, 2).join(t.copy.sep), when };
+  });
 }
 
 /** 计划内的中断收成的一行 */

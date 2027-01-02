@@ -39,8 +39,7 @@ export function PathCard({ path, services }: { path: TraceFlow["path"]; services
             </svg>
             {path.nodes.map((n) => {
               const service = n.kind === "service" ? services[n.service] : undefined;
-              const calls = path.links.filter((l) => l.target === n.key);
-              const waited = calls.length > 0 ? fill(d.pathCalls, { n: calls.reduce((sum, l) => sum + l.count, 0), ms: msText(calls.reduce((sum, l) => sum + l.ms, 0), t.ui.services.units) }) : "";
+              const waited = n.calls > 0 ? fill(d.pathCalls, { n: n.calls, ms: msText(n.waitMs, t.ui.services.units) }) : "";
               const name = service?.short ?? (n.kind === "database" ? (d.databases[n.target] ?? n.target) : n.target || d.external);
               return (
                 <span key={n.key} className={`mtile${n.failed ? " crit" : n.slowest ? " warn" : ""}`} style={{ left: layout.at[n.key].x, top: layout.at[n.key].y, width: layout.tileWidth, height: layout.tileHeight }} title={[service ? titleOf(service) : name, waited].filter(Boolean).join("\n")}>

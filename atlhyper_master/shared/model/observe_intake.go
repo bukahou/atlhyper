@@ -7,6 +7,10 @@ type TelemetryIntake struct {
 	Lost []IntakeLoss `json:"lost"`
 	// Refused 没收下、退回发送方的。重发一次就再数一次；节点指标与容器日志会补上，应用发来的可能少一部分
 	Refused []IntakeLoss `json:"refused"`
+	// LostLastAt 几种信号里最后一次丢是什么时候；RefusedFrom、RefusedTo 没收下的从什么时候到什么时候。没有过时为 null
+	LostLastAt  *string `json:"lostLastAt"`
+	RefusedFrom *string `json:"refusedFrom"`
+	RefusedTo   *string `json:"refusedTo"`
 	// QueuePct 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null
 	QueuePct *float64 `json:"queuePct"`
 	// QueueFilling 排到一半以上：写库跟不上，满了之后就不再收

@@ -10,7 +10,10 @@ export type DurationUnits = { s: string; m: string; h: string; hOnly: string; d:
 export function durationLabel(seconds: number, u: DurationUnits): string {
   const s = Math.max(0, Math.round(seconds));
   if (s < 60) return fill(u.s, { n: s });
-  if (s < 3600) return fill(u.m, { n: Math.round(s / 60) });
+  if (s < 3600) {
+    const n = Math.round(s / 60);
+    return n === 60 ? fill(u.hOnly, { h: 1 }) : fill(u.m, { n });
+  }
   if (s < 86400) {
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
@@ -43,7 +46,7 @@ export const severityStrong = (severity: string) => severity === "critical";
 export const isActive = (state: string) => state === "warning" || state === "incident";
 
 /** 现在按计划内的中断算：后端给了 expected、还没转成正常故障（转的时刻 overdueAt 为空） */
-export const isPlanned = (x: { expected?: { overdueAt: string | null } | null }): boolean => !!x.expected && !x.expected.overdueAt;
+export const isPlanned = (x: { expected: { overdueAt: string | null } | null }): boolean => !!x.expected && !x.expected.overdueAt;
 
 /** 链上的延迟要精确到秒（20 秒、1 分 30 秒），与「持续多久」的粗粒度写法分开 */
 export function delayLabel(seconds: number, u: { s: string; ms: string; m: string; h: string; hOnly: string }): string {
@@ -58,7 +61,7 @@ export function delayLabel(seconds: number, u: { s: string; ms: string; m: strin
 /** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，人认作新的平时的写当作新的平时，都不写已恢复；
  * 计划内的中断没有恢复观察期，确认恢复后等关闭的那一会儿就写已恢复；其余按状态 */
 export function incidentStateText(
-  x: { state: string; closeReason?: string | null; expected?: { overdueAt: string | null } | null },
+  x: { state: string; closeReason: string; expected: { overdueAt: string | null } | null },
   copy: { state: Record<string, string>; stateLost: string },
   newUsual: string,
 ): string {

@@ -3,10 +3,6 @@ package scenarios
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master/detect/alertcond"
-	"AtlHyper/atlhyper_master/intake/datahub"
-	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/middleware"
 )
 
@@ -35,10 +31,6 @@ func (w *sceneWorld) middlewareReport(now time.Time) *middleware.Report {
 		out.Systems = append(out.Systems, middleware.System{ID: "redis/shop/" + r.name, Kind: middleware.KindRedis, Namespace: "shop", Name: r.name, State: one.State, LastSeenAt: one.LastSeenAt, Instances: []middleware.Instance{one}})
 	}
 	return out
-}
-
-func wireSceneMiddleware(conditions *alertcond.Service, store datahub.Store, settings database.SettingsRepository) {
-	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
 }
 
 func watchedRedis(r sceneRedis) func(w *sceneWorld) {

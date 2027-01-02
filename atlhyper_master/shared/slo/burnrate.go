@@ -9,11 +9,11 @@
 package slo
 
 import (
-	"math"
 	"math/big"
 	"strconv"
 	"time"
 
+	"AtlHyper/model/apm"
 	slomodel "AtlHyper/model/slo"
 )
 
@@ -173,7 +173,7 @@ func BuildBurnRateWindow(window string, totalRequests, badRequests int64, target
 	f, _ := rate.Float64()
 	return BurnRateWindow{
 		Window:    window,
-		Rate:      round2(f),
+		Rate:      apm.RoundTo(f, 2),
 		Threshold: burnRateThresholds[window],
 		Status:    burnRateStatus(window, rate),
 	}
@@ -186,9 +186,5 @@ func EstimateExhaustHours(remainingPct, burnRate float64, windowDays int) (hours
 		return 0, false
 	}
 	windowHours := float64(windowDays) * 24
-	return round2(windowHours * (remainingPct / 100) / burnRate), true
-}
-
-func round2(v float64) float64 {
-	return math.Round(v*100) / 100
+	return apm.RoundTo(windowHours*(remainingPct/100)/burnRate, 2), true
 }

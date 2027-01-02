@@ -20,7 +20,7 @@ func TestServicePages_WindowEndsAtDataTime(t *testing.T) {
 	justSeries := model.WindowLast(15, fetched.Add(30*time.Second))
 	snap := &cluster.ClusterSnapshot{ClusterID: "c1", FetchedAt: fetched, OTel: &cluster.OTelSnapshot{
 		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop"}}, APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/checkout", Name: "checkout", Namespace: "shop"}}}}}
-	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	for name, c := range map[string]struct {
 		win  *model.APMWindow
 		want model.DataWindow
@@ -46,6 +46,33 @@ func TestServicePages_WindowEndsAtDataTime(t *testing.T) {
 			if got != c.want {
 				t.Errorf("%s · %s：%+v，应为 %+v", name, page, got, c.want)
 			}
+		}
+	}
+}
+
+// 接口统计从来没查到过：说得出是没查到；查到了、按时间窗现查了的照旧
+func TestServiceDetail_OperationsUnread(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{ClusterID: "c1", FetchedAt: time.Now(), OTel: &cluster.OTelSnapshot{
+		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop"}}, APMTopology: &apm.Topology{}}}
+	q := NewServicesQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	day := model.WindowLast(24*60, time.Now())
+	for _, c := range []struct {
+		name   string
+		unread bool
+		win    *model.APMWindow
+		want   bool
+	}{
+		{"没查到", true, nil, true},
+		{"查到了，只是没有接口", false, nil, false},
+		{"按时间窗现查的", true, &model.APMWindow{Services: snap.OTel.APMServices, Topology: snap.OTel.APMTopology, Range: &day}, false},
+	} {
+		snap.OTel.StaleSignals = nil
+		if c.unread {
+			snap.OTel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalAPMOperations, Unavailable: true}}
+		}
+		d, err := q.GetServiceDetail(t.Context(), "c1", "shop", "checkout", c.win, nil)
+		if err != nil || d == nil || d.OperationsUnread != c.want {
+			t.Errorf("%s：%v，应为 %v（%v）", c.name, d != nil && d.OperationsUnread, c.want, err)
 		}
 	}
 }

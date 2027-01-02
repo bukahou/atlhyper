@@ -40,6 +40,13 @@ type ServiceMapBoxed struct {
 	RPS *float64 `json:"rps"`
 }
 
+// ServiceMapFocus 只看一组环境时先看哪一块：出问题的第一块，都正常时是排最前的框里最忙的服务
+type ServiceMapFocus struct {
+	EnvGroup string `json:"envGroup"` // 空串 = 不分环境
+	Box      string `json:"box"`
+	Tile     string `json:"tile"`
+}
+
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务
 type ServiceMapHost struct {
 	Node       string   `json:"node"`
@@ -80,4 +87,10 @@ func (m *ServiceMapView) Within(group string) *ServiceMapView {
 		}
 	}
 	return &out
+}
+
+// RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位
+type RandomDatabase struct {
+	System string `json:"system"`
+	Short  string `json:"short"`
 }

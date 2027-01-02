@@ -166,7 +166,7 @@ export function LogList({
                   <Btn small onClick={onMore} disabled={query.isFetchingNextPage}>{s.list.more}</Btn>
                 </div>
               )}
-              {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows ?? rows.length) })}</div>}
+              {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows) })}</div>}
             </>
           )}
         </QueryBlock>

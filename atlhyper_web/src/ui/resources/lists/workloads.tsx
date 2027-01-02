@@ -135,7 +135,7 @@ export function JobList({ clusterId, filter }: Props) {
         { key: "status", header: s.cols.status, width: "80px" },
         { key: "completed", header: s.cols.completed, width: "56px", align: "right" },
         { key: "started", header: s.cols.started, width: "88px", align: "right" },
-        { key: "duration", header: s.cols.duration, width: "72px", align: "right" },
+        { key: "duration", header: s.cols.duration, width: "104px", align: "right" },
       ]}
       toRow={(j) => ({
         key: `${j.namespace}/${j.name}`,

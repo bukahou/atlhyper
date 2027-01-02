@@ -23,7 +23,7 @@ export function serviceHistoryCells(points: Point[]) {
 }
 
 /** 详情接口最长收 30 天（主控的 handler.MaxTimeWindow） */
-const DETAIL_LONGEST_MS = 30 * 86400_000;
+export const DETAIL_LONGEST_MS = 30 * 86400_000;
 const tooLong = (range: LongUiRange) => range.kind === "custom" && Date.parse(range.to) - Date.parse(range.from) > DETAIL_LONGEST_MS;
 
 /** 详情里图以外的几块看哪一段：接口与调用只留 7 天，选得更长时看最近 7 天 */

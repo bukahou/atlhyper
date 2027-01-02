@@ -2,8 +2,8 @@
 export const OVERSIZED: Record<string, number> = {
   "src/i18n/locales/ui-incidents-ja.ts": 558,
   "src/i18n/locales/ui-incidents-zh.ts": 585,
-  "src/i18n/locales/ui-insight-ja.ts": 339,
-  "src/i18n/locales/ui-insight-zh.ts": 343,
+  "src/i18n/locales/ui-insight-ja.ts": 324,
+  "src/i18n/locales/ui-insight-zh.ts": 328,
   "src/i18n/locales/ui-resources-ja.ts": 345,
   "src/i18n/locales/ui-resources-zh.ts": 357,
   "src/ui/styles/app.css": 384,

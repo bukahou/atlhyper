@@ -18,6 +18,7 @@ import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import type { Mode } from "./mode";
+import { RECEIVER_CHANNELS } from "./receiver-channels";
 import { SmtpCard } from "./SmtpCard";
 
 export function ReceiversTab({ mode, onEdit, onEditSmtp, onDelete }: { mode: Mode; onEdit: (r: NotifyReceiver) => void; onEditSmtp: (smtp: NotifySMTP) => void; onDelete: (r: NotifyReceiver) => void }) {
@@ -74,15 +75,10 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
                 name: (
                   <span className="stack">
                     <b className="w5">{r.name}</b>
-                    <span className="sm mut2">{r.type === "slack" ? n.receivers.typeSlack : n.receivers.typeEmail}</span>
+                    <span className="sm mut2">{RECEIVER_CHANNELS[r.type].name(t)}</span>
                   </span>
                 ),
-                target:
-                  r.type === "slack" ? (
-                    <span className="mut2">{r.slack?.webhookConfigured ? u.webhookKept : n.receivers.webhookNotConfigured}</span>
-                  ) : (
-                    <span className="mono">{(r.email?.toAddresses ?? []).join(", ")}</span>
-                  ),
+                target: RECEIVER_CHANNELS[r.type].target(r, t),
                 enabled: <Switch on={r.enabled} label={r.enabled ? t.ui.common.enabled : t.ui.common.disabled} onChange={real ? (v) => toggle(r, v) : undefined} />,
                 last: r.lastDelivery ? (
                   <span className={r.lastDelivery.status === "failed" || r.lastDelivery.status === "abandoned" ? "t-warn" : "mut2"}>

@@ -13,7 +13,7 @@ import (
 
 func nodeViews(t *testing.T, nodes ...metrics.NodeMetrics) []model.NodeMetricsView {
 	t.Helper()
-	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{
 		"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: nodes}},
 	}}
 	views, err := (&OTelQuery{store: store}).ListNodeMetricsViews(context.Background(), "c1")
@@ -41,7 +41,7 @@ func TestListNodeMetricsViews_Levels(t *testing.T) {
 		System: metrics.NodeSystem{
 			FilefdAllocated: 9, FilefdMax: 10,
 			ConntrackEntries: 1, ConntrackLimit: 100,
-			ProcsBlocked: 2, TimeSynced: false, EntropyBits: 128,
+			ProcsBlocked: 2, TimeSyncKnown: true, EntropyBits: 128,
 		},
 	})[0]
 
@@ -84,6 +84,25 @@ func TestListNodeMetricsViews_Levels(t *testing.T) {
 	}
 }
 
+// 对时：在对时、没在对时、没读到（没有这个指标，或旧版的 Station 没有说读没读到）是三种
+func TestListNodeMetricsViews_TimeSync(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		synced, known bool
+		want          model.HardwareStatus
+	}{
+		{"在对时", true, true, model.HardwareGood},
+		{"没在对时", false, true, model.HardwareCrit},
+		{"没读到", false, false, model.HardwareUnknown},
+		{"旧版的 Station 说在对时", true, false, model.HardwareGood},
+	} {
+		v := nodeViews(t, metrics.NodeMetrics{NodeName: "node-1", System: metrics.NodeSystem{TimeSynced: c.synced, TimeSyncKnown: c.known}})[0]
+		if v.Levels.TimeSync != c.want {
+			t.Errorf("%s = %s，应为 %s", c.name, v.Levels.TimeSync, c.want)
+		}
+	}
+}
+
 // 没采到的采集项：等级是 unknown，⛔ 不按零值判成正常；没有上限的比率为 null
 func TestListNodeMetricsViews_UnavailableIsUnknown(t *testing.T) {
 	v := nodeViews(t, metrics.NodeMetrics{
@@ -119,7 +138,7 @@ func TestListNodeMetricsViews_UnavailableIsUnknown(t *testing.T) {
 }
 
 func TestListNodeMetricsViews_NoSnapshot(t *testing.T) {
-	svc := &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{}}}
+	svc := &OTelQuery{store: &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{}}}
 	if _, err := svc.ListNodeMetricsViews(context.Background(), "nope"); !errors.Is(err, model.ErrSnapshotNotReady) {
 		t.Fatalf("没有快照应返回 ErrSnapshotNotReady，实际 %v", err)
 	}

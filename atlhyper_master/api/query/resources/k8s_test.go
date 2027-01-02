@@ -18,7 +18,7 @@ func TestGetSnapshot_Delegate(t *testing.T) {
 		ClusterID: "cluster-1",
 		Nodes:     []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}}},
 	}
-	store := &querytest.MockStoreForK8s{
+	store := &querytest.MockStore{
 		Snapshots: map[string]*cluster.ClusterSnapshot{"cluster-1": snapshot},
 	}
 	svc := &K8sQuery{store: store}
@@ -33,7 +33,7 @@ func TestGetSnapshot_Delegate(t *testing.T) {
 }
 
 func TestGetSnapshot_NoData(t *testing.T) {
-	store := &querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{}}
+	store := &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{}}
 	svc := &K8sQuery{store: store}
 
 	result, err := svc.GetSnapshot(context.Background(), "unknown")
@@ -74,7 +74,7 @@ func testPods() []cluster.Pod {
 }
 
 func newK8sSvcWithPods() *K8sQuery {
-	store := &querytest.MockStoreForK8s{
+	store := &querytest.MockStore{
 		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {Pods: testPods()},
 		},
@@ -226,7 +226,7 @@ func TestGetPods_RawUsageForLaterParsing(t *testing.T) {
 }
 
 func TestGetPods_NoSnapshot(t *testing.T) {
-	store := &querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{}}
+	store := &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{}}
 	svc := &K8sQuery{store: store}
 
 	result, err := svc.GetPods(context.Background(), "unknown", model.PodQueryOpts{})

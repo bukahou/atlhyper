@@ -13,15 +13,13 @@ export type NotifyReceiverSettings =
 
 /** 从列表里的一行取出不含凭据的设置（「是否已配置」这类只读标记不带） */
 export function receiverSettingsOf(receiver: NotifyReceiver): NotifyReceiverSettings {
-  if (receiver.type === "slack") {
-    return { name: receiver.name, type: "slack", enabled: receiver.enabled };
+  const { name, type, enabled } = receiver;
+  switch (type) {
+    case "slack":
+      return { name, type, enabled };
+    case "email":
+      return { name, type, enabled, email: { toAddresses: receiver.email?.toAddresses ?? [] } };
   }
-  return {
-    name: receiver.name,
-    type: "email",
-    enabled: receiver.enabled,
-    email: { toAddresses: receiver.email?.toAddresses ?? [] },
-  };
 }
 
 /**
@@ -31,15 +29,13 @@ export function receiverSettingsOf(receiver: NotifyReceiver): NotifyReceiverSett
  * 邮件接收人没有凭据，credential 不使用。
  */
 export function receiverRequestBody(settings: NotifyReceiverSettings, credential: string): NotifyReceiverBody {
-  if (settings.type === "slack") {
-    return { name: settings.name, type: "slack", enabled: settings.enabled, slack: { webhookUrl: credential } };
+  const { name, enabled } = settings;
+  switch (settings.type) {
+    case "slack":
+      return { name, type: settings.type, enabled, slack: { webhookUrl: credential } };
+    case "email":
+      return { name, type: settings.type, enabled, email: { toAddresses: settings.email.toAddresses } };
   }
-  return {
-    name: settings.name,
-    type: "email",
-    enabled: settings.enabled,
-    email: { toAddresses: settings.email.toAddresses },
-  };
 }
 
 /**

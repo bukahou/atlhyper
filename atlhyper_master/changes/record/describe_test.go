@@ -35,8 +35,10 @@ func TestPhrases_SameAsChangeList(t *testing.T) {
 			assertPair(t, m.where, changeBlock, key, text)
 		}
 	}
-	for key, text := range durationText {
-		assertPair(t, "", resources, key, text)
+	// 用时：页面与事件页同一份说法（小时后面还接分钟，这里只写整小时），单位的写法一样
+	duration := strings.ReplaceAll(between(t, readLocale(t, filepath.Join(locales, "ui-incidents-zh.ts")), "\n  duration: {", "},\n"), "{h}", "{n}")
+	for key, unit := range map[string]string{"durationS": "s", "durationM": "m", "durationH": "hOnly"} {
+		assertPair(t, "duration", duration, unit, durationText[key])
 	}
 	assertPair(t, "", resources, "none", noneText)
 

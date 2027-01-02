@@ -4970,7 +4970,7 @@ export interface components {
                 from: string;
                 to: string;
             }[];
-            /** @description rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们 */
+            /** @description rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个），不重复、按名字排；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们 */
             sidecars?: string[];
             /** @description rollout：requests / limits 改过 */
             resourcesChanged?: boolean;
@@ -5991,7 +5991,7 @@ export interface components {
          * @description 环境体检说的话，句子模板在页面
          * @enum {string}
          */
-        EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.state.estimated" | "environment.ingress.off" | "environment.ingress.no_metrics" | "environment.ingress.blocked" | "environment.ingress.no_pods" | "environment.ingress.waiting" | "environment.ingress.quiet" | "environment.ingress.scrapes_unread" | "environment.ingress.backends" | "environment.ingress.coarse" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.ok_plain" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.apps_stranded.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.some" | "environment.volumes.host" | "environment.volumes.whole_disk" | "environment.volumes.on_machine" | "environment.volumes.mixed" | "environment.machines.ok" | "environment.machines.waiting" | "environment.machines.silent" | "environment.machines.unread" | "environment.machines.dropped" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.unavailable" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
+        EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.state.estimated" | "environment.ingress.off" | "environment.ingress.no_metrics" | "environment.ingress.blocked" | "environment.ingress.no_pods" | "environment.ingress.waiting" | "environment.ingress.quiet" | "environment.ingress.scrapes_unread" | "environment.ingress.backends" | "environment.ingress.coarse" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.ok_plain" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.apps_stranded.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.some" | "environment.volumes.host" | "environment.volumes.whole_disk" | "environment.volumes.on_machine" | "environment.volumes.mixed" | "environment.machines.ok" | "environment.machines.waiting" | "environment.machines.silent" | "environment.machines.unread" | "environment.machines.dropped" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.drops.not_queried" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.unavailable" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
         /** @description 集群里认得出的数据库与缓存，有事的在前、没有数的在最后 */
         MiddlewareList: {
             /** @description 页面最上面那句结论；代码是 middleware. 开头的几种，参数 middlewareStatus 是 MiddlewareStatus 的 code */
@@ -6514,6 +6514,12 @@ export interface components {
             lost: components["schemas"]["IntakeLoss"][];
             /** @description 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分 */
             refused: components["schemas"]["IntakeLoss"][];
+            /** @description lost 里几种信号最后一次丢是什么时候；没有丢过时为 null */
+            lostLastAt: string | null;
+            /** @description refused 里几种信号最早从什么时候起没收下；没有时为 null */
+            refusedFrom: string | null;
+            /** @description refused 里几种信号最后一次没收下是什么时候；没有时为 null */
+            refusedTo: string | null;
             /** @description 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null */
             queuePct: number | null;
             /** @description 排到一半以上，写库跟不上；满了之后就不再收 */
@@ -7190,6 +7196,8 @@ export interface components {
             cause?: components["schemas"]["IncidentCause"] | null;
             /** @description 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项 */
             envGroup?: string;
+            /** @description 和这一起合成一行的几起（只在事件列表里给）：它自己是第一个，其余早开始的在前；没有别的时没有这一项 */
+            folded?: components["schemas"]["IncidentFoldMember"][];
             /** @description 这个对象的这种事最近 repeatedDays 天一共出过几次（只在 repeated=true 时给） */
             repeat?: {
                 /** @description 各起，加上一起里自己好了又坏过的 */
@@ -7635,6 +7643,17 @@ export interface components {
                 measuredCount: number;
                 /** @description 失联关闭、不知道何时结束而没算进时长的几起（页面写「不含失联关闭的 N 起」） */
                 lostCount: number;
+                /** @description 最近的几起加上这一起，各是什么时候、坏了多久：早的在前 */
+                times: {
+                    id: string;
+                    startedAt: string;
+                    /** @description 坏了多久；不超过从开始到现在 */
+                    durationS: number;
+                    /** @description 因失联关闭：不知道何时结束，页面不写时长 */
+                    endUnknown: boolean;
+                    /** @description 就是这一起 */
+                    self: boolean;
+                }[];
                 /** @description 最近的几起，新的在前 */
                 recent: {
                     id: string;
@@ -7842,6 +7861,11 @@ export interface components {
         /** @description 「持续变差」的事件一直没回来，人可以把现在的水平认作新的平时 */
         IncidentNewUsual: {
             /**
+             * Format: date-time
+             * @description 还没认的：能认的几项里最早的从什么时候起一直这样；认过了的为 null
+             */
+            since: string | null;
+            /**
              * @description waiting = 还不满一天；available = 能认；blocked = 满了一天，但这一起里还有别的问题没好；accepted = 认过了、还算数；ended = 认过了、已经不算数
              * @enum {string}
              */
@@ -7966,6 +7990,34 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
+            /**
+             * Format: date-time
+             * @description 什么时候开始、出了什么事；旧事件没有记下的为 null
+             */
+            startedAt: string;
+            /** @description 出了什么事；旧事件没有记下的为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
+            incidentId: string;
+            /** @description 主体键，如 shop/service/api */
+            subject: string;
+            subjectType: string;
+            /** @description 后端由 subject 解析出的命名空间（集群级对象为空串） */
+            subjectNamespace: string;
+            /** @description 后端由 subject 解析出的名称 */
+            subjectName: string;
+            /** @enum {string} */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /** @enum {string} */
+            severity: "low" | "medium" | "high" | "critical";
+            /** @description 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
+            path?: components["schemas"]["AIOpsLinkPathStep"][];
+            linkedAt?: string | null;
+        };
+        IncidentFoldMember: {
+            /** @description 比这一行的那一起晚开始多久（秒）；同一刻、更早的为 0 */
+            afterSeconds: number;
+            /** @description 它是源头：别的是受它影响，或几个入口都要经过它 */
+            source: boolean;
             /**
              * Format: date-time
              * @description 什么时候开始、出了什么事；旧事件没有记下的为 null
@@ -9033,6 +9085,7 @@ export interface components {
             /** @description 填了则精确匹配主体键 */
             subject: string;
             startsAt: string;
+            /** @description 终点；从起点（不给 startsAt 时为现在）起最多 30 天 */
             endsAt: string;
             comment: string;
         };
@@ -12734,6 +12787,10 @@ export interface components {
                     column: number;
                     failed: boolean;
                     slowest: boolean;
+                    /** @description 被调用几次（几个调用方的加起来）；没人调的为 0 */
+                    calls: number;
+                    /** @description 调它的一共等了多久 */
+                    waitMs: number;
                 }[];
                 links: {
                     source: string;
@@ -14264,6 +14321,8 @@ export interface components {
             release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
             window: components["schemas"]["DataWindow"];
+            /** @description 接口统计从来没查到过；为 true 时 operations 空着不等于没有接口 */
+            operationsUnread: boolean;
             /**
              * Format: date-time
              * @description 接口与调用（operations、failingOperations、callers、callees）从哪一刻起才有数：所选时段更早，那之前只留着服务的统计（service、series），两边加起来对不上，页面要写明。都有数时为 null
@@ -14453,6 +14512,14 @@ export interface components {
         ServiceMapView: {
             /** @description 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务 */
             boxes: components["schemas"]["ServiceMapBox"][];
+            /** @description 没点过时先看哪一块：出问题的第一块；都正常时是排最前的框里最忙的服务。每组环境各一条，envGroup 为空串的是不分环境时的；那一组里没有可选的服务时没有它那条 */
+            focus: {
+                envGroup: string;
+                /** @description boxes[].id */
+                box: string;
+                /** @description 那个框里 tiles[].key */
+                tile: string;
+            }[];
             /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
@@ -14712,6 +14779,11 @@ export interface components {
         K8sPodUsage: {
             cpuLimitPct: number | null;
             memoryLimitPct: number | null;
+            /**
+             * @description 内存离上限近不近；不近、说不出时为空串
+             * @enum {string}
+             */
+            memoryTone: "" | "warn" | "crit";
         };
         DetailRef: {
             /** @description 小写的 K8s 类型 */
@@ -15113,6 +15185,11 @@ export interface components {
             hard: string;
             /** @description 已用占上限的比例；读不懂时为 null */
             ratio: number | null;
+            /**
+             * @description 快满了 warn、满了 crit；其余与读不懂的为空串
+             * @enum {string}
+             */
+            tone: "" | "warn" | "crit";
         };
         LimitRangeLimit: {
             resource: string;
@@ -15793,7 +15870,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.data_disk_days" | "node.data_disk_left" | "node.other_disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.slowest_service" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "middleware.none" | "middleware.not_reported" | "middleware.off" | "middleware.trouble" | "middleware.more" | "middleware.fine" | "middleware.none_read" | "middleware.unread" | "middleware.only_traces" | "middleware.more_traces" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.last" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.outside_down" | "slo.exhaust" | "slo.cert_expiring" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.first_data_disk" | "capacity.full_data_disk" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.data_disk_days" | "node.data_disk_left" | "node.other_disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "node.conntrack" | "node.clock_unsynced" | "node.oom_killed" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.slowest_service" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "middleware.none" | "middleware.not_reported" | "middleware.off" | "middleware.trouble" | "middleware.more" | "middleware.fine" | "middleware.none_read" | "middleware.unread" | "middleware.only_traces" | "middleware.more_traces" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.last" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.outside_down" | "slo.exhaust" | "slo.cert_expiring" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.first_data_disk" | "capacity.full_data_disk" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_middleware" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_error" | "view_ai_call";
@@ -16406,6 +16483,7 @@ export interface components {
              * @enum {string}
              */
             hardwareProfile?: "desk" | "raspi5" | "raspi4" | "unknown";
+            /** @description 内核版本；没读到时没有这一项 */
             kernel?: string;
             levels: components["schemas"]["NodeLevels"];
             memory: components["schemas"]["NodeMemory"];
@@ -16600,6 +16678,8 @@ export interface components {
             timeOffsetMs: number;
             /** @description 是否已与 NTP 源同步 */
             timeSynced: boolean;
+            /** @description 有没有读到对时状态；没读到时 timeSynced 为 false 不等于没在对时 */
+            timeSyncKnown: boolean;
         };
         NodeTCP: {
             /** Format: int64 */

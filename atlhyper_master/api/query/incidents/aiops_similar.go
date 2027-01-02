@@ -3,13 +3,14 @@ package incidents
 import (
 	"slices"
 	"sort"
+	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // similarOf 以前出过的几起（同一主体、这一起之前）：最近几起照列（新的在前）；一般持续多久与最长只按知道何时结束的算，
 // 失联关闭的（不知道何时结束）另计 LostCount，不进中位数与最长
-func similarOf(past []*aiops.Incident, windowDays int) *aiops.IncidentSimilar {
+func similarOf(self *aiops.Incident, past []*aiops.Incident, windowDays int, now time.Time) *aiops.IncidentSimilar {
 	past = slices.Clone(past)
 	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
 	out := &aiops.IncidentSimilar{WindowDays: windowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
@@ -28,6 +29,21 @@ func similarOf(past []*aiops.Incident, windowDays int) *aiops.IncidentSimilar {
 	}
 	out.MeasuredCount = len(durations)
 	out.MedianDurationS, out.MaxDurationS = durationSpread(durations)
+	out.Times = similarTimes(self, out.Recent, now)
+	return out
+}
+
+// similarTimes 最近的几起与这一起合在一起按开始的先后排：这一起写真的坏着的时长，哪一起都不超过从开始到现在
+func similarTimes(self *aiops.Incident, recent []aiops.IncidentSimilarItem, now time.Time) []aiops.IncidentSimilarTime {
+	out := make([]aiops.IncidentSimilarTime, 0, len(recent)+1)
+	add := func(id string, at time.Time, seconds int64, endUnknown, isSelf bool) {
+		out = append(out, aiops.IncidentSimilarTime{ID: id, StartedAt: at, DurationS: min(seconds, max(0, int64(now.Sub(at).Seconds()))), EndUnknown: endUnknown, Self: isSelf})
+	}
+	for _, r := range recent {
+		add(r.ID, r.StartedAt, r.DurationS, r.EndUnknown, false)
+	}
+	add(self.ID, self.StartedAt, self.ActiveSeconds, self.EndUnknown, true)
+	slices.SortStableFunc(out, func(a, b aiops.IncidentSimilarTime) int { return a.StartedAt.Compare(b.StartedAt) })
 	return out
 }
 

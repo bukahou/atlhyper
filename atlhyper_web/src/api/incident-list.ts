@@ -1,10 +1,11 @@
 /** 事件列表：查询参数、一页的内容与各筛选的个数 */
-import type { components } from "@/types/api.gen";
+import type { components, paths } from "@/types/api.gen";
 import { listField } from "@/lib/unreadable";
 import { get } from "./request";
 import type { Incident } from "./aiops";
 
 type Schemas = components["schemas"];
+type IncidentListResponse = paths["/api/v2/aiops/incidents"]["get"]["responses"][200]["content"]["application/json"];
 
 export interface IncidentListParams {
   cluster: string;
@@ -38,10 +39,10 @@ export type IncidentCounts = Schemas["AIOpsIncidentCounts"];
 export interface IncidentPage {
   incidents: Incident[];
   total: number;
-  counts?: IncidentCounts;
+  counts: IncidentCounts;
   /** 看的人没有权限看结论：各行的原因只有查到哪一步 */
   causesHidden: boolean;
-  /** 计划内的中断，同一个来源的收成一行；「反复出现」看多少天、至少几次、最近多少天里又出过。旧版主控不给 */
+  /** 计划内的中断，同一个来源的收成一行；「反复出现」看多少天、至少几次、最近多少天里又出过 */
   plannedRepeats: PlannedRepeat[];
   repeatedDays: number;
   repeatedMin: number;
@@ -51,9 +52,6 @@ export interface IncidentPage {
 export type PlannedRepeat = components["schemas"]["PlannedRepeat"];
 
 export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
-  const resp = (await get<Partial<Omit<IncidentPage, "incidents">> & { data: Incident[] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return {
-    incidents: listField(resp?.data), total: resp?.total ?? 0, counts: resp?.counts, causesHidden: resp?.causesHidden ?? false,
-    plannedRepeats: resp?.plannedRepeats ?? [], repeatedDays: resp?.repeatedDays ?? 30, repeatedMin: resp?.repeatedMin ?? 3, repeatedAgainDays: resp?.repeatedAgainDays ?? 7,
-  };
+  const { data, total, counts, causesHidden, plannedRepeats, repeatedDays, repeatedMin, repeatedAgainDays } = (await get<IncidentListResponse>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: listField(data), total, counts, causesHidden, plannedRepeats: listField(plannedRepeats), repeatedDays, repeatedMin, repeatedAgainDays };
 }

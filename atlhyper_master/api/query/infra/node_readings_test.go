@@ -26,7 +26,7 @@ func k8sOnlySnapshot() *cluster.ClusterSnapshot {
 }
 
 func queryOver(snap *cluster.ClusterSnapshot) *OTelQuery {
-	return &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}}
+	return &OTelQuery{store: &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}}
 }
 
 // 没有装遥测：节点照样列出来，CPU、内存取 metrics-server 的，其余各类标成没采到，不给零值也不判成正常

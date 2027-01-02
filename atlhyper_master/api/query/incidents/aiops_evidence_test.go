@@ -109,7 +109,7 @@ func TestLaneEvidence_MoreSections(t *testing.T) {
 		}},
 	}
 	agent, profiles, pods := &fakeEvidenceAgent{}, &fakeProfiles{}, &onePodSeries{}
-	q := NewAIOpsQuery(&querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+	q := NewAIOpsQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
 	q.PodSeries, q.Hardware = pods, fakeHardware{}
 	q.Evidence = EvidenceSources{Agent: agent, Profiles: profiles, Rightsizing: fakeRightsizing{}}
 	guest := model.EvidenceAccess{}
@@ -171,7 +171,7 @@ func TestLaneEvidence_IncidentProfile(t *testing.T) {
 		Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateIncident, StartedAt: start, RootCause: web.EntityKey},
 		Members:  []aiops.IncidentMember{web},
 	}}, signals: []aiops.MemberSignal{{EntityKey: web.EntityKey, Metric: "db_pool_saturated", FirstSeen: start}}}
-	q := NewAIOpsQuery(&querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, engine, nil, nil)
+	q := NewAIOpsQuery(&querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, engine, nil, nil)
 	capture := `{"kind":"capture_profile","target":{"kind":"Deployment","namespace":"shop","name":"web"},"service":"web","profileKind":"goroutine"}`
 	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
 		{ID: "plan-1", ClusterID: "c1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion, Status: model.PlanSucceeded, ChangeJSON: capture},

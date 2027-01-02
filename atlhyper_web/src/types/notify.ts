@@ -68,8 +68,6 @@ export type NotifyDeliveryErrorKind = NotifyDelivery["errorKind"];
 // 接收人
 // ============================================================
 
-export type NotifyReceiverType = "slack" | "email";
-
 /**
  * 邮件接收人的设置：只有收件人。
  * 从哪台服务器、用哪个账号发由全局发件设置决定（见下方 NotifySMTP）。
@@ -81,6 +79,9 @@ export type NotifyEmailRecipients = Schemas["NotifyEmailInput"];
  */
 /** 一个接收人（由 api/openapi.yaml 生成）：不含凭据；lastDelivery 是最近一次发给它的结果 */
 export type NotifyReceiver = components["schemas"]["NotifyReceiver"];
+
+/** 发到哪一种渠道：有哪几种以规格为准 */
+export type NotifyReceiverType = NotifyReceiver["type"];
 
 /**
  * 新建 / 修改接收人的请求体。

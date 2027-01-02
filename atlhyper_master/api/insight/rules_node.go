@@ -47,6 +47,7 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 	restarting := mostRestartedRecently(pods, cutoff)
 
 	nic := nicPhrase(node.NIC)
+	system, systemTone := systemPhrases(node)
 
 	switch node.Status.Code {
 	case model.NodeStatusMemoryTight:
@@ -70,12 +71,21 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		if nic != nil { // 断过网卡时不说「一切正常」
 			out.Headline, nic = *nic, nil
 			out.Tone = model.ToneWarn
+		} else if len(system) > 0 {
+			out.Headline, system = system[0], system[1:]
 		}
 		out.Detail = append(out.Detail, nodeUsagePhrase(node))
 	}
 
 	if nic != nil {
 		out.Detail = append(out.Detail, *nic)
+	}
+	out.Detail = append(out.Detail, system...)
+	if systemTone == model.ToneCrit || systemTone == model.ToneWarn && out.Tone != model.ToneCrit {
+		out.Tone = systemTone
+	}
+	if killed := oomPhrase(node); killed != nil {
+		out.Detail = append(out.Detail, *killed)
 	}
 	if restarting != nil {
 		out.Detail = append(out.Detail, restarting.phrase(phrases.CodeNodePodRestartedAt, phrases.CodeNodePodRestarting))

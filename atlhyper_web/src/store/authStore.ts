@@ -182,7 +182,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         storeUser(me.user);
         set({ user: me.user, isAuthenticated: true });
       }
-      set({ permissions: me.permissions ?? [], account: me.account ?? null, meLoaded: true, meFailures: 0 });
+      set({ permissions: me.permissions, account: me.account ?? null, meLoaded: true, meFailures: 0 });
     } catch {
       if (request !== meRequest) return;
       // 没取到：同一个人取到过就沿用那一次的（要不要放行由后端每次请求再判）；没取到过就仍是「还不知道」，

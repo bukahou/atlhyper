@@ -20,8 +20,8 @@ func (f baselineFunc) GetBaseline(clusterID, entityKey string) *aiops.EntityBase
 	return f(clusterID, entityKey)
 }
 
-func nodeDetailStore() *querytest.MockStoreForOverview {
-	return &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
+func nodeDetailStore() *querytest.MockStore {
+	return &querytest.MockStore{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
 		ClusterID: "c1",
 		Nodes:     []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-a"}}},
 		OTel:      &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{{NodeName: "node-a"}}},

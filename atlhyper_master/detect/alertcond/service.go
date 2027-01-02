@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
+	"AtlHyper/model/apm"
 )
 
 var log = logger.Module("AlertCond")
@@ -187,8 +188,8 @@ func (s *Service) one(ctx context.Context, id string) (*model.AlertCondition, er
 func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 	if c.Enabled {
 		if v := views.verdict(c); v.has {
-			c.Current = &model.ConditionCurrent{Value: round2(v.worst.value), Unit: c.Threshold.Unit,
-				Ratio: round2(model.ConditionRatio(c.Op, v.worst.value, c.Threshold.Value)), Breached: len(v.breached) > 0,
+			c.Current = &model.ConditionCurrent{Value: apm.RoundTo(v.worst.value, 2), Unit: c.Threshold.Unit,
+				Ratio: apm.RoundTo(model.ConditionRatio(c.Op, v.worst.value, c.Threshold.Value), 2), Breached: len(v.breached) > 0,
 				Entity: v.worst.entityKey, Matched: v.matched}
 		}
 	}
@@ -237,8 +238,6 @@ func toModel(r *database.AlertCondition) (*model.AlertCondition, error) {
 }
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
-
-func round2(v float64) float64 { return float64(int64(v*100+0.5)) / 100 }
 
 func newConditionID() (string, error) {
 	b := make([]byte, 8)

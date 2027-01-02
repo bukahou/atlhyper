@@ -907,7 +907,7 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: base64
 Content-Language: zh
 
-这是一条测试消息，用于验证接收人「值班 &lt;邮件&gt; &amp; co」的配置是否正确。
+这是一条测试消息，用于验证接收人「值班 <邮件> & co」的配置是否正确。
 发送时间: <时刻>
 ######## 正文
 === slack 一条（markdown，zh） ===

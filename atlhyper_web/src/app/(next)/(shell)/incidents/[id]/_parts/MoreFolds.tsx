@@ -21,7 +21,7 @@ export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail;
   const d = t.aiops.detail;
   return (
     <section className="card c12">
-      <TimelineFold query={chain} own={x.timelineView} moments={(investigation?.status === "done" ? investigation.moments : x.moments) ?? []} planned={isPlanned(x)} now={now}>
+      <TimelineFold query={chain} own={x.timelineView} moments={investigation?.status === "done" ? investigation.moments : x.moments} planned={isPlanned(x)} now={now}>
         <div className="card-bd sm mut">
           <p>{recurRuleText(x, d, t.ui.insight.span)}</p>
           {x.observation && <p>{observationText(x.observation, d, now)}</p>}
@@ -30,7 +30,7 @@ export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail;
       </TimelineFold>
       {investigation?.status === "done" && <InvestigationProcess id={x.id} x={investigation} />}
       {/* 以前几次已经直接放出来的，这里不再列一遍 */}
-      {!x.showcase?.includes("repeats") && <IncidentSimilarCard detail={x} />}
+      {!x.showcase.includes("repeats") && <IncidentSimilarCard detail={x} />}
       <EffectsFold x={x} now={now} />
       <IncidentEvidenceCard detail={x} />
       <PostmortemCard incident={{ id: x.id, shownName: subjectNameOf(x, t.ui.what), severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />

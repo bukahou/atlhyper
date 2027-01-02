@@ -1,0 +1,22 @@
+/** ノードページの一文（日本語）。ui-insight-ja.ts の codes にまとめる */
+export const nodeCodesJa = {
+  "node.memory_tight": "メモリ使用率が {pct}% に達しています。",
+  "node.pressure_from": "負荷の原因は {pod} です。",
+  "node.disk": "システムディスクの使用率が {pct}% に達しています。",
+  "node.ok": "すべて正常です。",
+  "node.no_reading": "このノードは現在測定値がありません。",
+  "node.usage": "CPU {cpuPct}%、メモリ {memoryPct}% を使用中です。",
+  "node.usage_cpu_pending": "メモリ {memoryPct}%。CPU の使用率はまだ計算できていません。30 秒ほどお待ちください。",
+  "node.memory_usage": "メモリ {memoryPct}%。",
+  "node.pod_restarting": "{pod} は {restarts} 回再起動しています。",
+  "node.pod_restarted_at": "{pod} の最後の再起動は {at}（累計 {restarts} 回）。",
+  "node.others_restarted": "ほかにも {count} 個の Pod が直近 {span}以内に再起動しています。",
+  "node.others_ok": "残りの {count} 個の Pod は直近 {span}以内に再起動していません。",
+  "node.nic_dropped": "NIC {nic} が最近切断されました（計 {count} 回、最後は {lastAt}）。",
+  "node.nic_down": "NIC {nic} は {lastAt} から切断されたままです。",
+  "node.hardware": "このノードで{part}。点検をおすすめします。",
+  "node.hardware_ok": "ハードウェアの確認はすべて正常です。",
+  "node.conntrack": "コネクション追跡テーブルの使用率は {pct}% です。いっぱいになると新しい接続ができなくなります。",
+  "node.clock_unsynced": "システムの時計が同期されていません。このノード上のログ・トレースの時刻がずれている可能性があるため、時刻同期（NTP）を確認してください。",
+  "node.oom_killed": "起動してから {count} 個のプロセスがメモリ不足でシステムに終了させられました（コンテナ自身のメモリ上限を超えた場合も含みます）。",
+};

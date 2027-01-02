@@ -146,13 +146,14 @@ const (
 	EnvProbesUnread   = "environment.probes.unread"    // {}
 	EnvInsideWhy      = "environment.inside.why"       // {count}
 
-	EnvDropsOK      = "environment.drops.ok"      // {}
-	EnvDropsOff     = "environment.drops.off"     // {}
-	EnvDropsNothing = "environment.drops.nothing" // {}：开着，没有抓到
-	EnvDropsMissing = "environment.drops.missing" // {}
-	EnvDropsOther   = "environment.drops.other"   // {network}
-	EnvDropsUnknown = "environment.drops.unknown" // {}：没有认出网络插件
-	EnvDropsUnread  = "environment.drops.unread"  // {}
+	EnvDropsOK         = "environment.drops.ok"          // {}
+	EnvDropsOff        = "environment.drops.off"         // {}
+	EnvDropsNothing    = "environment.drops.nothing"     // {}：开着，没有抓到
+	EnvDropsMissing    = "environment.drops.missing"     // {}
+	EnvDropsOther      = "environment.drops.other"       // {network}
+	EnvDropsUnknown    = "environment.drops.unknown"     // {}：没有认出网络插件
+	EnvDropsUnread     = "environment.drops.unread"      // {}：没有读到用的是哪种网络
+	EnvDropsNotQueried = "environment.drops.not_queried" // {}：这一次没查到丢包的数
 
 	EnvStoreOK     = "environment.store.ok"     // {used, days}：用了多少（字节）、照现在的速度够几天
 	EnvStoreSteady = "environment.store.steady" // {used}：写进来的和到期删掉的差不多
@@ -199,7 +200,7 @@ func EnvironmentCodes() []string {
 		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesDisk, EnvVolumesMachine, EnvVolumesMixed, EnvMachinesOK, EnvMachinesWaiting, EnvMachinesSilent, EnvMachinesUnread, EnvMachinesDropped,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
-		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,
+		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread, EnvDropsNotQueried,
 		EnvStoreOK, EnvStoreSteady, EnvStoreNew, EnvStoreFull, EnvStoreUnread,
 		EnvStationOK, EnvStationAlone, EnvStationOld, EnvK8sOK, EnvK8sUnread, EnvStarting, EnvTelemetryNone, EnvTelemetryDown, EnvTelemetryStore, EnvTelemetryGone,
 		EnvEtcdDatastore, EnvMeshWhy, EnvMeshUnknown, EnvRetiredWhy,

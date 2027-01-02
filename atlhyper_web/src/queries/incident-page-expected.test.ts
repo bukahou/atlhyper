@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UnreadableResponse } from "@/lib/unreadable";
 
 const { getMock } = vi.hoisted(() => ({ getMock: vi.fn() }));
 vi.mock("@/api/request", async (original) => ({ ...(await original<typeof import("@/api/request")>()), get: getMock }));
@@ -20,8 +21,8 @@ describe("事件列表与计划内的中断", () => {
     await run(incidentPageQuery("cluster-a", 50, "active", "only"));
     expect(getMock.mock.calls[0][1]).toMatchObject({ phase: "active", expected: "only" });
   });
-  it("旧版主控不给收成的几行：按没有", async () => {
+  it("该有的几行没给：按没取到，不当成没有", async () => {
     getMock.mockResolvedValue({ data: { data: [], total: 0 } });
-    expect(await run(incidentPageQuery("cluster-a", 50))).toMatchObject({ plannedRepeats: [], causesHidden: false });
+    await expect(run(incidentPageQuery("cluster-a", 50))).rejects.toThrow(UnreadableResponse);
   });
 });

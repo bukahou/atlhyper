@@ -15,6 +15,8 @@ import type { DomainSLOListResponseV2, DomainSLOV2 } from "@/types/slo";
 import { TimeChart } from "@/ui/charts/TimeChart";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { useCutToWeek, useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -69,6 +71,7 @@ const Hint = ({ text }: { text: string }) => (
 /** 最近 24 小时的状态条、最近一次的耗时花在哪、证书 */
 function Now({ it }: { it: ProbeItem }) {
   const { t } = useI18n();
+  const now = useNow(60_000);
   const p = t.ui.slo.probes;
   const ms = (v: number) => msText(v, t.ui.services.units);
   const names = [p.legend.dns, p.legend.connect, p.legend.tls, p.legend.ttfb];
@@ -80,7 +83,7 @@ function Now({ it }: { it: ProbeItem }) {
         <dt>{p.colBars}</dt>
         <dd>
           <span className="bars" role="img" aria-label={fill(p.barsAria, { host: it.host })}>
-            {it.bars.map((b) => <i key={b.from} className={BAR_CLASS[b.state]} title={new Date(b.from).toLocaleString()} />)}
+            {it.bars.map((b) => <i key={b.from} className={BAR_CLASS[b.state]} title={shortDateTime(b.from, now)} />)}
           </span>
         </dd>
         <dt>{p.colPhases}</dt>

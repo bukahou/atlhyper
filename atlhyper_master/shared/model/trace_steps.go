@@ -97,6 +97,9 @@ type TracePathNode struct {
 	Column  int    `json:"column"`
 	Failed  bool   `json:"failed"`
 	Slowest bool   `json:"slowest"`
+	// Calls 被调用几次；WaitMs 调它的一共等了多久（几个调用方的加起来）
+	Calls  int     `json:"calls"`
+	WaitMs float64 `json:"waitMs"`
 }
 
 // TracePathLink 谁调了谁：几次、一共等了多久

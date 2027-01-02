@@ -18,6 +18,8 @@ import (
 
 const (
 	maxPeerPods = 10 // 最多列几个
+	// maxPeerIncidents 认「有没有开事件」时最多看几起（最近出问题的在前）
+	maxPeerIncidents = 200
 	// peerIncidentLookback 认「有没有开事件」时看这一轮起点前多久开立的
 	peerIncidentLookback = time.Hour
 )
@@ -30,9 +32,11 @@ type peerEvidence struct {
 	missing    bool     // 事件 Pod 不在现在的快照里，认不出同类
 	// incidentsUnknown 这段时间的事件读不出：有没有开事件写不知道
 	incidentsUnknown bool
-	total            int
-	others           int // 同命名空间里容器名不同的别的 Pod 有几个：不拿来对照，但不能说成没有别的 Pod
-	pods             []peerPod
+	// incidentsCut 这段时间的事件超过 maxPeerIncidents 起，后面的没有看：没找到的不写「没有事件」
+	incidentsCut bool
+	total        int
+	others       int // 同命名空间里容器名不同的别的 Pod 有几个：不拿来对照，但不能说成没有别的 Pod
+	pods         []peerPod
 }
 
 type peerPod struct {
@@ -143,18 +147,27 @@ func (r *ResourceEvidence) RenderPeers(loc *time.Location) string {
 	}
 	var b strings.Builder
 	if p.total > len(p.pods) {
-		fmt.Fprintf(&b, "%s共 %d 个，列出 %d 个（有重启、被结束过或开了事件的在前）：", head, p.total, len(p.pods))
+		fmt.Fprintf(&b, "%s共 %d 个，列出 %d 个（有重启、被结束过或开了事件的在前）", head, p.total, len(p.pods))
 	} else {
-		fmt.Fprintf(&b, "%s共 %d 个（有重启、被结束过或开了事件的在前）：", head, p.total)
+		fmt.Fprintf(&b, "%s共 %d 个（有重启、被结束过或开了事件的在前）", head, p.total)
 	}
+	noIncident := "没有事件"
+	switch {
+	case p.incidentsUnknown:
+		noIncident = "有没有开事件不知道（这段时间的事件读不出）"
+	case p.incidentsCut:
+		noIncident = "看过的里面没有它的事件"
+		fmt.Fprintf(&b, "；这段时间开的事件超过 %[1]d 起，有没有开事件只看了最近的 %[1]d 起", maxPeerIncidents)
+	}
+	b.WriteString("：")
 	for _, peer := range p.pods {
-		b.WriteString("\n- " + peer.render(loc, p.round, p.incidentsUnknown))
+		b.WriteString("\n- " + peer.render(loc, p.round, noIncident))
 	}
 	return b.String()
 }
 
-// render 一行。容器重启 0 次、没有上一次结束的记录时只说这个实例上没有，并接上 Pod 的创建时刻（创建晚于 since 时写明之前实例的记录看不到）
-func (p peerPod) render(loc *time.Location, round incidentRound, incidentsUnknown bool) string {
+// render 一行；noIncident 是没找到它的事件时写的那句。容器重启 0 次、没有上一次结束的记录时只说这个实例上没有，并接上 Pod 的创建时刻（创建晚于 since 时写明之前实例的记录看不到）
+func (p peerPod) render(loc *time.Location, round incidentRound, noIncident string) string {
 	line := aiops.DescribeEntity(p.key)
 	if p.node != "" {
 		line += "（节点 " + p.node + "）"
@@ -182,11 +195,8 @@ func (p peerPod) render(loc *time.Location, round incidentRound, incidentsUnknow
 		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, round.Start, "这一轮起点"), loc))
 	}
 	line += "：" + strings.Join(parts, "；")
-	if incidentsUnknown {
-		return line + "；有没有开事件不知道（这段时间的事件读不出）"
-	}
 	if len(p.incidents) == 0 {
-		return line + "；没有事件"
+		return line + "；" + noIncident
 	}
 	var incs []string
 	for _, inc := range p.incidents {

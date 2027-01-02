@@ -1,8 +1,10 @@
 package convert
 
 import (
+	"maps"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
 
@@ -26,5 +28,22 @@ func TestPodUsage(t *testing.T) {
 	p.Status = cluster.PodStatus{}
 	if u := PodUsage(p); u.CPULimitPct != nil {
 		t.Errorf("没有用量读数时为 null：%+v", u)
+	}
+}
+
+// 颜色的界线与页面原来自己算的一样：75% 起黄、90% 起红；配额 90% 起黄、满了红
+func TestUsageTones(t *testing.T) {
+	for pct, want := range map[float64]model.Tone{0: "", 74.9: "", 75: model.ToneWarn, 89.9: model.ToneWarn, 90: model.ToneCrit, 130: model.ToneCrit} {
+		if got := podMemoryTone(pct); got != want {
+			t.Errorf("Pod 内存 %v%%：%q，want %q", pct, got, want)
+		}
+	}
+	usage, _ := quotaUsage(map[string]string{"pods": "100", "count/a": "100", "count/b": "100", "count/c": "100", "count/d": "?"}, map[string]string{"pods": "100", "count/a": "90", "count/b": "89", "count/d": "1"})
+	got := map[string]model.Tone{}
+	for _, u := range usage {
+		got[u.Resource] = u.Tone
+	}
+	if want := (map[string]model.Tone{"pods": model.ToneCrit, "count/a": model.ToneWarn, "count/b": "", "count/c": "", "count/d": ""}); !maps.Equal(got, want) {
+		t.Errorf("配额各项 %v，want %v", got, want)
 	}
 }

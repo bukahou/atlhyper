@@ -1,0 +1,22 @@
+/** 节点页结论的中文句子，并进 ui-insight-zh.ts 的 codes */
+export const nodeCodesZh = {
+  "node.memory_tight": "内存用到 {pct}%。",
+  "node.pressure_from": "压力来自 {pod}。",
+  "node.disk": "系统盘用到 {pct}%。",
+  "node.ok": "一切正常。",
+  "node.no_reading": "这个节点现在没有读数。",
+  "node.usage": "CPU 用了 {cpuPct}%，内存 {memoryPct}%。",
+  "node.usage_cpu_pending": "内存 {memoryPct}%，CPU 用了多少还没有数，再等半分钟。",
+  "node.memory_usage": "内存 {memoryPct}%。",
+  "node.pod_restarting": "{pod} 已经重启了 {restarts} 次。",
+  "node.pod_restarted_at": "{pod} 上一次重启在 {at}，累计重启 {restarts} 次。",
+  "node.others_restarted": "另外还有 {count} 个 Pod 在 {span}内也重启过。",
+  "node.others_ok": "其余 {count} 个 Pod 在 {span}内没有重启。",
+  "node.nic_dropped": "网卡 {nic} 最近断过（共 {count} 次），最近一次 {lastAt}。",
+  "node.nic_down": "网卡 {nic} 从 {lastAt} 断开，还没连回来。",
+  "node.hardware": "这个节点{part}，建议检查一下。",
+  "node.hardware_ok": "硬件检查全部通过。",
+  "node.conntrack": "连接跟踪表用到 {pct}%，满了之后新的连接建不起来。",
+  "node.clock_unsynced": "系统时钟没有在对时，这台上的日志、链路写的时刻可能不准，请检查对时（NTP）。",
+  "node.oom_killed": "开机以来有 {count} 个进程因为内存不够被系统终止（容器超过自己的内存上限也算）。",
+};

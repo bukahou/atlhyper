@@ -182,6 +182,7 @@ export const environmentEn: typeof environmentZh = {
     "environment.drops.other": "Only Cilium reports them; this cluster uses {network}",
     "environment.drops.unknown": "Only Cilium reports them, and it wasn’t found here",
     "environment.drops.unread": "Couldn’t read which network is used",
+    "environment.drops.not_queried": "Couldn’t read the dropped-packet count this time",
 
     "environment.store.ok": "{used} used; room for {days} more {days|day|days} at the current rate",
     "environment.store.steady": "{used} used; old data is deleted as it expires, so it doesn’t keep growing",

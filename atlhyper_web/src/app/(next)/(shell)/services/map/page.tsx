@@ -2,7 +2,7 @@
 
 /**
  * 依赖图（/services/map）：按应用与环境分的几个框，要紧的在前；右边是选中的那一块。看哪个环境跟最上面选的。
- * 刚打开时替人选好出问题的第一块，都正常时选最忙的服务；自己点了一块，别的才变暗，再点一下放开。
+ * 刚打开时看哪一块由后端给（出问题的第一块，都正常时最忙的服务）；自己点了一块，别的才变暗，再点一下放开。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +22,6 @@ import { paths } from "@/lib/paths";
 import { Btn, Dot } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { asOfText } from "@/ui/services/as-of";
-import type { MapBox } from "@/ui/services/map-layout";
 import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -45,21 +44,13 @@ export default function ServiceMapPage() {
       <PageHeader className="c12" title={g.title} desc={g.desc} actions={<ServicesViewSwitch current="map" />} />
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={query} range={range} requireCluster isEmpty={(d) => d.boxes.length === 0} empty={g.empty} skeletonLines={8}>
-        {(d) => envGroup !== null && <MapBody graph={d} boxes={d.boxes.filter((b) => envGroup === "" || b.envGroup === envGroup)} />}
+        {(d) => envGroup !== null && <MapBody graph={d} envGroup={envGroup} />}
       </QueryBlock>
     </main>
   );
 }
 
-/** 没点过时看哪一块：出问题的第一块；都正常时是最忙的那个框里最忙的服务 */
-function defaultSelection(graph: ServiceMapView, boxes: MapBox[]): MapSelection | null {
-  const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
-  const own = boxes.flatMap((b) => b.tiles.filter((x) => !x.guest && nodes.get(x.nodeId)?.kind === "service").map((x) => ({ box: b, tile: x, tone: nodes.get(x.nodeId)?.status.tone })));
-  const hit = own.find((x) => x.tone === "crit" || x.tone === "warn") ?? own.filter((x) => x.box === boxes[0]).sort((a, b) => (b.tile.rps ?? 0) - (a.tile.rps ?? 0))[0];
-  return hit ? { box: hit.box.id, key: hit.tile.key, picked: false } : null;
-}
-
-function MapBody({ graph, boxes }: { graph: ServiceMapView; boxes: MapBox[] }) {
+function MapBody({ graph, envGroup }: { graph: ServiceMapView; envGroup: string }) {
   const { t } = useI18n();
   const g = t.ui.services.graph;
   const now = useNow(60_000);
@@ -68,8 +59,10 @@ function MapBody({ graph, boxes }: { graph: ServiceMapView; boxes: MapBox[] }) {
   const [showHosts, setShowHosts] = useState(false);
   const [host, setHost] = useState("");
   const marked = new Set(showHosts ? (graph.hosts.find((x) => x.node === host)?.serviceIds ?? []) : []);
+  const boxes = graph.boxes.filter((b) => envGroup === "" || b.envGroup === envGroup);
+  const first = graph.focus.find((f) => f.envGroup === envGroup);
   const boxOf = (sel: MapSelection | null) => boxes.find((b) => b.id === sel?.box && b.tiles.some((x) => x.key === sel.key));
-  const selection = boxOf(picked) ? picked : defaultSelection(graph, boxes);
+  const selection = boxOf(picked) ? picked : first ? { box: first.box, key: first.tile, picked: false } : null;
   const box = boxOf(selection);
   const toggle = (id: string, key: string) => setPicked(picked?.box === id && picked.key === key ? null : { box: id, key, picked: true });
   if (boxes.length === 0) {

@@ -26,8 +26,8 @@ export function StepDetail({ step, spans }: { step: TraceStep; spans: Span[] }) 
     <>
       {caller && step.calleeMs !== null && (
         <p className="two-sides">
-          <span><ServiceName name={caller.serviceName} namespace={spanNamespace(caller)} environment={caller.resource?.environment} small /> {fill(d.waited, { ms: msText(step.durationMs, units) })}</span>
-          <span><ServiceName name={own.serviceName} namespace={spanNamespace(own)} environment={own.resource?.environment} small /> {fill(d.worked, { ms: msText(step.calleeMs, units) })}</span>
+          <span><ServiceName name={caller.serviceName} namespace={spanNamespace(caller)} environment={caller.resource.environment} small /> {fill(d.waited, { ms: msText(step.durationMs, units) })}</span>
+          <span><ServiceName name={own.serviceName} namespace={spanNamespace(own)} environment={own.resource.environment} small /> {fill(d.worked, { ms: msText(step.calleeMs, units) })}</span>
           <span className="mut2">{fill(d.between, { ms: msText(between, units) })}</span>
         </p>
       )}
@@ -37,7 +37,7 @@ export function StepDetail({ step, spans }: { step: TraceStep; spans: Span[] }) 
   );
 }
 
-const spanNamespace = (s: Span) => s.resource?.serviceNamespace || s.resource?.namespaceName || undefined;
+const spanNamespace = (s: Span) => s.resource.serviceNamespace || s.resource.namespaceName || undefined;
 
 const mono = (key: string, text: string) => <span key={key} className="mono">{text}</span>;
 
@@ -50,11 +50,11 @@ function SpanFacts({ span }: { span: Span }) {
   const rows: [string, React.ReactNode][] = [[f.operation, mono("o", operation)]];
   if (operation !== span.spanName) rows.push([f.spanName, mono("n", span.spanName)]);
   rows.push([f.kind, d.kinds[span.spanKind] ?? span.spanKind], [f.service, mono("s", span.serviceName)]);
-  const machine = span.resource?.machineName;
+  const machine = span.resource.machineName;
   if (machine) rows.push([t.ui.services.outside.machine, <UiLink key="mc" className="mono" href={paths.machine(machine)}>{machine}</UiLink>]);
-  if (span.resource?.podName) rows.push(["Pod", mono("pod", span.resource.podName)]);
+  if (span.resource.podName) rows.push(["Pod", mono("pod", span.resource.podName)]);
   if (span.peer) rows.push([f.peer, mono("p", [span.peer.service, span.peer.address].filter(Boolean).join(" · "))]);
-  if (span.offsetMs !== undefined) rows.push([f.start, fill(f.startText, { ms: msText(span.offsetMs, units) })]);
+  rows.push([f.start, fill(f.startText, { ms: msText(span.offsetMs, units) })]);
   rows.push([f.duration, <b key="d">{msText(span.durationMs, units)}</b>]);
   const result = span.statusCode === "Error" ? d.failed : d.ok;
   const code = span.http?.statusCode;

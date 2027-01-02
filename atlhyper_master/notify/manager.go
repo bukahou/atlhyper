@@ -215,7 +215,7 @@ func (m *Manager) TestReceiver(ctx context.Context, receiverID int64) error {
 	if receiver == nil {
 		return ErrReceiverNotFound
 	}
-	return m.sender.Send(ctx, receiver, m.renderer.RenderTest(receiver.Name, time.Now()))
+	return m.sender.Send(ctx, receiver, m.renderer.RenderTest(receiver.Type, receiver.Name, time.Now()))
 }
 
 // sanitizePublicURL 只接受带主机的 http / https 地址，去掉末尾的斜杠；其余一律当作没配

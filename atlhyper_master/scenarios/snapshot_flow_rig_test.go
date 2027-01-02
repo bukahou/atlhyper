@@ -25,9 +25,7 @@ import (
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/capacity"
-	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
-	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
@@ -48,7 +46,6 @@ import (
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/notify/channel/slack"
-	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
@@ -197,43 +194,23 @@ func (r *flowRig) assemble() {
 	db := m.db
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
-	m.events = persist.NewEventPersistService(m.store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
-	routes := persist.NewRouteUpdater(db.SLO)
-	recorder := record.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
-	journal, err := wiring.OpenRecurrenceJournal(r.dbPath)
+	detection, err := wiring.NewDetection(wiring.DetectionConfig{DB: db, DBPath: r.dbPath, Store: m.store, HeartbeatExpire: 45 * time.Second,
+		Events:       persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour},
+		IncidentRepo: r.incidents, FlushInterval: 2 * time.Hour})
 	r.must(err)
-	m.journal = journal
-	detectors, err := wiring.NewDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
-	r.must(err)
-	m.detectors = detectors
-	m.platform, m.telemetry, m.clocks, m.nodeAgents = platformhealth.NewTracker(), telemetrygap.NewMemory(), clockdiff.NewMemory(), nodeagents.NewMemory()
-	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: wiring.InterruptionSources(db, m.store, recorder)})
+	m.events, m.journal, m.detectors, m.engine = detection.EventPersist, detection.RecurJournal, detection.Detectors, detection.Engine
+	m.platform, m.telemetry, m.clocks, m.nodeAgents = detection.PlatformTracker, detection.TelemetryGaps, detection.Clocks, detection.NodeAgents
 	entryPaths := wiring.NewEntryPaths(db, m.store, m.engine)
-	m.releases = watchScene(r.probed, m, recorder)
+	m.releases = watchScene(r.probed, m, detection.Changes)
 	m.workloads = servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
-	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks, m.nodeAgents), OnSnapshotReceived: func(clusterID string) {
-		if err := m.events.Sync(clusterID); err != nil {
-			r.t.Logf("事件同步：%v", err)
-		}
-		if err := routes.Sync(m.store, clusterID); err != nil {
-			r.t.Logf("路由映射：%v", err)
-		}
-		m.engine.OnSnapshot(clusterID)
-		recorder.OnSnapshot(clusterID)
-	}})
+	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks, m.nodeAgents), OnSnapshotReceived: detection.OnSnapshot})
 	if hours, ok := r.probed.(aiops.ServiceHourReader); ok { // 假集群给得出按小时的统计
 		m.engine.SetServiceHours(hours)
 	}
 	if r.probed != nil {
 		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store).WithReach(db.ProbeAnswered, db.ProbeOutside)
 		m.engine.SetProbeFailures(probeSvc)
-		m.conditions = alertcond.NewConditionService(db.AlertConditions, m.engine, m.store)
-		m.engine.SetConditionClearing(m.conditions)
-		m.conditions.SetProbes(probeSvc)
-		m.conditions.SetExpected(m.engine)
-		m.conditions.SetDetectors(detectors, m.store)
-		wireSceneMiddleware(m.conditions, m.store, db.Settings)
+		m.conditions = detection.NewConditions(db, probeSvc)
 		if disks, ok := r.probed.(dailyDisks); ok && disks.hasDataDisks() { // 假集群给得出各块盘每天的用量
 			m.capacity = capacity.NewCapacityService(db.CapacityResult, dailyDiskRunner{disks}, m.store, m.store, nil, nil, capacity.Config{Params: model.DefaultCapacityParams(), RefreshEvery: 10 * time.Minute})
 			m.conditions.SetDisks(m.capacity)
@@ -263,12 +240,13 @@ func (r *flowRig) assemble() {
 	m.enricher.SetEntryPaths(entryPaths)
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
-	notifyRepos := wiring.NotifyPipelineRepos(db, m.engine)
+	alerts := detection.NotifierConfig(db, 45*time.Second)
 	if r.remembered != nil {
-		r.remembered.into(&notifyRepos)
+		r.remembered.into(&alerts.Repos)
 	}
-	m.notify, err = notify.NewAlertManager(notify.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
-		PipelineTickInterval: 5 * time.Second, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Missed: missedInScene(r.probed), Sender: flowSender{r}})
+	alerts.PublicURL, alerts.Language, alerts.Missed, alerts.Sender = "https://atlhyper.example.com", r.language, missedInScene(r.probed), flowSender{r}
+	alerts.PipelineTickInterval, alerts.HeartbeatCheckInterval = 5*time.Second, 22*time.Second // 整秒的：与别的循环错得开
+	m.notify, err = notify.NewAlertManager(alerts)
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()

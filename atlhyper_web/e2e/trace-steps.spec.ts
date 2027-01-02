@@ -43,6 +43,8 @@ test("经过了谁、时间花在哪都在第一屏", async ({ page, app, t }) =
   const d = t.ui.traces.detail;
   await app.open(paths.trace(TRACE_ID));
   for (const title of [d.path, d.time]) await expect(page.getByRole("heading", { name: title })).toBeInViewport();
+  // 停在哪一块上，写它被调用几次、一共等了多久
+  await expect(page.locator(".mtile", { hasText: /redis/i })).toHaveAttribute("title", new RegExp(fill(d.pathCalls, { n: 3, ms: "5 毫秒" })));
   await expect(page.locator(".trace-top .mtile")).toHaveCount(9);
   await expect(page.locator(".trace-top .mtile.warn")).toContainText("MySQL");
   await expect(page.locator(".time-legend")).toContainText("media 78%");

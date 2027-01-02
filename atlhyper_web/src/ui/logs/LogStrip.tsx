@@ -51,7 +51,7 @@ function Bars({ data, withDate, onPick }: { data: LogHistogramResult; withDate: 
         onPointerMove={(e) => drag && setDrag([drag[0], at(e.clientX)])}
         onPointerCancel={() => setDrag(null)}
         onPointerUp={() => {
-          const span = drag && pickedSpan(points.map((p) => p.timestamp), drag, data.window?.to, data.intervalMs);
+          const span = drag && pickedSpan(points.map((p) => p.timestamp), drag, data.window.to, data.intervalMs);
           setDrag(null);
           if (span) onPick(span);
         }}

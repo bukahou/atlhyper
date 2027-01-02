@@ -82,9 +82,9 @@ func (c *check) probes() {
 	}
 }
 
-// drops 网络层丢的包：只有 Cilium 给得出。这一轮没查到、也没有上一份时说不出收没收到，不写
+// drops 网络层丢的包：只有 Cilium 给得出。这一轮没查到、也没有上一份时说不出收没收到，照实说没查到
 func (c *check) drops() {
-	if c.reach != reachOK || c.otel == nil || c.otel.Unread(cluster.OTelSignalPacketDrops) {
+	if c.reach != reachOK || c.otel == nil {
 		return
 	}
 	if d := c.otel.PacketDrops; d != nil && len(d.Nodes) > 0 {
@@ -94,6 +94,8 @@ func (c *check) drops() {
 	switch {
 	case c.env == nil, slices.Contains(c.env.Unread, cluster.EnvironmentAPIGroups):
 		c.unknown(model.EnvironmentDrops, say(model.EnvDropsUnread))
+	case networkOf(c.env) == networkCilium && c.otel.Unread(cluster.OTelSignalPacketDrops):
+		c.unknown(model.EnvironmentDrops, say(model.EnvDropsNotQueried))
 	case networkOf(c.env) == networkCilium && c.env.Scrapes != nil && c.env.Scrapes.CiliumDrops:
 		c.attention(item(model.EnvironmentDrops, model.ToneUnknown, say(model.EnvStateMissing), say(model.EnvDropsNothing), nil, model.EnvDropsMissing))
 	case networkOf(c.env) == networkCilium:

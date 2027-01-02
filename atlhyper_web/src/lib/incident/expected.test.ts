@@ -19,11 +19,10 @@ const incident = (state: Incident["state"], expected: Expected | null, timelineV
 const clearing = { since: "2026-01-05T03:09:00Z", confirmAt: "2026-01-05T03:19:00Z", remainingSeconds: 600 };
 
 describe("isPlanned", () => {
-  it("后端给了 expected 且没转过才算；旧版主控不给这个字段时不算", () => {
+  it("后端给了 expected 且没转过才算", () => {
     expect(isPlanned({ expected: rollout })).toBe(true);
     expect(isPlanned({ expected: turned })).toBe(false);
     expect(isPlanned({ expected: null })).toBe(false);
-    expect(isPlanned({})).toBe(false);
   });
 });
 
@@ -75,9 +74,8 @@ describe("expectedNotice（事件页顶上那一条）", () => {
     expect(text([overdueItem("other_signal")])).toContain("同一个对象又出了别的问题");
     expect(text([])).toBe("原来按计划内的中断算（发布 checkout），03:12 转成正常故障。");
   });
-  it("不是计划内开的、旧版主控没给：不出", () => {
+  it("不是计划内开的：不出", () => {
     expect(expectedNotice(incident("incident", null), expectedZh, at, now)).toBeNull();
-    expect(expectedNotice({ state: "incident", closeReason: "", clearing: null, timelineView: [] }, expectedZh, at, now)).toBeNull();
   });
 });
 
@@ -104,7 +102,7 @@ describe("incidentTones", () => {
   });
   it("对照：正常故障照旧（已回落的黄、恢复了的灰）", () => {
     expect(incidentTones({ state: "warning", severity: "medium", clearing: {}, expected: null })).toEqual({ severity: "warn", strong: false, state: "warn", hot: true });
-    expect(incidentTones({ state: "stable", severity: "high" })).toEqual({ severity: "crit", strong: false, state: "", hot: false });
+    expect(incidentTones({ state: "stable", severity: "high", expected: null })).toEqual({ severity: "crit", strong: false, state: "", hot: false });
   });
 });
 

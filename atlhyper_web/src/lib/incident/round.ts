@@ -34,7 +34,7 @@ export function beforeStartText(seconds: number | undefined, round: boolean, tex
 
 /** 事件标题下那句说明：恢复后再出问题算不算同一起（按这起事件适用的那一种；门槛由后端给）。计划内的另分维护时段：到时段结束才关 */
 export function recurRuleText(
-  x: { recurRule: IncidentRecurRule; recurWithinSeconds: number; expected?: { kind: string } | null },
+  x: { recurRule: IncidentRecurRule; recurWithinSeconds: number; expected: { kind: string } | null },
   texts: IncidentDetailTranslations,
   span: { minutes: string; hours: string; days: string },
 ): string {

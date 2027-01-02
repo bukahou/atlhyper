@@ -63,7 +63,7 @@ const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas[
   memory: { availableBytes: 4 * GIB, buffersBytes: GIB, cachedBytes: 6 * GIB, freeBytes: 2 * GIB, oomKillTotal: 2, swapFreeBytes: 0, swapTotalBytes: 0, swapUsagePct: 0, totalBytes: 32 * GIB, usagePct: memPct },
   networks: [{ interface: "eth0", mtu: 1500, rxBytesPerSec: 2200000, rxDropPerSec: 0, rxErrPerSec: 0, rxPktPerSec: 2100, speedBps: 1e9, txBytesPerSec: 4100000, txDropPerSec: 0, txErrPerSec: 0, txPktPerSec: 3000, up: true }],
   psi: { cpuSomePct: 1.2, ioFullPct: 0.1, ioSomePct: 0.4, memFullPct: 0, memSomePct: 0.2 }, softnet: { droppedPerSec: 0, squeezedPerSec: 0 },
-  system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true },
+  system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true, timeSyncKnown: true },
   tcp: { alloc: 900, currEstab: 410, inUse: 500, socketsUsed: 1200, timeWait: 90 }, temperature: { cpuCritC: 100, cpuMaxC: 90, cpuTempC: 58, sensors: [{ chip: "coretemp", chipName: "coretemp", critC: 100, currentC: 58, maxC: 90, sensor: "Package id 0" }] },
   vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 },
 });
@@ -82,7 +82,7 @@ const podRow = (name: string, namespace: string, cpu: string, cpuPct: number | n
 });
 
 const pod = (name: string, namespace: string, deployment: string, over: Partial<Schemas["K8sPodItem"]> = {}): Schemas["K8sPodItem"] => ({
-  name, namespace, deployment, ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "120m", memoryText: "212.35 MiB", startTime: ago(3 * DAY), node: "node-2", age: "3d", usage: { cpuLimitPct: 12.4, memoryLimitPct: 41.3 }, ...over,
+  name, namespace, deployment, ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "120m", memoryText: "212.35 MiB", startTime: ago(3 * DAY), node: "node-2", age: "3d", usage: { cpuLimitPct: 12.4, memoryLimitPct: 41.3, memoryTone: "" }, ...over,
 });
 
 export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
@@ -182,11 +182,11 @@ export const infraData = {
   },
   "GET /api/v2/resources/counts": { sections: counts, groups: (["workloads", "pods", "network", "storage", "config", "events"] as const).map((key) => { const kinds = counts.flatMap((s) => s.kinds).filter((k) => k.group === key); return { key, count: kinds.reduce((n, k) => n + k.count, 0), first: kinds[0].kind, incomplete: [] }; }) },
   "GET /api/v2/namespaces": { ...list(services), countCollection: { pods: collection } },
-  "GET /api/v2/pods": list([pod(PROBLEM_POD, "shop", "checkout", { restarts: 4, statusLevel: "error", statusReason: "CrashLoopBackOff", ready: "0/1", usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 } }), pod("catalog-5c8d7f9b4-q7m2n", "shop", "catalog"), pod("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "recommendation-engine-worker", { memoryText: "3.4 GiB", usage: { cpuLimitPct: 100, memoryLimitPct: 100 } }), pod("orders-db-0", "data", "orders-db", { memoryText: "1.8 GiB", usage: { cpuLimitPct: null, memoryLimitPct: 92.4 } })]),
+  "GET /api/v2/pods": list([pod(PROBLEM_POD, "shop", "checkout", { restarts: 4, statusLevel: "error", statusReason: "CrashLoopBackOff", ready: "0/1", usage: { cpuLimitPct: 9.5, memoryLimitPct: 100, memoryTone: "crit" } }), pod("catalog-5c8d7f9b4-q7m2n", "shop", "catalog"), pod("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "recommendation-engine-worker", { memoryText: "3.4 GiB", usage: { cpuLimitPct: 100, memoryLimitPct: 100, memoryTone: "crit" } }), pod("orders-db-0", "data", "orders-db", { memoryText: "1.8 GiB", usage: { cpuLimitPct: null, memoryLimitPct: 92.4, memoryTone: "crit" } })]),
   "GET /api/v2/pods/detail": ({ query }) => ({
     message: "ok", collection,
     data: {
-      name: query.get("name") ?? "", namespace: query.get("namespace") ?? "", node: "node-2", podIP: "198.51.100.23", hostIP: "192.0.2.10", qosClass: "Burstable", phase: "Running", statusLevel: "error", statusReason: "CrashLoopBackOff", restarts: 4, createdAt: ago(52 * MINUTE), owner: { kind: "Deployment", namespace: "shop", name: "checkout" }, usage: { cpuLimitPct: 9.5, memoryLimitPct: 100 },
+      name: query.get("name") ?? "", namespace: query.get("namespace") ?? "", node: "node-2", podIP: "198.51.100.23", hostIP: "192.0.2.10", qosClass: "Burstable", phase: "Running", statusLevel: "error", statusReason: "CrashLoopBackOff", restarts: 4, createdAt: ago(52 * MINUTE), owner: { kind: "Deployment", namespace: "shop", name: "checkout" }, usage: { cpuLimitPct: 9.5, memoryLimitPct: 100, memoryTone: "crit" },
       containers: [{ name: "checkout", sidecar: false, image: image("checkout", "3.5.6-abc1234"), requests: { cpuCores: 0.25, memoryBytes: 268435456 }, limits: { cpuCores: 1, memoryBytes: 536870912 }, ports: [{ name: "http", port: 8080, protocol: "TCP" }], readiness: { type: "http", path: "/healthz", port: 8080, command: "", periodSeconds: 10, failureThreshold: 3 }, liveness: null, state: "waiting", stateReason: "CrashLoopBackOff", ready: false, restarts: 4, lastTermination: { reason: "OOMKilled", at: ago(12 * MINUTE) }, envs: [{ name: "LOG_LEVEL", value: "info" }] }],
     },
   }),

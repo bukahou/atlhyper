@@ -78,7 +78,7 @@ func newAITools(cfg *config.AppConfig, modules moduleParts, services servicePart
 		Overview:    services.facade,
 		Commands:    modules.hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
 		ToolTimeout: cfg.AI.ToolTimeout,
-		AIOps:       modules.engine,
+		AIOps:       modules.Engine,
 		SummarizeIncident: func(ctx context.Context, incidentID string) (any, error) {
 			return modules.enricher.Summarize(ctx, incidentID)
 		},
@@ -131,7 +131,7 @@ func newAITools(cfg *config.AppConfig, modules moduleParts, services servicePart
 	modules.aiService.SetToolBase(toolBase)
 	modules.enricher.SetTools(toolBase) // 初步看法的材料：退出过的容器最后的日志
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
-	modules.aiService.SetRefResolver(aitools.NewRefResolver(modules.store, modules.engine, modules.planner, modules.podMetrics))
+	modules.aiService.SetRefResolver(aitools.NewRefResolver(modules.store, modules.Engine, modules.planner, modules.podMetrics))
 	modules.aiService.SetErrorGroupNames(modules.errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", modules.aiService.Tools().Names())
 

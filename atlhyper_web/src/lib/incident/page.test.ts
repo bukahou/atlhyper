@@ -24,7 +24,6 @@ describe("主卡是哪一种", () => {
 
   it("查到哪一步以调查结果为准：手动开始调查后不等详情刷新就换成正在查、查清了", () => {
     expect(investigationStateOf(undefined, "none")).toBe("none");
-    expect(investigationStateOf(undefined, undefined)).toBe("none");
     expect(investigationStateOf({ status: "running", conclusion: "" }, "none")).toBe("running");
     expect(investigationStateOf({ status: "done", conclusion: "unclear" }, "none")).toBe("unclear");
     expect(investigationStateOf({ status: "done", conclusion: "partial" }, "found")).toBe("partial");

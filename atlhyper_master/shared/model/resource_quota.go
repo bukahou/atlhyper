@@ -8,6 +8,7 @@ type QuotaUsage struct {
 	Used     string   `json:"used"`
 	Hard     string   `json:"hard"`
 	Ratio    *float64 `json:"ratio"`
+	Tone     Tone     `json:"tone"` // 快满了 warn、满了 crit；其余与读不懂的为空串
 }
 
 type ResourceQuotaItem struct {

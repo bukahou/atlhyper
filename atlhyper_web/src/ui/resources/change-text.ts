@@ -1,18 +1,16 @@
 /**
  * 一条变更 → 改了什么、补充、来源的字。只做文案映射与拼接，判断都在后端。
  */
+import { durationLabel } from "@/lib/incident/format";
 import type { ChangeItem, ChangeRow } from "@/api/changes";
 import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { fill } from "@/lib/format/template";
 
 type Text = typeof resourcesZh;
 
-/** 秒数 → 「45 秒 / 3 分钟 / 2 小时」 */
-export function durationText(sec: number | null | undefined, s: Pick<Text, "durationS" | "durationM" | "durationH" | "none">): string {
-  if (sec === null || sec === undefined) return s.none;
-  if (sec < 120) return fill(s.durationS, { n: sec });
-  if (sec < 7200) return fill(s.durationM, { n: Math.round(sec / 60) });
-  return fill(s.durationH, { n: Math.round(sec / 3600) });
+/** 用时（秒）：与事件页同一种写法；没有值写占位 */
+export function durationText(sec: number | null | undefined, s: Pick<Text, "duration" | "none">): string {
+  return sec === null || sec === undefined ? s.none : durationLabel(sec, s.duration);
 }
 
 /** 指令、方案、设置的修改本身就是 AtlHyper 做的：不另写来源，操作人照「某人操作」写 */
@@ -112,7 +110,7 @@ function changeParts(item: ChangeItem, s: Text): ChangeParts {
       if (d.envChanged) sub.push(c.envChanged);
       for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
       if (d.sidecars?.length) {
-        sidecarNote = fill(c.sidecars, { names: [...new Set(d.sidecars)].sort().join(c.listSeparator) });
+        sidecarNote = fill(c.sidecars, { names: d.sidecars.join(c.listSeparator) });
         sub.push(sidecarNote);
       }
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空

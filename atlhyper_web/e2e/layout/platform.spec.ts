@@ -1,10 +1,10 @@
-/** 基础设施页的「集群底层」：都正常收成一行；有问题、不知道时四行都列；旧版主控、访客、手机宽度 */
+/** 基础设施页的「集群底层」：都正常收成一行；有问题、不知道时四行都列；访客、手机宽度 */
 import { LANGUAGES } from "@/i18n/language-preference";
 import type { Page } from "@playwright/test";
 import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT } from "../data/incidents";
 import { infraData } from "../data/infra";
-import { Failure, type Schemas } from "../support/routes";
+import { type Schemas } from "../support/routes";
 import { expect, test } from "../support/test";
 
 const KEY = "GET /api/v2/observe/platform";
@@ -84,14 +84,6 @@ test("旧版 Agent 不带这一段：写要升级，不写正常", async ({ page
   await app.open(paths.infra());
   await expect(p.getByText(t.ui.platform.words["platform.unknown.old_agent"])).toHaveCount(3);
   await expect(p.getByText(t.ui.platform.fine)).toHaveCount(0);
-});
-
-test("旧版主控没有这个接口：写一行，页面其余照常", async ({ page: p, app, backend, consoleErrors, t }) => {
-  backend.on(KEY, () => new Failure(404, { error: "not found", code: "not_found" }));
-  await app.open(paths.infra());
-  await expect(p.getByText(t.ui.platform.oldMaster)).toBeVisible();
-  await expect(p.getByRole("heading", { name: t.ui.infra.namespaces.title })).toBeVisible();
-  consoleErrors.length = 0; // 浏览器自己记的那条 404
 });
 
 test.describe("访客", () => {
