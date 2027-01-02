@@ -23,18 +23,15 @@ func (r *environmentDismissalRepo) List(ctx context.Context, userID int64, clust
 }
 
 func (r *environmentDismissalRepo) Save(ctx context.Context, userID int64, clusterID string, items []string, at time.Time) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交过的再退回是空操作
-	for _, item := range items {
-		q, args := r.dialect.Upsert(userID, clusterID, item, at)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, item := range items {
+			q, args := r.dialect.Upsert(userID, clusterID, item, at)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 var _ database.EnvironmentDismissalRepository = (*environmentDismissalRepo)(nil)

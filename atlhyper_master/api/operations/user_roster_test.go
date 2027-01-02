@@ -230,3 +230,35 @@ func TestSignOutEverywhere(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// redoneRoster 加人的事务做完被数据库退回，从头再做之前别人把 taken 加进了名单
+type redoneRoster struct {
+	MemberRoster
+	taken string
+}
+
+var errRedone = errors.New("退回重做")
+
+func (r redoneRoster) InTx(ctx context.Context, do func(on database.Queryer) error) error {
+	err := r.MemberRoster.InTx(ctx, func(on database.Queryer) error { return errors.Join(do(on), errRedone) })
+	if !errors.Is(err, errRedone) {
+		return err
+	}
+	if err := r.MemberRoster.InTx(ctx, func(on database.Queryer) error {
+		_, err := r.MemberRoster.Add(ctx, on, []database.NewMember{{Email: r.taken}})
+		return err
+	}); err != nil {
+		return err
+	}
+	return r.MemberRoster.InTx(ctx, do)
+}
+
+// 每个邮箱加没加上，照最后成的那一次说
+func TestAddMembers_RedoneTransaction(t *testing.T) {
+	m := newMembers(t)
+	m.roster = redoneRoster{m.roster, "bob@example.com"}
+	got, err := m.AddMembers(t.Context(), m.ops, []string{"bob@example.com", "carol@example.com"}, 1)
+	if err != nil || len(got) != 2 || got[0].Result != model.MemberAlreadyListed || got[1].Result != model.MemberAddedNew {
+		t.Errorf("bob 是别人加的、carol 是这次加的，得到 %+v（%v）", got, err)
+	}
+}

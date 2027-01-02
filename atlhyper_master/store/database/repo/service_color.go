@@ -38,16 +38,13 @@ func (r *serviceColorRepo) each(ctx context.Context, rows []database.ServiceColo
 	if len(rows) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	for _, row := range rows {
-		q, args := build(row)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("服务 %s/%s 的颜色: %w", row.App, row.Service, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, row := range rows {
+			q, args := build(row)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return fmt.Errorf("服务 %s/%s 的颜色: %w", row.App, row.Service, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }

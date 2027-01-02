@@ -33,18 +33,15 @@ func (r *codeLocateRepo) UpsertWorkloadRevisions(ctx context.Context, rows []dat
 	if len(rows) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	for _, w := range rows {
-		q, args := r.dialect.UpsertWorkloadRevision(w)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("写版本历史 %s/%s/%s/%s: %w", w.ClusterID, w.K8sNamespace, w.Workload, w.Container, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, w := range rows {
+			q, args := r.dialect.UpsertWorkloadRevision(w)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return fmt.Errorf("写版本历史 %s/%s/%s/%s: %w", w.ClusterID, w.K8sNamespace, w.Workload, w.Container, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *codeLocateRepo) ListWorkloadRevisions(ctx context.Context, clusterID, k8sNamespace, kind, workload string, limit int) ([]database.WorkloadRevision, error) {

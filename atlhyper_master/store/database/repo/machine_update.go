@@ -22,24 +22,21 @@ func (r *machineUpdateRepo) ListLive(ctx context.Context) ([]*database.MachineUp
 }
 
 func (r *machineUpdateRepo) Save(ctx context.Context, rows []*database.MachineUpdate, remove []string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交过的再退回是空操作
-	for _, id := range remove {
-		query, args := r.dialect.Delete(id)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, id := range remove {
+			query, args := r.dialect.Delete(id)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
-	for _, row := range rows {
-		query, args := r.dialect.Upsert(row)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return err
+		for _, row := range rows {
+			query, args := r.dialect.Upsert(row)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *machineUpdateRepo) ListAuto(ctx context.Context) ([]string, error) {

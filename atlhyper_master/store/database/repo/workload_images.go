@@ -31,24 +31,21 @@ func (r *workloadImagesRepo) Save(ctx context.Context, clusterID string, rows []
 	if len(rows) == 0 && len(gone) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	for _, w := range rows {
-		query, args := r.dialect.Upsert(clusterID, w)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return fmt.Errorf("记 %s 的镜像: %w", w.EntityKey, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, w := range rows {
+			query, args := r.dialect.Upsert(clusterID, w)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return fmt.Errorf("记 %s 的镜像: %w", w.EntityKey, err)
+			}
 		}
-	}
-	for _, key := range gone {
-		query, args := r.dialect.Delete(clusterID, key)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return fmt.Errorf("删 %s 的镜像: %w", key, err)
+		for _, key := range gone {
+			query, args := r.dialect.Delete(clusterID, key)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return fmt.Errorf("删 %s 的镜像: %w", key, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 var _ database.WorkloadImagesRepository = (*workloadImagesRepo)(nil)

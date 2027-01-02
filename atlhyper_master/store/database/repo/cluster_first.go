@@ -32,59 +32,55 @@ func RegisterFirstCluster(ctx context.Context, db *database.DB, dialect database
 	if err != nil {
 		return "", err
 	}
-	tx, err := db.Conn.BeginTx(ctx, nil)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-
-	query, args := dialect.Cluster().SelectAll()
-	registered, err := hasRow(ctx, tx, query, args...)
-	if err != nil {
-		return "", fmt.Errorf("读取集群登记: %w", err)
-	}
-	query, args = dialect.Settings().SelectByKey(firstClusterSettingKey)
-	marked, err := hasRow(ctx, tx, query, args...)
-	if err != nil {
-		return "", fmt.Errorf("读取首次登记的记号: %w", err)
-	}
-	switch {
-	case registered && marked:
-		return FirstClusterExists, nil
-	case marked:
-		return FirstClusterDoneBefore, nil
-	}
-	writeMarker := func() (string, []any) {
-		return dialect.Settings().Upsert(&database.Setting{Key: firstClusterSettingKey, Value: string(marker),
-			Description: "安装时给的集群；有这一行就不再自动登记（登记过，或当时已经有别的登记）"})
-	}
-	if registered {
-		query, args := writeMarker()
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return "", err
+	return inTransactionWith(ctx, db.Conn, func(tx *sql.Tx) (FirstClusterOutcome, bool, error) {
+		query, args := dialect.Cluster().SelectAll()
+		registered, err := hasRow(ctx, tx, query, args...)
+		if err != nil {
+			return "", false, fmt.Errorf("读取集群登记: %w", err)
 		}
-		return FirstClusterExists, tx.Commit()
-	}
-
-	now := time.Now()
-	issuedAt := now
-	if cluster.TokenIssuedAt != nil {
-		issuedAt = *cluster.TokenIssuedAt
-	}
-	writes := []func() (string, []any){
-		func() (string, []any) { return dialect.Cluster().Insert(cluster, now) },
-		func() (string, []any) {
-			return dialect.Cluster().UpdateToken(cluster.ClusterID, cluster.TokenHash, cluster.TokenPrefix, issuedAt, now)
-		},
-		writeMarker,
-	}
-	for _, write := range writes {
-		query, args := write()
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return "", err
+		query, args = dialect.Settings().SelectByKey(firstClusterSettingKey)
+		marked, err := hasRow(ctx, tx, query, args...)
+		if err != nil {
+			return "", false, fmt.Errorf("读取首次登记的记号: %w", err)
 		}
-	}
-	return FirstClusterRegistered, tx.Commit()
+		switch {
+		case registered && marked:
+			return FirstClusterExists, false, nil
+		case marked:
+			return FirstClusterDoneBefore, false, nil
+		}
+		writeMarker := func() (string, []any) {
+			return dialect.Settings().Upsert(&database.Setting{Key: firstClusterSettingKey, Value: string(marker),
+				Description: "安装时给的集群；有这一行就不再自动登记（登记过，或当时已经有别的登记）"})
+		}
+		if registered {
+			query, args := writeMarker()
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return "", false, err
+			}
+			return FirstClusterExists, true, nil
+		}
+
+		now := time.Now()
+		issuedAt := now
+		if cluster.TokenIssuedAt != nil {
+			issuedAt = *cluster.TokenIssuedAt
+		}
+		writes := []func() (string, []any){
+			func() (string, []any) { return dialect.Cluster().Insert(cluster, now) },
+			func() (string, []any) {
+				return dialect.Cluster().UpdateToken(cluster.ClusterID, cluster.TokenHash, cluster.TokenPrefix, issuedAt, now)
+			},
+			writeMarker,
+		}
+		for _, write := range writes {
+			query, args := write()
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return "", false, err
+			}
+		}
+		return FirstClusterRegistered, true, nil
+	})
 }
 
 func hasRow(ctx context.Context, tx *sql.Tx, query string, args ...any) (bool, error) {

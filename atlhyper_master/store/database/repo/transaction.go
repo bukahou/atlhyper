@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"math/rand/v2"
 	"time"
 
@@ -28,6 +29,25 @@ func inTransaction(ctx context.Context, db *sql.DB, do func(tx *sql.Tx) error) e
 		case <-time.After(rand.N(time.Duration(try) * retryPause)):
 		}
 	}
+}
+
+// errNotKept do 说不留
+var errNotKept = errors.New("这个事务不留")
+
+// inTransactionWith 与 inTransaction 一样，另带一个结果。do 说不留（keep 为假）时整个退回，不算出错，结果照给
+func inTransactionWith[T any](ctx context.Context, db *sql.DB, do func(tx *sql.Tx) (result T, keep bool, err error)) (result T, err error) {
+	err = inTransaction(ctx, db, func(tx *sql.Tx) error {
+		var keep bool
+		var failed error
+		if result, keep, failed = do(tx); failed == nil && !keep {
+			return errNotKept
+		}
+		return failed
+	})
+	if errors.Is(err, errNotKept) {
+		err = nil
+	}
+	return result, err
 }
 
 func oneTransaction(ctx context.Context, db *sql.DB, do func(tx *sql.Tx) error) error {

@@ -20,15 +20,12 @@ func newAuthSessionRepo(db *sql.DB, dialect database.AuthSessionDialect) *authSe
 }
 
 func (r *authSessionRepo) Create(ctx context.Context, s *database.AuthSession, firstTokenHash string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() // 提交后为空操作
-	if err := r.insertSession(ctx, tx, s, firstTokenHash); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		if err := r.insertSession(ctx, tx, s, firstTokenHash); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 func (r *authSessionRepo) insertSession(ctx context.Context, tx *sql.Tx, s *database.AuthSession, firstTokenHash string) error {
@@ -43,20 +40,17 @@ func (r *authSessionRepo) insertSession(ctx context.Context, tx *sql.Tx, s *data
 
 // Replace 第一条语句就是带条件的作废：这期间别处把它作废了（改了口令、被停用）就换不成，不会凭一条不算数的登录换出新的
 func (r *authSessionRepo) Replace(ctx context.Context, oldID string, next *database.AuthSession, firstTokenHash string) (bool, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
-	query, args := r.dialect.RevokeSessionOf(next.UserID, oldID, next.CreatedAt, database.SessionRevokeReplaced)
-	revoked, err := execAffected(ctx, tx, query, args...)
-	if err != nil || revoked == 0 {
-		return false, err
-	}
-	if err := r.insertSession(ctx, tx, next, firstTokenHash); err != nil {
-		return false, err
-	}
-	return true, tx.Commit()
+	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (bool, bool, error) {
+		query, args := r.dialect.RevokeSessionOf(next.UserID, oldID, next.CreatedAt, database.SessionRevokeReplaced)
+		revoked, err := execAffected(ctx, tx, query, args...)
+		if err != nil || revoked == 0 {
+			return false, false, err
+		}
+		if err := r.insertSession(ctx, tx, next, firstTokenHash); err != nil {
+			return false, false, err
+		}
+		return true, true, nil
+	})
 }
 
 func (r *authSessionRepo) Revoke(ctx context.Context, sessionID string, at time.Time, reason string) error {
@@ -78,47 +72,43 @@ func (r *authSessionRepo) RevokeCreatedBefore(ctx context.Context, before, at ti
 // UseRefreshToken 事务的第一条语句是写（记下已用），先拿到写锁再读：
 // WAL 下先读后写的事务在别的连接写过之后升级会直接失败（不等 busy_timeout）
 func (r *authSessionRepo) UseRefreshToken(ctx context.Context, tokenHash string, now time.Time, decide func(*database.RefreshTokenUse) database.RefreshDecision) (*database.RefreshTokenUse, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-
-	query, args := r.dialect.MarkTokenUsed(tokenHash, now)
-	marked, err := execAffected(ctx, tx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	query, args = r.dialect.SelectTokenUse(tokenHash)
-	use, err := r.dialect.ScanTokenUse(tx.QueryRowContext(ctx, query, args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	use.FirstUse = marked == 1
-
-	decision := decide(use)
-	if decision.Revoke != "" {
-		query, args = r.dialect.RevokeSession(use.Session.ID, decision.Now, decision.Revoke)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return nil, err
+	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (*database.RefreshTokenUse, bool, error) {
+		query, args := r.dialect.MarkTokenUsed(tokenHash, now)
+		marked, err := execAffected(ctx, tx, query, args...)
+		if err != nil {
+			return nil, false, err
 		}
-		return use, tx.Commit()
-	}
-	if !decision.Rotate {
-		return use, nil // 拒绝且不作废：回滚，什么都不改
-	}
-	query, args = r.dialect.InsertToken(database.AuthRefreshToken{Hash: decision.NextHash, SessionID: use.Session.ID, ParentHash: tokenHash, IssuedAt: decision.Now})
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return nil, err
-	}
-	query, args = r.dialect.TouchSession(use.Session.ID, decision.Now, decision.IdleExpiresAt)
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return nil, err
-	}
-	return use, tx.Commit()
+		query, args = r.dialect.SelectTokenUse(tokenHash)
+		use, err := r.dialect.ScanTokenUse(tx.QueryRowContext(ctx, query, args...))
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		use.FirstUse = marked == 1
+
+		decision := decide(use)
+		if decision.Revoke != "" {
+			query, args = r.dialect.RevokeSession(use.Session.ID, decision.Now, decision.Revoke)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return nil, false, err
+			}
+			return use, true, nil
+		}
+		if !decision.Rotate {
+			return use, false, nil // 拒绝且不作废：回滚，什么都不改
+		}
+		query, args = r.dialect.InsertToken(database.AuthRefreshToken{Hash: decision.NextHash, SessionID: use.Session.ID, ParentHash: tokenHash, IssuedAt: decision.Now})
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return nil, false, err
+		}
+		query, args = r.dialect.TouchSession(use.Session.ID, decision.Now, decision.IdleExpiresAt)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return nil, false, err
+		}
+		return use, true, nil
+	})
 }
 
 func (r *authSessionRepo) GetWithUser(ctx context.Context, sessionID string) (*database.AuthSession, *database.User, error) {

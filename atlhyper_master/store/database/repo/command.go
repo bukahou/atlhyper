@@ -40,40 +40,37 @@ func (r *commandRepo) RecordResult(ctx context.Context, rec database.ResultRecor
 	}
 	row.DurationMs = rec.At.Sub(row.CreatedAt).Milliseconds()
 
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return database.ResultNoRecord, err
-	}
-	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
-	// 事务的第一条是写：先拿到写锁再读（见 authSessionRepo.UseRefreshToken），与方案写结论的事务排出先后
-	q, args := r.dialect.UpdateFrom(row, awaitingResult)
-	stored, err := execChanged(ctx, tx, q, args...)
-	if err != nil {
-		return database.ResultNoRecord, fmt.Errorf("更新指令历史 %s: %w", rec.CommandID, err)
-	}
-	outcome := database.ResultStored
-	if !stored {
-		if outcome, err = r.keepIfContrary(ctx, tx, rec); err != nil || outcome == database.ResultDuplicate {
-			return outcome, err
-		}
-	}
-	if rec.Status != command.StatusUnknown && rec.Note != nil {
-		plan, err := r.receipts.planOf(ctx, tx, rec.CommandID)
+	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (database.ResultOutcome, bool, error) {
+		// 事务的第一条是写：先拿到写锁再读（见 authSessionRepo.UseRefreshToken），与方案写结论的事务排出先后
+		q, args := r.dialect.UpdateFrom(row, awaitingResult)
+		stored, err := execChanged(ctx, tx, q, args...)
 		if err != nil {
-			return database.ResultNoRecord, fmt.Errorf("按指令找方案: %w", err)
+			return database.ResultNoRecord, false, fmt.Errorf("更新指令历史 %s: %w", rec.CommandID, err)
 		}
-		if plan != nil {
-			steps, err := r.receipts.steps(ctx, tx, plan.ID)
+		outcome := database.ResultStored
+		if !stored {
+			if outcome, err = r.keepIfContrary(ctx, tx, rec); err != nil || outcome == database.ResultDuplicate {
+				return outcome, false, err
+			}
+		}
+		if rec.Status != command.StatusUnknown && rec.Note != nil {
+			plan, err := r.receipts.planOf(ctx, tx, rec.CommandID)
 			if err != nil {
-				return database.ResultNoRecord, fmt.Errorf("读方案 %s 的步骤: %w", plan.ID, err)
+				return database.ResultNoRecord, false, fmt.Errorf("按指令找方案: %w", err)
 			}
-			got := database.PlanReceipt{Plan: plan, Steps: steps, CommandID: rec.CommandID, Success: rec.Status == command.StatusSuccess, Conflict: outcome == database.ResultConflict}
-			if err := r.receipts.noteOn(ctx, tx, rec.Note, got, rec.At); err != nil {
-				return database.ResultNoRecord, err
+			if plan != nil {
+				steps, err := r.receipts.steps(ctx, tx, plan.ID)
+				if err != nil {
+					return database.ResultNoRecord, false, fmt.Errorf("读方案 %s 的步骤: %w", plan.ID, err)
+				}
+				got := database.PlanReceipt{Plan: plan, Steps: steps, CommandID: rec.CommandID, Success: rec.Status == command.StatusSuccess, Conflict: outcome == database.ResultConflict}
+				if err := r.receipts.noteOn(ctx, tx, rec.Note, got, rec.At); err != nil {
+					return database.ResultNoRecord, false, err
+				}
 			}
 		}
-	}
-	return outcome, tx.Commit()
+		return outcome, true, nil
+	})
 }
 
 // keepIfContrary 历史里已有结论：与这一份相反（成与败，或已撤回 / 没取走却报了成功）的另外留下，只留第一份；其余当作重复

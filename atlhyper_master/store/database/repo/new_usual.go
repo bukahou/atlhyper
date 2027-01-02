@@ -19,15 +19,12 @@ func newNewUsualRepo(db *sql.DB, dialect database.NewUsualDialect) *newUsualRepo
 }
 
 func (r *newUsualRepo) inTx(ctx context.Context, do func(tx *sql.Tx) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	if err := do(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		if err := do(tx); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 func (r *newUsualRepo) Add(ctx context.Context, rows []*database.NewUsual) error {

@@ -26,18 +26,15 @@ func (r *codeRegistrationRepo) Upsert(ctx context.Context, rows []database.CodeR
 	if len(rows) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }() // 提交之后的回滚是空操作
-	for _, reg := range rows {
-		q, args := r.dialect.Upsert(reg)
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("写登记 %s/%s: %w", reg.Namespace, reg.Service, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, reg := range rows {
+			q, args := r.dialect.Upsert(reg)
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return fmt.Errorf("写登记 %s/%s: %w", reg.Namespace, reg.Service, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *codeRegistrationRepo) Delete(ctx context.Context, namespace, service string, env *string) (bool, error) {

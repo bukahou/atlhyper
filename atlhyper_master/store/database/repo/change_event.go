@@ -22,18 +22,15 @@ func (r *changeEventRepo) InsertBatch(ctx context.Context, events []database.Cha
 	if len(events) == 0 {
 		return nil
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
-	for _, e := range events {
-		query, args := r.dialect.Insert(e)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return fmt.Errorf("写入变更 %s %s: %w", e.Kind, e.EntityKey, err)
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for _, e := range events {
+			query, args := r.dialect.Insert(e)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return fmt.Errorf("写入变更 %s %s: %w", e.Kind, e.EntityKey, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *changeEventRepo) List(ctx context.Context, q database.ChangeEventQuery) ([]database.ChangeEvent, error) {

@@ -110,58 +110,52 @@ func (r *aiopsIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakR
 // RecordRecurrence 复发的次数、状态与时间线在同一个事务里写：中途失败、或哪一步影响的行数不对（事件不存在或已关闭、
 // 时间线没写上）都整体回滚，库里不会出现次数加了、状态没变或没有复发时间线
 func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state string, entry *database.AIOpsIncidentTimeline) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	// 先写（拿到写锁）再分辨没写的原因：先读后写的事务在 WAL 下升级写锁时可能直接失败，不等忙等超时
-	query, args := r.dialect.Recur(id, state, entry.EventType, entry.Timestamp)
-	n, err := execAffected(ctx, tx, query, args...)
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		query, args = r.dialect.CountTimelineAt(id, entry.EventType, entry.Timestamp)
-		var recorded int
-		if err := tx.QueryRowContext(ctx, query, args...).Scan(&recorded); err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		// 先写（拿到写锁）再分辨没写的原因：先读后写的事务在 WAL 下升级写锁时可能直接失败，不等忙等超时
+		query, args := r.dialect.Recur(id, state, entry.EventType, entry.Timestamp)
+		n, err := execAffected(ctx, tx, query, args...)
+		if err != nil {
 			return err
 		}
-		if recorded > 0 {
-			return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceAlreadyRecorded)
+		if n != 1 {
+			query, args = r.dialect.CountTimelineAt(id, entry.EventType, entry.Timestamp)
+			var recorded int
+			if err := tx.QueryRowContext(ctx, query, args...).Scan(&recorded); err != nil {
+				return err
+			}
+			if recorded > 0 {
+				return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceAlreadyRecorded)
+			}
+			return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
 		}
-		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
-	}
-	query, args = r.dialect.InsertTimeline(entry)
-	if n, err = execAffected(ctx, tx, query, args...); err != nil {
-		return err
-	}
-	if n != 1 {
-		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceTimelineNotWritten)
-	}
-	return tx.Commit()
+		query, args = r.dialect.InsertTimeline(entry)
+		if n, err = execAffected(ctx, tx, query, args...); err != nil {
+			return err
+		}
+		if n != 1 {
+			return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceTimelineNotWritten)
+		}
+		return nil
+	})
 }
 
 // 确保实现了接口
 var _ database.AIOpsIncidentRepository = (*aiopsIncidentRepo)(nil)
 
 func (r *aiopsIncidentRepo) DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	// 没有外键的子表先删（同一个条件），再删事件本身；有外键的随它级联
-	at := database.Stamp(before)
-	for _, q := range r.dialect.DeleteResolvedChildren() {
-		if _, err := tx.ExecContext(ctx, q, at); err != nil {
-			return 0, fmt.Errorf("删事件的子表: %w", err)
+	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (int64, bool, error) {
+		// 没有外键的子表先删（同一个条件），再删事件本身；有外键的随它级联
+		at := database.Stamp(before)
+		for _, q := range r.dialect.DeleteResolvedChildren() {
+			if _, err := tx.ExecContext(ctx, q, at); err != nil {
+				return 0, false, fmt.Errorf("删事件的子表: %w", err)
+			}
 		}
-	}
-	query, args := r.dialect.DeleteResolvedBefore(before)
-	n, err := execAffected(ctx, tx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return n, tx.Commit()
+		query, args := r.dialect.DeleteResolvedBefore(before)
+		n, err := execAffected(ctx, tx, query, args...)
+		if err != nil {
+			return 0, false, err
+		}
+		return n, true, nil
+	})
 }

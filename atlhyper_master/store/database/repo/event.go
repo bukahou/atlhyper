@@ -23,28 +23,24 @@ func (r *eventRepo) UpsertBatch(ctx context.Context, events []*database.ClusterE
 		return nil
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	// 使用第一个事件获取 SQL 模板（所有 Upsert 使用相同模板）
-	queryTemplate, _ := r.dialect.Upsert(events[0])
-	stmt, err := tx.PrepareContext(ctx, queryTemplate)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-
-	for _, event := range events {
-		_, args := r.dialect.Upsert(event)
-		if _, err := stmt.ExecContext(ctx, args...); err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		// 使用第一个事件获取 SQL 模板（所有 Upsert 使用相同模板）
+		queryTemplate, _ := r.dialect.Upsert(events[0])
+		stmt, err := tx.PrepareContext(ctx, queryTemplate)
+		if err != nil {
 			return err
 		}
-	}
+		defer stmt.Close()
 
-	return tx.Commit()
+		for _, event := range events {
+			_, args := r.dialect.Upsert(event)
+			if _, err := stmt.ExecContext(ctx, args...); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }
 
 func (r *eventRepo) ListByCluster(ctx context.Context, clusterID string, opts database.EventQueryOpts) ([]*database.ClusterEvent, error) {

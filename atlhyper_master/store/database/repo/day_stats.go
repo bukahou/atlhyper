@@ -18,18 +18,15 @@ func newDayStatsRepo(db *sql.DB, dialect database.DayStatsDialect) *dayStatsRepo
 }
 
 func (r *dayStatsRepo) Save(ctx context.Context, rows []database.DayStatsRow) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for i := range rows {
-		q, args := r.dialect.Save(&rows[i])
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return err
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		for i := range rows {
+			q, args := r.dialect.Save(&rows[i])
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (r *dayStatsRepo) Load(ctx context.Context, clusterID, part string, from, to time.Time) ([]database.DayStatsRow, error) {

@@ -48,22 +48,19 @@ func (r *userRepo) guarded(ctx context.Context, on database.Queryer, id int64, q
 // Delete 先停用（带着同一个条件，也先拿到写锁），再在同一个事务里删外部身份与账号：只删掉一边的话，
 // 这个人再登录时要么撞唯一约束，要么指向不存在的账号
 func (r *userRepo) Delete(ctx context.Context, id int64) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() // 提交后为空操作
-	query, args := r.dialect.ChangeStatus(id, database.UserStatusDisabled, r.open)
-	if err := r.guarded(ctx, tx, id, query, args); err != nil {
-		return err
-	}
-	for _, statement := range []func(int64) (string, []any){r.dialect.DeleteIdentities, r.dialect.Delete} {
-		query, args := statement(id)
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+		query, args := r.dialect.ChangeStatus(id, database.UserStatusDisabled, r.open)
+		if err := r.guarded(ctx, tx, id, query, args); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		for _, statement := range []func(int64) (string, []any){r.dialect.DeleteIdentities, r.dialect.Delete} {
+			query, args := statement(id)
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (r *userRepo) GetByID(ctx context.Context, id int64) (*database.User, error) {
