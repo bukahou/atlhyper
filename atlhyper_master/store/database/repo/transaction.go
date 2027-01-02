@@ -103,9 +103,6 @@ func execOneAtATime(ctx context.Context, db *sql.DB, turns database.WriteTurnDia
 // 先锁了别的行再来排，会与先排到、再去锁那一行的互相等
 func takeTurn(ctx context.Context, on database.Queryer, turns database.WriteTurnDialect, what turn) error {
 	query, args := turns.Take(string(what))
-	if query == "" {
-		return nil
-	}
 	if _, err := on.ExecContext(ctx, query, args...); err != nil {
 		return fmt.Errorf("排到 %s: %w", what, err)
 	}

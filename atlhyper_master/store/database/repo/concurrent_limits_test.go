@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/model/command"
 )
 
@@ -127,6 +128,42 @@ func TestConcurrent_ReceiptMeetsConclusion(t *testing.T) {
 		}
 		if noted != 1 {
 			t.Errorf("第 %d 轮：补记了 %d 次，应恰好一次", round, noted)
+		}
+	}
+}
+
+// 两个主控同时起来、各带着自己的集群：只登记一个，另一个得到「已经有了」
+func TestConcurrent_RegisterFirstCluster(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	for round := range concurrentRounds {
+		if err := db.Settings.Delete(ctx, "cluster.first_registration"); err != nil {
+			t.Fatal(err)
+		}
+		outcomes := make([]repo.FirstClusterOutcome, 2)
+		register := func(i int) func() error {
+			return func() (err error) {
+				id := fmt.Sprintf("c%d-%d", round, i)
+				outcomes[i], err = repo.RegisterFirstCluster(ctx, db, db.Engine.Dialect(), &database.Cluster{ClusterID: id, TokenHash: "hash-" + id, TokenPrefix: id})
+				return err
+			}
+		}
+		for _, err := range together(register(0), register(1)) {
+			if err != nil {
+				t.Errorf("第 %d 轮：%v", round, err)
+			}
+		}
+		registered, err := db.Cluster.List(ctx)
+		if err != nil || len(registered) != 1 {
+			t.Errorf("第 %d 轮：登记了 %d 个，应恰好一个（%v）", round, len(registered), err)
+		}
+		if got := [2]repo.FirstClusterOutcome(outcomes); got != [2]repo.FirstClusterOutcome{repo.FirstClusterRegistered, repo.FirstClusterExists} &&
+			got != [2]repo.FirstClusterOutcome{repo.FirstClusterExists, repo.FirstClusterRegistered} {
+			t.Errorf("第 %d 轮：结果是 %q", round, got)
+		}
+		for _, c := range registered { // 下一轮又是从来没有登记过的样子
+			if err := db.Cluster.Delete(ctx, c.ClusterID); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
