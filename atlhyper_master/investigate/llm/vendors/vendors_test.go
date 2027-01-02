@@ -42,7 +42,7 @@ func TestVendors_Described(t *testing.T) {
 
 // 链路里的名字照大模型约定，约定里没有的照本项目的名字
 func TestVendors_NamesInTraces(t *testing.T) {
-	want := map[string]string{"anthropic": "anthropic", "openai": "openai", "gemini": "gcp.gemini", "bedrock": "aws.bedrock", "ollama": "ollama", "nobody": "nobody"}
+	want := map[string]string{"anthropic": "anthropic", "openai": "openai", "gemini": "gcp.gemini", "bedrock": "aws.bedrock", "ollama": "ollama", "openai-compatible": "openai-compatible", "nobody": "nobody"}
 	for id, name := range want {
 		if got := llm.GenAIProviderName(id); got != name {
 			t.Errorf("%s 在链路里叫 %q，应为 %q", id, got, name)
@@ -76,7 +76,7 @@ func TestVendors_ClusterIdentityStaysOfficial(t *testing.T) {
 	}
 }
 
-// 新库里的型号目录与登记的各家对得上：每家都有型号、没有不认得的厂商，
+// 新库里的型号目录与登记的各家对得上：每家都有型号（写明由人填的一个都没有）、没有不认得的厂商，
 // 每家标成默认的正好一个，与没写型号时适配层用的是同一个
 func TestVendors_MatchSeededModels(t *testing.T) {
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "master.db")})
@@ -91,14 +91,20 @@ func TestVendors_MatchSeededModels(t *testing.T) {
 	}
 	defaults := map[string][]string{}
 	for _, m := range models {
-		if _, known := llm.VendorOf(m.Provider); !known {
-			t.Errorf("型号 %s 的厂商 %q 没有登记", m.Model, m.Provider)
+		if v, known := llm.VendorOf(m.Provider); !known || v.ModelsTyped {
+			t.Errorf("型号 %s 的厂商 %q 没有登记，或写明了型号由人填", m.Model, m.Provider)
 		}
 		if m.IsDefault {
 			defaults[m.Provider] = append(defaults[m.Provider], m.Model)
 		}
 	}
 	for _, v := range llm.Vendors() {
+		if v.ModelsTyped {
+			if v.DefaultModel != "" {
+				t.Errorf("%s 的型号由人填，不该有默认的 %q", v.ID, v.DefaultModel)
+			}
+			continue
+		}
 		seeded := defaults[v.ID]
 		if len(seeded) != 1 || v.DefaultModel != "" && seeded[0] != v.DefaultModel {
 			t.Errorf("%s：型号目录（store/database/sqlite/seed.go）里标成默认的是 %v，应正好一个；说明里写的是 %q", v.ID, seeded, v.DefaultModel)

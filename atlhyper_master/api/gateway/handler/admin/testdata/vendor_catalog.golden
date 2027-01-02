@@ -15,7 +15,8 @@
         "gemini-2.5-pro"
       ],
       "keyRequirement": "required",
-      "creatable": false
+      "baseUrlRequired": false,
+      "creatable": true
     },
     {
       "provider": "openai",
@@ -29,6 +30,7 @@
         "o1-mini"
       ],
       "keyRequirement": "required",
+      "baseUrlRequired": false,
       "creatable": true
     },
     {
@@ -43,6 +45,7 @@
         "claude-fable-5-2"
       ],
       "keyRequirement": "clusterIdentity",
+      "baseUrlRequired": false,
       "creatable": true
     },
     {
@@ -56,6 +59,7 @@
         "deepseek-r1:14b"
       ],
       "keyRequirement": "selfHosted",
+      "baseUrlRequired": false,
       "creatable": true
     },
     {
@@ -67,53 +71,47 @@
         "minimax.minimax-m2.5"
       ],
       "keyRequirement": "required",
-      "creatable": false
+      "baseUrlRequired": false,
+      "creatable": true
+    },
+    {
+      "provider": "openai-compatible",
+      "name": "OpenAI-compatible",
+      "models": [],
+      "keyRequirement": "selfHosted",
+      "baseUrlRequired": true,
+      "creatable": true
     }
   ],
   "defaultProvider": "anthropic"
 }
 === POST /api/v2/ai/keys {"provider":"gemini"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
 === POST /api/v2/ai/keys {"provider":"gemini","baseUrl":"https://llm.example.com"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
 === POST /api/v2/ai/keys {"provider":"gemini","baseUrl":"https://api.anthropic.com/"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
-=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":" placeholder\n"} → 400 ===
-{
-  "error": "this provider can no longer be added",
-  "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
-}
-=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 400 ===
-{
-  "error": "this provider can no longer be added",
-  "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
-}
-=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":"\"placeholder\""} → 400 ===
-{
-  "error": "this provider can no longer be added",
-  "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
-}
+=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":" placeholder\n"} → 201 ===
+state=set masked=plac****lder
+=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 201 ===
+state=set masked=Bear****lder
+=== POST /api/v2/ai/keys {"provider":"gemini","apiKey":"\"placeholder\""} → 201 ===
+state=set masked="pla****der"
 === POST /api/v2/ai/keys {"provider":"openai"} → 400 ===
 {
   "error": "apiKey is required",
@@ -172,45 +170,62 @@ state=set masked=Bear****lder
 state=set masked="pla****der"
 === POST /api/v2/ai/keys {"provider":"bedrock"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
 === POST /api/v2/ai/keys {"provider":"bedrock","baseUrl":"https://llm.example.com"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
 === POST /api/v2/ai/keys {"provider":"bedrock","baseUrl":"https://api.anthropic.com/"} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "apiKey is required",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "required"
 }
-=== POST /api/v2/ai/keys {"provider":"bedrock","apiKey":" placeholder\n"} → 400 ===
-{
-  "error": "this provider can no longer be added",
-  "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
-}
-=== POST /api/v2/ai/keys {"provider":"bedrock","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 400 ===
-{
-  "error": "this provider can no longer be added",
-  "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
-}
+=== POST /api/v2/ai/keys {"provider":"bedrock","apiKey":" placeholder\n"} → 201 ===
+state=set masked=plac****lder
+=== POST /api/v2/ai/keys {"provider":"bedrock","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 201 ===
+state=set masked=plac****lder
 === POST /api/v2/ai/keys {"provider":"bedrock","apiKey":"\"placeholder\""} → 400 ===
 {
-  "error": "this provider can no longer be added",
+  "error": "API key 含引号：请粘贴不带引号的纯 key（如用 terraform output -raw）",
   "code": "invalid_params",
-  "field": "provider",
-  "problem": "not_creatable"
+  "field": "apiKey",
+  "problem": "format"
+}
+=== POST /api/v2/ai/keys {"provider":"openai-compatible"} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
+}
+=== POST /api/v2/ai/keys {"provider":"openai-compatible","baseUrl":"https://llm.example.com"} → 201 ===
+state=none masked=
+=== POST /api/v2/ai/keys {"provider":"openai-compatible","baseUrl":"https://api.anthropic.com/"} → 201 ===
+state=none masked=
+=== POST /api/v2/ai/keys {"provider":"openai-compatible","apiKey":" placeholder\n"} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
+}
+=== POST /api/v2/ai/keys {"provider":"openai-compatible","apiKey":"Bearer place holder","baseUrl":"https://llm.example.com"} → 201 ===
+state=set masked=Bear****lder
+=== POST /api/v2/ai/keys {"provider":"openai-compatible","apiKey":"\"placeholder\""} → 400 ===
+{
+  "error": "模型密钥的设置不合规：这个厂商没有默认的地址，接口地址要填",
+  "code": "invalid_params",
+  "field": "baseUrl",
+  "problem": "address_required"
 }
 === POST /api/v2/ai/keys {"provider":"nobody"} → 400 ===
 {
@@ -346,3 +361,11 @@ state=set masked=plac****ey-2
   "field": "apiKey",
   "problem": "format"
 }
+=== openai-compatible 换密钥  placeholder-key-1\n → 200 ===
+state=set masked=plac****ey-1
+=== openai-compatible 换密钥 Bearer place holder\n-key-2 → 200 ===
+state=set masked=Bear****ey-2
+=== openai-compatible 换密钥 \"placeholder-key-3\" → 200 ===
+state=set masked="pla****y-3"
+=== openai-compatible 换密钥 placeholder…key-4 → 200 ===
+state=set masked=plac****ey-4

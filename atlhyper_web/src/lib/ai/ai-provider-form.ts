@@ -1,5 +1,5 @@
 import type { AIKey, AIProvider, AIProviderKind, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
-import { keyDraftOf, newKeyMissing, type KeyDraft } from "./ai-key-form";
+import { addressMissing, keyDraftOf, newKeyMissing, type KeyDraft } from "./ai-key-form";
 
 /** 接入 / 编辑模型的表单里正在编辑的值 */
 export interface ProviderFormDraft {
@@ -58,12 +58,12 @@ export function keyOptions(keys: AIKey[], models: ProviderModelInfo[], editing: 
   return keys.filter((key) => key.provider === editing?.provider || models.find((entry) => entry.provider === key.provider)?.creatable);
 }
 
-/** 换了密钥（或新密钥的厂商）之后：选中的预设模型不是这家的时，换成这家的第一个；手填的不动 */
+/** 换了密钥（或新密钥的厂商）之后：选中的预设模型不是这家的时，换成这家的第一个（这家没有预设时清空，等人填）；手填的不动 */
 export function withKeyChanged(before: ProviderFormDraft, change: Partial<Pick<ProviderFormDraft, "keyId" | "newKey">>, keys: AIKey[], models: ProviderModelInfo[]): ProviderFormDraft {
   const draft = { ...before, ...change };
   const presets = presetModelsOf(models, vendorOfDraft(draft, keys));
-  const keepsModel = draft.useCustomModel || presets.length === 0 || presets.includes(draft.model);
-  return keepsModel ? draft : { ...draft, model: presets[0] };
+  const keepsModel = draft.useCustomModel || presets.includes(draft.model);
+  return keepsModel ? draft : { ...draft, model: presets[0] ?? "" };
 }
 
 /** 切换「手填模型」：关掉手填时回到当前厂商的第一个预设模型 */
@@ -81,7 +81,7 @@ function modelOfForm(draft: ProviderFormDraft): string {
   return (draft.useCustomModel ? draft.customModel : draft.model).trim();
 }
 
-type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired";
+type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired" | "baseUrlRequired";
 
 /** 表单的问题；空数组 = 可以保存 */
 export function providerFormProblems(draft: ProviderFormDraft, models: ProviderModelInfo[]): ProviderFormProblem[] {
@@ -89,6 +89,7 @@ export function providerFormProblems(draft: ProviderFormDraft, models: ProviderM
   if (!draft.name.trim()) problems.push("nameRequired");
   if (!modelOfForm(draft)) problems.push("modelRequired");
   if (draft.keyId === null && newKeyMissing(draft.newKey, models)) problems.push("apiKeyRequired");
+  if (draft.keyId === null && addressMissing(draft.newKey, models)) problems.push("baseUrlRequired");
   return problems;
 }
 

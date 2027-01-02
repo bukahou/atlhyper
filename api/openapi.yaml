@@ -24086,27 +24086,31 @@ components:
             $ref: '#/components/schemas/AIProviderModelInfo'
         defaultProvider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
           description: 新建时默认选中的厂商：Claude 在 models 里时是 Claude，否则是 models 里的第一家
     AIProviderModelInfo:
       type: object
       additionalProperties: false
-      required: [provider, name, models, keyRequirement, creatable]
+      required: [provider, name, models, keyRequirement, baseUrlRequired, creatable]
       properties:
         provider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
         name:
           type: string
           description: 厂商的名字，不分语言；是不是自己部署的看 keyRequirement
         models:
           type: array
+          description: 预设的型号；空数组 = 没有预设，型号由人填
           items:
             type: string
         keyRequirement:
           type: string
           enum: [required, clusterIdentity, selfHosted]
           description: 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥，这时只能用官方地址，自己填了 baseUrl 的回 400 FieldError，field 为 apiKey，problem 为 key_for_address）；selfHosted 可以不填（自部署的服务不要密钥）
+        baseUrlRequired:
+          type: boolean
+          description: 接口地址必须填（这家没有默认的地址）；没填的回 400 FieldError，field 为 baseUrl，problem 为 address_required
         creatable:
           type: boolean
           description: 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable）
@@ -24127,7 +24131,7 @@ components:
           description: 备注名，可空
         provider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
         baseUrl:
           type: string
           description: 接口地址；空串 = 这家的默认地址
@@ -24164,7 +24168,7 @@ components:
           type: string
         provider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
         apiKey:
           type: string
         baseUrl:
@@ -24178,7 +24182,7 @@ components:
           type: string
         provider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
         apiKey:
           type: string
         baseUrl:
@@ -24198,7 +24202,7 @@ components:
           description: 用哪一把密钥（列表的 keys 里）；provider、baseUrl、apiKeyMasked、keyState 取自那一把
         provider:
           type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
+          enum: [gemini, openai, anthropic, ollama, bedrock, openai-compatible]
         model:
           type: string
         baseUrl:

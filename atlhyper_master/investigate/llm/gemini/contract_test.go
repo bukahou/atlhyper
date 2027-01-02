@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"google.golang.org/api/option"
-
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/investigate/llm/gemini"
 	"AtlHyper/atlhyper_master/investigate/llm/llmtest"
@@ -15,7 +13,7 @@ import (
 func TestContract(t *testing.T) {
 	llmtest.RunContract(t, llmtest.Adapter{
 		NewClient: func(t *testing.T, upstream llmtest.Endpoint) llm.LLMClient {
-			client, err := gemini.NewGeminiClient("test-key-placeholder", "gemini-contract", option.WithEndpoint(upstream.BaseURL))
+			client, err := gemini.NewGeminiClient("test-key-placeholder", "gemini-contract", upstream.BaseURL)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -36,10 +36,20 @@ func (s *catalogSvc) ListAIProviders(context.Context) ([]*database.AIProvider, e
 	return nil, nil
 }
 
-// vendorIDs 登记的各家，照下拉里的先后
+// stoppedVendor 新建时不可选的一家，只在这个包的测试里登记：现有的各家都可选，「不可选」这条规则靠它核对
+const stoppedVendor = "stopped-vendor"
+
+func init() {
+	llm.Register(llm.Vendor{ID: stoppedVendor, Name: "Stopped", Order: 99, KeyRequirement: llm.KeyRequired,
+		New: func(llm.Config) (llm.LLMClient, error) { return nil, errors.New("测试里不建客户端") }})
+}
+
+// vendorIDs 程序登记的各家，照下拉里的先后
 func vendorIDs() (ids []string) {
 	for _, v := range llm.Vendors() {
-		ids = append(ids, v.ID)
+		if v.ID != stoppedVendor {
+			ids = append(ids, v.ID)
+		}
 	}
 	return ids
 }
@@ -107,9 +117,9 @@ func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 }
 
 // 列表里每家都给出「新建时可选」，与新建接口的判定是同一份：可选的不因厂商被拒，不可选的一律 400 + not_creatable。
-// 已停用的 Gemini、Bedrock 仍在清单里（已接入的照常显示、编辑），只是不可新建
+// 不可选的仍在清单里（已接入的照常显示、编辑），只是不可新建
 func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
-	resp := listCatalog(t, vendorIDs())
+	resp := listCatalog(t, append(vendorIDs(), stoppedVendor))
 	creatable := map[string]bool{}
 	for _, m := range resp.Models {
 		creatable[m.Provider] = m.Creatable
@@ -122,7 +132,7 @@ func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
 			assertNotCreatable(t, rec)
 		}
 	}
-	want := map[string]bool{"gemini": false, "openai": true, "anthropic": true, "ollama": true, "bedrock": false}
+	want := map[string]bool{"gemini": true, "openai": true, "anthropic": true, "ollama": true, "bedrock": true, "openai-compatible": true, stoppedVendor: false}
 	for id, ok := range want {
 		if got, listed := creatable[id]; !listed || got != ok {
 			t.Errorf("%s：creatable=%v（列出=%v），应为 %v", id, got, listed, ok)
@@ -135,8 +145,11 @@ func TestListProviders_DefaultVendorIsCreatable(t *testing.T) {
 	if !vendorCreatable(preselectedVendor()) {
 		t.Fatalf("默认厂商 %s 不可新建", preselectedVendor())
 	}
-	if resp := listCatalog(t, []string{"gemini", "bedrock", "ollama"}); resp.DefaultProvider != "ollama" {
-		t.Errorf("默认厂商 = %q，应为第一家可新建的 ollama", resp.DefaultProvider)
+	if resp := listCatalog(t, []string{stoppedVendor, "ollama"}); resp.DefaultProvider != "ollama" {
+		t.Errorf("默认厂商 = %q，应为可新建的 ollama", resp.DefaultProvider)
+	}
+	if resp := listCatalog(t, []string{stoppedVendor}); resp.DefaultProvider == stoppedVendor {
+		t.Errorf("默认厂商 = %q，不该是不可新建的那家", resp.DefaultProvider)
 	}
 }
 

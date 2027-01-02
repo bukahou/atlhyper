@@ -65,7 +65,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 ## 自动化与 AI
 
-所有 AI 功能都需要模型。在管理员到 **设置 → AI** 添加模型提供方并分配给用途之前，这些功能都不会运行。支持的提供方：OpenAI（及兼容的 API）、Anthropic、Google Gemini、Ollama、AWS Bedrock。模型可以自由配置，AtlHyper 不依赖某一个特定的模型。
+所有 AI 功能都需要模型。在管理员到 **设置 → AI** 添加模型提供方并分配给用途之前，这些功能都不会运行。支持的提供方：OpenAI、兼容 OpenAI 的服务（vLLM、LM Studio、各种网关）、Anthropic、Google Gemini、Ollama、AWS Bedrock。模型可以自由配置，AtlHyper 不依赖某一个特定的模型。
 
 | 用途 | 用在哪里 |
 |------|----------|
@@ -1045,7 +1045,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_MCP_ENABLED` | 否 | `false` | 打开 MCP 入口（Streamable HTTP，只读工具），地址是 `<MASTER_PUBLIC_URL>/mcp`，与网页同一个端口，见[连接 Claude](#连接-claudemcp)。打开时 `MASTER_PUBLIC_URL` 必填，要是 `https` 地址（只有 localhost 可以用 `http`） |
 | `MASTER_MCP_TRUSTED_PROGRAMS` | 否 | - | 除 Claude 之外，还允许大家连接哪些程序：程序的客户端说明文件（client metadata document）的网址的前缀，`https`，用逗号分隔，如 `https://client.example.com/oauth/` |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | 否 | 见配置 | MCP 入口的限制 |
-| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama`）。用途仍要在 **设置 → AI** 里分配 |
+| `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama` / `bedrock` / `openai-compatible`，最后一个要同时填 `MASTER_AI_SEED_BASE_URL`）。用途仍要在 **设置 → AI** 里分配 |
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |

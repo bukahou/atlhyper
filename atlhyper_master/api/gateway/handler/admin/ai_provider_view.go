@@ -103,13 +103,14 @@ type ProviderListResponse struct {
 	DefaultProvider string              `json:"defaultProvider"` // 新建时默认选中的厂商（models 里的一家）
 }
 
-// ProviderModelInfo 一家厂商：显示名、预设模型、新建时对密钥的要求、新建时可不可选
+// ProviderModelInfo 一家厂商：显示名、预设模型、新建时对密钥与接口地址的要求、新建时可不可选
 type ProviderModelInfo struct {
-	Provider       string   `json:"provider"`
-	Name           string   `json:"name"`
-	Models         []string `json:"models"`
-	KeyRequirement string   `json:"keyRequirement"`
-	Creatable      bool     `json:"creatable"`
+	Provider        string   `json:"provider"`
+	Name            string   `json:"name"`
+	Models          []string `json:"models"` // 空数组 = 没有预设，型号由人填
+	KeyRequirement  string   `json:"keyRequirement"`
+	BaseURLRequired bool     `json:"baseUrlRequired"`
+	Creatable       bool     `json:"creatable"`
 }
 
 // ProviderCreateRequest 接入一个模型：用哪把密钥、哪个模型
@@ -197,15 +198,18 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) ([]ProviderMo
 
 	result := []ProviderModelInfo{}
 	for _, v := range llm.Vendors() {
-		if ms, ok := grouped[v.ID]; ok {
-			result = append(result, ProviderModelInfo{
-				Provider:       v.ID,
-				Name:           v.Name,
-				Models:         ms,
-				KeyRequirement: string(v.KeyRequirement),
-				Creatable:      v.Creatable,
-			})
+		ms, ok := grouped[v.ID]
+		if !ok && !v.ModelsTyped {
+			continue
 		}
+		result = append(result, ProviderModelInfo{
+			Provider:        v.ID,
+			Name:            v.Name,
+			Models:          append([]string{}, ms...),
+			KeyRequirement:  string(v.KeyRequirement),
+			BaseURLRequired: v.AddressRequired,
+			Creatable:       v.Creatable,
+		})
 	}
 
 	return result, nil

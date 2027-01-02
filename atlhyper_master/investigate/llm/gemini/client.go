@@ -29,10 +29,17 @@ type Client struct {
 
 // NewGeminiClient 创建 Gemini 客户端
 //
-// extra 供测试替换端点（option.WithEndpoint 指向假上游）；生产注册的工厂不传。
-func NewGeminiClient(apiKey, model string, extra ...option.ClientOption) (*Client, error) {
-	ctx := context.Background()
-	client, err := genai.NewClient(ctx, append([]option.ClientOption{option.WithAPIKey(apiKey)}, extra...)...)
+// baseURL 可选，为空时使用官方地址；末尾写不写 /v1beta 都行（SDK 自己接）。
+func NewGeminiClient(apiKey, model, baseURL string) (*Client, error) {
+	opts := []option.ClientOption{option.WithAPIKey(apiKey)}
+	if baseURL != "" {
+		base, err := llm.APIBase(baseURL, "v1beta")
+		if err != nil {
+			return nil, err
+		}
+		opts = append(opts, option.WithEndpoint(base.String()))
+	}
+	client, err := genai.NewClient(context.Background(), opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create gemini client: %w", redactAPIKey(err, apiKey))
 	}

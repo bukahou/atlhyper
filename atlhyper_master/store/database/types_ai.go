@@ -67,7 +67,7 @@ type AIProvider struct {
 	Description string // 说明・备注
 
 	// 以下几项取自它用的那把密钥，读出来时一起带上；⛔ 写模型时不看它们，要改去改那把密钥
-	Provider string // 厂商：gemini / openai / anthropic / ollama / bedrock
+	Provider string // 哪一家厂商（llm.Vendor 的 ID）
 	APIKey   string // 解开之后的；没有或解不开时为空
 	BaseURL  string // 自定义 API 地址（Ollama 等自部署服务使用）
 	// KeyUnreadable 存着密钥，但现有的加密密钥解不开（见 AIKey.Unreadable）

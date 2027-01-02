@@ -251,7 +251,8 @@
   ],
   "models": [
     {
-      "creatable": false,
+      "baseUrlRequired": false,
+      "creatable": true,
       "keyRequirement": "required",
       "models": [
         "gemini-2.5-flash",
@@ -262,6 +263,7 @@
       "provider": "gemini"
     },
     {
+      "baseUrlRequired": false,
       "creatable": true,
       "keyRequirement": "required",
       "models": [
@@ -276,6 +278,7 @@
       "provider": "openai"
     },
     {
+      "baseUrlRequired": false,
       "creatable": true,
       "keyRequirement": "clusterIdentity",
       "models": [
@@ -290,6 +293,7 @@
       "provider": "anthropic"
     },
     {
+      "baseUrlRequired": false,
       "creatable": true,
       "keyRequirement": "selfHosted",
       "models": [
@@ -303,7 +307,8 @@
       "provider": "ollama"
     },
     {
-      "creatable": false,
+      "baseUrlRequired": false,
+      "creatable": true,
       "keyRequirement": "required",
       "models": [
         "qwen.qwen3-235b-a22b-2507-v1:0",
@@ -312,6 +317,14 @@
       ],
       "name": "AWS Bedrock",
       "provider": "bedrock"
+    },
+    {
+      "baseUrlRequired": true,
+      "creatable": true,
+      "keyRequirement": "selfHosted",
+      "models": [],
+      "name": "OpenAI-compatible",
+      "provider": "openai-compatible"
     }
   ],
   "providers": [

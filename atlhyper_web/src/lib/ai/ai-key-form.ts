@@ -28,11 +28,18 @@ export function vendorOptions(models: ProviderModelInfo[], current: string | nul
   return models.filter((entry) => entry.creatable || entry.provider === current);
 }
 
-/** 厂商怎么叫：后端给的名字不分语言，自己部署的按界面的语言在后面写明（selfHosted 是 keys.vendorSelfHosted）；清单里没有的照原样 */
-export function vendorName(models: ProviderModelInfo[], vendor: string, selfHosted: string): string {
+/** 厂商名字后面按界面的语言写的说明（keys 那一段文字）：vendorNotes 是某一家自己的，没有的看是不是自己部署的 */
+export interface VendorCopy {
+  vendorSelfHosted: string;
+  vendorNotes: Record<string, string>;
+}
+
+/** 厂商怎么叫：后端给的名字不分语言，说明按界面的语言写在后面；清单里没有的照原样 */
+export function vendorName(models: ProviderModelInfo[], vendor: string, copy: VendorCopy): string {
   const found = models.find((entry) => entry.provider === vendor);
   if (!found) return vendor;
-  return found.keyRequirement === "selfHosted" ? fill(selfHosted, { name: found.name }) : found.name;
+  const note = copy.vendorNotes[vendor] ?? (found.keyRequirement === "selfHosted" ? copy.vendorSelfHosted : "{name}");
+  return fill(note, { name: found.name });
 }
 
 /** 新建时对密钥的要求（后端随厂商清单给）；清单里没有的厂商按必须填算 */
@@ -45,9 +52,19 @@ export function newKeyMissing(draft: KeyDraft, models: ProviderModelInfo[]): boo
   return draft.apiKey.trim() === "" && keyRequirementOf(models, draft.provider) === "required";
 }
 
+/** 这家必须填接口地址（后端随厂商清单给） */
+export function baseUrlRequiredOf(models: ProviderModelInfo[], provider: string): boolean {
+  return models.find((entry) => entry.provider === provider)?.baseUrlRequired ?? false;
+}
+
+/** 这家必须填接口地址而没填（新建、修改都一样） */
+export function addressMissing(draft: KeyDraft, models: ProviderModelInfo[]): boolean {
+  return draft.baseUrl.trim() === "" && baseUrlRequiredOf(models, draft.provider);
+}
+
 /** 下拉与卡片里怎么叫一把密钥：厂商、掩码（没有密钥时写明），有备注名的放最前 */
-export function keyLabel(key: AIKey, models: ProviderModelInfo[], copy: { state: Record<AIKey["state"], string>; vendorSelfHosted: string }): string {
-  return [key.name, vendorName(models, key.provider, copy.vendorSelfHosted), key.state === "set" ? key.masked : copy.state[key.state]].filter(Boolean).join(" · ");
+export function keyLabel(key: AIKey, models: ProviderModelInfo[], copy: VendorCopy & { state: Record<AIKey["state"], string> }): string {
+  return [key.name, vendorName(models, key.provider, copy), key.state === "set" ? key.masked : copy.state[key.state]].filter(Boolean).join(" · ");
 }
 
 export function keyCreateBody(draft: KeyDraft): AIKeyCreateRequest {

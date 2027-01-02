@@ -22,6 +22,7 @@ export const credentialsJa: typeof credentialsZh = {
     newOne: "新しいキーを入力",
     vendor: "ベンダー",
     vendorSelfHosted: "{name}（セルフホスト）",
+    vendorNotes: { "openai-compatible": "{name}（vLLM、LM Studio など）" } as Record<string, string>,
     name: "メモ名",
     namePlaceholder: "省略可。例：会社のアカウント",
     key: "キー",
@@ -31,6 +32,7 @@ export const credentialsJa: typeof credentialsZh = {
     keySelfHosted: "セルフホストなら空欄可",
     baseUrl: "エンドポイント",
     baseUrlHint: "セルフホスト（Ollama など）やプロキシ経由のときに入力。空欄 = ベンダーの既定",
+    baseUrlNeeded: "必須：セルフホストのサービス（vLLM、LM Studio など）またはゲートウェイのアドレス。末尾の /v1 はあってもなくても可",
     affects: "保存すると、次のモデルに新しい設定が反映されます：{models}",
     vendorChanged: "ベンダーを変えたため、次のモデルはモデル名の変更も必要です：{models}",
     savedToast: "キーを保存しました",
@@ -44,6 +46,7 @@ export const credentialsJa: typeof credentialsZh = {
     problems: {
       secret_again: "ベンダーまたはエンドポイントを変えたため、キーをもう一度入力してください。保存済みのものは新しい送信先には送りません",
       key_for_address: "API のアドレスを指定する場合はキーが必要です。クラスターの認証情報（キーなし）で使えるのは公式アドレスだけです",
+      address_required: "このベンダーには既定のアドレスがないため、エンドポイントを入力してください",
       required: "このベンダーにはキーが必要です",
       format: "{field}の形式が正しくありません",
       has_credentials: "エンドポイントにユーザー名やパスワードを含めることはできません",

@@ -12,10 +12,21 @@ import (
 
 // CreateAIKey 新建一把模型密钥
 func (s *AdminService) CreateAIKey(ctx context.Context, k *database.AIKey) error {
+	if err := checkAddressFilled(k); err != nil {
+		return err
+	}
 	if err := checkKeylessAddress(k); err != nil {
 		return err
 	}
 	return s.aiKeyRepo.Create(ctx, k)
+}
+
+// checkAddressFilled 没有默认地址的厂商，接口地址必须填
+func checkAddressFilled(k *database.AIKey) error {
+	if !llm.AddressMissing(k.Provider, k.BaseURL) {
+		return nil
+	}
+	return model.NewInputProblem(model.ErrInvalidAIKey, "baseUrl", model.ProblemAddressRequired, nil, "这个厂商没有默认的地址，接口地址要填")
 }
 
 // checkKeylessAddress 没有密钥的，地址只能是厂商的官方地址（自己部署的服务不限）
@@ -46,6 +57,9 @@ func (s *AdminService) UpdateAIKey(ctx context.Context, id int64, change model.A
 		next.BaseURL = *change.BaseURL
 	}
 	next.UpdatedAt = time.Now()
+	if err := checkAddressFilled(&next); err != nil {
+		return nil, err
+	}
 	if change.APIKey != "" {
 		next.APIKey, next.Unreadable = change.APIKey, false
 		return &next, s.aiKeyRepo.Replace(ctx, &next)

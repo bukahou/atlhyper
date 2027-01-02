@@ -22,7 +22,10 @@ func TestCheckAISeed(t *testing.T) {
 		t.Fatal("写错的应报错")
 	}
 	for _, v := range vendors {
-		if err := CheckAISeed(config.AISeed{Provider: v.ID}); err != nil {
+		if err := CheckAISeed(config.AISeed{Provider: v.ID}); (err != nil) != v.AddressRequired || err != nil && !strings.Contains(err.Error(), "MASTER_AI_SEED_BASE_URL") {
+			t.Errorf("%s 没给地址：%v", v.ID, err)
+		}
+		if err := CheckAISeed(config.AISeed{Provider: v.ID, BaseURL: "http://llm.example.com"}); err != nil {
 			t.Errorf("%s：%v", v.ID, err)
 		}
 		if !strings.Contains(wrong.Error(), v.ID) {

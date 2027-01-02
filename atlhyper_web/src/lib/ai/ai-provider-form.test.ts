@@ -3,10 +3,10 @@ import type { AIKey, AIProvider, ProviderModelInfo } from "@/api/ai-provider";
 import { initialProviderForm, keyOptions, modelFields, presetModelsOf, providerFormProblems, vendorOfDraft, withCustomModelToggled, withKeyChanged } from "./ai-provider-form";
 
 const models = [
-  { provider: "gemini", name: "Google Gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required", creatable: false },
-  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
-  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a", "claude-b"], keyRequirement: "clusterIdentity", creatable: true },
-  { provider: "ollama", name: "Ollama", models: [], keyRequirement: "selfHosted", creatable: true },
+  { provider: "gemini", name: "Google Gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required", baseUrlRequired: false, creatable: false },
+  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", baseUrlRequired: false, creatable: true },
+  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a", "claude-b"], keyRequirement: "clusterIdentity", baseUrlRequired: false, creatable: true },
+  { provider: "ollama", name: "Ollama", models: [], keyRequirement: "selfHosted", baseUrlRequired: false, creatable: true },
 ] as ProviderModelInfo[];
 
 const key = (id: number, provider: AIKey["provider"]): AIKey => ({ id, name: "", provider, baseUrl: "", state: "set", masked: "****", usedBy: [], updatedAt: "" });
@@ -43,9 +43,11 @@ describe("withKeyChanged", () => {
     const claude = { ...withKeyChanged(draft, { keyId: 1 }, keys, models), model: "claude-b" };
     expect(withKeyChanged(claude, { keyId: null, newKey: { ...claude.newKey, provider: "anthropic" } }, keys, models)).toMatchObject({ keyId: null, model: "claude-b" });
   });
-  it("手填的模型、没有预设列表的厂商：不动", () => {
+  it("手填的模型不动；换到没有预设列表的厂商时清空，不把别家的型号悄悄带过去", () => {
     expect(withKeyChanged({ ...draft, useCustomModel: true, customModel: "x" }, { keyId: 1 }, keys, models)).toMatchObject({ customModel: "x", model: "gpt-a" });
-    expect(withKeyChanged(draft, { keyId: null, newKey: { ...draft.newKey, provider: "ollama" } }, keys, models)).toMatchObject({ model: "gpt-a" });
+    const typed = withKeyChanged(draft, { keyId: null, newKey: { ...draft.newKey, provider: "ollama" } }, keys, models);
+    expect(typed).toMatchObject({ model: "" });
+    expect(providerFormProblems({ ...typed, name: "a" }, models)).toEqual(["modelRequired"]);
   });
 });
 
@@ -63,6 +65,8 @@ describe("providerFormProblems / 请求体", () => {
     expect(providerFormProblems({ ...blank, model: "" }, models)).toEqual(["nameRequired", "modelRequired"]);
     const fresh = { ...blank, name: "a", keyId: null };
     expect(providerFormProblems({ ...fresh, newKey: { ...fresh.newKey, provider: "openai" } }, models)).toEqual(["apiKeyRequired"]);
+    const needsAddress = models.map((entry) => ({ ...entry, baseUrlRequired: entry.provider === "anthropic" }));
+    expect(providerFormProblems(fresh, needsAddress)).toEqual(["baseUrlRequired"]);
     expect(providerFormProblems(fresh, models)).toEqual([]);
   });
   it("手填模型优先，不带密钥的东西", () => {

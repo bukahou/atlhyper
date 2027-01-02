@@ -17,9 +17,9 @@ export function KeyCards({ keys, models, canWrite, onEdit, onDelete }: { keys: A
     <div className="prov">
       {keys.map((key) => (
         <section className="card pad" key={key.id}>
-          <b>{key.name || vendorName(models, key.provider, k.vendorSelfHosted)}</b>
+          <b>{key.name || vendorName(models, key.provider, k)}</b>
           <p className={key.state === "unreadable" || key.state === "needed" ? "sm t-warn" : "sm mut2"}>
-            <Icon name="key" /> {key.name && `${vendorName(models, key.provider, k.vendorSelfHosted)} · `}
+            <Icon name="key" /> {key.name && `${vendorName(models, key.provider, k)} · `}
             {key.state === "set" ? <span className="mono">{key.masked}</span> : k.state[key.state]}
           </p>
           <p className="sm mut2">{key.baseUrl ? fill(k.address, { address: key.baseUrl }) : k.defaultAddress}</p>

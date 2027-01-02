@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -42,20 +43,69 @@ func TestProvider_UsesKey(t *testing.T) {
 	}
 }
 
-// 不可新建的厂商（已停用的 Bedrock、Gemini）：不能加密钥、不能在它们的密钥下再加模型，也不能把别家的模型换过去；已接入的照常能改
+// Gemini、Bedrock 选得到、建得出：从表单到库里存的那一份，粘贴带进来的前缀与换行已经去掉，地址照填的留着
+func TestProvider_GeminiAndBedrock(t *testing.T) {
+	m := newAIModels(t)
+	for vendor, want := range map[string]struct{ typed, stored, baseURL string }{
+		"gemini":  {` placeholder-gemini-0001\n`, "placeholder-gemini-0001", "https://gemini.example.com"},
+		"bedrock": {`Bearer ABSKplaceholder\n0001`, "ABSKplaceholder0001", "https://bedrock.example.com"},
+	} {
+		key := m.key(`{"provider":"` + vendor + `","apiKey":"` + want.typed + `","baseUrl":"` + want.baseURL + `"}`)
+		if k := m.stored(key.ID); k.APIKey != want.stored || k.BaseURL != want.baseURL || k.Provider != vendor {
+			t.Errorf("%s 存下的：%+v", vendor, k)
+		}
+		var model ProviderResponse
+		m.must(http.StatusCreated, http.MethodPost, "/api/v2/ai/providers", `{"name":"`+vendor+`","keyId":`+itoa(key.ID)+`,"model":"m"}`, &model)
+		if model.Provider != vendor || model.BaseURL != want.baseURL || model.KeyState != aiKeySet {
+			t.Errorf("%s 接入的模型：%+v", vendor, model)
+		}
+	}
+}
+
+// 兼容 OpenAI 的服务：没有预设型号、型号自己填；密钥可以不填，接口地址必须填，改的时候也不能去掉
+func TestProvider_OpenAICompatible(t *testing.T) {
+	m := newAIModels(t)
+	const keys = "/api/v2/ai/keys"
+	listed := ProviderModelInfo{}
+	for _, v := range m.list().Models {
+		if v.Provider == "openai-compatible" {
+			listed = v
+		}
+	}
+	if !listed.Creatable || !listed.BaseURLRequired || listed.Models == nil || len(listed.Models) != 0 {
+		t.Errorf("清单里的这一家：%+v", listed)
+	}
+	for _, body := range []string{`{"provider":"openai-compatible"}`, `{"provider":"openai-compatible","apiKey":"placeholder-0001","baseUrl":"  "}`} {
+		m.refused(http.StatusBadRequest, http.MethodPost, keys, body, "baseUrl", "address_required")
+	}
+	key := m.key(`{"provider":"openai-compatible","baseUrl":"http://vllm.example.com:8000/v1"}`)
+	var got ProviderResponse
+	m.must(http.StatusCreated, http.MethodPost, "/api/v2/ai/providers", `{"name":"vllm","keyId":`+itoa(key.ID)+`,"model":"my-model"}`, &got)
+	if got.KeyState != aiKeyNone || got.Model != "my-model" || got.BaseURL != "http://vllm.example.com:8000/v1" {
+		t.Errorf("接入的模型：%+v", got)
+	}
+	path := keys + "/" + itoa(key.ID)
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"baseUrl":""}`, "baseUrl", "address_required")
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"baseUrl":"","apiKey":"placeholder-0002"}`, "baseUrl", "address_required")
+	openAI := m.storedKey("openai", "", "")
+	m.refused(http.StatusBadRequest, http.MethodPut, keys+"/"+itoa(openAI), `{"provider":"openai-compatible"}`, "baseUrl", "address_required")
+}
+
+// 不可新建的厂商：不能加密钥、不能在它们的密钥下再加模型，也不能把别家的模型换过去；已接入的照常能改
 func TestProvider_NotCreatableVendor(t *testing.T) {
 	m := newAIModels(t)
-	bedrock := m.storedKey("bedrock", "ABSKexamplekey1234", "")
-	existing := m.storedModel("tokyo", bedrock)
+	stopped := m.storedKey(stoppedVendor, "placeholder-key-1234", "")
+	existing := m.storedModel("tokyo", stopped)
 	claude := m.storedModel("claude", m.storedKey("anthropic", "sk-abcd1234efgh5678", ""))
 
-	assertNotCreatable(t, m.call(http.MethodPost, "/api/v2/ai/keys", `{"provider":"bedrock","apiKey":"ABSKexamplekey1234"}`))
-	assertNotCreatable(t, m.call(http.MethodPost, "/api/v2/ai/providers", `{"name":"more","keyId":`+itoa(bedrock)+`,"model":"m2"}`))
-	assertNotCreatable(t, m.call(http.MethodPut, "/api/v2/ai/providers/"+itoa(claude), `{"keyId":`+itoa(bedrock)+`}`))
+	assertNotCreatable(t, m.call(http.MethodPost, "/api/v2/ai/keys", `{"provider":"`+stoppedVendor+`","apiKey":"placeholder-key-1234"}`))
+	assertNotCreatable(t, m.call(http.MethodPost, "/api/v2/ai/providers", `{"name":"more","keyId":`+itoa(stopped)+`,"model":"m2"}`))
+	assertNotCreatable(t, m.call(http.MethodPut, "/api/v2/ai/providers/"+itoa(claude), `{"keyId":`+itoa(stopped)+`}`))
+	// 规格的枚举里没有这一家，所以不经 must
+	rec := m.call(http.MethodPut, "/api/v2/ai/providers/"+itoa(existing), `{"keyId":`+itoa(stopped)+`,"model":"m2"}`)
 	var got ProviderResponse
-	m.must(http.StatusOK, http.MethodPut, "/api/v2/ai/providers/"+itoa(existing), `{"keyId":`+itoa(bedrock)+`,"model":"m2"}`, &got)
-	if got.Model != "m2" || got.Provider != "bedrock" {
-		t.Errorf("已接入的照常能改：%+v", got)
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK || got.Model != "m2" || got.Provider != stoppedVendor {
+		t.Errorf("已接入的照常能改：%d %s", rec.Code, rec.Body)
 	}
 }
 

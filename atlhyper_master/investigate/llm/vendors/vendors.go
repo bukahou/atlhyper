@@ -8,4 +8,5 @@ import (
 	_ "AtlHyper/atlhyper_master/investigate/llm/gemini"
 	_ "AtlHyper/atlhyper_master/investigate/llm/ollama"
 	_ "AtlHyper/atlhyper_master/investigate/llm/openai"
+	_ "AtlHyper/atlhyper_master/investigate/llm/openaicompat"
 )

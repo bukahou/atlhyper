@@ -12099,19 +12099,22 @@ export interface components {
              * @description 新建时默认选中的厂商：Claude 在 models 里时是 Claude，否则是 models 里的第一家
              * @enum {string}
              */
-            defaultProvider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            defaultProvider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
         };
         AIProviderModelInfo: {
             /** @enum {string} */
-            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
             /** @description 厂商的名字，不分语言；是不是自己部署的看 keyRequirement */
             name: string;
+            /** @description 预设的型号；空数组 = 没有预设，型号由人填 */
             models: string[];
             /**
              * @description 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥，这时只能用官方地址，自己填了 baseUrl 的回 400 FieldError，field 为 apiKey，problem 为 key_for_address）；selfHosted 可以不填（自部署的服务不要密钥）
              * @enum {string}
              */
             keyRequirement: "required" | "clusterIdentity" | "selfHosted";
+            /** @description 接口地址必须填（这家没有默认的地址）；没填的回 400 FieldError，field 为 baseUrl，problem 为 address_required */
+            baseUrlRequired: boolean;
             /** @description 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable） */
             creatable: boolean;
         };
@@ -12126,7 +12129,7 @@ export interface components {
             /** @description 备注名，可空 */
             name: string;
             /** @enum {string} */
-            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
             /** @description 接口地址；空串 = 这家的默认地址 */
             baseUrl: string;
             state: components["schemas"]["AIKeyState"];
@@ -12145,7 +12148,7 @@ export interface components {
         AIKeyCreateRequest: {
             name?: string;
             /** @enum {string} */
-            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
             apiKey?: string;
             baseUrl?: string;
         };
@@ -12153,7 +12156,7 @@ export interface components {
         AIKeyUpdateRequest: {
             name?: string;
             /** @enum {string} */
-            provider?: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            provider?: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
             apiKey?: string;
             /** @description 空串 = 换回这家的默认地址（也算换了去处） */
             baseUrl?: string;
@@ -12164,7 +12167,7 @@ export interface components {
             /** @description 用哪一把密钥（列表的 keys 里）；provider、baseUrl、apiKeyMasked、keyState 取自那一把 */
             keyId: number;
             /** @enum {string} */
-            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock" | "openai-compatible";
             model: string;
             baseUrl?: string;
             description: string;

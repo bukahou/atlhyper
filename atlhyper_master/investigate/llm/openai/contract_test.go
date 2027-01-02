@@ -25,6 +25,22 @@ func TestContract(t *testing.T) {
 	})
 }
 
+// 兼容 OpenAI 的服务用同一个适配层：不填密钥、地址写到 /v1 为止，跑同一组
+func TestContract_Compatible(t *testing.T) {
+	llmtest.RunContract(t, llmtest.Adapter{
+		NewClient: func(t *testing.T, upstream llmtest.Endpoint) llm.LLMClient {
+			client, err := openai.NewCompatibleClient(llm.Config{Provider: "openai-compatible", Model: "gpt-contract", BaseURL: upstream.BaseURL + "/v1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return client
+		},
+		Wire:             openAIWire{},
+		Path:             "/v1/chat/completions",
+		ToolCallIDOnWire: true,
+	})
+}
+
 // openAIWire Chat Completions 流式响应：SSE，每个 data 是一个 chat.completion.chunk，最后是 data: [DONE]。
 // 请求带 stream_options.include_usage，用量在 [DONE] 之前单独一个 choices 为空的分段里。
 type openAIWire struct{}

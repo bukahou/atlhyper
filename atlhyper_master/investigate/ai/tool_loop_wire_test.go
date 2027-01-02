@@ -15,7 +15,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
-	"google.golang.org/api/option"
 
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/llm"
@@ -44,7 +43,7 @@ func wireClients(t *testing.T, up *httptest.Server) map[string]llm.LLMClient {
 	add("anthropic", c1, err)
 	c2, err := openai.NewOpenAIClient(key, "openai-placeholder", up.URL)
 	add("openai", c2, err)
-	c3, err := gemini.NewGeminiClient(key, "gemini-placeholder", option.WithEndpoint(up.URL))
+	c3, err := gemini.NewGeminiClient(key, "gemini-placeholder", up.URL)
 	add("gemini", c3, err)
 	c4, err := ollama.NewClient(up.URL, "ollama-placeholder")
 	add("ollama", c4, err)

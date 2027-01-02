@@ -18,6 +18,9 @@ const ProblemKeyInUse = "key_in_use"
 // ProblemKeyForAddress 用集群身份的厂商没填密钥，却自己填了接口地址（llm.KeylessAddressAllowed）
 const ProblemKeyForAddress = "key_for_address"
 
+// ProblemAddressRequired 这家没有默认的地址，接口地址必须填（llm.AddressMissing）
+const ProblemAddressRequired = "address_required"
+
 // AIKeyChange 改一把密钥：nil = 不改；APIKey 为空 = 不换（换了厂商或接口地址的去处时必须换）
 type AIKeyChange struct {
 	Name     *string
