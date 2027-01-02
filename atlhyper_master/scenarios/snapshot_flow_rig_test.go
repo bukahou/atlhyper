@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -53,8 +52,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/model/agentproto"
 	"AtlHyper/model/command"
@@ -66,7 +65,6 @@ type flowRig struct {
 	t *testing.T
 	// language 通知用哪种语言写；nil = 默认
 	language template.LanguageSource
-	dbPath   string
 	script   map[string]flowInvestigation // 主体键 → 查多久、给什么改动
 
 	// incidents 引擎写事件用的库（可以让写入出错、变慢）
@@ -160,8 +158,9 @@ func newFlowRig(t *testing.T) *flowRig { return newProbedFlowRig(t, nil) }
 
 // newProbedFlowRig probed 不为 nil 时（检测情形）连自带的外部探测检测一起接上，并省掉编解码与反复读设置
 func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
-	r := &flowRig{t: t, probed: probed, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
-	r.flowMaster = &flowMaster{db: sqlitetest.OpenAt(t, r.dbPath)}
+	r := &flowRig{t: t, probed: probed, script: map[string]flowInvestigation{}, subjects: map[string]string{}}
+	r.flowMaster = &flowMaster{db: databasetest.Open(t)}
+	r.db.Conn.SetConnMaxLifetime(0) // 假时钟一晃几个小时：按用了多久换连接的话，一直在重连
 	r.must(setTestEncryptionKeys())
 	repo.Init(r.db, r.db.Engine.Dialect())
 	r.incidents = &gatedIncidentRepo{AIOpsIncidentRepository: r.db.AIOpsIncident}

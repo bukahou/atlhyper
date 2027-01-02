@@ -36,9 +36,27 @@ func TestSQLiteOnly_SkipsOnAnotherDatabase(t *testing.T) {
 			t.Errorf("%s：没有跳过", name)
 		}
 	}
+	SkipFsync(t, conn) // 这一样不跳过：别的数据库起的时候就设好了，什么都不做
+
 	// 对照：SQLite 的照做
 	HoldWriteLock(t, Open(t).Conn)()
 	if t.Skipped() {
 		t.Error("SQLite 的不该跳过")
+	}
+}
+
+func TestSkipFsync(t *testing.T) {
+	db := Open(t).Conn
+	SkipFsync(t, db)
+	for range fsyncFreeConns {
+		conn, err := db.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		var level int
+		if err := conn.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&level); err != nil || level != 0 {
+			t.Errorf("落盘的档位是 %d（%v），应是 0", level, err)
+		}
 	}
 }

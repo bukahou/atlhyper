@@ -2,7 +2,6 @@ package scenarios
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -14,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
 	"AtlHyper/model/probe"
@@ -65,7 +65,7 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 			sc.world(w)
 		}
 		p := &detectionPlay{flowRig: newProbedFlowRig(t, w.probedBy()), w: w}
-		skipFsync(t, p.db.Conn)
+		sqlitetest.SkipFsync(t, p.db.Conn)
 		p.planner.Stop() // 剧本里的调查不给改动，没有方案：它的定时任务停掉，省得空转
 		if w.twin == nil && !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) && !w.hasDataDisks() && len(w.redis) == 0 {
 			p.conditions.Stop() // 没有对外的域名与数据盘，自带条件没有东西可判
@@ -94,25 +94,6 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		out = p.outcome()
 	})
 	return out
-}
-
-// skipFsync 测试的库不等落盘：先开好几个连接、各自关掉同步写，之后都用它们
-func skipFsync(t *testing.T, pool *sql.DB) {
-	conns := make([]*sql.Conn, 4)
-	pool.SetMaxIdleConns(len(conns))
-	for i := range conns {
-		conn, err := pool.Conn(t.Context())
-		if err == nil {
-			_, err = conn.ExecContext(t.Context(), "PRAGMA synchronous = OFF")
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		conns[i] = conn
-	}
-	for _, conn := range conns {
-		_ = conn.Close()
-	}
 }
 
 // live / steady 按 10 秒、30 秒一份快照放这么久
