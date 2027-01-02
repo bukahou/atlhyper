@@ -78,6 +78,24 @@ func TestChatStream_BlockedAndThought(t *testing.T) {
 	}
 }
 
+// 用量照通用层的口径：输入已含缓存的那部分；思考的用量另有一项（回答的用量里不含它），按输出计费，算进输出并单列出来
+func TestChatStream_Usage(t *testing.T) {
+	for name, c := range map[string]struct {
+		usage string
+		want  llm.Usage
+	}{
+		"有思考": {`"promptTokenCount":100,"cachedContentTokenCount":40,"candidatesTokenCount":7,"thoughtsTokenCount":30,"totalTokenCount":137`,
+			llm.Usage{InputTokens: 100, OutputTokens: 37, CacheReadInputTokens: 40, ReasoningOutputTokens: 30}},
+		"没有思考": {`"promptTokenCount":100,"candidatesTokenCount":7,"totalTokenCount":107`, llm.Usage{InputTokens: 100, OutputTokens: 7}},
+	} {
+		body := `{"candidates":[{"content":{"parts":[{"text":"好"}]},"finishReason":"STOP"}],"usageMetadata":{` + c.usage + `}}`
+		got, _, err := ask(t, answer{body: "data: " + body + "\n\n"})
+		if err != nil || got.Usage == nil || *got.Usage != c.want {
+			t.Errorf("%s：%+v、%v，要 %+v", name, got.Usage, err, c.want)
+		}
+	}
+}
+
 // 失败按 HTTP 状态码分类，响应体里写没写代码都一样；读到一半断开的是断开，不说成解不开；报错里没有密钥，也没有解不开的那段回答
 func TestChatStream_Failures(t *testing.T) {
 	for name, c := range map[string]struct {

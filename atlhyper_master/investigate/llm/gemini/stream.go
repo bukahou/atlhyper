@@ -35,12 +35,14 @@ func (c *Client) readStream(ctx context.Context, stream iter.Seq2[*genai.Generat
 			return
 		}
 
-		// 记录 usage（每次响应可能包含 usage，取最后一个）。提示数已含缓存的部分；思考另有一项（ThoughtsTokenCount），这里没有计入
-		if resp.UsageMetadata != nil {
+		// 记录 usage（每次响应可能包含 usage，取最后一个）。提示数已含缓存的部分；
+		// 思考另有一项、不在回答的那一项里，按输出计费：算进输出，并单列
+		if u := resp.UsageMetadata; u != nil {
 			lastUsage = &llm.Usage{
-				InputTokens:          int(resp.UsageMetadata.PromptTokenCount),
-				OutputTokens:         int(resp.UsageMetadata.CandidatesTokenCount),
-				CacheReadInputTokens: int(resp.UsageMetadata.CachedContentTokenCount),
+				InputTokens:           int(u.PromptTokenCount),
+				OutputTokens:          int(u.CandidatesTokenCount + u.ThoughtsTokenCount),
+				CacheReadInputTokens:  int(u.CachedContentTokenCount),
+				ReasoningOutputTokens: int(u.ThoughtsTokenCount),
 			}
 		}
 
