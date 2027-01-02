@@ -92,7 +92,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 | 组件 | 技术 | 说明 |
 |------|------|------|
-| **Master** | Go 1.26 + net/http + SQLite | 给网页与 API；状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
+| **Master** | Go 1.26 + net/http + SQLite（或自己的 MySQL／TiDB） | 给网页与 API；状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
 | **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
 | **Agent** | 一个程序，里面编进了 node_exporter 与 OpenTelemetry Collector 的库 | 一台节点与上面的 Pod 的指标；打开之后还有容器日志；转交这台节点上的应用发的数据 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面，导成静态文件编进主控；图表与依赖图用 SVG 绘制 |
@@ -343,6 +343,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `station.rbac.readOnly` | `false` | `true` 时 Station 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
 | `station.rbac.readSecrets` | `true` | `false` 时不给读 Secret 的权限：网页上没有 Secret 列表，看不了里面的内容，也不记录哪个 Secret 改过 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
+| `master.database.type` | `sqlite` | `sqlite`：主控卷上的一个文件；`mysql`：自己的 MySQL 或 TiDB，见[下文](#把-atlhyper-自己的数据放在你的-mysql-或-tidb-里) |
+| `master.database.existingSecret` | - | 选 `mysql` 时：放着数据库连接地址的 Secret，键是 `MASTER_DB_DSN` |
 | `station.retention` | `168h` | 链路、日志、指标留多久。第一次安装时设好，之后再改不起作用。更久以前的见[下面](#能看多久) |
 | `station.clickhouse.persistence.size` | `20Gi` | 存链路、日志、指标的卷有多大。只能加大，见[升级](#升级) |
 | `station.clickhouse.holdInMemory` | `60s` | 新到的数据先在 ClickHouse 的内存里留多久再写到卷上，`10s` 到 `5m`；`0s` 当场就写。留着的时候照样查得到，正常重启不丢；ClickHouse 被强行结束、节点断电时，最多丢这么久的。当场就写会把同样的数据反复重写，很磨小容量的固态盘。外接的 ClickHouse 不用它 |
@@ -666,9 +668,64 @@ services:
 
 打开[盘的健康](#盘的健康)时，每台节点上另有一个特权容器，和 Agent 分开。Agent 只多读它写下的那一个文件。
 
+#### 把 AtlHyper 自己的数据放在你的 MySQL 或 TiDB 里
+
+账号、设置、事件、报告默认存在主控那块卷上的一个 SQLite 文件里，什么都不用准备，多数情况用它就够。你已经有一套在维护、在备份的 MySQL 或 TiDB 时，可以放进去。链路、日志、指标不在这里面，它们始终在 ClickHouse 里。
+
+在 MySQL 8.4 与 TiDB 8.5 上测过，别的版本没有测过。
+
+**1. 建库与账号。** 库由你建，表由 AtlHyper 建，所以这个账号要能在这个库里建表、改表、删表：
+
+```sql
+CREATE DATABASE atlhyper;
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY '<密码>';
+GRANT ALL ON atlhyper.* TO 'atlhyper'@'%';
+```
+
+用 TiDB 的，**在第一次启动 AtlHyper 之前**用管理员账号再执行一句：
+
+```sql
+SET GLOBAL tidb_enable_check_constraint = ON;
+```
+
+TiDB 默认不理会「这一列只能是这几种值」一类的约束：建表时写的会被丢掉，之后再打开也补不回来。不打开也能用，只是少一层核对，启动日志里会提醒。
+
+**2. 把连接地址放进一个 Secret**，和 AtlHyper 在同一个命名空间，键名是 `MASTER_DB_DSN`：
+
+```bash
+kubectl create namespace atlhyper
+kubectl -n atlhyper create secret generic atlhyper-database \
+  --from-literal='MASTER_DB_DSN=atlhyper:<密码>@tcp(<地址>:3306)/atlhyper'
+```
+
+TiDB 的端口通常是 4000。地址里有密码，不要写进 values 文件。
+
+**3. 安装时选它：**
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper \
+  --set clusterId=my-cluster \
+  --set master.database.type=mysql \
+  --set master.database.existingSecret=atlhyper-database
+```
+
+TiDB 也写 `mysql`。这时主控没有自己的卷，`master.persistence` 不起作用。
+
+装好之后：
+
+- **备份归你。** 用那个数据库自己的办法，如 `mysqldump`。AtlHyper 的 `backup`、`restore` 命令只管 SQLite，在这里会拒绝。除了库，还要留好 `MASTER_ENCRYPTION_KEY`：没有它，库里存着的凭证解不开。
+- **升级之前先备份。** 新版本启动时自动升级表结构，不会替你留一份，只在日志里提醒一句。
+- **时限。** 服务端 30 秒没有回话，这一句就算失败。网络慢的在地址后面自己写，如 `…/atlhyper?readTimeout=60s&writeTimeout=60s`。升级表结构不限时。
+- **改了 Secret**（如换密码）要重启主控才生效：`kubectl -n atlhyper rollout restart deployment/atlhyper-controller`。
+- **仍然只能跑一个主控。** 各集群最新的状态在它的内存里，换成 MySQL 也一样。
+- `reset-password` 照常能用。
+
+**从 SQLite 换过来**：不会搬数据。改了之后主控从空的库开始，账号、设置、事件都要重来。原来的卷不会删：把 `master.database.type` 改回 `sqlite`、清空 `existingSecret` 就又用回原来那一份。反过来也一样。
+
 #### 备份
 
-每次升级之前都做一次。
+每次升级之前都做一次。主库在[自己的 MySQL 或 TiDB](#把-atlhyper-自己的数据放在你的-mysql-或-tidb-里) 里的，这几条命令会拒绝：用那个数据库自己的办法备份。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -1007,7 +1064,7 @@ docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 
 Agent 没有自己的镜像：它是 Station 镜像里的另一个程序（`atlhyper-agent`），升级时换这一个镜像，两边一起换。Station 的 Collector 也在这个镜像里（`atlhyper-station collect`），单独一个容器：吃内存的是它，它出事时 Station 照样上报。它用官方 OpenTelemetry Collector 的库编成，建的表与官方的一样。
 
-Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
+同一时间只能运行一个 Master 副本，用自己的 MySQL 或 TiDB 时也一样：各集群最新的状态与指令队列在它的内存里。默认的库是单个 SQLite 文件，在 Master 镜像里是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
 Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以前的镜像用 root 运行，它们写过的卷归 root。在 Kubernetes 里给 Pod 的 `securityContext` 设 `fsGroup: 10001`。不理会 `fsGroup` 的存储（hostPath 等）和 docker 的绑定挂载，先停掉 Master，再到放数据的机器上 `chown -R 10001:10001 <目录>`。写不进库时 Master 不启动，报错里写明是哪个文件、归谁、怎么办。安装包自己会设 `fsGroup`。
 
@@ -1027,7 +1084,9 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
-| `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
+| `MASTER_DB_TYPE` | 否 | `sqlite` | `sqlite`，或 `mysql`（自己的 MySQL 或 TiDB） |
+| `MASTER_DB_DSN` | 选 `mysql` 时必填 | - | 数据库的连接地址，`user:password@tcp(host:3306)/name`。里面有密码，从 Secret 引用 |
+| `MASTER_DB_PATH` | 否 | `data/master.db` | 只用于 `sqlite`。SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接、在寄给成员的信里写明是哪一个 AtlHyper，以及算出[外部登录](#用外部账号登录)的重定向 URI 和 [MCP 入口](#连接-claudemcp)的地址，也写进接[外面的机器](#接外面的机器)的命令里 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造。不设时连续输错只锁账号、不锁来源地址，而且下面按地址算的请求限制由经同一个代理进来的所有人共用 |

@@ -92,7 +92,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 
 | コンポーネント | 技術 | 説明 |
 |----------------|------|------|
-| **Master** | Go 1.26 + net/http + SQLite | Web UI と API の提供、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
+| **Master** | Go 1.26 + net/http + SQLite（または自分の MySQL / TiDB） | Web UI と API の提供、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
 | **Agent** | 1 つのプログラム。node_exporter と OpenTelemetry Collector のライブラリを組み込んでいます | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも。同じノードのアプリケーションが送るデータも渡します |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。静的ファイルに書き出して Master に組み込みます。グラフと依存グラフは SVG で描画 |
@@ -344,6 +344,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `station.rbac.readOnly` | `false` | `true` にすると Station は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
 | `station.rbac.readSecrets` | `true` | `false` にすると Secret を読む権限を与えません。Web UI に Secret の一覧がなくなり、中身も見られず、Secret が変わったことも記録されません |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
+| `master.database.type` | `sqlite` | `sqlite`：Master のボリューム上のファイル。`mysql`：自分の MySQL または TiDB（[後述](#atlhyper-自身のデータを自分の-mysql-または-tidb-に置く)） |
+| `master.database.existingSecret` | - | `mysql` のとき：データベースの接続先をキー `MASTER_DB_DSN` に入れた Secret |
 | `station.retention` | `168h` | トレース・ログ・メトリクスの保持期間。最初のインストールのときに決めます。あとから変えても効きません。それより前の分は[下記](#どこまで遡れるか)を参照 |
 | `station.clickhouse.persistence.size` | `20Gi` | トレース・ログ・メトリクスを保存するボリュームのサイズ。大きくすることだけができます（[アップグレード](#アップグレード)を参照） |
 | `station.clickhouse.holdInMemory` | `60s` | 新しいデータをボリュームに書く前に ClickHouse のメモリに置いておく時間です。`10s` から `5m` まで、`0s` ならすぐに書きます。置いている間も検索でき、通常の再起動では失われません。ClickHouse が強制終了されたときやノードの電源が落ちたときは、最大でこの時間分が失われます。すぐに書くと同じデータを何度も書き直すため、小容量の SSD が早く消耗します。外部の ClickHouse では使いません |
@@ -667,9 +669,64 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 [ディスクの健康](#ディスクの健康)をオンにすると、ノードごとに特権コンテナがもう 1 つ動きます。Agent とは別で、Agent はそれが書いたファイル 1 つを読むだけです。
 
+#### AtlHyper 自身のデータを自分の MySQL または TiDB に置く
+
+ユーザー、設定、インシデント、レポートは、既定では Master のボリューム上の SQLite ファイルに保存されます。準備は何も要らず、多くの場合はこれで足ります。すでに運用しバックアップしている MySQL または TiDB がある場合は、そこに置くこともできます。トレース、ログ、メトリクスは対象外で、常に ClickHouse にあります。
+
+MySQL 8.4 と TiDB 8.5 で確認しています。ほかのバージョンは確認していません。
+
+**1. データベースとユーザーを作る。** データベースはあなたが作り、テーブルは AtlHyper が作ります。このユーザーには、そのデータベースでテーブルを作成、変更、削除する権限が必要です。
+
+```sql
+CREATE DATABASE atlhyper;
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY '<パスワード>';
+GRANT ALL ON atlhyper.* TO 'atlhyper'@'%';
+```
+
+TiDB では、**AtlHyper を初めて起動する前に**、管理者でもう 1 文を実行してください。
+
+```sql
+SET GLOBAL tidb_enable_check_constraint = ON;
+```
+
+TiDB は既定では「この列に入れられる値」を決める制約を無視します。テーブル作成時に書いた制約は捨てられ、後からこの設定を有効にしても戻りません。有効にしなくても動きますが、確認が 1 つ減り、起動ログにその旨が出ます。
+
+**2. 接続先を Secret に入れる。** AtlHyper と同じ名前空間に、キー `MASTER_DB_DSN` で作ります。
+
+```bash
+kubectl create namespace atlhyper
+kubectl -n atlhyper create secret generic atlhyper-database \
+  --from-literal='MASTER_DB_DSN=atlhyper:<パスワード>@tcp(<ホスト>:3306)/atlhyper'
+```
+
+TiDB のポートは通常 4000 です。接続先にはパスワードが含まれるので、values ファイルには書かないでください。
+
+**3. インストール時に選ぶ。**
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper \
+  --set clusterId=my-cluster \
+  --set master.database.type=mysql \
+  --set master.database.existingSecret=atlhyper-database
+```
+
+TiDB でも種類は `mysql` です。このとき Master は自分のボリュームを持たず、`master.persistence` は使われません。
+
+インストール後：
+
+- **バックアップはあなたの担当です。** `mysqldump` など、そのデータベースの方法を使ってください。AtlHyper の `backup` と `restore` は SQLite だけを扱い、ここでは拒否します。データベースのほかに `MASTER_ENCRYPTION_KEY` も保管してください。これがないと、データベースに保存された認証情報を復号できません。
+- **アップグレードの前にバックアップを。** 新しいバージョンは起動時にテーブルを自動で更新します。コピーは残さず、ログに 1 行出すだけです。
+- **時間の上限。** サーバーが 30 秒応答しないと、その文は失敗します。遅いネットワークでは接続先の末尾に自分で指定してください（例：`…/atlhyper?readTimeout=60s&writeTimeout=60s`）。テーブルの更新には上限がありません。
+- **Secret を変えたら**（パスワードの変更など）Master を再起動してください：`kubectl -n atlhyper rollout restart deployment/atlhyper-controller`。
+- **Master は引き続き 1 つだけです。** 各クラスタの最新の状態は Master のメモリにあり、MySQL でも同じです。
+- `reset-password` はこれまでどおり使えます。
+
+**SQLite から切り替える場合**：データは移されません。切り替えると Master は空のデータベースから始まり、ユーザー、設定、インシデントは最初からになります。元のボリュームは削除されません。`master.database.type` を `sqlite` に戻し、`existingSecret` を空にすれば、元のデータをまた使えます。逆方向も同じです。
+
 #### バックアップ
 
-アップグレードの前に毎回実行してください。
+アップグレードの前に毎回実行してください。[自分の MySQL または TiDB](#atlhyper-自身のデータを自分の-mysql-または-tidb-に置く) を使っている場合、これらのコマンドは拒否します。そのデータベースの方法でバックアップしてください。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -1008,7 +1065,7 @@ docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 
 Agent に専用のイメージはなく、Station のイメージに入っているもう 1 つのプログラム（`atlhyper-agent`）です。アップグレードでは、この 1 つのイメージで両方が入れ替わります。Station の Collector もこのイメージに入っていて（`atlhyper-station collect`）、専用のコンテナで動きます。メモリーを使うのは Collector で、止まっても Station は報告を続けます。公式の OpenTelemetry Collector のライブラリから作られ、作るテーブルは公式のものと同じです。
 
-Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
+同時に動かせる Master のレプリカは 1 つだけです。自分の MySQL または TiDB を使う場合も同じで、各クラスタの最新の状態とコマンドキューは Master のメモリにあります。既定のデータベースは 1 つの SQLite ファイルで、Master イメージでは `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 
 Master はユーザー 10001（グループ 10001）で動作し、このボリュームに書き込める必要があります。以前のイメージは root で動作していたため、そのとき書き込まれたボリュームは root の所有です。Kubernetes では Pod の `securityContext` に `fsGroup: 10001` を設定します。`fsGroup` を無視するストレージ（hostPath など）と Docker のバインドマウントでは、Master を止めてから、データのあるマシンで `chown -R 10001:10001 <ディレクトリ>` を実行します。データベースに書き込めない場合 Master は起動せず、どのファイルか、所有者は誰か、どうすればよいかをエラーに出します。Helm チャートは `fsGroup` を自分で設定します。
 
@@ -1028,7 +1085,9 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | いいえ | - | 暗号化の鍵をなくしたときだけ使い、普段は設定しません。[暗号化の鍵をなくしたとき](#暗号化の鍵をなくしたとき)を参照 |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Station が接続するポート |
-| `MASTER_DB_PATH` | いいえ | `data/master.db` | SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
+| `MASTER_DB_TYPE` | いいえ | `sqlite` | `sqlite`、または `mysql`（自分の MySQL または TiDB） |
+| `MASTER_DB_DSN` | `mysql` のとき必須 | - | データベースの接続先。`user:password@tcp(host:3306)/name`。パスワードを含むので Secret から参照します |
+| `MASTER_DB_PATH` | いいえ | `data/master.db` | `sqlite` のときだけ。SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
 | `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付ける、メンバーへのメールにどの AtlHyper かを書くほか、[外部アカウントでのログイン](#外部アカウントでのログイン)のリダイレクト URI、[MCP エンドポイント](#claude-の接続mcp)のアドレス、[クラスター外のマシン](#クラスター外のマシン)に表示するコマンドに使います |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | いいえ | - | 最も外側の入口（CDN など）が実際のクライアントアドレスを書くヘッダー名。空のときは TCP の接続元アドレスを使います。`X-Forwarded-For` はクライアントが偽装できるので使わないでください。設定しないと、間違いが続いたときのロックはアカウントだけになってアドレスにはかからず、下のアドレスごとのリクエスト制限は、同じプロキシを通る全員で共有されます |

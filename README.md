@@ -92,7 +92,7 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 
 | Component | Technology | Description |
 |-----------|------------|-------------|
-| **Master** | Go 1.26 + net/http + SQLite | Serves the web UI and the API; state, AIOps engine, AI, plans, notifications, MCP endpoint |
+| **Master** | Go 1.26 + net/http + SQLite (or your own MySQL / TiDB) | Serves the web UI and the API; state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
 | **Agent** | One program, with the libraries of node_exporter and the OpenTelemetry Collector in it | Metrics of one node and its Pods and, if turned on, container logs; passes on the telemetry of the applications on the node |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI, exported to static files that are built into the Master; charts and the dependency map are drawn in SVG |
@@ -344,6 +344,8 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.rbac.readOnly` | `false` | `true` lets the Station only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
 | `station.rbac.readSecrets` | `true` | `false` takes away the permission to read Secrets: the web UI then has no list of Secrets, cannot show what is in one, and does not record that one changed |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
+| `master.database.type` | `sqlite` | `sqlite`: a file on the volume of the Master. `mysql`: your own MySQL or TiDB, see [below](#keep-atlhypers-own-data-in-your-mysql-or-tidb) |
+| `master.database.existingSecret` | - | With `mysql`: the Secret that holds the address of the database under the key `MASTER_DB_DSN` |
 | `station.retention` | `168h` | How long traces, logs and metrics are kept. Set it at the first installation; later changes have no effect. For anything older, see [below](#how-far-back-you-can-look) |
 | `station.clickhouse.persistence.size` | `20Gi` | Size of the volume for traces, logs and metrics. It can only be increased, see [Upgrade](#upgrade) |
 | `station.clickhouse.holdInMemory` | `60s` | How long new data stays in the memory of ClickHouse before it is written to the volume, `10s` to `5m`; `0s` writes it at once. It can be queried all the time, and a normal restart loses nothing. When ClickHouse is killed or the node loses power, this much is lost. Writing at once rewrites the same data again and again, which wears out small SSDs. Not used with an external ClickHouse |
@@ -667,9 +669,64 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 With [disk health](#disk-health) turned on, every node also has one privileged container, separate from the Agent. The Agent only reads the one file it writes.
 
+#### Keep AtlHyper's own data in your MySQL or TiDB
+
+Users, settings, incidents and reports are kept in a SQLite file on the volume of the Master by default. Nothing has to be set up for it, and for most installations that is enough. If you already run and back up a MySQL or a TiDB, you can keep them there instead. Traces, logs and metrics are not part of this: they are always in ClickHouse.
+
+Tested with MySQL 8.4 and TiDB 8.5. Other versions have not been tested.
+
+**1. Create the database and a user.** You create the database, AtlHyper creates the tables, so the user must be allowed to create, change and drop tables in it:
+
+```sql
+CREATE DATABASE atlhyper;
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY '<password>';
+GRANT ALL ON atlhyper.* TO 'atlhyper'@'%';
+```
+
+On TiDB, run one more statement as an administrator **before AtlHyper starts for the first time**:
+
+```sql
+SET GLOBAL tidb_enable_check_constraint = ON;
+```
+
+By default TiDB ignores the constraints that say which values a column may hold: those written when the tables are created are dropped, and turning the setting on later does not bring them back. AtlHyper works without them, with one check less, and says so in its startup log.
+
+**2. Put the address into a Secret** in the namespace of AtlHyper, under the key `MASTER_DB_DSN`:
+
+```bash
+kubectl create namespace atlhyper
+kubectl -n atlhyper create secret generic atlhyper-database \
+  --from-literal='MASTER_DB_DSN=atlhyper:<password>@tcp(<host>:3306)/atlhyper'
+```
+
+The port of TiDB is usually 4000. The address contains the password: do not write it into a values file.
+
+**3. Choose it when installing:**
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper \
+  --set clusterId=my-cluster \
+  --set master.database.type=mysql \
+  --set master.database.existingSecret=atlhyper-database
+```
+
+For TiDB the type is `mysql` too. The Master then has no volume of its own, and `master.persistence` is not used.
+
+Afterwards:
+
+- **Backups are yours.** Use the tools of that database, such as `mysqldump`. The `backup` and `restore` commands of AtlHyper only handle SQLite and refuse here. Besides the database, keep `MASTER_ENCRYPTION_KEY`: without it the credentials stored in the database cannot be decrypted.
+- **Back up before every upgrade.** A new version upgrades the tables when it starts. It does not keep a copy, it only says so in the log.
+- **Time limits.** When the server does not answer for 30 seconds, the statement fails. On a slow network set your own at the end of the address, such as `…/atlhyper?readTimeout=60s&writeTimeout=60s`. Upgrading the tables has no limit.
+- **After changing the Secret**, for example a new password, restart the Master: `kubectl -n atlhyper rollout restart deployment/atlhyper-controller`.
+- **Still only one Master.** The latest state of the clusters is in its memory, also with MySQL.
+- `reset-password` works as before.
+
+**Changing from SQLite**: nothing is copied. After the change the Master starts with an empty database, and users, settings and incidents start over. The old volume is not deleted: set `master.database.type` back to `sqlite` and clear `existingSecret` to use it again. The same holds the other way round.
+
 #### Back up
 
-Do this before every upgrade.
+Do this before every upgrade. With [your own MySQL or TiDB](#keep-atlhypers-own-data-in-your-mysql-or-tidb) these commands refuse: back that database up with its own tools.
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -1008,7 +1065,7 @@ docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 
 The Agent has no image of its own: it is a second program in the Station image (`atlhyper-agent`), so an upgrade replaces both with one image. The Collector of the Station is in that image too (`atlhyper-station collect`), in a container of its own: it is the one that needs memory, and when it fails the Station goes on reporting. It is built from the libraries of the official OpenTelemetry Collector and writes the same tables.
 
-Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
+Only one Master replica can run at a time, also with your own MySQL or TiDB: the latest state of the clusters and the command queue are kept in its memory. With the default database the data is a single SQLite file, in the Master image `/app/data/master.db`: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 
 The Master runs as user 10001 (group 10001) and must be able to write to that volume; earlier images ran as root, so volumes filled by them belong to root. On Kubernetes set `fsGroup: 10001` in the Pod's `securityContext`. Storage that ignores `fsGroup` (hostPath and similar) and Docker bind mounts need `chown -R 10001:10001 <directory>` on the machine that holds the data, with the Master stopped. When the Master cannot write its database, it does not start, and the error names the file, its owner and what to do. The Helm chart sets `fsGroup` itself.
 
@@ -1028,7 +1085,9 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | No | - | Only for a lost encryption key; leave unset otherwise. See [Lost encryption key](#lost-encryption-key) |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
-| `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
+| `MASTER_DB_TYPE` | No | `sqlite` | `sqlite`, or `mysql` for your own MySQL or TiDB |
+| `MASTER_DB_DSN` | With `mysql` | - | Address of the database, `user:password@tcp(host:3306)/name`. It contains the password: take it from a Secret |
+| `MASTER_DB_PATH` | No | `data/master.db` | Only with `sqlite`. SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
 | `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, in mails to members, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) for the address of the [MCP endpoint](#connect-claude-mcp) and in the command for [machines outside the cluster](#machines-outside-the-cluster) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, wrong passwords lock only the account, not the address, and the per-address request limits below are shared by everybody who comes through the same proxy |
