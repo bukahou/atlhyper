@@ -9,8 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-// Dialect MySQL 方言。还差三张表的几个方法（成员名单与账号邮件要 RETURNING、报告要按原次序重建一段 JSON 数组），
-// 所以还不满足 database.Dialect，也还没有登记
+// Dialect MySQL 方言
 type Dialect struct {
 	portable.Dialect // 整张表的语句都通用的
 
@@ -22,6 +21,7 @@ type Dialect struct {
 	cluster        *clusterDialect
 	settings       *settingsDialect
 	aiMessage      *aiMessageDialect
+	aiReport       *aiReportDialect
 	slo            *sloDialect
 	aiRoleBudget   *aiRoleBudgetDialect
 
@@ -47,6 +47,7 @@ func NewDialect() *Dialect {
 		cluster:        &clusterDialect{},
 		settings:       &settingsDialect{},
 		aiMessage:      &aiMessageDialect{},
+		aiReport:       &aiReportDialect{},
 		slo:            &sloDialect{},
 		aiRoleBudget:   &aiRoleBudgetDialect{},
 
@@ -70,6 +71,7 @@ func (d *Dialect) Event() database.EventDialect                   { return d.eve
 func (d *Dialect) Cluster() database.ClusterDialect               { return d.cluster }
 func (d *Dialect) Settings() database.SettingsDialect             { return d.settings }
 func (d *Dialect) AIMessage() database.AIMessageDialect           { return d.aiMessage }
+func (d *Dialect) AIReport() database.AIReportDialect             { return d.aiReport }
 func (d *Dialect) SLO() database.SLODialect                       { return d.slo }
 func (d *Dialect) AIRoleBudget() database.AIRoleBudgetDialect     { return d.aiRoleBudget }
 
@@ -89,3 +91,5 @@ func (d *Dialect) Migrate(db *sql.DB) error { return migrate(db) }
 func (d *Dialect) SchemaVersion(db *sql.DB) (int64, error) {
 	return readSchemaVersion(context.Background(), db)
 }
+
+var _ database.Dialect = (*Dialect)(nil)

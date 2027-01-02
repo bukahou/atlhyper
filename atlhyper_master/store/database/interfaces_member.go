@@ -67,19 +67,19 @@ type MemberRepository interface {
 	SwitchToLocal(ctx context.Context, on Queryer, id int64) error
 }
 
-// MemberDialect 成员名单的 SQL 方言
+// MemberDialect 成员名单的 SQL 方言。收 on 的几个要把写到的那一行取回来：有的数据库一句就行（RETURNING），有的要分几句，所以在 on 上自己做完、给回结果
 type MemberDialect interface {
 	SelectByEmail(email string) (query string, args []any)
 	// SelectByID 人的账号；服务账号不算
 	SelectByID(id int64) (query string, args []any)
 	ScanMember(row interface{ Scan(...any) error }) (*User, error)
-	// Insert 返回新的编号；已经在名单里时一行都不写、不返回
-	Insert(m NewMember, now time.Time) (query string, args []any)
-	// ClaimExternal 返回占住的那一行的编号
-	ClaimExternal(email string, u *SocialUser, now time.Time) (query string, args []any)
+	// Insert 返回新的编号；已经在名单里时一行都不写、返回 0
+	Insert(ctx context.Context, on Queryer, m NewMember, now time.Time) (int64, error)
+	// ClaimExternal 返回占住的那一行的编号；没有还没注册的这一行返回 0
+	ClaimExternal(ctx context.Context, on Queryer, email string, u *SocialUser, now time.Time) (int64, error)
 	ClaimLocal(id int64, email string, now time.Time) (query string, args []any)
-	// TakeUnregistered 删掉还没注册的一行并返回它；AdoptRow 把 from 的邮箱、等级、谁加的写到 id 这个第三方账号上
-	TakeUnregistered(email string) (query string, args []any)
+	// TakeUnregistered 删掉还没注册的一行并返回它，没有返回 (nil, nil)；on 要是事务。AdoptRow 把 from 的邮箱、等级、谁加的写到 id 这个第三方账号上
+	TakeUnregistered(ctx context.Context, on Queryer, email string) (*User, error)
 	AdoptRow(id int64, from *User, open OpenUpstreams, now time.Time) (query string, args []any)
 	// ResetSignIn 不是人、是管理员时一行都不改
 	ResetSignIn(id int64, email string, now time.Time) (query string, args []any)

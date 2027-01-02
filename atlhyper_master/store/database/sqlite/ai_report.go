@@ -2,6 +2,7 @@
 package sqlite
 
 import (
+	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -62,6 +63,15 @@ const (
 		AND COALESCE(json_extract(CASE WHEN c.type = 'object' THEN c.value END, '$.resultSummary'), '') <> ''
 		AND json_type(CASE WHEN c.type = 'object' THEN c.value END, '$.withheld') IS NULL`
 )
+
+func (d *aiReportDialect) ClearStepContent(ctx context.Context, on database.Queryer, before time.Time) (int64, error) {
+	query, args := d.ClearStepContentBefore(before)
+	changed, err := on.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return changed.RowsAffected()
+}
 
 // ClearStepContentBefore 早于 before 的报告：调查步骤里内容档的结果摘要清空、加「已过保留期」的占位，其余原样（按原顺序重建数组）
 func (d *aiReportDialect) ClearStepContentBefore(before time.Time) (string, []any) {

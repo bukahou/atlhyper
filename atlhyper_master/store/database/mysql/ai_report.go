@@ -62,3 +62,5 @@ const selectAIReportColumns = `SELECT id, incident_id, cluster_id, role, ` + tri
 	incident_severity, incident_members,
 	provider_name, model, input_tokens, output_tokens, duration_ms,
 	evidence_at, outdated, created_at`
+
+var _ database.AIReportDialect = (*aiReportDialect)(nil)

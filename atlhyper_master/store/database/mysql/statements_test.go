@@ -10,9 +10,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// partly 还没写全、所以没接进 Dialect 的：写了的那几个照样准备；空的是一个都没写
-var partly = map[string]any{"AIReport": &aiReportDialect{}, "Member": nil, "AccountMail": nil}
-
 // argument 一个说得过去的参数：切片给两个，文字给一个字，时刻给现在
 func argument(t reflect.Type) reflect.Value {
 	switch t.Kind() {
@@ -52,20 +49,16 @@ type statement struct {
 	given       int
 }
 
-// writtenStatements 写了的每个方法给的语句
+// writtenStatements 每个方法给的语句；自己执行的那几个（成员名单、账号邮件、报告里收 database.Queryer 的）不在内，由仓库层的测试跑
 func writtenStatements() (out []statement) {
 	dialect := reflect.ValueOf(NewDialect())
 	tables := reflect.TypeFor[database.Dialect]()
 	for i := range tables.NumMethod() {
 		table := tables.Method(i)
-		written, unfinished := partly[table.Name]
-		if (unfinished && written == nil) || table.Type.NumIn() != 0 || table.Type.NumOut() != 1 {
+		if table.Type.NumIn() != 0 || table.Type.NumOut() != 1 {
 			continue
 		}
-		one := reflect.ValueOf(written)
-		if !unfinished {
-			one = dialect.MethodByName(table.Name).Call(nil)[0]
-		}
+		one := dialect.MethodByName(table.Name).Call(nil)[0]
 		for j := range table.Type.Out(0).NumMethod() {
 			name := table.Type.Out(0).Method(j).Name
 			method := one.MethodByName(name)

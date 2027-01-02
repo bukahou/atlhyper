@@ -18,8 +18,7 @@ func newAccountMailRepo(db *sql.DB, dialect database.AccountMailDialect) *accoun
 }
 
 func (r *accountMailRepo) Begin(ctx context.Context, kind string, at, since time.Time, limit int) (int64, error) {
-	query, args := r.dialect.Begin(kind, at, since, limit)
-	return returnedID(r.db.QueryRowContext(ctx, query, args...))
+	return r.dialect.Begin(ctx, r.db, kind, at, since, limit)
 }
 
 func (r *accountMailRepo) Finish(ctx context.Context, id int64, status, errorKind string) error {
