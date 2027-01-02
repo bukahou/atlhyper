@@ -18,9 +18,7 @@ func argument(t reflect.Type) reflect.Value {
 	switch t.Kind() {
 	case reflect.Pointer:
 		v := reflect.New(t.Elem())
-		if t.Elem().Kind() == reflect.Bool {
-			v.Elem().SetBool(true)
-		}
+		v.Elem().Set(argument(t.Elem()))
 		return v
 	case reflect.Slice:
 		v := reflect.MakeSlice(t, 2, 2)
@@ -30,6 +28,8 @@ func argument(t reflect.Type) reflect.Value {
 		return v
 	case reflect.String:
 		return reflect.ValueOf("x").Convert(t)
+	case reflect.Bool:
+		return reflect.ValueOf(true).Convert(t)
 	case reflect.Int, reflect.Int64:
 		return reflect.ValueOf(1).Convert(t)
 	case reflect.Struct:

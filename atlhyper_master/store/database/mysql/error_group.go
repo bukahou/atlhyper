@@ -69,7 +69,7 @@ func (d *errorGroupDialect) SelectEpisodeSummaries(clusterID string) (string, []
 	return `SELECT e.fingerprint, COUNT(*), MAX(e.started_at),
 			(SELECT x.incident_id FROM error_group_episodes x WHERE x.cluster_id = e.cluster_id AND x.fingerprint = e.fingerprint ORDER BY x.started_at DESC LIMIT 1),
 			(SELECT x.ended_at = '' FROM error_group_episodes x WHERE x.cluster_id = e.cluster_id AND x.fingerprint = e.fingerprint ORDER BY x.started_at DESC LIMIT 1)
-		FROM error_group_episodes e WHERE e.cluster_id = ? GROUP BY e.fingerprint`, []any{clusterID}
+		FROM error_group_episodes e WHERE e.cluster_id = ? GROUP BY e.cluster_id, e.fingerprint`, []any{clusterID}
 }
 
 var _ database.ErrorGroupDialect = (*errorGroupDialect)(nil)

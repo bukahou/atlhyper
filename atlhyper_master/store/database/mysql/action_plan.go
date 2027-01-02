@@ -15,8 +15,8 @@ func (d *actionPlanDialect) InsertUnlessOpen(p *database.ActionPlan, open []stri
 
 func (d *actionPlanDialect) InsertStep(s database.ActionPlanStep) (string, []any) {
 	return `INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet, detail)
-		VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM action_plan_steps WHERE plan_id = ?), ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{s.PlanID, s.PlanID, portable.UTCStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code, s.ConfirmedBy, s.UnmetJSON, s.DetailJSON}
+		SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ? FROM action_plan_steps WHERE plan_id = ?`,
+		[]any{s.PlanID, portable.UTCStamp(s.At), s.Status, s.Actor, s.CommandID, s.Code, s.ConfirmedBy, s.UnmetJSON, s.DetailJSON, s.PlanID}
 }
 
 func (d *actionPlanDialect) UpdateFromGuarded(p *database.ActionPlan, from string, guard database.ActionPlanGuard) (string, []any) {

@@ -27,7 +27,7 @@ func (d *machineDialect) InsertSilence(machineID, leadID string, startedAt time.
 
 func (d *machineDialect) TrimSilences(machineID string, keep int) (string, []any) {
 	return `DELETE FROM machine_silences WHERE machine_id = ? AND id NOT IN
-		(SELECT id FROM machine_silences WHERE machine_id = ? ORDER BY id DESC LIMIT ?)`, []any{machineID, machineID, keep}
+		(SELECT id FROM (SELECT id FROM machine_silences WHERE machine_id = ? ORDER BY id DESC LIMIT ?) kept)`, []any{machineID, machineID, keep}
 }
 
 var _ database.MachineDialect = (*machineDialect)(nil)

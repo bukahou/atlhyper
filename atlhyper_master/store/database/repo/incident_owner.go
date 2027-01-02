@@ -61,11 +61,11 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	if n, err = execAffected(ctx, tx, q, args...); err != nil {
 		return fmt.Errorf("改处理人: %w", err)
 	}
-	if n != 1 {
+	if n == 0 { // 按主键改，改到的只会是一行；换掉已有的处理人时 MySQL 报 2
 		if c.Owner == nil {
 			return database.ErrOwnerAbsent
 		}
-		return fmt.Errorf("改处理人影响了 %d 行", n)
+		return fmt.Errorf("改处理人没有改到任何一行")
 	}
 	q, args = r.insertTimeline(c.Timeline)
 	if n, err = execAffected(ctx, tx, q, args...); err != nil {

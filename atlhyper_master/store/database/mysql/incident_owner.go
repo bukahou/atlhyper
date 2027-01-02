@@ -15,10 +15,10 @@ func (d *incidentOwnerDialect) SelectOwnerships(ids []string) (string, []any) {
 	for i, id := range ids {
 		args[i] = id
 	}
-	return `SELECT ids.column1, COALESCE(v.version, 0), o.user_id, o.name, o.claimed_at, o.awaiting
-		FROM (VALUES ` + strings.TrimSuffix(strings.Repeat("(?),", len(ids)), ",") + `) AS ids
-		LEFT JOIN incident_owner_versions v ON v.incident_id = ids.column1
-		LEFT JOIN incident_owners o ON o.incident_id = ids.column1`, args
+	return `SELECT ids.id, COALESCE(v.version, 0), o.user_id, o.name, o.claimed_at, o.awaiting
+		FROM (SELECT ? AS id` + strings.Repeat(" UNION ALL SELECT ?", max(len(ids)-1, 0)) + `) AS ids
+		LEFT JOIN incident_owner_versions v ON v.incident_id = ids.id
+		LEFT JOIN incident_owners o ON o.incident_id = ids.id`, args
 }
 
 func (d *incidentOwnerDialect) Upsert(o *database.IncidentOwner) (string, []any) {
@@ -27,20 +27,22 @@ func (d *incidentOwnerDialect) Upsert(o *database.IncidentOwner) (string, []any)
 		[]any{o.IncidentID, o.UserID, o.Name, portable.UTCStamp(o.ClaimedAt), o.Awaiting}
 }
 
-// AdvanceVersion 一条语句里核对事件仍在进行、版本仍是 expected（没有那一行按 0），成立才写入 expected + 1：
-// 是写语句，作为事务的第一条先拿到写锁，之后的核对与写入不会被别的连接插进来
+// AdvanceVersion 一条语句里核对事件仍在进行、版本仍是 expected（没有那一行按 0），成立才写入 expected + 1，写成时影响恰好一行。
+// 有那一行的改它（改的时候锁着，后一个读到的是新版本、影响 0 行），没有的新写一行（同时两个都来写时后一个撞主键）
 func (d *incidentOwnerDialect) AdvanceVersion(incidentID string, expected int64) (string, []any) {
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(portable.OwnerActiveStates)), ",")
+	active := `EXISTS (SELECT 1 FROM aiops_incidents WHERE id = ? AND state IN (?` + strings.Repeat(",?", len(portable.OwnerActiveStates)-1) + `))`
 	args := []any{incidentID, expected + 1, incidentID}
-	for _, s := range portable.OwnerActiveStates {
-		args = append(args, s)
+	query := `INSERT INTO incident_owner_versions (incident_id, version) SELECT ?, ? FROM DUAL WHERE ` + active +
+		` AND NOT EXISTS (SELECT 1 FROM incident_owner_versions WHERE incident_id = ?)`
+	last := []any{incidentID}
+	if expected > 0 {
+		query = `UPDATE incident_owner_versions SET version = ? WHERE incident_id = ? AND version = ? AND ` + active
+		args, last = []any{expected + 1, incidentID, expected, incidentID}, nil
 	}
-	args = append(args, incidentID, expected)
-	return `INSERT INTO incident_owner_versions (incident_id, version)
-		SELECT ?, ?
-		WHERE EXISTS (SELECT 1 FROM aiops_incidents WHERE id = ? AND state IN (` + marks + `))
-			AND COALESCE((SELECT version FROM incident_owner_versions WHERE incident_id = ?), 0) = ?
-		ON DUPLICATE KEY UPDATE version = VALUES(version)`, args
+	for _, state := range portable.OwnerActiveStates {
+		args = append(args, state)
+	}
+	return query, append(args, last...)
 }
 
 var _ database.IncidentOwnerDialect = (*incidentOwnerDialect)(nil)
