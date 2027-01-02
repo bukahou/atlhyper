@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/llm"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	"github.com/aws/smithy-go/auth/bearer"
 )
@@ -42,7 +43,11 @@ func NewBedrockClient(cfg llm.Config, extra ...func(*bedrockruntime.Options)) (*
 		o.AuthSchemePreference = []string{"httpBearerAuth"}
 		o.HTTPClient = requestBodyCopier{next: o.HTTPClient}
 	})
-	api := bedrockruntime.New(bedrockruntime.Options{Region: cfg.Region}, optFns...)
+	opts := bedrockruntime.Options{Region: cfg.Region}
+	if cfg.BaseURL != "" {
+		opts.BaseEndpoint = aws.String(cfg.BaseURL) // 空 = 照区域取官方地址；只收 https（SDK 不肯经 http 发 Bearer）
+	}
+	api := bedrockruntime.New(opts, optFns...)
 	return &Client{api: api, model: cfg.Model}, nil
 }
 
