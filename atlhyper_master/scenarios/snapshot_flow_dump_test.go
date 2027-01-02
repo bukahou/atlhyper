@@ -29,6 +29,9 @@ var (
 	flowRowID    = regexp.MustCompile(`"id":\d+`)
 )
 
+// flowComputed action_plans 里只有 MySQL 有的一列，由别的列算出来：代替 SQLite 只管一部分行的唯一索引
+const flowComputed = "inflight"
+
 // table 一张表的各行（每行一个 JSON）；自增编号只当先后用，不写出来
 func (r *flowRig) table(name, orderBy string) []string {
 	r.t.Helper()
@@ -51,11 +54,11 @@ func (r *flowRig) table(name, orderBy string) []string {
 		r.must(rows.Scan(ptrs...))
 		row := map[string]any{}
 		for i, c := range cols {
-			if _, auto := vals[i].(int64); c == "id" && auto || vals[i] == nil || vals[i] == "" {
-				continue
-			}
-			if b, ok := vals[i].([]byte); ok {
+			if b, ok := vals[i].([]byte); ok { // MySQL 的文字读出来是字节
 				vals[i] = string(b)
+			}
+			if _, auto := vals[i].(int64); c == "id" && auto || vals[i] == nil || vals[i] == "" || c == flowComputed {
+				continue
 			}
 			row[c] = vals[i]
 		}
