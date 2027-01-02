@@ -210,16 +210,16 @@ func TestMembers_EmailChangedUpstream(t *testing.T) {
 
 // 该断的没断干净：不放他进来，也不说成已经退出（页面上是服务端出错，审计里写着是哪一样）；再来一次接着断
 func TestMembers_EmailChangedButSomethingRemains(t *testing.T) {
-	for what, c := range map[string]struct{ stuck, audited string }{
-		"登录没退出成": {"auth_sessions", "sessions_kept"},
-		"程序没断干净": {"idp_mcp_refresh_tokens", "programs_kept"},
+	for what, c := range map[string]struct{ stuck, when, audited string }{
+		"登录没退出成": {"auth_sessions", "NEW.revoked_at IS NOT NULL", "sessions_kept"},
+		"程序没断干净": {"idp_mcp_refresh_tokens", "NEW.access_expires_at = 0", "programs_kept"},
 	} {
 		t.Run(what, func(t *testing.T) {
 			r := newProgramRig(t)
 			here, id := r.social(aliceUpstream)
 			program := r.connect(here, programaccesstest.Web)
 			moved := changed(aliceUpstream, "alice@elsewhere.example")
-			lift := databasetest.RefuseWrites(t, r.db, "UPDATE", c.stuck, "")
+			lift := databasetest.RefuseWrites(t, r.db, "UPDATE", c.stuck, c.when)
 			r.wantRefused("第一次", r.newBrowser().signIn(moved, "/slo"), "internal")
 			if !r.auditHas(func(e *database.AuditLog) bool { return e.ErrorMessage == c.audited && !e.Success && e.UserID == id }) {
 				t.Errorf("审计里没写是哪一样没断：%+v", r.audits(1))
@@ -305,15 +305,13 @@ func TestMembers_ResetWhileSigningIn(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
 	id := r.member(aliceUpstream, 1)
-	r.exec(`CREATE TRIGGER reset_now AFTER INSERT ON auth_sessions FOR EACH ROW BEGIN
-		DELETE FROM user_identities WHERE user_id = NEW.user_id;
-		UPDATE users SET kind = 'local', registered_at = NULL, internal_id = NULL, upstream = NULL WHERE id = NEW.user_id;
-	END`)
+	lift := databasetest.AfterInsert(t, r.db, "auth_sessions", `DELETE FROM user_identities WHERE user_id = NEW.user_id;
+		UPDATE users SET kind = 'local', registered_at = NULL, internal_id = NULL, upstream = NULL WHERE id = NEW.user_id;`)
 	r.wantRefused("登录期间被清掉", r.newBrowser().signIn(aliceUpstream, "/slo"), "state")
 	if n := r.count(`SELECT COUNT(*) FROM auth_sessions WHERE revoked_at IS NULL`); n != 0 {
 		t.Errorf("留下了 %d 条能用的登录", n)
 	}
-	r.exec(`DROP TRIGGER reset_now`)
+	lift()
 	if _, me := r.me(r.newBrowser().signIn(aliceUpstream, "/slo")); me.User.ID != id {
 		t.Errorf("再登录一次就重新注册上了：%+v", me.User)
 	}

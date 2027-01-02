@@ -33,12 +33,14 @@ type Kind struct {
 	Open func(t testing.TB) *database.DB
 	// Empty 一个什么表都没有的库怎么连，测试结束时收掉。打开与关上由调用方做，关上再打开还是这一个库
 	Empty func(t testing.TB) database.Config
+	// refuseWrites 见 RefuseWrites
+	refuseWrites func(t testing.TB, db *database.DB, event, table, when string) (lift func())
 }
 
 // kinds 有测试用的库的那几种，键是 MASTER_DB_TYPE 的取值；加一种数据库，在这里加一行
 var kinds = map[string]Kind{
-	defaultKind: {Open: sqlitetest.Open, Empty: sqlitetest.Empty},
-	mysqlKind:   {Open: openMySQL, Empty: emptyMySQL},
+	defaultKind: {Open: sqlitetest.Open, Empty: sqlitetest.Empty, refuseWrites: refuseByTrigger},
+	mysqlKind:   {Open: openMySQL, Empty: emptyMySQL, refuseWrites: refuseByConstraint},
 }
 
 // emptyMySQL 点名要在 MySQL 上跑、却没给哪一台时算失败：跳过的话，整组没跑也是绿的

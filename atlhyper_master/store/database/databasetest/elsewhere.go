@@ -35,7 +35,7 @@ var registerElsewhere = sync.OnceFunc(func() {
 		panic(err)
 	}
 	database.RegisterEngine(ElsewhereKind, elsewhere{sqlite})
-	kinds[ElsewhereKind] = Kind{Open: openElsewhere, Empty: emptyElsewhere}
+	kinds[ElsewhereKind] = Kind{Open: openElsewhere, Empty: emptyElsewhere, refuseWrites: refuseByTrigger}
 })
 
 // RegisterElsewhere 在这个测试进程里登记它；可以调多次
