@@ -650,15 +650,23 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: atlhyper-0.1.0
 spec:
+  # K8s 会自己补上的默认值都写出来（两处 group 与 kind、matches、weight）：不写的话集群里的总比清单多几项，Argo CD 一直显示没有同步
   parentRefs:
-    - name: public
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public
       namespace: gateways
   hostnames:
     - atlhyper.example.com
   rules:
-    - backendRefs:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
         - name: atlhyper-controller
           port: 8080
+          group: ""
+          kind: Service
+          weight: 1
 ---
 # full 里有、这里没有：ServiceAccount/atlhyper-agent
 ---

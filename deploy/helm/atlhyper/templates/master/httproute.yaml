@@ -10,12 +10,23 @@ metadata:
   annotations: {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  parentRefs: {{- toYaml .Values.gateway.parentRefs | nindent 4 }}
+  # K8s 会自己补上的默认值都写出来（两处 group 与 kind、matches、weight）：不写的话集群里的总比清单多几项，Argo CD 一直显示没有同步
+  parentRefs:
+    {{- range .Values.gateway.parentRefs }}
+    {{- $parent := dict "group" "gateway.networking.k8s.io" "kind" "Gateway" }}
+    {{- range $key, $value := . }}{{ $_ := set $parent $key $value }}{{ end }}
+    - {{ toYaml $parent | nindent 6 | trim }}
+    {{- end }}
   {{- with .Values.gateway.hostnames }}
   hostnames: {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    - backendRefs:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
         - name: {{ include "atlhyper.fullname" . }}-controller
           port: 8080
+          group: ""
+          kind: Service
+          weight: 1
 {{- end }}
