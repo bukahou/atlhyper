@@ -34,7 +34,7 @@ func TestSignalOf(t *testing.T) {
 	}
 }
 
-// 警告日志自己一条证据，不和没登记的指标并在一起；结论里的先后照旧只看分数，不因为单列了就往前挪
+// 警告日志自己一条证据，不和没登记的指标并在一起；证据的先后照旧只看分数，不因为单列了就往前挪
 func TestBuildEvidence_LogWarningsOnTheirOwn(t *testing.T) {
 	record := func(metric string, score float64) *database.AIOpsIncidentSignal {
 		return &database.AIOpsIncidentSignal{EntityKey: "_cluster/logs/global", Metric: metric, MaxScore: score, Hits: 1, FirstSeen: viewT0, LastSeen: viewT0}
@@ -166,6 +166,36 @@ func TestBuildHeadline(t *testing.T) {
 	got := BuildHeadline(evidence, 3)
 	if got == nil || got.Signal != aiops.SignalContainerCrash || got.Reason != "CrashLoopBackOff" || got.AffectedMembers != 3 || got.TotalMembers != 3 {
 		t.Errorf("结论不对: %+v", got)
+	}
+}
+
+// 警告日志的分数比报错、错误日志还高时，结论先说报错或错误日志（取分数高的那一种）：警告不是出错。
+// 没有这两种时照旧只看分数，别的信号的先后不变
+func TestBuildHeadline_WarningsBehindErrors(t *testing.T) {
+	record := func(metric string, score float64) *database.AIOpsIncidentSignal {
+		return &database.AIOpsIncidentSignal{EntityKey: "_cluster/logs/global", Metric: metric, MaxScore: score, Hits: 1, FirstSeen: viewT0, LastSeen: viewT0}
+	}
+	for name, c := range map[string]struct {
+		records []*database.AIOpsIncidentSignal
+		want    string
+	}{
+		"警告日志分数比错误日志高": {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9), record("log_error_count", 0.5)}, aiops.SignalLogErrors},
+		"警告日志分数比链路报错高": {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9), record("apm_error_rate", 0.5)}, aiops.SignalAPMErrors},
+		"两种都有取分数高的":    {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9), record("apm_error_rate", 0.5), record("log_error_count", 0.7)}, aiops.SignalLogErrors},
+		"只有警告日志与变慢":    {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9), record("avg_latency", 0.5)}, aiops.SignalLogWarnings},
+		"只有警告日志与没登记的":  {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9), record("something_new", 0.5)}, aiops.SignalLogWarnings},
+		"只有警告日志":       {[]*database.AIOpsIncidentSignal{record("log_warn_count", 0.9)}, aiops.SignalLogWarnings},
+	} {
+		evidence := BuildEvidence(c.records)
+		if evidence[0].Signal != aiops.SignalLogWarnings {
+			t.Fatalf("%s：证据的先后只看分数，第一条要是警告日志，现在是 %s", name, evidence[0].Signal)
+		}
+		chosen := slices.IndexFunc(evidence, func(e aiops.IncidentEvidence) bool { return e.Signal == c.want })
+		h := BuildHeadline(evidence, 1)
+		if h.Signal != c.want || h.Reason != evidence[chosen].Reason || h.AffectedMembers != evidence[chosen].AffectedMembers {
+			t.Errorf("%s：结论写的是 %s（%q，%d 个），要 %s（%q，%d 个）", name, h.Signal, h.Reason, h.AffectedMembers,
+				c.want, evidence[chosen].Reason, evidence[chosen].AffectedMembers)
+		}
 	}
 }
 
