@@ -15,7 +15,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
+	"AtlHyper/atlhyper_master/store/database/schemaguard"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/recurjournal/schema"
 	"AtlHyper/common/logger"

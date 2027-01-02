@@ -5,17 +5,16 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
+	"AtlHyper/atlhyper_master/store/database/databasetest"
+	"AtlHyper/atlhyper_master/store/database/schemaguard"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
-	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/store/recurjournal"
 )
 
 // 从文件名算出的最新版本 = 真跑完全部迁移之后库里记的版本
 func TestCodeSchemaVersion_MatchesMigratedDatabase(t *testing.T) {
-	db := sqlitetest.Open(t)
-	if want, err := sqlite.CodeSchemaVersion(); err != nil || db.SchemaVersion != want {
+	db := databasetest.Open(t)
+	if want, err := db.Engine.CodeSchemaVersion(); err != nil || db.SchemaVersion != want {
 		t.Errorf("主库迁移后是 %d，从文件名算出 %d（err=%v）", db.SchemaVersion, want, err)
 	}
 

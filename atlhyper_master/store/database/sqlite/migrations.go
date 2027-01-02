@@ -10,8 +10,8 @@ import (
 	"path"
 	"slices"
 
+	"AtlHyper/atlhyper_master/store/database/schemaguard"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schema"
-	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
 	"AtlHyper/common/logger"
 	"github.com/pressly/goose/v3"
 )
