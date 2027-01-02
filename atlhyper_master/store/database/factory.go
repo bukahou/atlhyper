@@ -19,6 +19,8 @@ type Config struct {
 	Path string // 库文件的路径（Engine.KeptInLocalFile 的才看它）
 	// DSN 连接地址（别的那几种才看它）。里面带着密码，⛔ 不写进日志、报错、接口
 	DSN string
+	// ForMigration 这一次打开是为了升级表结构：改大表可能很久，不设读写的时限（本机一个文件的不看它）
+	ForMigration bool
 	// BeforeMigrate 库打开了、写得进，执行迁移之前调一次；返回错误就不迁移、打开失败。nil = 不做什么
 	BeforeMigrate func() error
 }
@@ -104,7 +106,7 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 		conn.Close()
 		return nil, err
 	}
-	if err := dialect.Migrate(conn); err != nil {
+	if err := migrateSchema(engine, conn, cfg); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
@@ -122,6 +124,20 @@ func NewDatabase(cfg Config) (_ *DB, err error) {
 		log.Info("已连接数据库", "type", cfg.Type, "database", engine.DatabaseName(cfg), "schemaVersion", version)
 	}
 	return &DB{Conn: conn, Engine: engine, Path: path, SchemaVersion: version}, nil
+}
+
+// migrateSchema 升级表结构。不是本机一个文件的另开一组不设时限的连接来做，做完关掉：改大表可能比平常那一组等得了的久
+func migrateSchema(engine Engine, conn *sql.DB, cfg Config) error {
+	if !engine.KeptInLocalFile() {
+		cfg.ForMigration = true
+		unhurried, err := Connect(engine, cfg)
+		if err != nil {
+			return err
+		}
+		defer unhurried.Close()
+		conn = unhurried
+	}
+	return engine.Dialect().Migrate(conn)
 }
 
 // warnNotBackedUp 已有的库这次要升级表结构、又不由本程序备份的，升级之前留一条提醒

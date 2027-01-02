@@ -17,7 +17,7 @@ func TestConnectConfig_BadAddressIsNotQuoted(t *testing.T) {
 		"alice:" + testPassword + "@tcp(db.example.com:3306)/atlhyper?collation=utf8mb4_bin&clientFoundRows=" + testPassword,
 		"alice:" + testPassword + "@tcp(db.example.com:3306)/atlhyper?parseTime=" + testPassword,
 	} {
-		_, err := connectConfig(dsn)
+		_, err := connectConfig(database.Config{DSN: dsn})
 		if err == nil || !strings.Contains(err.Error(), "MASTER_DB_DSN") || strings.Contains(err.Error(), testPassword) || strings.Contains(err.Error(), "alice") {
 			t.Errorf("报错是 %v", err)
 		}
@@ -25,14 +25,14 @@ func TestConnectConfig_BadAddressIsNotQuoted(t *testing.T) {
 			t.Errorf("库名里带着密码：%s", name)
 		}
 	}
-	if _, err := connectConfig("alice:" + testPassword + "@tcp(db.example.com:3306)/"); err == nil || !strings.Contains(err.Error(), "没有写库名") {
+	if _, err := connectConfig(database.Config{DSN: "alice:" + testPassword + "@tcp(db.example.com:3306)/"}); err == nil || !strings.Contains(err.Error(), "没有写库名") {
 		t.Errorf("没写库名：%v", err)
 	}
 }
 
 // 地址里写了别的，也照主控要的
 func TestConnectConfig_OurSettingsWin(t *testing.T) {
-	cfg, err := connectConfig("alice:" + testPassword + "@tcp(db.example.com:3306)/atlhyper?clientFoundRows=false&multiStatements=true&loc=Asia%2FTokyo&collation=utf8mb4_general_ci&sql_mode=%27%27&tls=skip-verify")
+	cfg, err := connectConfig(database.Config{DSN: "alice:" + testPassword + "@tcp(db.example.com:3306)/atlhyper?clientFoundRows=false&multiStatements=true&loc=Asia%2FTokyo&collation=utf8mb4_general_ci&sql_mode=%27%27&tls=skip-verify"})
 	if err != nil {
 		t.Fatal(err)
 	}
