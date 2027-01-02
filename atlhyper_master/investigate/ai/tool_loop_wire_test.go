@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/llm/anthropic"
 	"AtlHyper/atlhyper_master/investigate/llm/bedrock"
 	"AtlHyper/atlhyper_master/investigate/llm/gemini"
+	"AtlHyper/atlhyper_master/investigate/llm/llmtest"
 	"AtlHyper/atlhyper_master/investigate/llm/ollama"
 	"AtlHyper/atlhyper_master/investigate/llm/openai"
 )
@@ -54,7 +55,7 @@ func bedrockWireClient(t *testing.T, up *httptest.Server) llm.LLMClient {
 	t.Helper()
 	c, err := bedrock.NewBedrockClient(llm.Config{APIKey: "test-key-placeholder", Model: "bedrock-placeholder", Region: "us-east-1"}, func(o *bedrockruntime.Options) {
 		o.BaseEndpoint = aws.String(up.URL)
-		o.HTTPClient = up.Client()
+		o.HTTPClient = llmtest.LocalClient(up)
 		o.RetryMaxAttempts = 1
 	})
 	if err != nil {
