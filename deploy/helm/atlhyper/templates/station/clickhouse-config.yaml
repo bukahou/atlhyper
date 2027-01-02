@@ -66,6 +66,12 @@ data:
         </default>
       </profiles>
     </clickhouse>
+  {{- with .Values.station.clickhouse.extraServerConfig }}
+  extra-server.xml: | {{- . | trim | nindent 4 }}
+  {{- end }}
+  {{- with .Values.station.clickhouse.extraUsersConfig }}
+  extra-users.xml: | {{- . | trim | nindent 4 }}
+  {{- end }}
   before-stop.sh: |
     {{- .Files.Get "files/clickhouse-before-stop.sh" | nindent 4 }}
 {{- end }}
