@@ -16,11 +16,12 @@ type memberRepo struct {
 	dialect    database.MemberDialect
 	identities database.SocialAccountDialect
 	sessions   database.AuthSessionDialect
+	turns      database.WriteTurnDialect
 	open       database.OpenUpstreams
 }
 
 func newMemberRepo(db *sql.DB, dialect database.Dialect, open database.OpenUpstreams) *memberRepo {
-	return &memberRepo{db: db, dialect: dialect.Member(), identities: dialect.SocialAccount(), sessions: dialect.AuthSession(), open: open}
+	return &memberRepo{db: db, dialect: dialect.Member(), identities: dialect.SocialAccount(), sessions: dialect.AuthSession(), turns: dialect.WriteTurn(), open: open}
 }
 
 func (r *memberRepo) InTx(ctx context.Context, do func(on database.Queryer) error) error {
@@ -81,6 +82,9 @@ func (r *memberRepo) ClaimLocal(ctx context.Context, on database.Queryer, id int
 }
 
 func (r *memberRepo) Absorb(ctx context.Context, on database.Queryer, id int64, email string) (*database.User, error) {
+	if err := takeTurn(ctx, on, r.turns, turnAdmins); err != nil { // 搬过去的角色比他现在的低时，要看另外还有没有管理员
+		return nil, err
+	}
 	taken, err := r.dialect.TakeUnregistered(ctx, on, email)
 	if err != nil || taken == nil {
 		return nil, err

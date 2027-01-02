@@ -23,7 +23,7 @@ func newActionPlanRepo(db *sql.DB, dialect database.ActionPlanDialect, commands 
 }
 
 func (r *actionPlanRepo) Create(ctx context.Context, p *database.ActionPlan, first database.ActionPlanStep) error {
-	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+	return oneAtATime(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) error {
 		q, args := r.dialect.Insert(p)
 		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 			return fmt.Errorf("写方案 %s: %w", p.ID, err)
@@ -38,7 +38,7 @@ func (r *actionPlanRepo) Create(ctx context.Context, p *database.ActionPlan, fir
 }
 
 func (r *actionPlanRepo) CreateUnlessOpen(ctx context.Context, p *database.ActionPlan, first database.ActionPlanStep, open []string) (string, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (string, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (string, bool, error) {
 		q, args := r.dialect.InsertUnlessOpen(p, open)
 		res, err := tx.ExecContext(ctx, q, args...)
 		if err != nil {
@@ -103,7 +103,7 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 }
 
 func (r *actionPlanRepo) Conclude(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (bool, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (bool, bool, error) {
 		q, args := r.dialect.UpdateFrom(p, from)
 		ok, err := r.transitionIn(ctx, tx, p, step, rule, q, args)
 		return ok, ok, err
@@ -146,7 +146,7 @@ func (r *actionPlanRepo) transitionIn(ctx context.Context, tx *sql.Tx, p *databa
 }
 
 func (r *actionPlanRepo) TransitionGuarded(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (bool, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (bool, bool, error) {
 		q, args := r.dialect.UpdateFromGuarded(p, from, guard)
 		ok, err := r.transitionIn(ctx, tx, p, step, nil, q, args)
 		if ok || err != nil {
@@ -202,7 +202,7 @@ func (r *actionPlanRepo) whyNotWritten(ctx context.Context, tx *sql.Tx, p *datab
 }
 
 func (r *actionPlanRepo) Verify(ctx context.Context, p *database.ActionPlan, step database.ActionPlanStep, timeline *database.AIOpsIncidentTimeline) (bool, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (bool, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (bool, bool, error) {
 		q, args := r.dialect.ClearNeedsVerification(p)
 		cleared, err := execChanged(ctx, tx, q, args...)
 		if err != nil || !cleared {
@@ -221,7 +221,7 @@ func (r *actionPlanRepo) Verify(ctx context.Context, p *database.ActionPlan, ste
 }
 
 func (r *actionPlanRepo) Withdraw(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep, cmdID, reason string) (database.PlanWithdrawal, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (database.PlanWithdrawal, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (database.PlanWithdrawal, bool, error) {
 		// 先写指令那一行：与 Agent 取走（Claim）竞争它，只有一个会成
 		q, args := r.commands.Revoke(cmdID, reason, step.At)
 		revoked, err := execChanged(ctx, tx, q, args...)
@@ -273,7 +273,7 @@ func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey s
 }
 
 func (r *actionPlanRepo) DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error) {
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (int64, bool, error) {
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (int64, bool, error) {
 		steps, plans, args := r.dialect.DeleteDetachedBefore(before, keep)
 		if _, err := tx.ExecContext(ctx, steps, args...); err != nil {
 			return 0, false, fmt.Errorf("删方案的步骤: %w", err)

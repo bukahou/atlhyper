@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -34,7 +35,7 @@ var registerElsewhere = sync.OnceFunc(func() {
 		panic(err)
 	}
 	database.RegisterEngine(ElsewhereKind, elsewhere{sqlite})
-	kinds[ElsewhereKind] = Kind{Open: openElsewhere, Empty: emptyElsewhere}
+	kinds[ElsewhereKind] = Kind{Open: openElsewhere, Empty: emptyElsewhere, refuseWrites: refuseByTrigger}
 })
 
 // RegisterElsewhere 在这个测试进程里登记它；可以调多次
@@ -58,7 +59,15 @@ func openElsewhere(t testing.TB) *database.DB {
 type elsewhere struct{ database.Engine }
 
 // ElsewhereJournal 它的复发日志，就在主库里：没有自己的文件，什么都不记
-type ElsewhereJournal struct{ database.RecurrenceJournal }
+type ElsewhereJournal struct{}
+
+func (ElsewhereJournal) RecordPending(context.Context, database.PendingRecurrence) error { return nil }
+
+func (ElsewhereJournal) ClearPending(context.Context, string, time.Time) error { return nil }
+
+func (ElsewhereJournal) ListPending(context.Context) ([]database.PendingRecurrence, error) {
+	return nil, nil
+}
 
 func (ElsewhereJournal) Close() error { return nil }
 

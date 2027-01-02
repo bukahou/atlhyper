@@ -71,10 +71,10 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		light  = "${{ !inputs.seeds && !inputs.real && github.event_name != 'pull_request' && inputs.full != true }}"
 		// 真的环境里跑的：全部都跑时跑，也能单独选
 		store    = "${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		mysql    = "${{ !inputs.seeds && (inputs.real == 'mysql' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
+		mysql    = "${{ !inputs.seeds && (inputs.real == 'mysql' || inputs.real == 'tidb' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
 		mac      = "${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
 		install  = "${{ !inputs.seeds && (inputs.real == 'mac' || inputs.real == 'mac-install' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
+		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'tidb' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
 	)
 	release, _, _ := readGate(t, "release.yml")
 	if test := release["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
@@ -102,7 +102,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"heavy":          {full, []string{"go run ./tools/checkplan heavy "}},
 		"browser":        {full, []string{"npx playwright test "}},
 		"store":          {store, []string{"go test -tags realstore -count=1 "}},
-		"mysql":          {mysql, []string{"tools/realmysql/up.sh docker.io/library/mysql:8.4.", "go test -count=1 "}},
+		"mysql":          {mysql, []string{"tools/realmysql/up.sh docker.io/library/mysql:8.4.", "tools/realmysql/up-tidb.sh docker.io/pingcap/tidb:v8.5.", "go test -count=1 "}},
 		"cluster-images": {clusters, []string{`tools/agentrelease/build-linux.sh "$arch" ci `, "tools/realcluster/newer-agents.sh "}},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
 		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},

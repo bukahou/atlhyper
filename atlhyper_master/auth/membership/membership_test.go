@@ -357,8 +357,7 @@ func TestAdd(t *testing.T) {
 	if u == nil || u.Role != 1 || u.RegisteredAt != nil || u.AddedBy != "ops" || u.AddedByID != 7 || u.CanSignIn() {
 		t.Errorf("%+v", u)
 	}
-	r.exec(`CREATE TABLE stuck_on (email VARCHAR(320), CHECK (email <> 'dana@example.com'))`)
-	r.exec(`CREATE TRIGGER stuck BEFORE INSERT ON users FOR EACH ROW BEGIN INSERT INTO stuck_on (email) VALUES (NEW.email); END`)
+	databasetest.RefuseWrites(t, r.db, "INSERT", "users", "NEW.email = 'dana@example.com'")
 	if _, err := add(database.NewMember{Email: "carol@example.com", Role: 1}, database.NewMember{Email: "dana@example.com", Role: 1}); err == nil {
 		t.Error("有一个写不进去，应当报错")
 	}

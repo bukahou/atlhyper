@@ -28,7 +28,7 @@ func (d *incidentOwnerDialect) Upsert(o *database.IncidentOwner) (string, []any)
 }
 
 // AdvanceVersion 一条语句里核对事件仍在进行、版本仍是 expected（没有那一行按 0），成立才写入 expected + 1，写成时影响恰好一行。
-// 有那一行的改它（改的时候锁着，后一个读到的是新版本、影响 0 行），没有的新写一行（同时两个都来写时后一个撞主键）
+// 有那一行的改它（改的时候锁着，后一个读到的是新版本、影响 0 行），没有的新写一行
 func (d *incidentOwnerDialect) AdvanceVersion(incidentID string, expected int64) (string, []any) {
 	active := `EXISTS (SELECT 1 FROM aiops_incidents WHERE id = ? AND state IN (?` + strings.Repeat(",?", len(portable.OwnerActiveStates)-1) + `))`
 	args := []any{incidentID, expected + 1, incidentID}

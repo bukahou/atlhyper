@@ -17,8 +17,9 @@ func TestMigrate_CommandClaim(t *testing.T) {
 	commands := NewDialect().Command()
 	insert := func(conn *sql.DB, id, status string) {
 		t.Helper()
-		q, args := commands.Insert(&database.CommandHistory{CommandID: id, ClusterID: "c1", Action: command.ActionRestart, Status: status, CreatedAt: time.Now()})
-		if _, err := conn.Exec(q, args...); err != nil {
+		// 第 87 版就有的那几列：现在的写法会写后来才加的列
+		if _, err := conn.Exec(`INSERT INTO command_history (command_id, cluster_id, action, status, created_at) VALUES (?, 'c1', ?, ?, ?)`,
+			id, command.ActionRestart, status, database.Stamp(time.Now())); err != nil {
 			t.Fatal(err)
 		}
 	}

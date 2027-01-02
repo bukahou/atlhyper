@@ -40,8 +40,9 @@ func (r *commandRepo) RecordResult(ctx context.Context, rec database.ResultRecor
 	}
 	row.DurationMs = rec.At.Sub(row.CreatedAt).Milliseconds()
 
-	return inTransactionWith(ctx, r.db, func(tx *sql.Tx) (database.ResultOutcome, bool, error) {
-		// 事务的第一条是写：先拿到写锁再读（见 authSessionRepo.UseRefreshToken），与方案写结论的事务排出先后
+	// 与方案写结论排出先后：各写各的那一行再去读对方的，两个同时做会都没看到
+	return oneAtATimeWith(ctx, r.db, r.receipts.turns, turnActionPlans, func(tx *sql.Tx) (database.ResultOutcome, bool, error) {
+		// 第一条是写：先拿到写锁再读（见 authSessionRepo.UseRefreshToken）
 		q, args := r.dialect.UpdateFrom(row, awaitingResult)
 		stored, err := execChanged(ctx, tx, q, args...)
 		if err != nil {

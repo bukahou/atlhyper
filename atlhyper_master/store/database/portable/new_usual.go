@@ -15,7 +15,7 @@ func (Dialect) NewUsual() database.NewUsualDialect { return &newUsualDialect{} }
 const newUsualCols = `cluster_id, service_key, entity_key, metric, incident_id, numbers, accepted_ms_p99, accepted_by, accepted_at, ended_at, end_reason, ended_by`
 
 func (d *newUsualDialect) Insert(n *database.NewUsual) (string, []any) {
-	return `INSERT INTO new_usuals (cluster_id, service_key, entity_key, metric, incident_id, numbers, accepted_ms_p99, accepted_by, accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return `INSERT INTO new_usuals (cluster_id, service_key, entity_key, metric, incident_id, numbers, accepted_ms_p99, accepted_by, accepted_at, ended_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
 		[]any{n.ClusterID, n.ServiceKey, n.EntityKey, n.Metric, n.IncidentID, n.Numbers, n.P99Ms, n.AcceptedBy, UTCStamp(n.AcceptedAt)}
 }
 

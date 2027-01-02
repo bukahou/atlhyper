@@ -47,8 +47,13 @@ const MaxNameLen = apm.MaxServiceNameLen
 
 // ValidName 登记里的命名空间、服务名：1–255 个字符、没有控制字符、首尾没有空白。
 // OTel 的 service.name 没有「小写字母数字短横线」的限制，⛔ 不按 K8s 的名字规则卡
-func ValidName(s string) bool {
-	if s == "" || len(s) > MaxNameLen || !utf8.ValidString(s) || strings.TrimSpace(s) != s {
+func ValidName(s string) bool { return validName(s, MaxNameLen) }
+
+// ValidEnvironment 登记里的环境名：与服务名一样，只是上限更短
+func ValidEnvironment(s string) bool { return validName(s, apm.MaxEnvironmentNameLen) }
+
+func validName(s string, limit int) bool {
+	if s == "" || len(s) > limit || !utf8.ValidString(s) || strings.TrimSpace(s) != s {
 		return false
 	}
 	return strings.IndexFunc(s, unicode.IsControl) < 0

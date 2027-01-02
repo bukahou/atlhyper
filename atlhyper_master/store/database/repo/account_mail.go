@@ -11,14 +11,18 @@ import (
 type accountMailRepo struct {
 	db      *sql.DB
 	dialect database.AccountMailDialect
+	turns   database.WriteTurnDialect
 }
 
-func newAccountMailRepo(db *sql.DB, dialect database.AccountMailDialect) *accountMailRepo {
-	return &accountMailRepo{db: db, dialect: dialect}
+func newAccountMailRepo(db *sql.DB, dialect database.AccountMailDialect, turns database.WriteTurnDialect) *accountMailRepo {
+	return &accountMailRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *accountMailRepo) Begin(ctx context.Context, kind string, at, since time.Time, limit int) (int64, error) {
-	return r.dialect.Begin(ctx, r.db, kind, at, since, limit)
+	return oneAtATimeWith(ctx, r.db, r.turns, turnAccountMails, func(tx *sql.Tx) (int64, bool, error) {
+		id, err := r.dialect.Begin(ctx, tx, kind, at, since, limit)
+		return id, err == nil, err
+	})
 }
 
 func (r *accountMailRepo) Finish(ctx context.Context, id int64, status, errorKind string) error {
@@ -34,7 +38,7 @@ func (r *accountMailRepo) CountSince(ctx context.Context, kind string, since tim
 
 func (r *accountMailRepo) NoteOverLimit(ctx context.Context, kind string, at, since time.Time) error {
 	query, args := r.dialect.NoteOverLimit(kind, at, since)
-	_, err := r.db.ExecContext(ctx, query, args...)
+	_, err := execOneAtATime(ctx, r.db, r.turns, turnAccountMails, query, args...)
 	return err
 }
 

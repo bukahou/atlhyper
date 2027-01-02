@@ -111,7 +111,10 @@ func (c *Colors) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot)
 	if len(write) == 0 {
 		return
 	}
-	if err := c.store.Upsert(ctx, write); err != nil {
+	storable := Storable(write, "这个服务的颜色不存进库，重启之后可能换一种", func(r database.ServiceColor) Names {
+		return Names{Cluster: r.ClusterID, Namespace: r.App, Service: r.Service}
+	})
+	if err := c.store.Upsert(ctx, storable); err != nil {
 		log.Error("记服务的颜色失败，下一份快照再记", "cluster", clusterID, "rows", len(write), "err", err)
 		return
 	}

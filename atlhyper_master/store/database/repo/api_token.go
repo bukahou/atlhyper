@@ -12,15 +12,16 @@ import (
 type apiTokenRepo struct {
 	db      *sql.DB
 	dialect database.APITokenDialect
+	turns   database.WriteTurnDialect
 }
 
-func newAPITokenRepo(db *sql.DB, dialect database.APITokenDialect) *apiTokenRepo {
-	return &apiTokenRepo{db: db, dialect: dialect}
+func newAPITokenRepo(db *sql.DB, dialect database.APITokenDialect, turns database.WriteTurnDialect) *apiTokenRepo {
+	return &apiTokenRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *apiTokenRepo) CreateWithinLimit(ctx context.Context, token *database.APIToken, limit int) error {
 	query, args := r.dialect.InsertWithinLimit(token, limit)
-	result, err := r.db.ExecContext(ctx, query, args...)
+	result, err := execOneAtATime(ctx, r.db, r.turns, turnAPITokens, query, args...)
 	if err != nil {
 		if r.dialect.IsUnknownAccount(err) {
 			return database.ErrServiceAccountNotFound

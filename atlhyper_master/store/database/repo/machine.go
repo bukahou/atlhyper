@@ -14,16 +14,20 @@ const keptSilences = 50
 type machineRepo struct {
 	db      *sql.DB
 	dialect database.MachineDialect
+	turns   database.WriteTurnDialect
 }
 
-func newMachineRepo(db *sql.DB, dialect database.MachineDialect) *machineRepo {
-	return &machineRepo{db: db, dialect: dialect}
+func newMachineRepo(db *sql.DB, dialect database.MachineDialect, turns database.WriteTurnDialect) *machineRepo {
+	return &machineRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *machineRepo) Create(ctx context.Context, m *database.Machine, limit int) error {
 	query, args := r.dialect.Insert(m, limit)
-	affected, err := execAffected(ctx, r.db, query, args...)
-	if err != nil || affected > 0 {
+	written, err := execOneAtATime(ctx, r.db, r.turns, turnMachines, query, args...)
+	if err != nil {
+		return err
+	}
+	if affected, err := written.RowsAffected(); err != nil || affected > 0 {
 		return err
 	}
 	// 没写进去：重名，或到上限了
@@ -80,7 +84,7 @@ func (r *machineRepo) NoteSeen(ctx context.Context, id string, at time.Time) err
 }
 
 func (r *machineRepo) BeginSilence(ctx context.Context, machineID, leadID string, startedAt time.Time) error {
-	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+	return oneAtATime(ctx, r.db, r.turns, turnMachineSilences, func(tx *sql.Tx) error {
 		query, args := r.dialect.InsertSilence(machineID, leadID, startedAt)
 		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 			return err

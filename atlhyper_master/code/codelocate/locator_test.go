@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,6 +202,7 @@ func TestRegister(t *testing.T) {
 	images := mapImages{digA: {Status: imagemeta.StatusOK, Source: "https://github.com/example-org/shop", Revision: "1111111"}}
 	l, store := newTestLocator(snap, images)
 	ctx := context.Background()
+	tooLongEnvironment := strings.Repeat("e", apm.MaxEnvironmentNameLen+1)
 	bad := []struct {
 		items []RegistrationInput
 		index int
@@ -210,6 +212,7 @@ func TestRegister(t *testing.T) {
 		{[]RegistrationInput{{Namespace: "shop", Service: "checkout", Repo: "example-org/shop"}, {Namespace: "shop", Service: "nope", Repo: "example-org/shop"}}, 1, RegServiceNotSeen},
 		{[]RegistrationInput{{Namespace: "shop", Service: "checkout", Repo: "example-org/shop", Subdir: "../x"}}, 0, RegInvalidSubdir},
 		{[]RegistrationInput{{Namespace: "shop\n", Service: "checkout", Repo: "example-org/shop"}}, 0, RegInvalidName},
+		{[]RegistrationInput{{Namespace: "shop", Service: "checkout", Environment: &tooLongEnvironment, Repo: "example-org/shop"}}, 0, RegInvalidEnvironment},
 		{[]RegistrationInput{{Namespace: "shop", Service: "checkout", Repo: "example-org/shop"}, {Namespace: "shop", Service: "checkout", Repo: "example-org/other"}}, 1, RegDuplicate},
 	}
 	for _, b := range bad {

@@ -13,8 +13,8 @@ type machineDialect struct{ portable.MachineDialect }
 func (d *Dialect) Machine() database.MachineDialect { return &machineDialect{} }
 
 func (d *machineDialect) Insert(m *database.Machine, limit int) (string, []any) {
-	return `INSERT INTO machines (id, cluster_id, name, token_hash, token_issued_at, sometimes_off, collect, created_by, created_at)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+	return `INSERT INTO machines (id, cluster_id, name, token_hash, token_issued_at, sometimes_off, collect, created_by, created_at, installed)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ''
 		FROM DUAL WHERE (SELECT COUNT(*) FROM machines WHERE cluster_id = ? AND revoked_at IS NULL) < ?
 			AND NOT EXISTS (SELECT 1 FROM machines WHERE id = ? OR (revoked_at IS NULL AND (token_hash = ? OR (cluster_id = ? AND name = ?))))`,
 		[]any{m.ID, m.ClusterID, m.Name, m.TokenHash, portable.UTCStamp(m.TokenIssuedAt), portable.BoolToInt(m.SometimesOff), m.Collect, m.CreatedBy, portable.UTCStamp(m.CreatedAt), m.ClusterID, limit, m.ID, m.TokenHash, m.ClusterID, m.Name}

@@ -17,7 +17,7 @@
 ## 跑多少（FULL）：
 ##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
 ##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
-##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；主库换成真的 MySQL，同一组存取的测试再跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数；
+##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；主库换成真的 MySQL 与 TiDB，同一组测试各再跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数；
 ##     再起一个，把流水线那台机器自己当成外面的机器，照页面给的命令装上、断网、吊销、拿掉；
 ##     在一台 Mac 上编出 Mac 用的 Agent，跑它的测试，读出来的与系统自带的命令对一遍；在另一台上照页面给的命令装上、更新、拿掉
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
@@ -54,9 +54,9 @@ on:
         type: string
         default: ""
       real:
-        description: 只在真的环境里跑这一种（mysql = 主库换成 MySQL；clusters = 每一种 k3s 都跑；machine = 外面的机器；mac = Mac 上的 Agent；mac-install = 只在 Mac 上真的装一遍）；空 = 照常跑测试
+        description: 只在真的环境里跑这一种（mysql、tidb = 主库换成这一种；clusters = 每一种 k3s 都跑；machine = 外面的机器；mac = Mac 上的 Agent；mac-install = 只在 Mac 上真的装一遍）；空 = 照常跑测试
         type: choice
-        options: ["", clickhouse, mysql, clusters, traefik, ingress-nginx, cilium, machine, mac, mac-install]
+        options: ["", clickhouse, mysql, tidb, clusters, traefik, ingress-nginx, cilium, machine, mac, mac-install]
         default: ""
       steps:
         description: '只和 real=machine、mac-install 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
@@ -247,11 +247,21 @@ jobs:
           IMAGE: ${{ matrix.clickhouse }}
         run: go test -tags realstore -count=1 -timeout 25m -v ./atlhyper_station/repository/ch/storetest -clickhouse "${IMAGE}"
 
-  # 主库可以选 MySQL：与 SQLite 同一组测试，换成真的 MySQL 再跑一遍。镜像钉到小版本（8.4 是长期支持版）
+  # 主库可以选 MySQL，或同一个协议的 TiDB（类型名都是 mysql）：与 SQLite 同一组测试，换成真的库再跑一遍。
+  # 镜像钉到小版本：MySQL 8.4 与 TiDB 8.5 各是现在的长期支持版
   mysql:
-    name: main database on real MySQL
-    if: ${{ !inputs.seeds && (inputs.real == 'mysql' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    name: main database on real ${{ matrix.kind }}
+    if: ${{ !inputs.seeds && (inputs.real == 'mysql' || inputs.real == 'tidb' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.real == 'mysql' && '["MySQL"]' || inputs.real == 'tidb' && '["TiDB"]' || '["MySQL", "TiDB"]') }}
+    env:
+      ATLHYPER_TEST_DB_TYPE: mysql
+      ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:${{ matrix.kind == 'TiDB' && '4000' || '3306' }})/mysql
+      # 换一台空的 TiDB。它的数据都在内存里，删掉的库也不马上腾出来，一台从头用到尾会把这台机器的内存用完、自己没了；MySQL 不用换
+      NEW_TIDB: ${{ matrix.kind == 'TiDB' && 'tools/realmysql/up-tidb.sh' || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -260,40 +270,60 @@ jobs:
         uses: ./.github/actions/go
 
       - name: Start MySQL
+        if: ${{ matrix.kind == 'MySQL' }}
         run: tools/realmysql/up.sh docker.io/library/mysql:8.4.13
 
+      - name: Start TiDB
+        if: ${{ matrix.kind == 'TiDB' }}
+        run: tools/realmysql/up-tidb.sh docker.io/pingcap/tidb:v8.5.8
+
       - name: Main database
-        env:
-          ATLHYPER_TEST_DB_TYPE: mysql
-          ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:3306)/mysql
         run: >-
           go test -count=1 -timeout 25m -v
           ./atlhyper_master/store/database ./atlhyper_master/store/database/mysql/... ./atlhyper_master/store/database/databasetest
           ./atlhyper_master/store/database/repo ./atlhyper_master/store/recurjournal ./atlhyper_master/auth/...
 
-      # 别的用到主库的包：凡是经 databasetest 取库的都跑，不在这里逐个列；scenarios 另算
+      # 别的用到主库的包：凡是经 databasetest 取库的都跑，不在这里逐个列；scenarios 在最后
       - name: Everything else that keeps something in it
         if: ${{ !cancelled() }}
-        env:
-          ATLHYPER_TEST_DB_TYPE: mysql
-          ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:3306)/mysql
-        run: >-
-          go test -count=1 -timeout 25m -v
-          $(grep -rlE 'databasetest\.(Open|Empty)' --include='*.go' atlhyper_master | xargs -n1 dirname | sort -u
-          | grep -vE '^atlhyper_master(/store/.*|/auth/.*|/scenarios)?$' | sed 's|^|./|')
+        run: |
+          grep -rlE 'databasetest\.(Open|Empty)' --include='*.go' atlhyper_master | xargs -n1 dirname | sort -u |
+            grep -vE '^atlhyper_master(/store/.*|/auth/.*|/scenarios)?$' | sed 's|^|./|' | xargs -n 5 > "$RUNNER_TEMP/batches"
+          test -s "$RUNNER_TEMP/batches"
+          failed=0
+          while read -r batch; do
+            $NEW_TIDB
+            # shellcheck disable=SC2086 # 一行几个包，要分开
+            go test -count=1 -timeout 45m -v $batch < /dev/null || failed=1
+          done < "$RUNNER_TEMP/batches"
+          exit "$failed"
 
       - name: Master on it
         if: ${{ !cancelled() }}
-        env:
-          ATLHYPER_TEST_DB_TYPE: mysql
-          ATLHYPER_TEST_DB_DSN: root:test-only-password@tcp(127.0.0.1:3306)/mysql
-        run: go test -count=1 -timeout 10m -v ./atlhyper_master -run '^TestMaster_RunsOnMainDatabase$'
+        run: |
+          $NEW_TIDB
+          go test -count=1 -timeout 10m -v ./atlhyper_master -run '^TestMaster_RunsOnMainDatabase$'
+
+      # 检测情形与从收快照到通知的逐行对照：对照文件与 SQLite 的是同一份。一行一行的日志不要，只留测试自己说的
+      - name: Detection scenarios on it
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          $NEW_TIDB
+          go test -count=1 -timeout 60m -v ./atlhyper_master/scenarios 2>&1 | grep -avE '^(time=|=== )'
+
+      - name: What became of TiDB
+        if: ${{ failure() && matrix.kind == 'TiDB' }}
+        run: |
+          docker inspect --format '{{json .State}}' atlhyper-realtidb
+          docker logs --tail 40 atlhyper-realtidb
+          free -m
 
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方。
   # 主控带着的 Agent 与发布一样先编好再交进去，不过就在这一个任务里编：这一次的公钥要编进去，它在这里才生成。Station 的在镜像里当场编
   cluster-images:
     name: images for real clusters (${{ matrix.service }})
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'tidb' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -377,7 +407,7 @@ jobs:
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mysql' && inputs.real != 'tidb' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:

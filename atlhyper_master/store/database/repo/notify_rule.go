@@ -13,15 +13,16 @@ import (
 type notifyRuleRepo struct {
 	db      *sql.DB
 	dialect database.NotifyRuleDialect
+	turns   database.WriteTurnDialect
 }
 
-func newNotifyRuleRepo(db *sql.DB, dialect database.NotifyRuleDialect) *notifyRuleRepo {
-	return &notifyRuleRepo{db: db, dialect: dialect}
+func newNotifyRuleRepo(db *sql.DB, dialect database.NotifyRuleDialect, turns database.WriteTurnDialect) *notifyRuleRepo {
+	return &notifyRuleRepo{db: db, dialect: dialect, turns: turns}
 }
 
-// Create 新规则排在最后。位置由写进去的那一句自己取，再读回来：同时加的两条不会拿到相同的位置
+// Create 新规则排在最后。位置由写进去的那一句自己取，再读回来；加与重排一次只做一个，同时加的两条不会拿到相同的位置
 func (r *notifyRuleRepo) Create(ctx context.Context, rule *database.NotifyRule) error {
-	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+	return oneAtATime(ctx, r.db, r.turns, turnNotifyRules, func(tx *sql.Tx) error {
 		query, args := r.dialect.Insert(rule, time.Now())
 		id, err := insertedID(tx.ExecContext(ctx, query, args...))
 		if err != nil {
@@ -90,7 +91,7 @@ func (r *notifyRuleRepo) Reorder(ctx context.Context, ids []int64) error {
 		}
 		given[id] = true
 	}
-	return inTransaction(ctx, r.db, func(tx *sql.Tx) error {
+	return oneAtATime(ctx, r.db, r.turns, turnNotifyRules, func(tx *sql.Tx) error {
 		for index, id := range ids {
 			query, args := r.dialect.UpdatePosition(id, index+1)
 			if _, err := tx.ExecContext(ctx, query, args...); err != nil {

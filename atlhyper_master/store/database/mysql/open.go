@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -18,6 +19,9 @@ var log = logger.Module("Database")
 const (
 	// connectTimeout 连接地址里没写 timeout 时，连不上多久算失败
 	connectTimeout = 10 * time.Second
+	// silenceLimit 连接地址里没写 readTimeout、writeTimeout 时，服务端多久不回话算断了：提交那一步不看 ctx，
+	// 没有时限的话会一直占着这条连接
+	silenceLimit   = 30 * time.Second
 	maxConnections = 20
 	// connectionLife 一条连接最多用多久：比服务端与中间的转发断开闲置连接的时间短，不会拿到已经断了的
 	connectionLife = 3 * time.Minute
@@ -27,16 +31,19 @@ const (
 var errBadAddress = errors.New("MASTER_DB_DSN: 连接地址读不懂，要写成 用户名:密码@tcp(主机:端口)/库名")
 
 // connectConfig 连接地址加上主控要的设置：地址里写了别的也照这里的
-func connectConfig(dsn string) (*driver.Config, error) {
-	parsed, err := driver.ParseDSN(dsn)
+func connectConfig(cfg database.Config) (*driver.Config, error) {
+	parsed, err := driver.ParseDSN(cfg.DSN)
 	if err != nil {
 		return nil, errBadAddress
 	}
 	if parsed.DBName == "" {
 		return nil, errors.New("MASTER_DB_DSN: 连接地址里没有写库名，要写成 用户名:密码@tcp(主机:端口)/库名")
 	}
-	if parsed.Timeout == 0 {
-		parsed.Timeout = connectTimeout
+	parsed.Timeout = cmp.Or(parsed.Timeout, connectTimeout)
+	parsed.ReadTimeout = cmp.Or(parsed.ReadTimeout, silenceLimit)
+	parsed.WriteTimeout = cmp.Or(parsed.WriteTimeout, silenceLimit)
+	if cfg.ForMigration {
+		parsed.ReadTimeout, parsed.WriteTimeout = 0, 0
 	}
 	parsed.Collation = "utf8mb4_bin"
 	parsed.ParseTime = true
@@ -53,10 +60,30 @@ func connectConfig(dsn string) (*driver.Config, error) {
 }
 
 func open(cfg database.Config) (*sql.DB, error) {
-	parsed, err := connectConfig(cfg.DSN)
+	parsed, err := connectConfig(cfg)
 	if err != nil {
 		return nil, err
 	}
+	db, err := connect(parsed)
+	if err != nil {
+		return nil, err
+	}
+	kind, err := askServer(context.Background(), db)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if !cfg.ForMigration { // 升级用的那一组与它连的是同一台，说一次就够
+		kind.warn(parsed.DBName)
+	}
+	if !kind.adapt(parsed) {
+		return db, nil
+	}
+	_ = db.Close()
+	return connect(parsed)
+}
+
+func connect(parsed *driver.Config) (*sql.DB, error) {
 	connector, err := driver.NewConnector(parsed)
 	if err != nil {
 		return nil, errBadAddress

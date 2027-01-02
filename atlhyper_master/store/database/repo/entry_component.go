@@ -11,10 +11,11 @@ import (
 type entryComponentRepo struct {
 	db      *sql.DB
 	dialect database.EntryComponentDialect
+	turns   database.WriteTurnDialect
 }
 
-func newEntryComponentRepo(db *sql.DB, dialect database.EntryComponentDialect) *entryComponentRepo {
-	return &entryComponentRepo{db: db, dialect: dialect}
+func newEntryComponentRepo(db *sql.DB, dialect database.EntryComponentDialect, turns database.WriteTurnDialect) *entryComponentRepo {
+	return &entryComponentRepo{db: db, dialect: dialect, turns: turns}
 }
 
 func (r *entryComponentRepo) List(ctx context.Context, clusterID string) ([]*database.EntryComponent, error) {
@@ -24,7 +25,7 @@ func (r *entryComponentRepo) List(ctx context.Context, clusterID string) ([]*dat
 
 func (r *entryComponentRepo) Create(ctx context.Context, c *database.EntryComponent, max int) (int64, error) {
 	q, args := r.dialect.Insert(c, max)
-	res, err := r.db.ExecContext(ctx, q, args...)
+	res, err := execOneAtATime(ctx, r.db, r.turns, turnEntryComponents, q, args...)
 	if err != nil {
 		return 0, err
 	}

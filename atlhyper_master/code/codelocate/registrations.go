@@ -108,7 +108,7 @@ func validateRegistration(it RegistrationInput) (source.Repo, string) {
 	if !source.ValidName(it.Namespace) || !source.ValidName(it.Service) {
 		return source.Repo{}, RegInvalidName
 	}
-	if it.Environment != nil && *it.Environment != "" && !source.ValidName(*it.Environment) {
+	if it.Environment != nil && *it.Environment != "" && !source.ValidEnvironment(*it.Environment) {
 		return source.Repo{}, RegInvalidEnvironment
 	}
 	repo, ok := source.ParseRepoName(it.Repo)

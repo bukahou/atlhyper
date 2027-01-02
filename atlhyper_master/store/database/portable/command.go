@@ -14,8 +14,8 @@ type commandDialect struct{}
 
 func (d *commandDialect) Insert(cmd *database.CommandHistory) (string, []any) {
 	query := `INSERT INTO command_history (command_id, cluster_id, source, user_id, issuer, action,
-		target_kind, target_namespace, target_name, params, status, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		target_kind, target_namespace, target_name, params, status, created_at, conflict_result)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`
 	args := []any{
 		cmd.CommandID, cmd.ClusterID, cmd.Source, cmd.UserID, cmd.Issuer, cmd.Action,
 		cmd.TargetKind, cmd.TargetNamespace, cmd.TargetName, cmd.Params, cmd.Status,

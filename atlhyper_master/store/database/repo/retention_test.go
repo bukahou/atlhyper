@@ -85,13 +85,14 @@ func TestIncidentDeleteResolvedBefore_Children(t *testing.T) {
 	stamp := database.Stamp(old)
 	for _, id := range []string{"gone", "kept"} {
 		exec(`INSERT INTO incident_owners (incident_id, user_id, name, claimed_at) VALUES (?, 1, 'x', ?)`, id, stamp)
-		exec(`INSERT INTO incident_postmortems (incident_id, cluster_id, status, updated_at) VALUES (?, 'c1', 'draft', ?)`, id, stamp)
+		exec(`INSERT INTO incident_postmortems (incident_id, cluster_id, status, updated_at, times_json, draft_model, draft_error, confirmed_by, skip_reason) VALUES (?, 'c1', 'draft', ?, '', '', '', '', '')`, id, stamp)
 		exec(`INSERT INTO incident_owner_versions (incident_id, version) VALUES (?, 3)`, id)
 	}
 	for id, inc := range map[string]string{"p-gone": "gone", "p-kept": "kept", "p-capacity": ""} {
-		exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
-			VALUES (?, 'c1', ?, 'investigation', 't', '{}', 600, 1, 'succeeded', ?, ?, ?)`, id, inc, "data/deployment/"+id, stamp, stamp)
-		exec(`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code) VALUES (?, 1, ?, 'executing', '', '', '')`, id, stamp)
+		exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at,
+				rationale, before_json, approved_by, criteria_note, reason_json, approval_gaps, after_rollback, evidence_json, needs_verification)
+			VALUES (?, 'c1', ?, 'investigation', 't', '{}', 600, 1, 'succeeded', ?, ?, ?, '', '', '', '', '', '', '', '', '')`, id, inc, "data/deployment/"+id, stamp, stamp)
+		exec(`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code, confirmed_by, unmet, detail) VALUES (?, 1, ?, 'executing', '', '', '', '', '', '')`, id, stamp)
 	}
 
 	if n, err := db.AIOpsIncident.DeleteResolvedBefore(ctx, now.Add(-180*24*time.Hour)); err != nil || n != 1 {
