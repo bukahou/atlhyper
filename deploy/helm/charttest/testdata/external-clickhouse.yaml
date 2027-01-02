@@ -223,8 +223,9 @@ spec:
               value: /middleware-accounts
             - name: GOMEMLIMIT
               value: 2764MiB
+            # divisor 写的是 K8s 存下来的那个值：不写它也会补上，拿清单与集群里的逐字段比的工具（Argo CD 等）就一直显示不同步
             - name: GOMAXPROCS
-              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+              valueFrom: { resourceFieldRef: { resource: limits.cpu, divisor: "0" } }
           volumeMounts:
             - { name: middleware-accounts, mountPath: /middleware-accounts, readOnly: true }
           # 13133 答应了就是各部分都起来了，表也建好了

@@ -196,8 +196,9 @@ spec:
               value: "61"
             - name: GOMEMLIMIT
               value: 409MiB
+            # divisor 写的是 K8s 存下来的那个值：不写它也会补上，拿清单与集群里的逐字段比的工具（Argo CD 等）就一直显示不同步
             - name: GOMAXPROCS
-              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+              valueFrom: { resourceFieldRef: { resource: limits.cpu, divisor: "0" } }
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
             httpGet: { host: 127.0.0.1, path: /, port: 19133 }
@@ -566,8 +567,9 @@ spec:
               value: /middleware-accounts
             - name: GOMEMLIMIT
               value: 2764MiB
+            # divisor 写的是 K8s 存下来的那个值：不写它也会补上，拿清单与集群里的逐字段比的工具（Argo CD 等）就一直显示不同步
             - name: GOMAXPROCS
-              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+              valueFrom: { resourceFieldRef: { resource: limits.cpu, divisor: "0" } }
           volumeMounts:
             - { name: middleware-accounts, mountPath: /middleware-accounts, readOnly: true }
           # 13133 答应了就是各部分都起来了，表也建好了
