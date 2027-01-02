@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql/driver"
+	"slices"
 	"testing"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
@@ -42,7 +43,7 @@ func TestRetryingConn(t *testing.T) {
 	}{
 		"一次就成":      {nil, false, 1, 0},
 		"撞两次死锁再成":   {[]uint16{errDeadlock, errTiDBWriteConflict}, false, 3, 0},
-		"一直撞":       {[]uint16{errDeadlock, errDeadlock, errDeadlock, errDeadlock, errDeadlock, 0}, false, statementTries, errDeadlock},
+		"一直撞":       {slices.Repeat([]uint16{errDeadlock}, statementTries+1), false, statementTries, errDeadlock},
 		"等锁等到超时":    {[]uint16{errLockWaitTimeout}, false, 1, errLockWaitTimeout},
 		"唯一约束":      {[]uint16{errDuplicateEntry}, false, 1, errDuplicateEntry},
 		"事务里的不单独重来": {[]uint16{errDeadlock}, true, 1, errDeadlock},

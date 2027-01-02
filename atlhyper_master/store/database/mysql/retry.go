@@ -9,12 +9,13 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"math/rand/v2"
 	"time"
 )
 
 const (
-	statementTries = 5
-	retryPause     = 5 * time.Millisecond // 第几次就等几倍
+	statementTries = 30
+	retryPause     = 5 * time.Millisecond // 第几次就最多等几倍，随机取：一起撞的不会再一起来
 )
 
 // serverConn、serverStatement 驱动的连接与语句做得到的：包起来之后一样也不能少
@@ -95,7 +96,7 @@ func (c *retryingConn) exec(ctx context.Context, once func() (driver.Result, err
 		select {
 		case <-ctx.Done():
 			return nil, err
-		case <-time.After(time.Duration(try) * retryPause):
+		case <-time.After(rand.N(time.Duration(try) * retryPause)):
 		}
 	}
 }

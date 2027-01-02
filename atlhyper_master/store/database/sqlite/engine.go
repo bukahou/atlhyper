@@ -29,6 +29,9 @@ func (Engine) CheckWritable(ctx context.Context, conn *sql.DB, cfg database.Conf
 
 func (Engine) IsLockTimeout(err error) bool { return sqliteconn.IsLockTimeout(err) }
 
+// IsRolledBack SQLite 同一时刻只有一个写，没有撞上被退回的
+func (Engine) IsRolledBack(error) bool { return false }
+
 func (Engine) Dialect() database.Dialect { return NewDialect() }
 
 func (Engine) CodeSchemaVersion() (int64, error) { return CodeSchemaVersion() }

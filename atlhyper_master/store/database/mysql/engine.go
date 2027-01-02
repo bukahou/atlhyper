@@ -37,6 +37,8 @@ func (Engine) CheckWritable(ctx context.Context, conn *sql.DB, cfg database.Conf
 
 func (Engine) IsLockTimeout(err error) bool { return isLockTimeout(err) }
 
+func (Engine) IsRolledBack(err error) bool { return rolledBack(err) }
+
 func (Engine) Dialect() database.Dialect { return NewDialect() }
 
 func (Engine) CodeSchemaVersion() (int64, error) { return codeSchemaVersion() }

@@ -21,6 +21,9 @@ type Engine interface {
 	CheckWritable(ctx context.Context, conn *sql.DB, cfg Config) error
 	// IsLockTimeout 是不是等不到写锁。只认自己的驱动给的错误，别的都返回 false；调用方用 IsTransientWriteError
 	IsLockTimeout(err error) bool
+	// IsRolledBack 是不是与同时进行的别的写撞上、整个事务已经被退回（死锁里被选中的那一个），从头再做一次多半就成。
+	// 同一时刻只有一个写的那种没有这回事，返回 false；等锁等到超时的不算。调用方用 database.IsRolledBack
+	IsRolledBack(err error) bool
 	// Dialect 语句的写法与扫描
 	Dialect() Dialect
 	// CodeSchemaVersion 这版代码认得的最新表结构版本

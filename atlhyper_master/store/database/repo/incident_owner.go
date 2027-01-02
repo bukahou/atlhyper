@@ -40,11 +40,10 @@ func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[s
 
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
 func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
+	return inTransaction(ctx, r.db, func(tx *sql.Tx) error { return r.change(ctx, tx, c) })
+}
+
+func (r *incidentOwnerRepo) change(ctx context.Context, tx *sql.Tx, c database.OwnerChange) error {
 	q, args := r.dialect.AdvanceVersion(c.IncidentID, c.Expected)
 	n, err := execAffected(ctx, tx, q, args...)
 	if err != nil {
@@ -74,7 +73,7 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	if n != 1 {
 		return database.ErrOwnerTimelineNotWritten
 	}
-	return tx.Commit()
+	return nil
 }
 
 // whyNotAdvanced 版本没能前进的原因（在同一个事务里读，与核对时看到的是同一份）
