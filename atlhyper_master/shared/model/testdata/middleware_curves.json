@@ -1,0 +1,31 @@
+{
+"几个实例都没有失败": [
+{"pod":"","role":"","key":"storage","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":5},{"timestamp":"2026-12-01T00:01:00Z","value":6}]},
+{"pod":"sql-0","role":"tidb","key":"failedPct","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"sql-0","role":"tidb","key":"memory","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":1},{"timestamp":"2026-12-01T00:01:00Z","value":2}]},
+{"pod":"sql-1","role":"tidb","key":"failedPct","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"kv-0","role":"tikv","key":"memory","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":3},{"timestamp":"2026-12-01T00:01:00Z","value":3}]}
+],
+"有一个实例失败过": [
+{"pod":"sql-0","role":"tidb","key":"failedPct","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"sql-1","role":"tidb","key":"failedPct","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0.4}]}
+],
+"一种角色有失败、另一种没有": [
+{"pod":"sql-0","role":"tidb","key":"failedPct","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0.4}]},
+{"pod":"kv-0","role":"tikv","key":"failedPct","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]}
+],
+"没有淘汰；连接、命令是 0 照画": [
+{"pod":"cache-0","role":"redis","key":"evicted","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"cache-0","role":"redis","key":"connections","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"cache-0","role":"redis","key":"commands","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"cache-1","role":"redis","key":"evicted","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]}
+],
+"只有一个点的画不出来，不算数": [
+{"pod":"cache-0","role":"redis","key":"evicted","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0},{"timestamp":"2026-12-01T00:01:00Z","value":0}]},
+{"pod":"cache-1","role":"redis","key":"evicted","quiet":true,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":7}]}
+],
+"都只有一个点": [
+{"pod":"cache-0","role":"redis","key":"evicted","quiet":false,"points":[{"timestamp":"2026-12-01T00:00:00Z","value":0}]},
+{"pod":"cache-1","role":"redis","key":"evicted","quiet":false,"points":[]}
+]
+}

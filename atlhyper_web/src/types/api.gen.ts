@@ -6257,6 +6257,8 @@ export interface components {
                 /** @description 哪一个实例；说的是整套的为空串 */
                 pod: string;
                 role: string;
+                /** @description 同一样、同一种角色的几条都一直是 0，而这一样是 0 就不必画（没有失败、没有淘汰）；这几条一起标 */
+                quiet: boolean;
                 /** @description memory 字节；connections 个；commands Redis 每秒几条命令；hitPct 命中率；evicted 每分钟淘汰几个；queries TiDB 每秒几条语句；avgMs 平均耗时；failedPct 失败的占比；storage TiDB 整套用了多少字节 */
                 key: string;
                 /** @description 没有数的那几格没有点；6 小时以内一分钟一格，24 小时以内五分钟，再长十五分钟 */

@@ -1300,6 +1300,7 @@
           "value": 51.5
         }
       ],
+      "quiet": false,
       "role": "role"
     }
   ],
